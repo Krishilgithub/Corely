@@ -156,8 +156,6 @@
   border-top: 1px solid var(--hairline);
 }
 
-/* New API key panel: stronger hairline so it stands out without colour */
-.settings-card--highlight { border-color: var(--border-strong); }
 
 /* ── ROWS: label + description left, control right ─────────── */
 .settings-row {
@@ -284,67 +282,6 @@ label.settings-row { cursor: pointer; }
 .settings-select { width: 240px; max-width: 100%; }
 .settings-select--wide { width: 320px; }
 
-/* Neutral switch: 36x20 track, orange when on */
-.settings-toggle {
-  position: relative;
-  width: 36px;
-  height: 20px;
-  border-radius: 9999px;
-  background: var(--border-strong);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 200ms ease-out;
-}
-.settings-toggle.on { background: var(--accent-fill); }
-.settings-toggle-knob {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 9999px;
-  background: var(--accent-fg); /* white thumb in both themes */
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
-  transition: transform 200ms ease-out;
-}
-.settings-toggle.on .settings-toggle-knob { transform: translateX(16px); background: var(--accent-fg); }
-/* A switch drawn as a <button> for a setting that is not available yet */
-.settings-toggle--disabled {
-  border: none;
-  padding: 0;
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* A real checkbox drawn as the same switch (Profile notifications) */
-.settings-switch-input {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  width: 36px;
-  height: 20px;
-  margin: 0;
-  border-radius: 9999px;
-  background: var(--border-strong);
-  cursor: inherit;
-  flex-shrink: 0;
-  transition: background-color 200ms ease-out;
-}
-.settings-switch-input::before {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 9999px;
-  background: var(--accent-fg);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
-  transition: transform 200ms ease-out;
-}
-.settings-switch-input:checked { background: var(--accent-fill); }
-.settings-switch-input:checked::before { transform: translateX(16px); background: var(--accent-fg); }
-
 /* Ghost button that turns red on hover (Remove, Revoke) */
 .settings-danger-ghost:hover {
   background: var(--error-soft);
@@ -402,13 +339,6 @@ label.settings-row { cursor: pointer; }
   color: var(--text-secondary);
   user-select: none;
 }
-.settings-avatar--invited {
-  background: transparent;
-  border-style: dashed;
-  border-color: var(--border-strong);
-  color: var(--text-tertiary);
-}
-
 /* ── API KEYS ──────────────────────────────────────────────── */
 .settings-key-chip {
   display: inline-flex;
@@ -426,58 +356,6 @@ label.settings-row { cursor: pointer; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.settings-code-block {
-  display: block;
-  margin-top: 12px;
-  padding: 12px 16px;
-  border-radius: 8px;
-  background: var(--surface-secondary);
-  border: 1px solid var(--hairline);
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 12px;
-  line-height: 20px;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow-x: auto;
-}
-.settings-code-block--key {
-  flex: 1;
-  min-width: 0;
-  margin-top: 0;
-  white-space: normal;
-  word-break: break-all;
-}
-.settings-key-reveal {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-/* ── DANGER ZONE ───────────────────────────────────────────── */
-.settings-danger-card {
-  border-color: color-mix(in srgb, var(--error) 35%, var(--hairline));
-}
-.settings-danger-card .ui-card-header,
-.settings-danger-card .settings-row {
-  border-color: color-mix(in srgb, var(--error) 18%, var(--hairline));
-}
-.settings-danger-title { color: var(--error); }
-
-.settings-danger-notice {
-  margin: 0 20px 20px;
-  padding: 16px;
-  border-radius: 8px;
-  background: var(--error-soft);
-  border: 1px solid color-mix(in srgb, var(--error) 25%, transparent);
-}
-.settings-danger-notice p {
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 500;
-  color: var(--error);
-  margin-bottom: 12px;
 }
 
 /* ── PROFILE ───────────────────────────────────────────────── */
@@ -521,6 +399,205 @@ label.settings-row { cursor: pointer; }
   height: 48px;
   font-size: 16px;
   line-height: 22px;
+}
+
+/* ── FORMS, NOTES AND STATES ───────────────────────────────── */
+/* A control column that stacks an input, its error and a small action */
+.settings-row-control--field {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.settings-field-error {
+  max-width: 320px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--error);
+}
+.settings-card .ui-input[aria-invalid="true"],
+.settings-form .ui-input[aria-invalid="true"] { border-color: var(--error); }
+.settings-card-body--tight { padding-top: 0; padding-bottom: 12px; }
+
+.settings-card-footer--start { justify-content: flex-start; }
+.settings-readonly-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+}
+.settings-readonly-note svg { flex-shrink: 0; color: var(--icon-secondary); }
+
+.settings-capitalize { text-transform: capitalize; }
+
+.settings-inline-link {
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.settings-inline-link:hover { text-decoration: underline; }
+
+/* "Not available yet": quiet, non-interactive */
+.settings-unavailable {
+  background: var(--surface-secondary);
+  box-shadow: none;
+}
+.settings-unavailable__body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 20px;
+}
+.settings-unavailable__text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.settings-unavailable__list {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+.settings-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Toolbar row inside a card: filter/search on the left, action on the right */
+.settings-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.settings-toolbar--search {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--hairline);
+}
+.settings-search {
+  position: relative;
+  width: 320px;
+  max-width: 100%;
+}
+.settings-search .ui-input { width: 100%; padding-left: 36px; }
+
+/* ── TABLE EXTRAS ──────────────────────────────────────────── */
+.settings-table td.settings-table-strong { font-weight: 500; white-space: nowrap; }
+.settings-table td.settings-table-details {
+  min-width: 240px;
+  color: var(--text-secondary);
+  white-space: normal;
+  word-break: break-word;
+}
+.settings-pagination { padding: 12px 20px; border-top: 1px solid var(--hairline); }
+.settings-pagination:empty { display: none; }
+.settings-table-note {
+  padding: 12px 20px;
+  border-top: 1px solid var(--hairline);
+}
+.settings-member__text { min-width: 0; }
+.settings-member-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.settings-member-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 280px;
+}
+.settings-you { font-size: 11px; }
+.settings-role-select { width: 180px; max-width: 100%; }
+.settings-table-actions .ui-btn { white-space: nowrap; }
+
+/* ── ROLES ─────────────────────────────────────────────────── */
+.settings-role-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.settings-role {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--hairline);
+}
+.settings-role:last-child { border-bottom: none; }
+.settings-role__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+.settings-role__titles { min-width: 0; }
+.settings-role__count { font-weight: 500; color: var(--text-tertiary); }
+.settings-perm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 44px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Create-role form inside a dialog */
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.settings-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.settings-fieldset legend { margin-bottom: 8px; }
+.settings-checkbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.settings-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.settings-checkbox input { accent-color: var(--accent-fill); flex-shrink: 0; }
+
+/* ── PROFILE EXTRAS ────────────────────────────────────────── */
+/* The tab buttons follow the nav's direction: a column on desktop, a row below 1024px */
+.profile-tablist {
+  display: flex;
+  flex-direction: inherit;
+  gap: inherit;
+  min-width: 0;
+}
+.profile-avatar--img {
+  object-fit: cover;
+  padding: 0;
 }
 
 /* ── RESPONSIVE ────────────────────────────────────────────── */
@@ -574,8 +651,6 @@ label.settings-row { cursor: pointer; }
   .settings-row-control > .settings-select {
     width: 100%;
   }
-  .settings-row-control > .settings-toggle,
-  .settings-row-control > .settings-switch-input { align-self: flex-start; }
   .settings-card .ui-card-header {
     flex-wrap: wrap;
     padding: 16px;
@@ -584,9 +659,19 @@ label.settings-row { cursor: pointer; }
   .settings-card-footer { padding: 12px 16px; }
   .settings-card-footer .ui-btn { flex: 1 1 auto; }
   .settings-card-subhead { padding: 16px 16px 12px; }
-  .settings-danger-notice { margin: 0 16px 16px; }
+  .settings-row-control--field { align-items: stretch; }
+  .settings-row-control--field > .settings-control-input { width: 100%; }
+  .settings-field-error { max-width: none; }
+  .settings-unavailable__body { padding: 16px; }
+  .settings-toolbar--search { padding: 12px 16px; }
+  .settings-search { width: 100%; }
+  .settings-toolbar .settings-select,
+  .settings-toolbar .ui-btn { width: 100%; }
+  .settings-role { padding: 16px; }
+  .settings-perm-list { padding-left: 0; }
+  .settings-pagination,
+  .settings-table-note { padding: 12px 16px; }
   .settings-key-chip { max-width: 100%; }
-  .settings-key-reveal { flex-direction: column; align-items: stretch; }
   .profile-identity { gap: 16px; }
   .profile-identity .profile-avatar:not(.profile-avatar--sm) {
     width: 64px;

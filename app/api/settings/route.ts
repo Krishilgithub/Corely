@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth-server";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { hasPermission, Permissions } from "@/lib/rbac";
 import { z } from "zod";
+import { writeAuditLog } from "@/app/api/workspace/members/helpers";
 
 export const dynamic = 'force-dynamic';
 
@@ -12,8 +13,22 @@ const settingsSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100).optional(),
   preferences: z.record(z.string(), z.unknown()).optional(),
   workspaceSettings: z.record(z.string(), z.unknown()).optional(),
-  workspaceName: z.string().min(1).optional(),
-  workspaceSlug: z.string().min(1).optional(),
+  // An https image address for the profile picture, or "" to remove it.
+  avatarUrl: z
+    .union([
+      z.literal(""),
+      z.string().trim().max(2048, "That image address is too long").url("Enter a full image address starting with https://")
+        .refine((v) => v.startsWith("https://"), "The image address must start with https://"),
+    ])
+    .optional(),
+  workspaceName: z.string().trim().min(1, "Workspace name is required").max(100, "Keep the workspace name under 100 characters").optional(),
+  workspaceSlug: z
+    .string()
+    .trim()
+    .min(2, "The slug needs at least 2 characters")
+    .max(48, "Keep the slug under 48 characters")
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and single hyphens only")
+    .optional(),
 });
 
 export async function GET() {
@@ -22,6 +37,8 @@ export async function GET() {
 
     return successResponse({
       name: user.name,
+      email: user.email,
+      avatarUrl: user.avatarUrl,
       preferences: user.preferences,
       workspace: {
         id: workspace.id,
@@ -49,14 +66,28 @@ export async function PATCH(req: NextRequest) {
       return errorResponse(result.error.issues[0]?.message || "Invalid payload", 400);
     }
 
-    const { name, preferences, workspaceSettings, workspaceName, workspaceSlug } = result.data;
+    const { name, preferences, avatarUrl, workspaceSettings, workspaceName, workspaceSlug } = result.data;
 
-    // Update the user's own name and preferences if provided
-    if (name || preferences) {
+    // Workspace changes need admin rights. Check before writing anything.
+    const touchesWorkspace = Boolean(workspaceSettings || workspaceName || workspaceSlug);
+    if (touchesWorkspace) {
+      const canManageWorkspace = user.role === "admin" || hasPermission(user.workspaceRole?.permissions, Permissions.TEAMS_MANAGE);
+      if (!canManageWorkspace) {
+        return errorResponse("Only workspace admins can change workspace settings", 403);
+      }
+      if (workspaceSlug && workspaceSlug !== workspace.slug) {
+        const taken = await prisma.workspace.findFirst({ where: { slug: workspaceSlug, NOT: { id: workspace.id } }, select: { id: true } });
+        if (taken) return errorResponse("That slug is already taken. Try another one.", 409);
+      }
+    }
+
+    // Update the user's own name, picture and preferences if provided
+    if (name || preferences || avatarUrl !== undefined) {
       await prisma.user.update({
         where: { id: user.id },
         data: {
           ...(name ? { name } : {}),
+          ...(avatarUrl !== undefined ? { avatarUrl: avatarUrl || null } : {}),
           ...(preferences ? {
             preferences: {
               ...(typeof user.preferences === 'object' && user.preferences !== null ? user.preferences : {}),
@@ -69,11 +100,7 @@ export async function PATCH(req: NextRequest) {
 
     // Update Workspace settings if provided. Only admins (or roles that can
     // manage teams) may change settings that affect the whole workspace.
-    if (workspaceSettings || workspaceName || workspaceSlug) {
-      const canManageWorkspace = user.role === "admin" || hasPermission(user.workspaceRole?.permissions, Permissions.TEAMS_MANAGE);
-      if (!canManageWorkspace) {
-        return errorResponse("Only workspace admins can change workspace settings", 403);
-      }
+    if (touchesWorkspace) {
       const workspaceUpdateData: Record<string, unknown> = {};
       
       if (workspaceSettings) {
@@ -90,11 +117,20 @@ export async function PATCH(req: NextRequest) {
         where: { id: workspace.id },
         data: workspaceUpdateData
       });
+
+      await writeAuditLog(workspace.id, user.id, "workspace_settings_updated", {
+        ...(workspaceName && workspaceName !== workspace.name ? { fromName: workspace.name, toName: workspaceName } : {}),
+        ...(workspaceSlug && workspaceSlug !== workspace.slug ? { fromSlug: workspace.slug, toSlug: workspaceSlug } : {}),
+        ...(workspaceSettings ? { settings: Object.keys(workspaceSettings) } : {}),
+      });
     }
 
     return successResponse({ success: true });
   } catch (error) {
     if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return errorResponse("That slug is already taken. Try another one.", 409);
+    }
     console.error("PATCH /api/settings error:", error);
     return errorResponse("Internal Server Error", 500);
   }

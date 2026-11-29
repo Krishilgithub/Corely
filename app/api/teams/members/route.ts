@@ -8,6 +8,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { createNotification } from "@/lib/notifications";
+import { legacyRoleFor, writeAuditLog } from "@/app/api/workspace/members/helpers";
 
 const onboardSchema = z.object({
   email: z.string().email(),
@@ -58,7 +59,8 @@ export async function POST(request: NextRequest) {
         email,
         name,
         passwordHash,
-        role: "member", // Legacy field, keeping for fallback
+        // Legacy field: some routes still read role === "admin", so it follows the workspace role.
+        role: legacyRoleFor(role.permissions),
         roleId: roleId,
         workspaceId: currentUser.workspaceId,
         teams: teamIds && teamIds.length > 0 ? {
@@ -92,6 +94,13 @@ export async function POST(request: NextRequest) {
     } catch (err) {
       console.error("Invite email failed:", err);
     }
+
+    await writeAuditLog(currentUser.workspaceId, currentUser.id, "member_invited", {
+      memberId: newUser.id,
+      memberEmail: newUser.email,
+      role: role.name,
+      emailSent,
+    });
 
     // Create a broadcast notification for the workspace that a new member joined
     await createNotification({

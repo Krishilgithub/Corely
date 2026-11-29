@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth-server";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { Permissions } from "@/lib/rbac";
+import { writeAuditLog } from "@/app/api/workspace/members/helpers";
 
 export async function DELETE(
   request: NextRequest,
@@ -10,7 +11,7 @@ export async function DELETE(
 ) {
   try {
     const { id, memberId } = await params;
-    const { workspaceId } = await requirePermission(Permissions.TEAMS_MANAGE);
+    const { workspaceId, id: userId } = await requirePermission(Permissions.TEAMS_MANAGE);
 
     // Verify team belongs to workspace
     const team = await prisma.team.findFirst({
@@ -19,7 +20,7 @@ export async function DELETE(
         workspaceId,
       },
       include: {
-        users: true,
+        users: { select: { id: true, email: true } },
       },
     });
 
@@ -45,12 +46,19 @@ export async function DELETE(
       },
     });
 
+    await writeAuditLog(workspaceId, userId, "team_member_removed", {
+      teamId: id,
+      teamName: team.name,
+      memberEmail: team.users.find(u => u.id === memberId)?.email,
+    });
+
     return successResponse({ removed: true });
   } catch (error) {
     console.error("DELETE /api/teams/[id]/members/[memberId] error:", error);
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") {
       return errorResponse("Forbidden", 403);
     }
+    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
     return errorResponse("Internal server error", 500);
   }
 }
