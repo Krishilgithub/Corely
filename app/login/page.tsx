@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../lib/auth-context";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { Loader2, ArrowLeft, ArrowRight, Eye, EyeOff, CheckCircle, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import CorelyLogo from "@/components/icons/corely-logo";
+import { useIsCompact } from "@/lib/mobile";
+import { advanceOnEnter, emailInputProps, keepSubmitInView } from "./phone-form";
 import "./login.css";
 
 // Short fade when switching between the sign-in and reset views.
@@ -27,6 +29,22 @@ const bannerMotion = {
   transition: { duration: 0.15 },
 };
 
+/* Error banner. On phones it sits just above the submit button, where the eye already is. */
+function ErrorBanner({ error, id }: { error: string | null; id?: string }) {
+  return (
+    <AnimatePresence>
+      {error && (
+        <motion.div {...bannerMotion} className="auth-banner auth-banner--error" role="alert" id={id}>
+          <span className="auth-banner__icon" aria-hidden="true">
+            <AlertCircle size={14} />
+          </span>
+          <span className="auth-banner__text">{error}</span>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,6 +54,12 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [resetSent, setResetSent] = useState(false);
+  const compact = useIsCompact();
+
+  // Moving between the sign-in and reset views starts at the top of the page.
+  useEffect(() => {
+    if (compact) window.scrollTo(0, 0);
+  }, [isForgotPassword, compact]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,29 +128,21 @@ export default function LoginPage() {
 
             <div className="auth-card">
               {/* Error Banner */}
-              <AnimatePresence>
-                {error && (
-                  <motion.div {...bannerMotion} className="auth-banner auth-banner--error" role="alert" id="login-error">
-                    <span className="auth-banner__icon" aria-hidden="true">
-                      <AlertCircle size={14} />
-                    </span>
-                    <span className="auth-banner__text">{error}</span>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {!compact && <ErrorBanner error={error} id="login-error" />}
 
-              <form className="auth-form" onSubmit={handleSubmit} noValidate aria-describedby={error ? "login-error" : undefined}>
+              <form className="auth-form" onSubmit={handleSubmit} onFocus={keepSubmitInView} onKeyDown={advanceOnEnter} noValidate aria-describedby={error ? "login-error" : undefined}>
                 <div className="auth-field">
                   <label htmlFor="email" className="auth-label">Work Email</label>
                   <input
                     id="email"
-                    type="email"
+                    {...emailInputProps}
                     className="auth-input"
                     placeholder="you@company.com"
                     value={email}
                     onChange={(e) => { setEmail(e.target.value); setError(null); }}
                     required
                     autoComplete="email"
+                    enterKeyHint="next"
                     aria-invalid={error ? true : undefined}
                   />
                 </div>
@@ -148,6 +164,10 @@ export default function LoginPage() {
                       onChange={(e) => { setPassword(e.target.value); setError(null); }}
                       required
                       autoComplete="current-password"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="go"
                       aria-invalid={error ? true : undefined}
                     />
                     <button
@@ -160,6 +180,8 @@ export default function LoginPage() {
                     </button>
                   </div>
                 </div>
+
+                {compact && <ErrorBanner error={error} id="login-error" />}
 
                 <button
                   type="submit"
@@ -223,30 +245,23 @@ export default function LoginPage() {
             ) : (
               <>
                 <div className="auth-card">
-                  <AnimatePresence>
-                    {error && (
-                      <motion.div {...bannerMotion} className="auth-banner auth-banner--error" role="alert">
-                        <span className="auth-banner__icon" aria-hidden="true">
-                          <AlertCircle size={14} />
-                        </span>
-                        <span className="auth-banner__text">{error}</span>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                  <form className="auth-form" onSubmit={handleResetSubmit} noValidate>
+                  {!compact && <ErrorBanner error={error} />}
+                  <form className="auth-form" onSubmit={handleResetSubmit} onFocus={keepSubmitInView} noValidate>
                     <div className="auth-field">
                       <label htmlFor="reset-email" className="auth-label">Work Email</label>
                       <input
                         id="reset-email"
-                        type="email"
+                        {...emailInputProps}
                         className="auth-input"
                         placeholder="you@company.com"
                         value={email}
                         onChange={(e) => { setEmail(e.target.value); setError(null); }}
                         required
                         autoComplete="email"
+                        enterKeyHint="send"
                       />
                     </div>
+                    {compact && <ErrorBanner error={error} />}
                     <button type="submit" className="auth-btn" disabled={isSubmitting}>
                       {isSubmitting ? (
                         <>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowRight, Copy, Mail } from "lucide-react";
 import SimplePageLayout from "../../components/landing/SimplePageLayout";
 import { CONTACT_EMAIL } from "../../components/landing/site";
+import { advanceOnEnter } from "../login/phone-form";
 
 /*
  * There is no contact API, so the form does not send anything itself.
@@ -53,7 +54,7 @@ export default function ContactPage() {
               <Mail size={18} className="shrink-0 text-icon-secondary" aria-hidden="true" />
               {CONTACT_EMAIL}
             </span>
-            <button type="button" onClick={copyEmail} className="ui-btn ui-btn--secondary ui-btn--sm">
+            <button type="button" onClick={copyEmail} className="ui-btn ui-btn--secondary ui-btn--sm max-[1024px]:!h-11 max-[1024px]:!px-4">
               <Copy size={14} aria-hidden="true" />
               {copied ? "Copied" : "Copy address"}
             </button>
@@ -65,6 +66,7 @@ export default function ContactPage() {
 
         <form
           onSubmit={handleSubmit}
+          onKeyDown={advanceOnEnter}
           className="rounded-2xl border border-hairline bg-surface p-6 sm:p-8 shadow-2xs flex flex-col gap-5"
           aria-describedby="contact-form-note"
         >
@@ -79,22 +81,22 @@ export default function ContactPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div className="flex flex-col gap-2">
               <label htmlFor="firstName" className={labelClass}>First name</label>
-              <input required type="text" id="firstName" name="firstName" autoComplete="given-name" className="ui-input" placeholder="Jane" />
+              <input required type="text" id="firstName" name="firstName" autoComplete="given-name" autoCapitalize="words" enterKeyHint="next" className="ui-input max-[1024px]:!h-12" placeholder="Jane" />
             </div>
             <div className="flex flex-col gap-2">
               <label htmlFor="lastName" className={labelClass}>Last name</label>
-              <input required type="text" id="lastName" name="lastName" autoComplete="family-name" className="ui-input" placeholder="Doe" />
+              <input required type="text" id="lastName" name="lastName" autoComplete="family-name" autoCapitalize="words" enterKeyHint="next" className="ui-input max-[1024px]:!h-12" placeholder="Doe" />
             </div>
           </div>
 
           <div className="flex flex-col gap-2">
             <label htmlFor="email" className={labelClass}>Work email</label>
-            <input required type="email" id="email" name="email" autoComplete="email" className="ui-input" placeholder="jane@company.com" />
+            <input required type="email" id="email" name="email" autoComplete="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" className="ui-input max-[1024px]:!h-12" placeholder="jane@company.com" />
           </div>
 
           <div className="flex flex-col gap-2">
             <label htmlFor="company" className={labelClass}>Company name</label>
-            <input type="text" id="company" name="company" autoComplete="organization" className="ui-input" placeholder="Acme Corp" />
+            <input type="text" id="company" name="company" autoComplete="organization" autoCapitalize="words" enterKeyHint="next" className="ui-input max-[1024px]:!h-12" placeholder="Acme Corp" />
           </div>
 
           <div className="flex flex-col gap-2">

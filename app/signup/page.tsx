@@ -7,6 +7,8 @@ import { errorMessage } from "@/lib/client-api";
 import { Loader2, ArrowLeft, ArrowRight, Eye, EyeOff, AlertCircle, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import CorelyLogo from "@/components/icons/corely-logo";
+import { useIsCompact } from "@/lib/mobile";
+import { advanceOnEnter, emailInputProps, keepSubmitInView } from "../login/phone-form";
 import "../login/login.css";
 
 // Colours are status tokens, so the meter works in light and dark mode.
@@ -36,6 +38,8 @@ export default function SignupPage() {
   const { register } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const compact = useIsCompact();
+
   const strength = useMemo(() => getPasswordStrength(password), [password]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -62,6 +66,27 @@ export default function SignupPage() {
     }
   };
 
+  const errorBanner = (
+    <AnimatePresence>
+      {error && (
+        <motion.div
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          className="auth-banner auth-banner--error"
+          role="alert"
+          id="signup-error"
+        >
+          <span className="auth-banner__icon" aria-hidden="true">
+            <AlertCircle size={14} />
+          </span>
+          <span className="auth-banner__text">{error}</span>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+
   return (
     <div className="auth-page">
       <div className="auth-glow" aria-hidden="true" />
@@ -83,42 +108,25 @@ export default function SignupPage() {
         </div>
 
         <div className="auth-card">
-          {/* Error Banner */}
-          <AnimatePresence>
-            {error && (
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                className="auth-banner auth-banner--error"
-                role="alert"
-                id="signup-error"
-              >
-                <span className="auth-banner__icon" aria-hidden="true">
-                  <AlertCircle size={14} />
-                </span>
-                <span className="auth-banner__text">{error}</span>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {/* Error Banner (on phones it sits just above the submit button) */}
+          {!compact && errorBanner}
 
-          <form className="auth-form" onSubmit={handleSubmit} noValidate aria-describedby={error ? "signup-error" : undefined}>
+          <form className="auth-form" onSubmit={handleSubmit} onFocus={keepSubmitInView} onKeyDown={advanceOnEnter} noValidate aria-describedby={error ? "signup-error" : undefined}>
             {/* Name + Company side by side */}
             <div className="auth-grid-2">
               <div className="auth-field">
                 <label htmlFor="name" className="auth-label">Full Name</label>
-                <input id="name" type="text" className="auth-input" placeholder="Jane Doe" value={name} onChange={(e) => { setName(e.target.value); setError(null); }} required autoComplete="name" />
+                <input id="name" type="text" className="auth-input" placeholder="Jane Doe" value={name} onChange={(e) => { setName(e.target.value); setError(null); }} required autoComplete="name" autoCapitalize="words" enterKeyHint="next" />
               </div>
               <div className="auth-field">
                 <label htmlFor="company" className="auth-label">Company</label>
-                <input id="company" type="text" className="auth-input" placeholder="Acme Corp" value={company} onChange={(e) => { setCompany(e.target.value); setError(null); }} required autoComplete="organization" />
+                <input id="company" type="text" className="auth-input" placeholder="Acme Corp" value={company} onChange={(e) => { setCompany(e.target.value); setError(null); }} required autoComplete="organization" autoCapitalize="words" enterKeyHint="next" />
               </div>
             </div>
 
             <div className="auth-field">
               <label htmlFor="email" className="auth-label">Work Email</label>
-              <input id="email" type="email" className="auth-input" placeholder="jane@acme.com" value={email} onChange={(e) => { setEmail(e.target.value); setError(null); }} required autoComplete="email" />
+              <input id="email" {...emailInputProps} className="auth-input" placeholder="jane@acme.com" value={email} onChange={(e) => { setEmail(e.target.value); setError(null); }} required autoComplete="email" enterKeyHint="next" />
             </div>
 
             <div className="auth-field">
@@ -134,6 +142,10 @@ export default function SignupPage() {
                   required
                   minLength={8}
                   autoComplete="new-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="done"
                 />
                 <button type="button" className="auth-eye-btn" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}>
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -176,6 +188,8 @@ export default function SignupPage() {
                 <Link href="/privacy" className="auth-inline-link">Privacy Policy</Link>
               </span>
             </label>
+
+            {compact && errorBanner}
 
             <button
               type="submit"

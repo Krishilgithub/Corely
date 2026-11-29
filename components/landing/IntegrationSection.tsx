@@ -22,7 +22,7 @@ const APP_ICONS: { icon: string | React.ReactNode; name: string; radius: number;
 
 export default function IntegrationSection() {
   return (
-    <section id="integrations" className="relative py-24 lg:py-32 bg-canvas overflow-hidden border-t border-hairline scroll-mt-24">
+    <section id="integrations" className="relative py-24 lg:py-32 max-sm:py-16 bg-canvas overflow-hidden border-t border-hairline scroll-mt-24">
       <div className="max-w-6xl mx-auto px-6">
         <SectionHeader
           eyebrow="Integrations"
@@ -34,7 +34,7 @@ export default function IntegrationSection() {
 
       {/* Orbit: fades out at the edges, scales down on small screens */}
       <div
-        className="relative w-full h-[420px] sm:h-[520px] md:h-[640px] flex items-center justify-center overflow-hidden [mask-image:radial-gradient(ellipse_at_center,#000_45%,transparent_72%)]"
+        className="relative w-full h-[360px] sm:h-[520px] md:h-[640px] flex items-center justify-center overflow-hidden [mask-image:radial-gradient(ellipse_at_center,#000_45%,transparent_72%)]"
         aria-hidden="true"
       >
         <div className="relative w-[760px] h-[760px] shrink-0 flex items-center justify-center scale-[0.55] sm:scale-75 md:scale-100">

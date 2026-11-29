@@ -164,7 +164,7 @@ const FeatureCard = ({ feature, index }: { feature: FeatureItem; index: number }
 
 export default function FeaturesSection() {
   return (
-    <section id="features" className="relative py-24 lg:py-32 bg-surface border-t border-hairline scroll-mt-24">
+    <section id="features" className="relative py-24 lg:py-32 max-sm:py-16 bg-surface border-t border-hairline scroll-mt-24">
       <div className="max-w-6xl mx-auto px-6">
         <SectionHeader
           eyebrow="The product"

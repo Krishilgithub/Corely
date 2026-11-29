@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Check, Plus, Minus, Info } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import FooterSection from "../../components/landing/FooterSection";
 import LandingNavbar from "../../components/landing/LandingNavbar";
 import { ctaPrimary, ctaSecondary } from "../../components/landing/primitives";
@@ -53,18 +53,20 @@ function PlanItem({ children }: { children: React.ReactNode }) {
   );
 }
 
-const cardClass = "rounded-2xl border bg-surface p-8 flex flex-col transition-colors duration-200";
+const cardClass = "rounded-2xl border bg-surface p-8 max-[1024px]:p-6 flex flex-col transition-colors duration-200";
 
 export default function PricingPage() {
   const [isAnnual, setIsAnnual] = useState(true);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   return (
+    // reducedMotion="user": the rise-in and accordion animations are skipped for people who ask for less motion.
+    <MotionConfig reducedMotion="user">
     <div className="bg-canvas text-text-primary min-h-screen flex flex-col overflow-x-clip selection:bg-[var(--accent-soft)]">
       <LandingNavbar variant="page" />
 
-      <main className="flex-1 max-w-6xl mx-auto w-full px-6 pt-36 pb-24">
-        <motion.div {...reveal()} className="text-center mb-14 flex flex-col items-center gap-5">
+      <main className="flex-1 max-w-6xl mx-auto w-full px-6 pt-36 pb-24 max-[1024px]:pt-28 max-[1024px]:pb-16">
+        <motion.div {...reveal()} className="text-center mb-14 max-[1024px]:mb-10 flex flex-col items-center gap-5">
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-medium tracking-tight leading-[1.05] text-text-primary">
             Simple, transparent pricing.
           </h1>
@@ -88,7 +90,7 @@ export default function PricingPage() {
               onClick={() => setIsAnnual(!isAnnual)}
               role="switch"
               aria-label="Show annual prices"
-              className="w-11 h-6 rounded-full bg-border-strong relative p-0.5 transition-colors duration-200 aria-checked:bg-accent-fill cursor-pointer"
+              className="w-11 h-6 rounded-full bg-border-strong relative p-0.5 transition-colors duration-200 aria-checked:bg-accent-fill cursor-pointer max-[1024px]:before:content-[''] max-[1024px]:before:absolute max-[1024px]:before:-inset-x-2 max-[1024px]:before:-inset-y-2.5"
               aria-checked={isAnnual}
             >
               <motion.div
@@ -175,7 +177,7 @@ export default function PricingPage() {
 
         {/* FAQ */}
         <div className="max-w-3xl mx-auto">
-          <h2 className="text-3xl sm:text-4xl font-medium tracking-tight text-text-primary text-center mb-10">
+          <h2 className="text-3xl sm:text-4xl font-medium tracking-tight text-text-primary text-center mb-10 max-[1024px]:mb-6">
             Frequently asked questions
           </h2>
           <div className="rounded-2xl border border-hairline bg-surface divide-y divide-hairline overflow-hidden">
@@ -186,7 +188,7 @@ export default function PricingPage() {
                   id={`faq-q-${idx}`}
                   aria-controls={`faq-a-${idx}`}
                   onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-                  className="w-full flex items-center justify-between gap-4 px-6 py-5 text-left cursor-pointer hover:bg-surface-hover transition-colors duration-150"
+                  className="w-full flex items-center justify-between gap-4 px-6 py-5 max-[1024px]:px-5 max-[1024px]:min-h-14 text-left cursor-pointer hover:bg-surface-hover active:bg-surface-hover transition-colors duration-150 [-webkit-tap-highlight-color:transparent]"
                   aria-expanded={openFaq === idx}
                 >
                   <span className="text-base font-semibold text-text-primary">{faq.question}</span>
@@ -206,7 +208,7 @@ export default function PricingPage() {
                       transition={{ duration: 0.2, ease: "easeOut" }}
                       className="overflow-hidden"
                     >
-                      <div className="px-6 pb-6 text-sm leading-relaxed text-text-secondary">
+                      <div className="px-6 pb-6 max-[1024px]:px-5 max-[1024px]:text-[15px] text-sm leading-relaxed text-text-secondary">
                         {faq.answer}
                       </div>
                     </motion.div>
@@ -220,5 +222,6 @@ export default function PricingPage() {
 
       <FooterSection />
     </div>
+    </MotionConfig>
   );
 }

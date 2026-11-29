@@ -7,9 +7,9 @@ import { ctaArrow, ctaPrimary, ctaSecondary, revealProps } from "./primitives";
 
 export default function CTASection() {
   return (
-    <section className="relative py-24 lg:py-32 bg-canvas border-t border-hairline">
+    <section className="relative py-24 lg:py-32 max-sm:py-16 bg-canvas border-t border-hairline">
       <div className="max-w-6xl mx-auto px-6">
-        <div className="relative overflow-hidden rounded-2xl border border-hairline bg-surface px-6 py-16 sm:px-12 lg:py-24">
+        <div className="relative overflow-hidden rounded-2xl border border-hairline bg-surface px-6 py-16 max-sm:px-5 max-sm:py-12 sm:px-12 lg:py-24">
           {/* Faint grid that fades toward the edges */}
           <div
             className="absolute inset-0 pointer-events-none bg-[linear-gradient(#80808014_1px,transparent_1px),linear-gradient(90deg,#80808014_1px,transparent_1px)] bg-[size:40px_40px] [mask-image:radial-gradient(ellipse_at_center,#000_30%,transparent_75%)]"

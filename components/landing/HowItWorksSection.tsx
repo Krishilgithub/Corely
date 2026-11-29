@@ -67,7 +67,7 @@ const smallFeatures = [
 
 export default function HowItWorksSection() {
   return (
-    <section id="how-it-works" className="relative py-24 lg:py-32 bg-canvas border-t border-hairline scroll-mt-24">
+    <section id="how-it-works" className="relative py-24 lg:py-32 max-sm:py-16 bg-canvas border-t border-hairline scroll-mt-24">
       <div className="max-w-6xl mx-auto px-6">
         <SectionHeader
           eyebrow="How it works"

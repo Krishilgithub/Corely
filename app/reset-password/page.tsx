@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, Suspense } from "react";
-import { Loader2, ArrowLeft, ArrowRight, AlertCircle, CheckCircle } from "lucide-react";
+import { Loader2, ArrowLeft, ArrowRight, AlertCircle, CheckCircle, Eye, EyeOff } from "lucide-react";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import CorelyLogo from "@/components/icons/corely-logo";
+import { useIsCompact } from "@/lib/mobile";
+import { advanceOnEnter, keepSubmitInView } from "../login/phone-form";
 import "../login/login.css";
 
 function ResetPasswordForm() {
@@ -17,6 +19,8 @@ function ResetPasswordForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const compact = useIsCompact();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,6 +54,27 @@ function ResetPasswordForm() {
       setIsSubmitting(false);
     }
   };
+
+  const errorBanner = error ? (
+    <div className="auth-banner auth-banner--error" role="alert">
+      <span className="auth-banner__icon" aria-hidden="true">
+        <AlertCircle size={14} />
+      </span>
+      <span className="auth-banner__text">{error}</span>
+    </div>
+  ) : null;
+
+  // Shared by both password fields; the show / hide button reveals both.
+  const passwordProps = {
+    type: showPassword ? "text" : "password",
+    placeholder: "••••••••",
+    required: true,
+    minLength: 8,
+    autoComplete: "new-password",
+    autoCapitalize: "none",
+    autoCorrect: "off",
+    spellCheck: false,
+  } as const;
 
   return (
     <div className="auth-shell">
@@ -105,43 +130,43 @@ function ResetPasswordForm() {
 
       {!success && token && (
         <div className="auth-card">
-          <form className="auth-form" onSubmit={handleSubmit} noValidate>
-            {error && (
-              <div className="auth-banner auth-banner--error" role="alert">
-                <span className="auth-banner__icon" aria-hidden="true">
-                  <AlertCircle size={14} />
-                </span>
-                <span className="auth-banner__text">{error}</span>
-              </div>
-            )}
+          <form className="auth-form" onSubmit={handleSubmit} onFocus={keepSubmitInView} onKeyDown={advanceOnEnter} noValidate>
+            {/* On phones the error sits just above the submit button instead */}
+            {!compact && errorBanner}
             <div className="auth-field">
               <label htmlFor="password" className="auth-label">New password</label>
-              <input
-                id="password"
-                type="password"
-                className="auth-input"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => { setPassword(e.target.value); setError(""); }}
-                required
-                minLength={8}
-                autoComplete="new-password"
-              />
+              <div className="auth-input-wrap">
+                <input
+                  id="password"
+                  {...passwordProps}
+                  className="auth-input auth-input--with-toggle"
+                  value={password}
+                  onChange={(e) => { setPassword(e.target.value); setError(""); }}
+                  enterKeyHint="next"
+                />
+                <button
+                  type="button"
+                  className="auth-eye-btn"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide passwords" : "Show passwords"}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </div>
             <div className="auth-field">
               <label htmlFor="confirmPassword" className="auth-label">Confirm new password</label>
               <input
                 id="confirmPassword"
-                type="password"
+                {...passwordProps}
                 className="auth-input"
-                placeholder="••••••••"
                 value={confirmPassword}
                 onChange={(e) => { setConfirmPassword(e.target.value); setError(""); }}
-                required
-                minLength={8}
-                autoComplete="new-password"
+                enterKeyHint="go"
               />
             </div>
+
+            {compact && errorBanner}
 
             <button
               type="submit"

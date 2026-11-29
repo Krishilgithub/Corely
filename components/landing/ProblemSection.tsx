@@ -48,7 +48,7 @@ const stats = [
 
 export default function ProblemSection() {
   return (
-    <section id="problem" className="relative py-24 lg:py-32 bg-surface border-t border-hairline text-text-primary scroll-mt-24">
+    <section id="problem" className="relative py-24 lg:py-32 max-sm:py-16 bg-surface border-t border-hairline text-text-primary scroll-mt-24">
       <div className="max-w-6xl mx-auto px-6">
         <SectionHeader
           eyebrow="The problem"
