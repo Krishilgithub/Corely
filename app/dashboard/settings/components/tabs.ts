@@ -1,19 +1,23 @@
 import { Bot, Building2, FileClock, Key, Shield, Users, type LucideIcon } from "lucide-react";
+import type { ListTone } from "@/components/ui/list-group";
 
 export interface SettingsTab {
   slug: string;
   label: string;
   icon: LucideIcon;
+  /** Phone settings list: which group the row sits in, and its icon tile colour. */
+  group: "Workspace" | "Security & access";
+  tone: ListTone;
 }
 
 /** Workspace-level settings. Personal settings (name, picture, password, theme) live on the Profile page. */
 export const SETTINGS_TABS: SettingsTab[] = [
-  { slug: "workspace", label: "Workspace", icon: Building2 },
-  { slug: "members", label: "Members", icon: Users },
-  { slug: "ai", label: "AI", icon: Bot },
-  { slug: "security", label: "Security", icon: Shield },
-  { slug: "api-keys", label: "API keys", icon: Key },
-  { slug: "audit-logs", label: "Audit log", icon: FileClock },
+  { slug: "workspace", label: "Workspace", icon: Building2, group: "Workspace", tone: "blue" },
+  { slug: "members", label: "Members", icon: Users, group: "Workspace", tone: "green" },
+  { slug: "ai", label: "AI", icon: Bot, group: "Workspace", tone: "violet" },
+  { slug: "security", label: "Security", icon: Shield, group: "Security & access", tone: "slate" },
+  { slug: "api-keys", label: "API keys", icon: Key, group: "Security & access", tone: "amber" },
+  { slug: "audit-logs", label: "Audit log", icon: FileClock, group: "Security & access", tone: "teal" },
 ];
 
 export const DEFAULT_SETTINGS_TAB = "workspace";

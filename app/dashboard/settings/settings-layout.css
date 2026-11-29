@@ -587,6 +587,47 @@ label.settings-row { cursor: pointer; }
 }
 .settings-checkbox input { accent-color: var(--accent-fill); flex-shrink: 0; }
 
+/* Invite member dialog: optional team chips and the result screen */
+.settings-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.settings-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+}
+.settings-chip:hover { background: var(--surface-hover); color: var(--text-primary); }
+.settings-chip.is-selected {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+.settings-invite-done {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.settings-password-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.settings-password { height: 32px; font-size: 13px; user-select: all; }
+
 /* ── PROFILE EXTRAS ────────────────────────────────────────── */
 /* The tab buttons follow the nav's direction: a column on desktop, a row below 1024px */
 .profile-tablist {
@@ -635,12 +676,43 @@ label.settings-row { cursor: pointer; }
   .settings-outer { padding: 16px; }
 }
 
-/* Phones: each row puts its label above its control */
-@media (max-width: 640px) {
+/* Phone-only pieces stay out of the computer layout. */
+.profile-mobile-only { display: none; }
+
+/* ── PHONES AND SMALL TABLETS (≤1024px, see COMPACT_QUERY in lib/mobile.ts) ── */
+/* Settings works like the iPhone Settings app: /dashboard/settings is a grouped list
+   (SettingsHome) and each tab is its own page. The shell's top bar shows the back
+   button, so the Settings header and the mini-nav are hidden on the tab pages. */
+@media (max-width: 1024px) {
+  .settings-layout--tabs {
+    grid-template-areas: "main";
+    row-gap: 0;
+  }
+  .settings-sidebar-col .settings-sidebar-header,
+  .settings-sidebar-col .settings-nav-list { display: none; }
+
+  .settings-main-col { animation: corely-push-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  .settings-stack { gap: 20px; }
+
+  /* The tab's title becomes the page's large title */
+  .settings-section-head { margin-bottom: -4px; gap: 6px; }
+  .settings-section-head .type-heading {
+    font-size: 30px;
+    line-height: 36px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+
+  /* Cards look like inset grouped lists */
+  .settings-card { border-radius: 14px; }
+
+  /* Each row puts its label above a full-width control */
   .settings-row {
     flex-direction: column;
     align-items: stretch;
-    padding: 16px;
+    gap: 10px;
+    padding: 14px 16px;
   }
   .settings-row-control {
     justify-content: flex-start;
@@ -651,20 +723,24 @@ label.settings-row { cursor: pointer; }
   .settings-row-control > .settings-select {
     width: 100%;
   }
+  .settings-control-input,
+  .settings-input-wrap .ui-input { height: 44px; }
   .settings-card .ui-card-header {
     flex-wrap: wrap;
-    padding: 16px;
+    padding: 14px 16px;
   }
   .settings-card-body { padding: 16px; }
-  .settings-card-footer { padding: 12px 16px; }
-  .settings-card-footer .ui-btn { flex: 1 1 auto; }
+  .settings-card-footer { padding: 12px 16px 16px; }
+  .settings-card-footer .ui-btn { flex: 1 1 0; min-height: 46px; }
   .settings-card-subhead { padding: 16px 16px 12px; }
   .settings-row-control--field { align-items: stretch; }
   .settings-row-control--field > .settings-control-input { width: 100%; }
+  .settings-row-control--field > .ui-btn { align-self: flex-start; }
   .settings-field-error { max-width: none; }
-  .settings-unavailable__body { padding: 16px; }
+  .settings-unavailable__body { padding: 14px 16px; }
   .settings-toolbar--search { padding: 12px 16px; }
   .settings-search { width: 100%; }
+  .settings-search .ui-input { height: 44px; }
   .settings-toolbar .settings-select,
   .settings-toolbar .ui-btn { width: 100%; }
   .settings-role { padding: 16px; }
@@ -672,9 +748,155 @@ label.settings-row { cursor: pointer; }
   .settings-pagination,
   .settings-table-note { padding: 12px 16px; }
   .settings-key-chip { max-width: 100%; }
-  .profile-identity { gap: 16px; }
-  .profile-identity .profile-avatar:not(.profile-avatar--sm) {
-    width: 64px;
-    height: 64px;
+
+  /* Pagination: two big buttons side by side under the count */
+  .settings-pagination .ui-pagination { flex-direction: column; align-items: stretch; gap: 10px; padding: 0; }
+  .settings-pagination .ui-pagination > .type-caption { text-align: center; }
+  .settings-pagination .ui-pagination__buttons .ui-btn { flex: 1 1 0; min-height: 44px; }
+
+  /* ── Settings home (phones) ── */
+  .settings-home {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
   }
+  .settings-home-profile {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 76px;
+    padding: 12px 14px;
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--text-primary);
+    text-decoration: none;
+  }
+  .settings-home-profile:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .settings-home-avatar {
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    color: var(--accent-text);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    user-select: none;
+  }
+  .settings-home-profile__text {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 1px;
+  }
+  .settings-home-profile__name,
+  .settings-home-profile__email,
+  .settings-home-profile__hint {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .settings-home-profile__name { font-size: 18px; line-height: 23px; font-weight: 600; }
+  .settings-home-profile__email { font-size: 14px; line-height: 19px; color: var(--text-secondary); }
+  .settings-home-profile__hint { font-size: 13px; line-height: 17px; color: var(--text-tertiary); }
+
+  /* ── Lists inside sheets (action sheets and pickers) ── */
+  .settings-sheet-list { border-radius: 12px; }
+  .settings-sheet-list + .settings-sheet-list,
+  .settings-sheet-list + .ui-list-group__footer { margin-top: 12px; }
+  .settings-sheet-check { flex-shrink: 0; color: var(--accent-text); }
+  .settings-sheet-meta { font-size: 13px; line-height: 18px; color: var(--text-tertiary); }
+  .settings-sheet-note { margin: 10px 4px 0; font-size: 13px; line-height: 18px; color: var(--text-tertiary); }
+
+  /* ── Members, roles and audit entries as rows ── */
+  .settings-mobile-actions { display: grid; gap: 10px; }
+  .settings-mobile-actions .ui-btn { width: 100%; min-height: 46px; }
+  .settings-member-row .settings-avatar {
+    width: 36px;
+    height: 36px;
+    font-size: 13px;
+  }
+  .settings-member-row .ui-list-row__main { padding-top: 10px; padding-bottom: 10px; }
+  .settings-member-row__name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .settings-member-row__name > .ui-list-row__label { min-width: 0; }
+  .settings-member-row__name .ui-badge { flex-shrink: 0; }
+  .settings-member-row .ui-list-row__value { max-width: 40%; }
+  .settings-member-row .ui-list-row__value .ui-badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+  .settings-audit-row { align-items: flex-start; }
+  .settings-audit-row .ui-list-row__main { align-items: flex-start; padding-top: 11px; padding-bottom: 11px; }
+  .settings-audit-row .ui-list-tile { margin-top: 11px; }
+  .settings-audit-row__details {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .settings-audit-row .ui-list-row__label { white-space: normal; }
+
+  .settings-loading-rows { display: grid; gap: 1px; }
+  .settings-loading-rows .ui-skeleton { height: 60px; border-radius: 0; }
+
+  /* ── Profile (phones) ── */
+  .profile-layout .settings-nav-list { display: none; }
+  .profile-layout {
+    grid-template-areas:
+      "head"
+      "main";
+    row-gap: 20px;
+  }
+  .profile-identity {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    padding-top: 4px;
+  }
+  .profile-identity-text { align-items: center; max-width: 100%; }
+  .profile-identity-text .type-title { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -0.02em; }
+  .profile-identity .profile-avatar:not(.profile-avatar--sm) {
+    width: 84px;
+    height: 84px;
+    border-radius: 22px;
+    font-size: 32px;
+  }
+  .profile-identity div.profile-avatar {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-text);
+  }
+  .profile-mobile-only { display: block; }
+  .profile-segments { margin-bottom: 16px; }
+  .profile-signout { margin-top: 24px; }
+
+  /* Bigger touch targets in the invite dialog */
+  .settings-chip { min-height: 40px; padding: 0 14px; font-size: 14px; }
+  .settings-checkbox { min-height: 40px; }
+  .settings-checkbox input { width: 20px; height: 20px; }
+
+  .settings-pagination--bare { padding: 0; border-top: 0; }
+  .settings-sheet-title { margin-bottom: 6px; padding: 0 4px; }
+
+  /* API keys: the key prefix and Revoke share one line under the key's name */
+  .settings-row--key .settings-row-control { justify-content: space-between; flex-wrap: nowrap; }
+  .settings-row--key .settings-key-chip { min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-main-col { animation: none; }
 }

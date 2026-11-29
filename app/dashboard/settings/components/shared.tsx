@@ -1,7 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Info, Lock } from "lucide-react";
+import { Check, Info, Lock } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
+import { useIsCompact } from "@/lib/mobile";
 
 /**
  * Permission names and plain labels for the browser.
@@ -50,13 +52,68 @@ export function initialsOf(name: string | null | undefined, email?: string): str
   return (email || "?").slice(0, 2).toUpperCase();
 }
 
-/** Title and one-line description above a tab's cards. */
+/**
+ * Title and one-line description above a tab's cards. On phones the Settings header and
+ * mini-nav are hidden, so this becomes the page's large title (an h1).
+ */
 export function SettingsSectionHead({ title, description }: { title: string; description: ReactNode }) {
+  const compact = useIsCompact();
+  const Heading = compact ? "h1" : "h2";
   return (
     <div className="settings-section-head">
-      <h2 className="type-heading">{title}</h2>
+      <Heading className="type-heading">{title}</Heading>
       <p className="type-subtitle">{description}</p>
     </div>
+  );
+}
+
+/**
+ * A bottom sheet (on phones) listing choices, with a check on the current one.
+ * Used for the role picker and the audit log's action filter.
+ */
+export function PickerSheet({
+  open,
+  onClose,
+  title,
+  description,
+  options,
+  value,
+  onPick,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: ReactNode;
+  description?: ReactNode;
+  options: { value: string; label: string; hint?: string }[];
+  value: string;
+  onPick: (value: string) => void;
+}) {
+  return (
+    <Dialog open={open} onClose={onClose} title={title} description={description} size="sm">
+      <div className="ui-list-group__card settings-sheet-list" role="list">
+        {options.map((o) => {
+          const selected = o.value === value;
+          return (
+            <button
+              key={o.value || "__all"}
+              type="button"
+              role="listitem"
+              aria-current={selected ? "true" : undefined}
+              className="ui-list-row ui-list-row--action press"
+              onClick={() => onPick(o.value)}
+            >
+              <span className="ui-list-row__main">
+                <span className="ui-list-row__text">
+                  <span className="ui-list-row__label">{o.label}</span>
+                  {o.hint && <span className="ui-list-row__hint">{o.hint}</span>}
+                </span>
+                {selected && <Check size={18} className="settings-sheet-check" aria-label="Selected" />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </Dialog>
   );
 }
 

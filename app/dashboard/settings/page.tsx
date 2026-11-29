@@ -1,11 +1,14 @@
-import { redirect } from "next/navigation";
-import { DEFAULT_SETTINGS_TAB } from "./components/tabs";
+import SettingsLanding from "./components/SettingsLanding";
 
 export const metadata = {
   title: "Settings — Corely Enterprise",
   description: "Manage your workspace, members, roles and security",
 };
 
+/**
+ * Computers: goes straight to the first tab (the mini-nav on the left lists the rest).
+ * Phones: the Settings list, like the iPhone Settings app; each row opens its own page.
+ */
 export default function SettingsPage() {
-  redirect(`/dashboard/settings/${DEFAULT_SETTINGS_TAB}`);
+  return <SettingsLanding />;
 }

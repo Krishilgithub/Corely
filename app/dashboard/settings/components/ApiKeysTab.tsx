@@ -7,7 +7,8 @@ import { apiFetch, errorMessage } from "@/lib/client-api";
 import { ErrorState } from "@/components/ui/feedback";
 import { useConfirm } from "@/components/ui/confirm";
 import { useAuth } from "@/app/lib/auth-context";
-import { MANAGE_MEMBERS, ReadOnlyNote, SettingsSectionHead, SettingsSkeleton } from "./shared";
+import { useRefreshHandler } from "@/lib/mobile";
+import { formatDate, MANAGE_MEMBERS, ReadOnlyNote, SettingsSectionHead, SettingsSkeleton } from "./shared";
 
 interface ApiKey {
   id: string;
@@ -32,8 +33,8 @@ export default function ApiKeysTab() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setLoadError(null);
     try {
       const data = await apiFetch<{ apiKeys: ApiKey[] }>("/api/settings/api-keys");
@@ -48,6 +49,8 @@ export default function ApiKeysTab() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useRefreshHandler(() => load(true));
 
   const revoke = async (key: ApiKey) => {
     const ok = await confirm({
@@ -88,7 +91,7 @@ export default function ApiKeysTab() {
       </section>
 
       {loadError ? (
-        <ErrorState title="Couldn't load API keys" message={loadError} onRetry={load} />
+        <ErrorState title="Couldn't load API keys" message={loadError} onRetry={() => load()} />
       ) : keys.length > 0 ? (
         <div className="ui-card settings-card">
           <div className="ui-card-header">
@@ -100,12 +103,12 @@ export default function ApiKeysTab() {
             </div>
           </div>
           {keys.map((key) => (
-            <div key={key.id} className="settings-row">
+            <div key={key.id} className="settings-row settings-row--key">
               <div className="settings-row-left">
                 <div className="settings-row-icon" aria-hidden="true"><Key size={16} /></div>
                 <div>
                   <p className="settings-row-label">{key.name}</p>
-                  <p className="settings-row-desc">Created {key.createdAt}</p>
+                  <p className="settings-row-desc">Created {formatDate(key.createdAt)}</p>
                 </div>
               </div>
               <div className="settings-row-control">

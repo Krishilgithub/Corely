@@ -2,15 +2,20 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Lock, Search, UserMinus, UserPlus, Users } from "lucide-react";
+import { Lock, Search, UserCog, UserMinus, UserPlus, Users } from "lucide-react";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
 import { ErrorState } from "@/components/ui/feedback";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/select";
+import { Dialog } from "@/components/ui/dialog";
+import { ListGroup, ListRow } from "@/components/ui/list-group";
 import { useConfirm } from "@/components/ui/confirm";
 import { useAuth } from "@/app/lib/auth-context";
 import RolesPanel, { type WorkspaceRole } from "./RolesPanel";
+import InviteMemberDialog from "./InviteMemberDialog";
 import { formatDate, initialsOf, MANAGE_MEMBERS, SettingsSectionHead, SettingsSkeleton } from "./shared";
 
 interface Member {
@@ -29,10 +34,16 @@ function toPermissionList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 }
 
+/** Lets a sheet finish closing (and give back its history entry) before the next pop-up opens. */
+const afterSheetCloses = (fn: () => void) => window.setTimeout(fn, 120);
+
 export default function MembersTab() {
   const { hasPermission, isLoading: authLoading } = useAuth();
   const canManage = hasPermission(MANAGE_MEMBERS);
   const confirm = useConfirm();
+  const compact = useIsCompact();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   const [roles, setRoles] = useState<WorkspaceRole[]>([]);
   const [rolesError, setRolesError] = useState<string | null>(null);
@@ -44,9 +55,14 @@ export default function MembersTab() {
 
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
-  const loadRoles = useCallback(async () => {
-    setRolesLoading(true);
+  // Phones: tapping a member opens an action sheet; "Change role" swaps it to the role list.
+  const [sheetMember, setSheetMember] = useState<Member | null>(null);
+  const [sheetMode, setSheetMode] = useState<"actions" | "roles">("actions");
+
+  const loadRoles = useCallback(async (silent = false) => {
+    if (!silent) setRolesLoading(true);
     setRolesError(null);
     try {
       const data = await apiFetch<Array<WorkspaceRole & { permissions: unknown }>>("/api/teams/roles");
@@ -58,8 +74,8 @@ export default function MembersTab() {
     }
   }, []);
 
-  const loadMembers = useCallback(async () => {
-    setMembersLoading(true);
+  const loadMembers = useCallback(async (silent = false) => {
+    if (!silent) setMembersLoading(true);
     setMembersError(null);
     try {
       const data = await apiFetch<{ members: Member[] }>("/api/workspace/members");
@@ -80,6 +96,22 @@ export default function MembersTab() {
     if (canManage) loadMembers();
     else setMembersLoading(false);
   }, [authLoading, canManage, loadMembers]);
+
+  // Pull to refresh (phones): reload quietly, keeping the list on screen.
+  useRefreshHandler(() => Promise.all([loadRoles(true), canManage ? loadMembers(true) : null]));
+
+  // /dashboard/settings/members?invite=1 (the phone's Create sheet) opens "Invite member", then
+  // drops the param. The address is tidied straight away, before the dialog adds its Back entry.
+  const wantsInvite = searchParams.get("invite") === "1";
+  useEffect(() => {
+    if (!wantsInvite || authLoading) return;
+    const params = new URLSearchParams(window.location.search);
+    params.delete("invite");
+    const rest = params.toString();
+    window.history.replaceState(window.history.state, "", `${pathname}${rest ? `?${rest}` : ""}`);
+    if (canManage) setInviteOpen(true);
+    else toast.error("Only people who can manage members can invite someone. Ask a workspace admin.");
+  }, [wantsInvite, authLoading, canManage, pathname]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -162,34 +194,223 @@ export default function MembersTab() {
     }
   };
 
+  const openSheet = (m: Member) => {
+    setSheetMode("actions");
+    setSheetMember(m);
+  };
+  const closeSheet = () => setSheetMember(null);
+
+  const invite = (
+    <InviteMemberDialog
+      open={inviteOpen}
+      onClose={() => setInviteOpen(false)}
+      roles={roles}
+      onInvited={() => loadMembers(true)}
+    />
+  );
+
   if (authLoading || rolesLoading) return <SettingsSkeleton rows={3} />;
 
   const roleOptions = roles.map((r) => ({ value: r.id, label: r.name }));
+  const head = (
+    <SettingsSectionHead
+      title="Members"
+      description="Everyone in this workspace, their role, and what each role can do."
+    />
+  );
+  const noAccess = (
+    <div className="ui-card settings-card">
+      <EmptyState
+        compact
+        icon={<Lock />}
+        title="Only admins can manage members"
+        description="You need a role that can manage teams, members and roles. You can still see who is in each team."
+        action={<Link href="/dashboard/teams" className="ui-btn ui-btn--secondary">Go to Teams</Link>}
+      />
+    </div>
+  );
+  const rolesPanel = (
+    <RolesPanel
+      roles={roles}
+      error={rolesError}
+      onRetry={() => loadRoles()}
+      memberCounts={memberCounts}
+      canManage={canManage}
+      onCreated={(role) => setRoles((prev) => [...prev, role])}
+    />
+  );
 
+  // ── Phones: search, invite, then members as rows that open an action sheet ──
+  if (compact) {
+    const sheetRole = sheetMember ? roles.find((r) => r.id === sheetMember.roleId) : undefined;
+    return (
+      <div className="settings-stack">
+        {head}
+
+        {!canManage ? (
+          noAccess
+        ) : membersError ? (
+          <ErrorState title="Couldn't load members" message={membersError} onRetry={() => loadMembers()} />
+        ) : (
+          <>
+            <div className="settings-mobile-actions">
+              <div className="settings-search">
+                <Search size={16} className="settings-input-lead-icon" aria-hidden="true" />
+                <input
+                  type="search"
+                  className="ui-input"
+                  placeholder="Search by name, email or role"
+                  aria-label="Search members"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              <button type="button" className="ui-btn ui-btn--primary press" onClick={() => setInviteOpen(true)}>
+                <UserPlus size={16} aria-hidden="true" /> Invite member
+              </button>
+            </div>
+
+            {membersLoading ? (
+              <div className="ui-list-group__card settings-loading-rows" aria-busy="true">
+                <span className="sr-only">Loading members…</span>
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="ui-skeleton" />
+                ))}
+              </div>
+            ) : filtered.length === 0 ? (
+              <div className="ui-card settings-card">
+                <EmptyState
+                  compact
+                  icon={<Users />}
+                  title={query ? "No members match your search" : "No members yet"}
+                  description={query ? "Try a different name, email or role." : "Invite someone to get started."}
+                />
+              </div>
+            ) : (
+              <ListGroup
+                title={query ? `${filtered.length} of ${members.length} people` : `${members.length} ${members.length === 1 ? "person" : "people"}`}
+                footer="You can't remove yourself or the last person who can manage members. People who connected sources must have them disconnected first."
+              >
+                {filtered.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className="ui-list-row ui-list-row--action press settings-member-row"
+                    onClick={() => openSheet(m)}
+                    disabled={busyId === m.id}
+                    aria-label={`${m.name || m.email}, ${m.roleName}. Open actions`}
+                  >
+                    <span className="settings-avatar" aria-hidden="true">{initialsOf(m.name, m.email)}</span>
+                    <span className="ui-list-row__main">
+                      <span className="ui-list-row__text">
+                        <span className="settings-member-row__name">
+                          <span className="ui-list-row__label">{m.name || m.email}</span>
+                          {m.isCurrentUser && <span className="ui-badge ui-badge--neutral settings-you">You</span>}
+                        </span>
+                        <span className="ui-list-row__hint">{m.email}</span>
+                        <span className="ui-list-row__hint">Joined {formatDate(m.joinedAt)}</span>
+                      </span>
+                      <span className="ui-list-row__value">
+                        <span className="ui-badge ui-badge--neutral">{m.roleName}</span>
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </ListGroup>
+            )}
+          </>
+        )}
+
+        {rolesPanel}
+        {invite}
+
+        <Dialog
+          open={sheetMember !== null}
+          onClose={closeSheet}
+          size="sm"
+          title={sheetMode === "roles" ? "Change role" : sheetMember?.name || sheetMember?.email || "Member"}
+          description={
+            sheetMode === "roles"
+              ? `Pick a role for ${sheetMember ? displayName(sheetMember) : "this member"}.`
+              : sheetMember?.email
+          }
+        >
+          {sheetMember && sheetMode === "actions" && (
+            <>
+              <p className="settings-sheet-meta">
+                {sheetMember.roleName} · Joined {formatDate(sheetMember.joinedAt)}
+                {sheetRole?.description ? ` · ${sheetRole.description}` : ""}
+              </p>
+              <div className="ui-list-group__card settings-sheet-list" style={{ marginTop: 12 }}>
+                {roleOptions.length > 0 && (
+                  <ListRow
+                    icon={UserCog}
+                    tone="blue"
+                    label="Change role"
+                    value={sheetMember.roleName}
+                    onClick={() => setSheetMode("roles")}
+                  />
+                )}
+                {!sheetMember.isCurrentUser && (
+                  <ListRow
+                    icon={UserMinus}
+                    tone="red"
+                    label="Remove from workspace"
+                    destructive
+                    chevron={false}
+                    onClick={() => {
+                      const m = sheetMember;
+                      closeSheet();
+                      afterSheetCloses(() => remove(m));
+                    }}
+                  />
+                )}
+              </div>
+              {sheetMember.isCurrentUser && (
+                <p className="settings-sheet-note">You can&apos;t remove yourself. Another admin can.</p>
+              )}
+            </>
+          )}
+          {sheetMember && sheetMode === "roles" && (
+            <div className="ui-list-group__card settings-sheet-list" role="list">
+              {roles.map((r) => {
+                const selected = r.id === sheetMember.roleId;
+                return (
+                  <ListRow
+                    key={r.id}
+                    label={r.name}
+                    hint={r.description || undefined}
+                    chevron={false}
+                    value={selected ? <span className="settings-sheet-check">Current</span> : undefined}
+                    onClick={() => {
+                      const m = sheetMember;
+                      closeSheet();
+                      if (!selected) afterSheetCloses(() => changeRole(m, r.id));
+                    }}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </Dialog>
+      </div>
+    );
+  }
+
+  // ── Computers: the card with the members table ──
   return (
     <div className="settings-stack">
-      <SettingsSectionHead
-        title="Members"
-        description="Everyone in this workspace, their role, and what each role can do."
-      />
+      {head}
 
       {!canManage ? (
-        <div className="ui-card settings-card">
-          <EmptyState
-            compact
-            icon={<Lock />}
-            title="Only admins can manage members"
-            description="You need a role that can manage teams, members and roles. You can still see who is in each team."
-            action={<Link href="/dashboard/teams" className="ui-btn ui-btn--secondary">Go to Teams</Link>}
-          />
-        </div>
+        noAccess
       ) : (
         <section className="ui-card settings-card" aria-labelledby="members-heading">
           <div className="ui-card-header">
             <div className="settings-card-heading">
               <h3 id="members-heading" className="type-heading">Workspace members</h3>
               <p className="type-caption">
-                {membersLoading || membersError ? " " : `${members.length} ${members.length === 1 ? "person" : "people"}`}
+                {membersLoading || membersError ? " " : `${members.length} ${members.length === 1 ? "person" : "people"}`}
               </p>
             </div>
             <Link href="/dashboard/teams?invite=1" className="ui-btn ui-btn--primary">
@@ -199,7 +420,7 @@ export default function MembersTab() {
 
           {membersError ? (
             <div className="settings-card-body">
-              <ErrorState title="Couldn't load members" message={membersError} onRetry={loadMembers} />
+              <ErrorState title="Couldn't load members" message={membersError} onRetry={() => loadMembers()} />
             </div>
           ) : membersLoading ? (
             <div className="settings-card-body settings-skeleton-list" aria-busy="true">
@@ -303,14 +524,8 @@ export default function MembersTab() {
         </section>
       )}
 
-      <RolesPanel
-        roles={roles}
-        error={rolesError}
-        onRetry={loadRoles}
-        memberCounts={memberCounts}
-        canManage={canManage}
-        onCreated={(role) => setRoles((prev) => [...prev, role])}
-      />
+      {rolesPanel}
+      {invite}
     </div>
   );
 }

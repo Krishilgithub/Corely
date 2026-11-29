@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Building2 } from "lucide-react";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { useRefreshHandler } from "@/lib/mobile";
 import { ErrorState } from "@/components/ui/feedback";
 import { useAuth } from "@/app/lib/auth-context";
 import {
@@ -73,6 +74,9 @@ export default function WorkspaceTab() {
   const nameError = touched || nameChanged ? validateName(name) : null;
   // Only check the slug when it is being changed: older slugs may not follow today's rule.
   const slugError = slugChanged ? validateSlug(slug) : null;
+
+  // Pull to refresh (phones). Unsaved edits are kept: refresh only when nothing has changed.
+  useRefreshHandler(() => (nameChanged || slugChanged ? undefined : load()));
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();

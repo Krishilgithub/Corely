@@ -5,7 +5,10 @@ import { toast } from "sonner";
 import { Eye, EyeOff, LogOut, Mail, Palette, Shield, User } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { ErrorState } from "@/components/ui/feedback";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { ListGroup, ListRow } from "@/components/ui/list-group";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { useRefreshHandler } from "@/lib/mobile";
 import { useAuth } from "../../lib/auth-context";
 import { useTheme } from "../../../components/ThemeProvider";
 
@@ -145,6 +148,9 @@ export default function ProfilePage() {
   const avatarError = validateAvatarUrl(avatarUrl) ?? (avatarBroken && avatarUrl.trim() ? "Couldn't load an image from that address. Check the link." : null);
   const generalDirty = name.trim() !== saved.name || title.trim() !== saved.title || avatarUrl.trim() !== saved.avatarUrl;
 
+  // Pull to refresh (phones). Unsaved edits are kept: refresh only when nothing has changed.
+  useRefreshHandler(() => (generalDirty ? undefined : load()));
+
   const saveGeneral = async (e: React.FormEvent) => {
     e.preventDefault();
     setGeneralTouched(true);
@@ -217,7 +223,7 @@ export default function ProfilePage() {
 
   return (
     <div className="settings-outer">
-      <div className="settings-layout">
+      <div className="settings-layout profile-layout">
         {/* Identity header */}
         <div className="settings-sidebar-header profile-identity">
           <Avatar url={saved.avatarUrl} name={displayName} email={user?.email} />
@@ -264,6 +270,17 @@ export default function ProfilePage() {
 
         {/* Content Area */}
         <div className="settings-main-col">
+          {/* Phones: the sections as a segmented control (the mini-nav is hidden) */}
+          <div className="profile-mobile-only profile-segments">
+            <SegmentedControl
+              label="Profile sections"
+              fullWidth
+              value={activeTab}
+              onChange={setActiveTab}
+              segments={TABS.map((t) => ({ value: t.id, label: t.label }))}
+            />
+          </div>
+
           {loading ? (
             <div className="settings-stack" aria-busy="true">
               <span className="sr-only">Loading your profile…</span>
@@ -529,6 +546,12 @@ export default function ProfilePage() {
               )}
             </div>
           )}
+
+          <div className="profile-mobile-only profile-signout">
+            <ListGroup>
+              <ListRow icon={LogOut} tone="red" label="Sign out" destructive chevron={false} onClick={logout} />
+            </ListGroup>
+          </div>
         </div>
       </div>
     </div>

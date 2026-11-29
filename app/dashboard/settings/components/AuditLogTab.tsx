@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Download, FileClock, Lock } from "lucide-react";
+import { Download, FileClock, Filter, Lock } from "lucide-react";
 import { apiFetch, ApiError, errorMessage } from "@/lib/client-api";
+import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
 import { ErrorState, Pagination } from "@/components/ui/feedback";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/select";
-import { formatDateTime, SettingsSectionHead } from "./shared";
+import { ListGroup, ListRow } from "@/components/ui/list-group";
+import { TopBarActions } from "@/app/dashboard/components/mobile/TopBarActions";
+import { formatDateTime, PickerSheet, SettingsSectionHead } from "./shared";
 
 const PAGE_SIZE = 25;
 
@@ -87,9 +90,11 @@ export default function AuditLogTab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const compact = useIsCompact();
+  const [filterOpen, setFilterOpen] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String((page - 1) * PAGE_SIZE) });
@@ -110,6 +115,9 @@ export default function AuditLogTab() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Pull to refresh (phones): reload this page of entries without the skeleton.
+  useRefreshHandler(() => load(true));
 
   const exportCsv = () => {
     const header = ["time", "actor", "action", "details"].join(",");
@@ -138,6 +146,96 @@ export default function AuditLogTab() {
     );
   }
 
+  const actionOptions = [{ value: "", label: "All actions" }, ...actions.map((a) => ({ value: a, label: actionLabel(a) }))];
+
+  // ── Phones: a filter row, then entries as rows (action, actor and time, details) ──
+  if (compact) {
+    return (
+      <div className="settings-stack">
+        {head}
+        <TopBarActions>
+          <button
+            type="button"
+            className="mtb-icon-btn press"
+            aria-label="Download this page as CSV"
+            onClick={exportCsv}
+            disabled={loading || rows.length === 0}
+          >
+            <Download size={20} aria-hidden="true" />
+          </button>
+        </TopBarActions>
+
+        <ListGroup>
+          <ListRow
+            icon={Filter}
+            tone="slate"
+            label="Action"
+            value={actionOptions.find((o) => o.value === action)?.label ?? "All actions"}
+            onClick={() => setFilterOpen(true)}
+          />
+        </ListGroup>
+
+        {error ? (
+          <ErrorState title="Couldn't load the audit log" message={error} onRetry={() => load()} />
+        ) : loading ? (
+          <div className="ui-list-group__card settings-loading-rows" aria-busy="true">
+            <span className="sr-only">Loading audit log…</span>
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="ui-skeleton" />
+            ))}
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="ui-card settings-card">
+            <EmptyState
+              compact
+              icon={<FileClock />}
+              title={action ? "No entries for this action" : "No audit entries yet"}
+              description={action ? "Pick another action or show all actions." : "Role changes, removed members, team edits and password changes will appear here."}
+            />
+          </div>
+        ) : (
+          <ListGroup title={total === 1 ? "1 entry" : `${total.toLocaleString()} entries`}>
+            {rows.map((row) => {
+              const details = detailsText(row.details);
+              return (
+                <div key={row.id} className="ui-list-row settings-audit-row">
+                  <span className="ui-list-row__main">
+                    <span className="ui-list-row__text">
+                      <span className="ui-list-row__label">{actionLabel(row.action)}</span>
+                      <span className="ui-list-row__hint">
+                        {actorText(row)} · <time dateTime={row.createdAt}>{formatDateTime(row.createdAt)}</time>
+                      </span>
+                      {details && <span className="settings-audit-row__details">{details}</span>}
+                    </span>
+                  </span>
+                </div>
+              );
+            })}
+          </ListGroup>
+        )}
+
+        {!error && !loading && (
+          <div className="settings-pagination settings-pagination--bare">
+            <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+          </div>
+        )}
+
+        <PickerSheet
+          open={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          title="Filter by action"
+          options={actionOptions}
+          value={action}
+          onPick={(v) => {
+            setFilterOpen(false);
+            setAction(v);
+            setPage(1);
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="settings-stack">
       {head}
@@ -149,7 +247,7 @@ export default function AuditLogTab() {
             aria-label="Filter by action"
             value={action}
             onChange={(v) => { setAction(v); setPage(1); }}
-            options={[{ value: "", label: "All actions" }, ...actions.map((a) => ({ value: a, label: actionLabel(a) }))]}
+            options={actionOptions}
           />
           <button type="button" className="ui-btn ui-btn--secondary" onClick={exportCsv} disabled={loading || rows.length === 0}>
             <Download size={16} aria-hidden="true" /> Download this page (CSV)
@@ -158,7 +256,7 @@ export default function AuditLogTab() {
 
         {error ? (
           <div className="settings-card-body">
-            <ErrorState title="Couldn't load the audit log" message={error} onRetry={load} />
+            <ErrorState title="Couldn't load the audit log" message={error} onRetry={() => load()} />
           </div>
         ) : loading ? (
           <div className="settings-card-body settings-skeleton-list" aria-busy="true">

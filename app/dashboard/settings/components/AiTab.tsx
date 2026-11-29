@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Sparkles } from "lucide-react";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { useRefreshHandler } from "@/lib/mobile";
 import { ErrorState } from "@/components/ui/feedback";
 import { Select } from "@/components/ui/select";
 import { useAuth } from "@/app/lib/auth-context";
@@ -39,6 +40,8 @@ export default function AiTab() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useRefreshHandler(load);
 
   const change = async (next: string) => {
     const previous = model;
