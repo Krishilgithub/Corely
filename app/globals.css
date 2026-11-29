@@ -2105,3 +2105,7 @@ html.vt-theme::view-transition-new(root) { animation: vt-reveal 520ms cubic-bezi
   .ui-dialog, .ui-dialog__backdrop { animation: none; }
   .ui-switch, .ui-switch__thumb { transition: none; }
 }
+
+/* Scroll containers must be positioned so visually hidden (sr-only) labels inside
+   them are clipped too; otherwise they widen the page on phones. */
+.ui-table-wrap, .settings-table-scroll { position: relative; }

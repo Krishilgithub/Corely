@@ -12,6 +12,7 @@ This folder checks whether Corely is being built to its goals and specs. The goa
 | [FEATURE_GAPS.md](FEATURE_GAPS.md) | 22 feature gaps (4 critical, 10 high): capabilities the goal or docs call for that are missing or stubbed |
 | [IMPLEMENTATION_GAPS.md](IMPLEMENTATION_GAPS.md) | 37 implementation gaps (3 critical, 11 high): things that exist but are built wrong |
 | [REQUIREMENTS_COVERAGE.md](REQUIREMENTS_COVERAGE.md) | 174 requirements from 24 documents, each graded built, partial, stub or missing, plus 28 contradictions between docs |
+| [UI_BUILD_STATUS.md](UI_BUILD_STATUS.md) | Status of every UI gap after the UI build, how it was verified, and what is still open |
 | [gap-audit.html](gap-audit.html) | Source of the interactive report (published as an artifact) |
 
 Each gap file has a summary table, a table of the source files the gaps touch (linked to the line), and a full entry per gap: what the code does, what is required, which doc requires it, the fix, and the files.
