@@ -1,0 +1,22 @@
+/* Phone helpers shared by Projects, Teams and Automations (mb-*). See ActionSheet.tsx. */
+
+/* Status chips: one row of pills that scrolls sideways, edge to edge. */
+.mb-chips {
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin-inline: -16px; padding: 2px 16px; scroll-padding-inline: 16px;
+  -webkit-overflow-scrolling: touch;
+}
+.mb-chips::-webkit-scrollbar { display: none; }
+.mb-chip {
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
+  height: 36px; padding: 0 14px; border-radius: 9999px;
+  border: 1px solid var(--hairline); background: var(--surface); color: var(--text-secondary);
+  font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.mb-chip[aria-checked="true"] { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); font-weight: 600; }
+.mb-chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.mb-chip__count { font-size: 12px; font-weight: 600; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.mb-chip[aria-checked="true"] .mb-chip__count { color: var(--accent-text); }
+
+/* Action sheet body: the list fills the sheet. */
+.mb-sheet .ui-list-group__card { background: var(--surface-secondary); }

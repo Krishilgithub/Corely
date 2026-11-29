@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { format } from "date-fns";
 import { ArrowRight } from "lucide-react";
 import { ErrorState } from "@/components/ui/feedback";
+import { ListGroup, ListRow, type ListTone } from "@/components/ui/list-group";
+import { useIsCompact } from "@/lib/mobile";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { MEMORY_META } from "./ProjectMemory";
 
@@ -15,6 +17,8 @@ const SECTIONS = [
   { type: "risk", title: "Open risks", empty: "No risks recorded." },
   { type: "milestone", title: "Milestones", empty: "No milestones recorded yet." },
 ] as const;
+
+const TONE: Record<Item["type"], ListTone> = { decision: "accent", risk: "red", milestone: "green" };
 
 const EMPTY: Record<string, SectionState> = {
   decision: { items: null, error: null },
@@ -39,6 +43,43 @@ export default function ProjectHighlights({ projectId, onOpenMemory, refreshKey 
   }, [projectId, refreshKey, attempt]);
 
   const retry = useCallback(() => setAttempt(a => a + 1), []);
+  const compact = useIsCompact();
+
+  // Phones: one inset grouped list per kind, newest first, with a "See all" row.
+  if (compact) {
+    return (
+      <div className="pj-hl-groups">
+        {SECTIONS.map(s => {
+          const Icon = MEMORY_META[s.type].icon;
+          const { items, error } = data[s.type];
+          return (
+            <ListGroup key={s.type} title={s.title}>
+              {error ? (
+                <ErrorState compact title={`Couldn't load ${s.title.toLowerCase()}`} message={error} onRetry={retry} />
+              ) : items === null ? (
+                <div className="ui-card-body pj-stack">{[0, 1].map(i => <div key={i} className="ui-skeleton pj-skel-line" />)}</div>
+              ) : items.length === 0 ? (
+                <p className="pj-hl-empty">{s.empty}</p>
+              ) : (
+                <>
+                  {items.map(m => (
+                    <ListRow
+                      key={m.id}
+                      icon={Icon}
+                      tone={TONE[s.type]}
+                      label={m.title}
+                      hint={`${format(new Date(m.occurredAt), "d MMM yyyy")} · ${m.source.title ?? m.source.name}`}
+                    />
+                  ))}
+                  <ListRow className="pj-hl-more" label={`See all ${s.title.toLowerCase()}`} onClick={onOpenMemory} />
+                </>
+              )}
+            </ListGroup>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <div className="pj-highlights">

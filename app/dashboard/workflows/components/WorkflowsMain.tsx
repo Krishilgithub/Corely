@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ClipboardCheck, FileEdit, GitBranch, Info, LayoutGrid, List, Loader2, Pencil, Plus, Trash2, Users, Zap, FilterX } from "lucide-react";
+import { ClipboardCheck, FileEdit, GitBranch, Info, LayoutGrid, List, Loader2, MoreHorizontal, Pencil, Plus, Trash2, Users, Zap, FilterX } from "lucide-react";
+import { useIsCompact } from "@/lib/mobile";
+import { ActionSheet, ChipRow } from "../../projects/components/ActionSheet";
 import { PageHeader } from "@/components/ui/page-header";
 import { KpiTile } from "@/components/ui/kpi-tile";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -29,6 +31,8 @@ export default function WorkflowsMain({ workflows, canManage, busyId, onNew, onE
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [selectedTrigger, setSelectedTrigger] = useState("all");
   const [selectedOwner, setSelectedOwner] = useState("all");
+  const compact = useIsCompact();
+  const [sheetFor, setSheetFor] = useState<WorkflowItem | null>(null);
 
   const stats = useMemo(() => ({
     total: workflows.length,
@@ -141,10 +145,14 @@ export default function WorkflowsMain({ workflows, canManage, busyId, onNew, onE
         <Info size={16} aria-hidden="true" />
         <div className="wf-min0">
           <div className="wf-notice__title">Workflows are saved definitions. They don&apos;t run yet.</div>
-          <p className="wf-notice__text">
-            Corely doesn&apos;t fire triggers or take actions in your tools today. Use this page to describe the automations you want,
-            agree on them with your team, and keep a log when someone carries one out by hand.
-          </p>
+          {compact ? (
+            <p className="wf-notice__text">Corely doesn&apos;t fire triggers or act in your tools. Describe automations here and log manual runs.</p>
+          ) : (
+            <p className="wf-notice__text">
+              Corely doesn&apos;t fire triggers or take actions in your tools today. Use this page to describe the automations you want,
+              agree on them with your team, and keep a log when someone carries one out by hand.
+            </p>
+          )}
         </div>
       </div>
 
@@ -152,13 +160,25 @@ export default function WorkflowsMain({ workflows, canManage, busyId, onNew, onE
         <KpiTile tone="accent" icon={<GitBranch />} value={stats.total} label="Definitions" />
         <KpiTile icon={<ClipboardCheck />} value={stats.ready} label="Ready" />
         <KpiTile icon={<FileEdit />} value={stats.drafts} label="Drafts" />
-        <KpiTile icon={<Users />} value={stats.logged.toLocaleString()} label="Manual runs logged" />
+        <KpiTile icon={<Users />} value={stats.logged.toLocaleString()} label={compact ? "Runs logged" : "Manual runs logged"} />
       </div>
+
+      {compact && (
+        <ChipRow<Tab>
+          label="Filter by status"
+          value={tab}
+          onChange={setTab}
+          chips={[
+            { value: "all", label: "All", count: counts.all ?? 0 },
+            ...(["Draft", "Active", "Inactive"] as WorkflowStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s], count: counts[s] ?? 0 })),
+          ]}
+        />
+      )}
 
       <div className="wf-table-card">
         <FilterToolbar
           className="wf-toolbar"
-          leading={
+          leading={compact ? undefined : (
             <SegmentedControl<Tab>
               label="Filter by status"
               size="sm"
@@ -169,7 +189,7 @@ export default function WorkflowsMain({ workflows, canManage, busyId, onNew, onE
                 ...(["Draft", "Active", "Inactive"] as WorkflowStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s], count: counts[s] ?? 0 })),
               ]}
             />
-          }
+          )}
           search={{ value: searchQuery, onChange: setSearchQuery, placeholder: "Search workflows" }}
           filters={[
             {
@@ -191,7 +211,7 @@ export default function WorkflowsMain({ workflows, canManage, busyId, onNew, onE
               emptyValue: "all",
             },
           ]}
-          actions={
+          actions={compact ? undefined : (
             <SegmentedControl
               label="View"
               size="sm"
@@ -202,11 +222,57 @@ export default function WorkflowsMain({ workflows, canManage, busyId, onNew, onE
                 { value: "grid", label: <span className="sr-only">Card view</span>, icon: <LayoutGrid size={16} aria-hidden="true" /> },
               ]}
             />
-          }
+          )}
         />
 
         {filtered.length === 0 ? (
-          empty
+          compact ? <div className="ui-card">{empty}</div> : empty
+        ) : compact ? (
+          <ul className="wf-mlist" aria-label="Workflows">
+            {filtered.map((wf) => {
+              const body = (
+                <>
+                  <span className="wf-mcard__head">
+                    <span className="wf-icon-box" aria-hidden="true">
+                      <WorkflowIcon name={wf.icon} size={18} />
+                    </span>
+                    <span className="wf-mcard__id">
+                      <span className="wf-mcard__title">{wf.title}</span>
+                      <span className="wf-cell-desc">{wf.ownerName}</span>
+                    </span>
+                    <StatusBadge tone={STATUS_TONE[wf.status]} dot>{STATUS_LABEL[wf.status] ?? wf.status}</StatusBadge>
+                  </span>
+                  {wf.desc && <span className="wf-mcard__desc">{wf.desc}</span>}
+                  <span className="wf-mcard__foot">
+                    <span className="wf-mcard__trigger">
+                      <WorkflowIcon name={wf.triggerIcon} size={13} />
+                      <span>{wf.triggerDesc || TRIGGER_LABEL[wf.triggerType]}</span>
+                    </span>
+                    <span className="wf-mcard__log">{wf.executions > 0 ? `${wf.executions} logged` : "No runs logged"}</span>
+                    {canManage && (busyId === wf.id ? <Loader2 size={16} className="animate-spin wf-mcard__more" /> : <MoreHorizontal size={18} className="wf-mcard__more" aria-hidden="true" />)}
+                  </span>
+                </>
+              );
+              return (
+                <li key={wf.id}>
+                  {canManage ? (
+                    <button
+                      type="button"
+                      className="wf-mcard wf-mcard--action press"
+                      onClick={() => setSheetFor(wf)}
+                      disabled={busyId === wf.id}
+                      aria-haspopup="dialog"
+                      aria-label={`${wf.title}, ${STATUS_LABEL[wf.status] ?? wf.status}. Actions`}
+                    >
+                      {body}
+                    </button>
+                  ) : (
+                    <div className="wf-mcard">{body}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         ) : viewMode === "list" ? (
           <div className="ui-table-wrap wf-table-wrap">
             <table className="ui-table wf-table">
@@ -304,6 +370,24 @@ export default function WorkflowsMain({ workflows, canManage, busyId, onNew, onE
           </ul>
         )}
       </div>
+
+      {compact && canManage && (
+        <ActionSheet
+          open={sheetFor !== null}
+          onClose={() => setSheetFor(null)}
+          title={sheetFor?.title ?? "Workflow"}
+          description={sheetFor ? `Last logged run: ${lastLogged(sheetFor)}` : undefined}
+          actions={
+            sheetFor
+              ? [
+                  { label: "Log a manual run", hint: "Someone carried it out by hand", icon: ClipboardCheck, tone: "green", onSelect: () => onLogRun(sheetFor) },
+                  { label: "Edit", icon: Pencil, tone: "blue", onSelect: () => onEdit(sheetFor) },
+                  { label: "Delete", icon: Trash2, tone: "red", destructive: true, onSelect: () => onDelete(sheetFor) },
+                ]
+              : []
+          }
+        />
+      )}
     </div>
   );
 }

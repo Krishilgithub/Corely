@@ -19,6 +19,10 @@ import {
   Info,
   Copy,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
+import { TopBarActions } from "../components/mobile/TopBarActions";
+import { ActionSheet, MoreButton } from "../projects/components/ActionSheet";
 import { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "../components/DataTable";
 import { PageHeader } from "@/components/ui/page-header";
@@ -93,6 +97,9 @@ const ITEMS_PER_PAGE = 8;
 export default function TeamsPage() {
   const { hasPermission, isLoading: authLoading } = useAuth();
   const canManage = hasPermission("teams:manage");
+  const compact = useIsCompact();
+  const router = useRouter();
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const [teams, setTeams] = useState<TeamRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -157,6 +164,7 @@ export default function TeamsPage() {
   useEffect(() => {
     fetchTeams();
   }, [fetchTeams]);
+  useRefreshHandler(fetchTeams);
 
   useEffect(() => {
     if (canManage) fetchRoles();
@@ -402,7 +410,27 @@ export default function TeamsPage() {
 
     return (
       <>
-        {viewMode === "list" ? (
+        {compact ? (
+          <ul className="ui-list-group__card tm-mlist" aria-label="Teams">
+            {paginatedTeams.map((row) => (
+              <li key={row.id}>
+                <Link href={`/dashboard/teams/${row.id}`} className="ui-list-row ui-list-row--action press">
+                  <TeamTile name={row.name} />
+                  <span className="ui-list-row__main">
+                    <span className="ui-list-row__text">
+                      <span className="ui-list-row__label">{row.name}</span>
+                      <span className="ui-list-row__hint">
+                        {row.members} member{row.members === 1 ? "" : "s"}
+                        {row.focus ? ` · ${row.focus}` : ""}
+                      </span>
+                    </span>
+                    <ChevronRight className="ui-list-row__chevron" size={18} aria-hidden="true" />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : viewMode === "list" ? (
           <DataTable columns={columns} data={paginatedTeams} />
         ) : (
           <ul className="tm-card-grid">
@@ -439,7 +467,14 @@ export default function TeamsPage() {
       <PageHeader
         title="Teams"
         subtitle="See your teams and who is in them."
-        actions={
+        actions={compact ? (
+          canManage && (
+            <button type="button" className="ui-btn ui-btn--primary" onClick={() => setShowAddModal(true)}>
+              <Plus size={16} aria-hidden="true" />
+              Add team
+            </button>
+          )
+        ) : (
           <>
             <button type="button" className="ui-btn ui-btn--secondary" onClick={handleExportCSV} disabled={teams.length === 0}>
               <Download size={16} aria-hidden="true" />
@@ -462,8 +497,33 @@ export default function TeamsPage() {
               </>
             )}
           </>
-        }
+        )}
       />
+
+      {/* Phones: the secondary header actions live in an action sheet behind the top bar's ⋯. */}
+      {compact && (
+        <>
+          <TopBarActions>
+            <MoreButton label="Team actions" onClick={() => setSheetOpen(true)} />
+          </TopBarActions>
+          <ActionSheet
+            open={sheetOpen}
+            onClose={() => setSheetOpen(false)}
+            title="Teams"
+            actions={[
+              { label: "Invite member", icon: UserPlus, tone: "accent", hidden: !canManage, onSelect: () => setShowInviteModal(true) },
+              { label: "Members and roles", icon: Shield, tone: "blue", hidden: !canManage, onSelect: () => router.push("/dashboard/settings/members") },
+              {
+                label: "Export CSV",
+                hint: teams.length === 0 ? "No teams to export yet" : "Name, members, focus and created date",
+                icon: Download,
+                tone: "slate",
+                onSelect: () => (teams.length === 0 ? toast.info("There are no teams to export yet.") : handleExportCSV()),
+              },
+            ]}
+          />
+        </>
+      )}
 
       {/* ── Stat Cards ── */}
       {!loadError && (
@@ -485,7 +545,7 @@ export default function TeamsPage() {
             },
             placeholder: "Search teams",
           }}
-          actions={
+          actions={compact ? undefined : (
             <SegmentedControl
               label="View"
               size="sm"
@@ -496,13 +556,13 @@ export default function TeamsPage() {
                 { value: "grid", label: <span className="sr-only">Grid view</span>, icon: <Grid size={16} aria-hidden="true" /> },
               ]}
             />
-          }
+          )}
         />
       )}
 
       {/* ── Main Layout ── */}
       <div className="tm-main-grid">
-        <div className={`tm-table-container ${viewMode === "grid" ? "is-grid" : ""}`}>{renderBody()}</div>
+        <div className={`tm-table-container ${viewMode === "grid" || compact ? "is-grid" : ""}`}>{renderBody()}</div>
 
         <div className="tm-sidebar">
           <div className="ui-card tm-side-card">

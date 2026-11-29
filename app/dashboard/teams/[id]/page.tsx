@@ -5,12 +5,15 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAuth } from "../../../lib/auth-context";
-import { ArrowLeft, Trash2, Info, Mail, Pencil, Search, Shield, UserMinus, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, Trash2, Info, Mail, MoreHorizontal, Pencil, Search, Shield, UserMinus, UserPlus, Users } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Dialog } from "@/components/ui/dialog";
 import { ErrorState } from "@/components/ui/feedback";
 import { useConfirm } from "@/components/ui/confirm";
 import { apiFetch, ApiError, errorMessage } from "@/lib/client-api";
+import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
+import { TopBarActions } from "../../components/mobile/TopBarActions";
+import { ActionSheet, MoreButton } from "../../projects/components/ActionSheet";
 import "../teams.css";
 
 interface TeamMember {
@@ -51,6 +54,9 @@ export default function TeamDetailsPage() {
   const { hasPermission, user: currentUser } = useAuth();
   const canManage = hasPermission("teams:manage");
   const confirm = useConfirm();
+  const compact = useIsCompact();
+  const [teamSheet, setTeamSheet] = useState(false);
+  const [memberSheet, setMemberSheet] = useState<TeamMember | null>(null);
 
   const [team, setTeam] = useState<TeamDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -93,6 +99,15 @@ export default function TeamDetailsPage() {
   useEffect(() => {
     fetchTeam();
   }, [fetchTeam]);
+
+  // Pull to refresh reloads quietly, without swapping the page for the loading skeleton.
+  useRefreshHandler(async () => {
+    try {
+      setTeam(await apiFetch<TeamDetail>(`/api/teams/${id}`));
+    } catch (err) {
+      toast.error("Couldn't refresh this team", { description: errorMessage(err) });
+    }
+  });
 
   const fetchWorkspaceMembers = useCallback(async () => {
     setWsLoading(true);
@@ -273,7 +288,12 @@ export default function TeamDetailsPage() {
           </div>
         </div>
 
-        {canManage && (
+        {canManage && compact && (
+          <TopBarActions>
+            <MoreButton label="Team actions" onClick={() => setTeamSheet(true)} />
+          </TopBarActions>
+        )}
+        {canManage && !compact && (
           <div className="ui-page-header__actions">
             <button type="button" className="ui-btn ui-btn--secondary" onClick={openEdit}>
               <Pencil size={16} aria-hidden="true" />
@@ -299,7 +319,45 @@ export default function TeamDetailsPage() {
               </button>
             )}
           </div>
-          {team.users.length > 0 ? (
+          {team.users.length > 0 && compact ? (
+            <div className="ui-list-group__card tm-mlist">
+              {team.users.map((member) => {
+                const removable = canManage && member.id !== currentUser?.id;
+                const body = (
+                  <>
+                    <span className="tm-tile tm-tile--sm" aria-hidden="true">
+                      {(member.name || member.email).charAt(0).toUpperCase()}
+                    </span>
+                    <span className="ui-list-row__main">
+                      <span className="ui-list-row__text">
+                        <span className="ui-list-row__label">
+                          {member.name || "Unnamed member"}
+                          {member.id === currentUser?.id && <span className="tm-you"> (you)</span>}
+                        </span>
+                        <span className="ui-list-row__hint">{member.email}</span>
+                      </span>
+                      <span className="ui-list-row__value">{member.workspaceRole?.name || member.role}</span>
+                      {removable && <MoreHorizontal className="ui-list-row__chevron" size={18} aria-hidden="true" />}
+                    </span>
+                  </>
+                );
+                return removable ? (
+                  <button
+                    key={member.id}
+                    type="button"
+                    className="ui-list-row ui-list-row--action press"
+                    onClick={() => setMemberSheet(member)}
+                    disabled={removingMemberId === member.id}
+                    aria-haspopup="dialog"
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <div key={member.id} className="ui-list-row">{body}</div>
+                );
+              })}
+            </div>
+          ) : team.users.length > 0 ? (
             <div className="ui-table-wrap">
               <table className="ui-table" style={{ minWidth: 560 }}>
                 <thead>
@@ -387,6 +445,36 @@ export default function TeamDetailsPage() {
           </div>
         </div>
       </div>
+
+      {/* ── Phone action sheets ── */}
+      {compact && canManage && (
+        <>
+          <ActionSheet
+            open={teamSheet}
+            onClose={() => setTeamSheet(false)}
+            title={team.name}
+            actions={[
+              { label: "Edit team", icon: Pencil, tone: "blue", onSelect: openEdit },
+              { label: "Add members", icon: UserPlus, tone: "accent", onSelect: openAdd },
+              { label: "Delete team", icon: Trash2, tone: "red", destructive: true, onSelect: handleDeleteTeam },
+            ]}
+          />
+          <ActionSheet
+            open={memberSheet !== null}
+            onClose={() => setMemberSheet(null)}
+            title={memberSheet?.name || memberSheet?.email || "Member"}
+            description={memberSheet ? `${memberSheet.email} · ${memberSheet.workspaceRole?.name || memberSheet.role}` : undefined}
+            actions={
+              memberSheet
+                ? [
+                    { label: "Email", hint: memberSheet.email, icon: Mail, tone: "blue", onSelect: () => { window.location.href = `mailto:${memberSheet.email}`; } },
+                    { label: `Remove from ${team.name}`, icon: UserMinus, tone: "red", destructive: true, onSelect: () => handleRemoveMember(memberSheet) },
+                  ]
+                : []
+            }
+          />
+        </>
+      )}
 
       {/* ── Edit team dialog ── */}
       <Dialog

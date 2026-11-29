@@ -204,3 +204,91 @@ a.pj-source-chip:hover { border-color: var(--border-strong); color: var(--text-p
 .pj-insight-row { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; }
 .pj-gauge-body { display: flex; justify-content: center; }
 @media (max-width: 900px) { .pj-insight-row { grid-template-columns: minmax(0, 1fr); } }
+
+/* ════════════════════════════════════════════════════════════════
+ * Phones and small tablets (≤1024px). Desktop is untouched above.
+ * ════════════════════════════════════════════════════════════════ */
+
+/* Project cards (the list on phones): one tap target per project. */
+.pj-mlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.pj-mcard {
+  display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--hairline); color: inherit; text-decoration: none;
+}
+.pj-mcard:active { background: var(--surface-hover); }
+.pj-mcard:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.pj-mcard__head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pj-mcard__id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pj-mcard__id > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-mcard__name { font-size: 16px; line-height: 21px; font-weight: 600; color: var(--text-primary); }
+.pj-mcard__head .ui-badge { flex-shrink: 0; }
+.pj-mcard__foot {
+  display: flex; align-items: center; gap: 14px; min-width: 0;
+  padding-top: 10px; border-top: 1px solid var(--divider);
+}
+.pj-mcard__srcs { display: inline-flex; gap: 4px; flex-shrink: 0; }
+.pj-mcard__stat {
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+  font-size: 13px; font-weight: 500; color: var(--text-secondary); font-variant-numeric: tabular-nums;
+}
+.pj-mcard__stat svg { width: 14px; height: 14px; color: var(--icon-secondary); }
+.pj-mcard__ago {
+  margin-left: auto; min-width: 0; font-size: 12px; color: var(--text-tertiary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Highlights as inset grouped lists on phones. */
+.pj-hl-groups { display: flex; flex-direction: column; gap: 20px; }
+.pj-hl-groups .ui-list-row__label { white-space: normal; overflow-wrap: anywhere; font-size: 15px; }
+.pj-hl-groups .ui-list-row__hint { white-space: normal; }
+.pj-hl-groups .pj-hl-empty { padding: 14px 16px; font-size: 14px; color: var(--text-tertiary); }
+.pj-hl-groups .pj-hl-more .ui-list-row__label { color: var(--accent-text); font-size: 15px; }
+
+@media (max-width: 1024px) {
+  /* KPI tiles: compact two-up tiles, icon beside the number. */
+  .pj-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .pj-kpis .ui-kpi { min-height: 0; padding: 12px; gap: 10px; flex-direction: row; align-items: center; justify-content: flex-start; border-radius: 14px; }
+  .pj-kpis .ui-kpi .ui-icon-well { width: 36px; height: 36px; }
+  .pj-kpis .ui-kpi .ui-icon-well svg { width: 18px; height: 18px; }
+  .pj-kpis .ui-kpi > div:last-child { min-width: 0; gap: 0 !important; }
+  .pj-kpis .ui-kpi .type-metric { font-size: 20px; line-height: 24px; }
+  .pj-kpis .ui-kpi .type-caption { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pj-skel-kpi { height: 62px; }
+
+  /* The shell shows a back button in the top bar on phones. */
+  .pj-back, .pj-skel-back { display: none; }
+
+  /* Detail header: tile, name, status. Actions live in the top bar's ⋯ sheet. */
+  .pj-detail-ident { gap: 12px; align-items: center; }
+  .pj-tile--lg { width: 48px; height: 48px; font-size: 14px; }
+  .pj-detail-text h1.type-title { font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -0.02em; }
+  .pj-meta { margin-top: 4px; gap: 6px 10px; }
+
+  /* Section tabs: a segmented row that scrolls sideways if it must. */
+  .pj-tabs.ui-tabs--pill { display: flex; width: 100%; padding: 3px; border-radius: 12px; }
+  .pj-tabs.ui-tabs--pill .ui-tabs__tab { flex: 1 0 auto; height: 36px; padding: 0 12px; font-size: 14px; border-radius: 9px; }
+  .pj-tabs.ui-tabs--pill .ui-tabs__indicator { border-radius: 9px; }
+  .pj-tabs .ui-tabs__content svg { display: none; }
+  .pj-tabs .ui-badge { height: 18px; padding: 0 6px; font-size: 11px; }
+
+  .pj-highlights { grid-template-columns: minmax(0, 1fr); }
+  .pj-insight-row { grid-template-columns: minmax(0, 1fr); }
+  .pj-two-col { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .pj-two-col .pj-dl { grid-template-columns: 104px minmax(0, 1fr); gap: 10px 12px; }
+  .pj-two-col .pj-dl dd { margin-bottom: 0; text-align: right; }
+
+  /* Activity heatmap scrolls inside its card instead of widening the page. */
+  .pj-insight-row .ui-card { min-width: 0; overflow: hidden; }
+  .pj-insight-row .ui-heatmap__grid { overscroll-behavior-x: contain; }
+
+  /* Project Ask: the thread grows with the page; the composer is easy to reach. */
+  .pj-ask { min-height: 0; }
+  .pj-ask__thread { max-height: none; padding: 16px; }
+  .pj-ask__user { max-width: 88%; }
+  .pj-ask__composer { padding: 10px; }
+  .pj-ask__suggestions { align-items: stretch; width: 100%; }
+  .pj-ask__suggestions .ui-btn { min-height: 44px; justify-content: flex-start; }
+}
+@media (max-width: 640px) {
+  .pj-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

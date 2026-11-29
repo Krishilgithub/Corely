@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { ErrorState } from "@/components/ui/feedback";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
 import { FolderKanban, Plus, Search, LayoutGrid, List, FileText, Brain, Inbox, Pencil } from "lucide-react";
 import { useAuth } from "../../lib/auth-context";
 import { PageHeader } from "@/components/ui/page-header";
@@ -17,6 +18,7 @@ import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SourceLogo } from "@/components/ui/source-logo";
 import ProjectFormModal from "./components/ProjectFormModal";
+import { ChipRow } from "./components/ActionSheet";
 import { STATUS_LABEL, STATUS_TONE, projectInitials, personName, type ProjectStatus, type ProjectSummary } from "./types";
 import "./projects.css";
 
@@ -31,10 +33,40 @@ const FILTERS: Array<{ value: "all" | ProjectStatus; label: string }> = [
 
 const ago = (v: string | null) => (v ? formatDistanceToNow(new Date(v), { addSuffix: true }) : "No activity yet");
 
+/**
+ * The phone's Create sheet links to /dashboard/projects?new=1. Open "New project", then take the
+ * param off the address (keeping any others). Kept in its own component because
+ * useSearchParams needs a Suspense boundary in Next 15.
+ */
+function NewProjectParam({ ready, onNew }: { ready: boolean; onNew: () => void }) {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const wantsNew = params.get("new") === "1";
+  const pending = useRef(false);
+  useEffect(() => {
+    if (!ready) return;
+    if (wantsNew) {
+      // Tidy the address first. The sheet opens once the router has caught up, so its own
+      // Back-to-close history entry lands on top of the tidied address and isn't overwritten.
+      pending.current = true;
+      const rest = new URLSearchParams(params.toString());
+      rest.delete("new");
+      const qs = rest.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    } else if (pending.current) {
+      pending.current = false;
+      onNew();
+    }
+  }, [ready, wantsNew, onNew, params, pathname, router]);
+  return null;
+}
+
 export default function ProjectsPage() {
   const router = useRouter();
-  const { hasPermission } = useAuth();
+  const { hasPermission, isLoading: authLoading } = useAuth();
   const canManage = hasPermission("projects:manage");
+  const compact = useIsCompact();
 
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,6 +89,7 @@ export default function ProjectsPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useRefreshHandler(load);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: projects.length };
@@ -81,9 +114,16 @@ export default function ProjectsPage() {
   }), [projects]);
 
   const openNew = () => setModal({ open: true, project: null });
+  const openNewFromLink = useCallback(() => {
+    if (canManage) setModal({ open: true, project: null });
+    else toast.error("Only people who can manage projects can create one. Ask a workspace admin.");
+  }, [canManage]);
 
   return (
-    <div className="db-content">
+    <div className="db-content pj-page">
+      <Suspense fallback={null}>
+        <NewProjectParam ready={!authLoading} onNew={openNewFromLink} />
+      </Suspense>
       <PageHeader
         title="Projects"
         subtitle="Every project in development, with the memory Corely has gathered for each one."
@@ -95,14 +135,23 @@ export default function ProjectsPage() {
       />
 
       <div className="pj-kpis">
-        <KpiTile icon={<FolderKanban />} label="Active projects" value={loading ? "–" : totals.active} />
-        <KpiTile icon={<FileText />} label="Documents linked to projects" value={loading ? "–" : totals.documents.toLocaleString()} />
-        <KpiTile icon={<Brain />} label="Project memories" value={loading ? "–" : totals.memories.toLocaleString()} />
-        <KpiTile icon={<Inbox />} label="Suggestions to review" value={loading ? "–" : totals.suggestions.toLocaleString()} />
+        <KpiTile icon={<FolderKanban />} label={compact ? "Active" : "Active projects"} value={loading ? "–" : totals.active} />
+        <KpiTile icon={<FileText />} label={compact ? "Documents" : "Documents linked to projects"} value={loading ? "–" : totals.documents.toLocaleString()} />
+        <KpiTile icon={<Brain />} label={compact ? "Memories" : "Project memories"} value={loading ? "–" : totals.memories.toLocaleString()} />
+        <KpiTile icon={<Inbox />} label={compact ? "To review" : "Suggestions to review"} value={loading ? "–" : totals.suggestions.toLocaleString()} />
       </div>
 
+      {compact && (
+        <ChipRow
+          label="Filter by status"
+          value={filter}
+          onChange={setFilter}
+          chips={FILTERS.map(f => ({ value: f.value, label: f.label, count: counts[f.value] ?? 0 }))}
+        />
+      )}
+
       <FilterToolbar
-        leading={
+        leading={compact ? undefined : (
           <SegmentedControl
             label="Filter by status"
             size="sm"
@@ -110,9 +159,9 @@ export default function ProjectsPage() {
             onChange={setFilter}
             segments={FILTERS.map(f => ({ value: f.value, label: f.label, count: counts[f.value] ?? 0 }))}
           />
-        }
+        )}
         search={{ value: query, onChange: setQuery, placeholder: "Search projects" }}
-        actions={
+        actions={compact ? undefined : (
           <SegmentedControl
             label="View"
             size="sm"
@@ -123,7 +172,7 @@ export default function ProjectsPage() {
               { value: "grid", label: <span className="sr-only">Card view</span>, icon: <LayoutGrid size={16} aria-hidden="true" /> },
             ]}
           />
-        }
+        )}
       />
 
       {error ? (
@@ -147,6 +196,36 @@ export default function ProjectsPage() {
         <div className="ui-card">
           <EmptyState compact icon={<Search />} title="No projects match" description="Try another status or search term." />
         </div>
+      ) : compact ? (
+        <ul className="pj-mlist" aria-label="Projects">
+          {visible.map(p => (
+            <li key={p.id}>
+              <Link href={`/dashboard/projects/${p.id}`} className="pj-mcard press">
+                <span className="pj-mcard__head">
+                  <span className="pj-tile" aria-hidden="true">{projectInitials(p)}</span>
+                  <span className="pj-mcard__id">
+                    <span className="pj-mcard__name">{p.name}</span>
+                    <span className="pj-sub">{[personName(p.owner), p.team?.name].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  <StatusBadge tone={STATUS_TONE[p.status]} dot>{STATUS_LABEL[p.status]}</StatusBadge>
+                </span>
+                <span className="pj-mcard__foot">
+                  {p.sourceTypes && p.sourceTypes.length > 0 ? (
+                    <span className="pj-mcard__srcs">
+                      {p.sourceTypes.slice(0, 4).map(t => <SourceLogo key={t} type={t} size={12} tileSize={22} />)}
+                      <span className="sr-only">{p.sourceTypes.length} source types</span>
+                    </span>
+                  ) : (
+                    <span className="pj-mcard__stat">No sources</span>
+                  )}
+                  <span className="pj-mcard__stat"><FileText aria-hidden="true" />{p.counts.documents.toLocaleString()}<span className="sr-only"> documents</span></span>
+                  <span className="pj-mcard__stat"><Brain aria-hidden="true" />{p.counts.memories.toLocaleString()}<span className="sr-only"> memories</span></span>
+                  <span className="pj-mcard__ago">{ago(p.lastActivityAt)}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : view === "table" ? (
         <div className="ui-table-wrap">
           <table className="ui-table pj-table">

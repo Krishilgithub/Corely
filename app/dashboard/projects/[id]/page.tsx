@@ -11,6 +11,8 @@ import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm";
 import { ErrorState } from "@/components/ui/feedback";
 import { ApiError, apiFetch, errorMessage } from "@/lib/client-api";
+import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
+import { TopBarActions } from "../../components/mobile/TopBarActions";
 import { useAuth } from "../../../lib/auth-context";
 import { KpiTile } from "@/components/ui/kpi-tile";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -23,6 +25,7 @@ import ProjectSources from "../components/ProjectSources";
 import ProjectMemory from "../components/ProjectMemory";
 import ProjectAsk from "../components/ProjectAsk";
 import ProjectHighlights from "../components/ProjectHighlights";
+import { ActionSheet, MoreButton } from "../components/ActionSheet";
 import { STATUS_LABEL, STATUS_TONE, PHASES, projectInitials, personName, type ProjectDetail } from "../types";
 import "../projects.css";
 
@@ -36,6 +39,8 @@ export default function ProjectDetailPage() {
   const { hasPermission } = useAuth();
   const canManage = hasPermission("projects:manage");
   const confirm = useConfirm();
+  const compact = useIsCompact();
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,6 +73,7 @@ export default function ProjectDetailPage() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+  useRefreshHandler(load);
 
   const retry = () => {
     setLoading(true);
@@ -162,7 +168,12 @@ export default function ProjectDetailPage() {
             </div>
           </div>
         </div>
-        {canManage && (
+        {canManage && compact && (
+          <TopBarActions>
+            <MoreButton label="Project actions" onClick={() => setSheetOpen(true)} />
+          </TopBarActions>
+        )}
+        {canManage && !compact && (
           <div className="ui-page-header__actions">
             <button type="button" className="ui-btn ui-btn--secondary" onClick={archive} disabled={busy !== null}>
               {busy === "archive" ? <Loader2 className="animate-spin" /> : project.status === "archived" ? <ArchiveRestore /> : <Archive />}
@@ -180,6 +191,8 @@ export default function ProjectDetailPage() {
 
       <AnimatedTabs<Tab>
         label="Project sections"
+        variant={compact ? "pill" : "underline"}
+        className="pj-tabs"
         value={tab}
         onChange={setTab}
         items={[
@@ -201,7 +214,7 @@ export default function ProjectDetailPage() {
         <>
           <div className="pj-kpis">
             <KpiTile icon={<FileText />} label="Documents" value={project.counts.documents.toLocaleString()} />
-            <KpiTile icon={<CheckCircle2 />} label="Decisions recorded" value={(project.counts.byType?.decision ?? 0).toLocaleString()} />
+            <KpiTile icon={<CheckCircle2 />} label={compact ? "Decisions" : "Decisions recorded"} value={(project.counts.byType?.decision ?? 0).toLocaleString()} />
             <KpiTile icon={<Link2 />} label="Linked sources" value={project.links.length} />
             <KpiTile
               icon={<Calendar />}
@@ -267,6 +280,21 @@ export default function ProjectDetailPage() {
 
       {tab === "sources" && (
         <ProjectSources projectId={project.id} links={project.links} canManage={canManage} onChanged={load} />
+      )}
+
+      {canManage && compact && (
+        <ActionSheet
+          open={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          title={project.name}
+          actions={[
+            { label: "Edit project", icon: Pencil, tone: "blue", onSelect: () => setEditing(true) },
+            project.status === "archived"
+              ? { label: "Restore project", hint: "Move it back to Active", icon: ArchiveRestore, tone: "green", onSelect: archive }
+              : { label: "Archive project", hint: "Keeps its sources and memory", icon: Archive, tone: "amber", onSelect: archive },
+            { label: "Delete project", icon: Trash2, tone: "red", destructive: true, onSelect: remove },
+          ]}
+        />
       )}
 
       <ProjectFormModal

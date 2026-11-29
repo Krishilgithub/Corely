@@ -140,3 +140,76 @@
 @media (max-width: 640px) {
   .wf-form-row { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ════════════════════════════════════════════════════════════════
+ * Phones and small tablets (≤1024px). Desktop is untouched above.
+ * ════════════════════════════════════════════════════════════════ */
+
+/* Workflow cards (the list on phones). With edit rights the whole card opens its action sheet. */
+.wf-mlist { list-style: none; margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.wf-mcard {
+  display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 14px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--hairline); color: inherit; text-align: left; font: inherit;
+}
+.wf-mcard--action { cursor: pointer; }
+.wf-mcard--action:active { background: var(--surface-hover); }
+.wf-mcard--action:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.wf-mcard--action:disabled { opacity: 0.6; cursor: default; }
+.wf-mcard__head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.wf-mcard__head .ui-badge { flex-shrink: 0; }
+.wf-mcard__id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wf-mcard__id > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-mcard__title { font-size: 16px; line-height: 21px; font-weight: 600; color: var(--text-primary); }
+.wf-mcard__desc {
+  font-size: 14px; line-height: 20px; color: var(--text-secondary);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.wf-mcard__foot {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding-top: 10px; border-top: 1px solid var(--divider);
+  font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-tertiary);
+}
+.wf-mcard__trigger { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+.wf-mcard__trigger svg { flex-shrink: 0; color: var(--icon-secondary); }
+.wf-mcard__trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-mcard__log { flex-shrink: 0; white-space: nowrap; }
+.wf-mcard__more { flex-shrink: 0; color: var(--icon-secondary); }
+
+@media (max-width: 1024px) {
+  .wf-main { gap: 16px; }
+
+  /* "Don't run yet" notice: compact. */
+  .wf-notice { padding: 12px 14px; gap: 10px; }
+  .wf-notice__title { font-size: 14px; margin-bottom: 2px; }
+  .wf-notice__text { font-size: 13px; line-height: 18px; }
+
+  /* KPI tiles: compact two-up. */
+  .wf-main .wf-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .wf-kpi-grid .ui-kpi { min-height: 0; padding: 12px; gap: 10px; flex-direction: row; align-items: center; justify-content: flex-start; border-radius: 14px; }
+  .wf-kpi-grid .ui-kpi .ui-icon-well { width: 36px; height: 36px; }
+  .wf-kpi-grid .ui-kpi .ui-icon-well svg { width: 18px; height: 18px; }
+  .wf-kpi-grid .ui-kpi > div:last-child { min-width: 0; gap: 0 !important; }
+  .wf-kpi-grid .ui-kpi .type-metric { font-size: 20px; line-height: 24px; }
+  .wf-kpi-grid .ui-kpi .type-caption { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Filters: search on its own line, then the Trigger and Owner chips in one sideways row. */
+  /* No card around the list on phones: the workflow cards stand on their own. */
+  .wf-main .wf-table-card { background: transparent; border: 0; border-radius: 0; overflow: visible; }
+  .wf-main .wf-toolbar { padding: 0 0 12px; border-bottom: 0; }
+  .wf-mlist { padding: 0; }
+  .wf-toolbar .ui-filter-toolbar__chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  .wf-toolbar .ui-filter-toolbar__chips::-webkit-scrollbar { display: none; }
+  .wf-toolbar .ui-filter-toolbar__chips > * { flex-shrink: 0; }
+
+  /* Run log and templates stack below, full width. */
+  .wf-page-grid { gap: 16px; }
+  .wf-page-grid .wf-sidebar { display: flex; flex-direction: column; gap: 16px; }
+  .wf-side-header { padding: 14px 16px; }
+  .wf-activity-item { padding: 12px 16px; }
+  /* Templates: plain rows inside their card instead of cards in a card. */
+  .wf-template-list { padding: 0; gap: 0; }
+  .wf-template-list .wf-template-item { flex-wrap: nowrap; align-items: flex-start; padding: 14px 16px; border: 0; border-radius: 0; border-top: 1px solid var(--divider); }
+  .wf-template-list .wf-template-item:first-child { border-top: 0; }
+  .wf-template-item .ui-btn { flex-shrink: 0; }
+  .db-content .wf-loading { grid-template-columns: minmax(0, 1fr); }
+}

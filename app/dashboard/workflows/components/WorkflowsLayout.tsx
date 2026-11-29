@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ErrorState } from "@/components/ui/feedback";
 import { useConfirm } from "@/components/ui/confirm";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { useRefreshHandler } from "@/lib/mobile";
 import { useAuth } from "../../../lib/auth-context";
 import WorkflowsMain from "./WorkflowsMain";
 import WorkflowsRightSidebar, { type WorkflowTemplate } from "./WorkflowsRightSidebar";
@@ -56,6 +57,7 @@ export default function WorkflowsLayout() {
   }, []);
 
   useEffect(() => { fetchWorkflows(); }, [fetchWorkflows]);
+  useRefreshHandler(fetchWorkflows);
 
   // People in the workspace, for the owner picker. Only needed by people who can edit.
   useEffect(() => {

@@ -16,6 +16,8 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { SOURCE_LABEL } from "../types";
+import { useIsCompact } from "@/lib/mobile";
+import { ChipRow } from "./ActionSheet";
 
 type MemoryType = "decision" | "risk" | "milestone" | "question" | "fact";
 type Memory = {
@@ -59,6 +61,7 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
   const [draft, setDraft] = useState({ type: "decision" as MemoryType, title: "", content: "", occurredAt: "" });
   const [saving, setSaving] = useState(false);
   const confirm = useConfirm();
+  const compact = useIsCompact();
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -177,8 +180,19 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
         </div>
       )}
 
+      {compact && (
+        <ChipRow<"all" | MemoryType>
+          label="Filter by type"
+          value={type}
+          onChange={setType}
+          chips={[
+            { value: "all", label: "All", count: total },
+            ...(Object.keys(MEMORY_META) as MemoryType[]).map(t => ({ value: t, label: MEMORY_META[t].plural, count: counts[t] ?? 0 })),
+          ]}
+        />
+      )}
       <FilterToolbar
-        leading={
+        leading={compact ? undefined : (
           <SegmentedControl<"all" | MemoryType>
             label="Filter by type"
             size="sm"
@@ -189,7 +203,7 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
               ...(Object.keys(MEMORY_META) as MemoryType[]).map(t => ({ value: t, label: MEMORY_META[t].plural, count: counts[t] ?? 0 })),
             ]}
           />
-        }
+        )}
         search={{ value: query, onChange: setQuery, placeholder: "Search memory" }}
         actions={canManage && (
           <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setAdding(v => !v)}>

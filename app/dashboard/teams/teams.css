@@ -659,6 +659,8 @@
 .tm-block,
 .tm-team-desc { display: block; }
 .tm-team-title { display: block; }
+/* The initials tile is a span too; keep it centred (the rule above made it a block). */
+.tm-team-link > .tm-tile { display: inline-flex; }
 
 .tm-pagination-wrap { margin-top: 12px; }
 .tm-pagination-wrap:empty { display: none; }
@@ -760,4 +762,47 @@
 
 @media (max-width: 640px) {
   .tm-page .ui-page-header__actions .ui-btn { flex: 1 1 auto; }
+}
+
+/* ════════════════════════════════════════════════════════════════
+ * Phones and small tablets (≤1024px). Desktop is untouched above.
+ * ════════════════════════════════════════════════════════════════ */
+.tm-mlist { list-style: none; margin: 0; padding: 0; }
+.tm-mlist > li:last-child .ui-list-row__main,
+.tm-mlist > .ui-list-row:last-child .ui-list-row__main { border-bottom: 0; }
+.tm-mlist .ui-list-row { min-height: 60px; }
+.tm-mlist .ui-list-row__main { min-height: 60px; }
+.tm-mlist .ui-list-row:disabled { opacity: 0.5; }
+.tm-you { font-weight: 400; color: var(--text-tertiary); }
+
+@media (max-width: 1024px) {
+  /* KPI tiles: compact, three across. */
+  .tm-page .tm-stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .tm-page .tm-stats-grid .ui-kpi { min-height: 0; padding: 12px; gap: 8px; border-radius: 14px; }
+  .tm-page .tm-stats-grid .ui-icon-well { width: 30px; height: 30px; }
+  .tm-page .tm-stats-grid .ui-icon-well svg { width: 16px; height: 16px; }
+  .tm-page .tm-stats-grid .type-metric { font-size: 22px; line-height: 26px; }
+  .tm-page .tm-stats-grid .type-caption { font-size: 12px; line-height: 15px; }
+  .tm-kpi-text { gap: 2px; }
+
+  /* The list is an inset grouped card on phones; the table shell steps aside. */
+  .tm-table-container.is-grid { overflow: visible; }
+  .tm-main-grid { gap: 16px; }
+  .tm-sidebar { display: block; }
+  .tm-side-card { padding: 14px 16px; }
+  .tm-side-header { margin-bottom: 6px; }
+
+  /* The shell shows a back button in the top bar on phones. */
+  .tm-back { display: none; }
+  .tm-page .ui-page-header .tm-identity { gap: 12px; }
+  .tm-page .ui-page-header .tm-identity h1.type-title { font-size: 26px; line-height: 32px; }
+  .tm-detail-grid { gap: 16px; }
+  .tm-section__head { flex-wrap: nowrap; }
+  .tm-note { padding: 12px 14px; }
+
+  .tm-page .ui-page-header__actions .ui-btn--primary { align-self: flex-start; }
+}
+@media (max-width: 640px) {
+  .tm-page .tm-stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tm-page .ui-page-header__actions .ui-btn { flex: 0 1 auto; }
 }
