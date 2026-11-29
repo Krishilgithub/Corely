@@ -1,25 +1,11 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Dialog } from "@/components/ui/dialog";
+import { useIsCompact } from "@/lib/mobile";
 import AskMain, { type PendingPrompt } from "./components/AskMain";
 import AskRightSidebar from "./components/AskRightSidebar";
-
-// Below this width the context panel opens as a drawer instead of a column.
-const NARROW_QUERY = "(max-width: 1024px)";
-
-function useIsNarrow() {
-  return useSyncExternalStore(
-    (onChange) => {
-      const mq = window.matchMedia(NARROW_QUERY);
-      mq.addEventListener("change", onChange);
-      return () => mq.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(NARROW_QUERY).matches,
-    () => false
-  );
-}
 
 // useSearchParams needs a Suspense boundary in Next 15.
 export default function AskCorelyPage() {
@@ -34,7 +20,8 @@ function AskCorelyContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const isNarrow = useIsNarrow();
+  // Phones and small tablets: the conversation list opens as a full-height sheet instead of a column.
+  const isNarrow = useIsCompact();
 
   // "?q=" comes from links elsewhere (Topbar, command palette, Insights, ...).
   const urlQuestion = searchParams.get("q")?.trim() || null;
@@ -43,9 +30,12 @@ function AskCorelyContent() {
 
   // "?session=" reopens a conversation (for example a shared link).
   // A "?q=" link always starts a new conversation instead.
+  // "?new=1" (the phone's Create sheet) also starts a new conversation.
   const [activeSessionId, setActiveSessionId] = useState<string | null>(() =>
-    urlQuestion ? null : searchParams.get("session")
+    urlQuestion || searchParams.has("new") ? null : searchParams.get("session")
   );
+  // Bumped to ask the chat to start a new, empty conversation.
+  const [newChatRequest, setNewChatRequest] = useState(0);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [pendingPrompt, setPendingPrompt] = useState<PendingPrompt | null>(null);
   // Context panel on the right (wide screens). Hiding it gives the chat the full width.
@@ -78,10 +68,26 @@ function AskCorelyContent() {
     setPendingPrompt({ id: promptCounter.current, text: urlQuestion });
   }, [urlQuestion]);
 
+  // "?new=1": start a fresh, empty conversation, then tidy "new" (and any old session) out of the URL.
+  // A "?q=" link already starts a new conversation, and the effect below tidies the URL for it.
+  useEffect(() => {
+    if (!searchParams.has("new") || searchParams.has("q")) return;
+    setActiveSessionId(null);
+    setDrawerOpen(false);
+    setNewChatRequest((n) => n + 1);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("new");
+    params.delete("session");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [searchParams, pathname, router]);
+
   // Keep the open conversation in the URL, and drop "?q=" so a refresh does not ask again.
   useEffect(() => {
     const urlSession = searchParams.get("session");
     if (urlSession === activeSessionId && !searchParams.has("q")) return;
+    // The "?new=1" effect above tidies that URL.
+    if (searchParams.has("new") && !searchParams.has("q")) return;
     const next = activeSessionId ? `${pathname}?session=${encodeURIComponent(activeSessionId)}` : pathname;
     router.replace(next, { scroll: false });
   }, [activeSessionId, pathname, router, searchParams]);
@@ -105,6 +111,11 @@ function AskCorelyContent() {
     setDrawerOpen(false);
   }, []);
 
+  const startNewFromSheet = useCallback(() => {
+    setDrawerOpen(false);
+    setNewChatRequest((n) => n + 1);
+  }, []);
+
   const showColumn = !isNarrow && contextOpen;
 
   return (
@@ -120,6 +131,7 @@ function AskCorelyContent() {
           contextOpen={isNarrow ? drawerOpen : contextOpen}
           onToggleContext={toggleContext}
           contextIsDrawer={isNarrow}
+          newChatRequest={newChatRequest}
         />
         {showColumn && (
           <AskRightSidebar
@@ -134,14 +146,16 @@ function AskCorelyContent() {
         <Dialog
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          title="Conversations and context"
+          title="Conversations"
           size="md"
+          className="ac-history-sheet"
         >
           <AskRightSidebar
             activeSessionId={activeSessionId}
             setActiveSessionId={selectSession}
             refreshTrigger={refreshTrigger}
-            variant="drawer"
+            variant="sheet"
+            onNewConversation={startNewFromSheet}
           />
         </Dialog>
       )}

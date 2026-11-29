@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Users, Folder, Database, Search, Sparkles, Trash2, Download, Pencil } from "lucide-react";
+import { Users, Folder, Database, Search, Sparkles, Trash2, Download, Pencil, MoreHorizontal, SquarePen } from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Dialog } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/confirm";
 import { ErrorState, LoadMore } from "@/components/ui/feedback";
+import { ListGroup, ListRow } from "@/components/ui/list-group";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { useRefreshHandler } from "@/lib/mobile";
 
 interface ChatSessionInfo {
   id: string;
@@ -38,8 +40,23 @@ interface AskRightSidebarProps {
   setActiveSessionId: (id: string | null) => void;
   /** Bumped by the chat when the list should refresh (new conversation, new answer). */
   refreshTrigger: number;
-  /** "drawer" when shown inside the small-screen drawer. */
-  variant?: "panel" | "drawer";
+  /**
+   * "panel": the column on wide screens. "sheet": the conversation list in the phone's
+   * full-height history sheet, with row actions in an action sheet instead of hover buttons.
+   */
+  variant?: "panel" | "sheet";
+  /** Starts a new, empty conversation (shown at the top of the phone sheet). */
+  onNewConversation?: () => void;
+}
+
+/** Time for a closing sheet to finish (and step back over its history entry) before the next opens. */
+const SHEET_HANDOFF_MS = 320;
+
+function exportSession(session: ChatSessionInfo) {
+  const a = document.createElement("a");
+  a.href = `/api/chats/${session.id}/export`;
+  a.download = `corely-${session.title.slice(0, 20)}.md`;
+  a.click();
 }
 
 export default function AskRightSidebar({
@@ -47,8 +64,10 @@ export default function AskRightSidebar({
   setActiveSessionId,
   refreshTrigger,
   variant = "panel",
+  onNewConversation,
 }: AskRightSidebarProps) {
   const confirm = useConfirm();
+  const isSheet = variant === "sheet";
 
   // ── Context counts ──────────────────────────────────────────────────────────
   const [stats, setStats] = useState<ContextStats | null>(null);
@@ -72,6 +91,9 @@ export default function AskRightSidebar({
   const [renameSaving, setRenameSaving] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
 
+  // ── Phone action sheet for one conversation (rename, export, delete) ──────────
+  const [actionsFor, setActionsFor] = useState<ChatSessionInfo | null>(null);
+
   useEffect(() => {
     loadedCount.current = sessions.length;
   }, [sessions.length]);
@@ -85,9 +107,10 @@ export default function AskRightSidebar({
     }
   }, []);
 
+  // The phone sheet shows only the conversation list, so it skips the workspace counts.
   useEffect(() => {
-    void loadStats();
-  }, [loadStats, refreshTrigger]);
+    if (!isSheet) void loadStats();
+  }, [loadStats, refreshTrigger, isSheet]);
 
   // Search: filter what is loaded at once, then ask the server for every match.
   useEffect(() => {
@@ -124,6 +147,9 @@ export default function AskRightSidebar({
     lastQuery.current = serverQuery;
     void loadFirstPage(serverQuery, !queryChanged);
   }, [serverQuery, refreshTrigger, loadFirstPage]);
+
+  // Pull to refresh (phones): reload the list, keeping the rows already shown, and the counts.
+  useRefreshHandler(() => Promise.all([loadFirstPage(serverQuery, true), isSheet ? null : loadStats()]));
 
   const loadMore = async () => {
     if (!nextCursor || loadingMore) return;
@@ -167,7 +193,7 @@ export default function AskRightSidebar({
       setSessions((prev) => prev.filter((s) => s.id !== session.id));
       if (activeSessionId === session.id) setActiveSessionId(null);
       toast.success("Conversation deleted.");
-      void loadStats();
+      if (!isSheet) void loadStats();
     } catch (err) {
       toast.error(`Couldn't delete the conversation. ${errorMessage(err)}`);
     }
@@ -203,9 +229,226 @@ export default function AskRightSidebar({
 
   const countLabel = hasMore ? `${sessions.length}+` : String(sessions.length);
 
+  /** Close the action sheet, then run the chosen action once it has gone. */
+  const runAction = (fn: (session: ChatSessionInfo) => void) => {
+    const session = actionsFor;
+    setActionsFor(null);
+    if (session) setTimeout(() => fn(session), SHEET_HANDOFF_MS);
+  };
+
+  const searchBox = (
+    <div className="ac-convo-search">
+      <Search size={16} className="ac-convo-search-icon" aria-hidden="true" />
+      <input
+        type="search"
+        className="ui-input"
+        aria-label="Search conversations"
+        placeholder="Search conversations…"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+    </div>
+  );
+
+  const list = (
+    <div className="ac-convo-list" data-lenis-prevent onWheel={(e) => e.stopPropagation()}>
+      {loading && sessions.length === 0 && !listError && (
+        <div className="ac-convo-skeletons" aria-busy="true" aria-label="Loading conversations">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="ac-convo-skel">
+              <div className="ui-skeleton ac-skel-70" />
+              <div className="ui-skeleton ac-skel-30" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {listError && (
+        <div className="ac-card-pad">
+          <ErrorState
+            compact
+            title="Couldn't load your conversations"
+            message={listError}
+            onRetry={() => void loadFirstPage(serverQuery, false)}
+          />
+        </div>
+      )}
+
+      {!loading && !listError && sessions.length === 0 && (
+        <p className="type-caption ac-convo-empty">
+          {serverQuery ? "No conversations match your search." : "No conversations yet. Ask a question to start one."}
+        </p>
+      )}
+      {!listError && sessions.length > 0 && visibleSessions.length === 0 && (
+        <p className="type-caption ac-convo-empty">
+          {loading ? "Searching…" : "No conversations match your search."}
+        </p>
+      )}
+
+      {!listError && visibleSessions.length > 0 && (
+        <ul className="ac-convo-ul">
+          {visibleSessions.map((session) => {
+            const active = activeSessionId === session.id;
+            return (
+              <li key={session.id} className={`ac-convo-item${active ? " active" : ""}`}>
+                <button
+                  type="button"
+                  className={`ac-convo-open${isSheet ? " press" : ""}`}
+                  aria-current={active ? "true" : undefined}
+                  onClick={() => setActiveSessionId(session.id)}
+                >
+                  <span className="ac-convo-title">{session.title}</span>
+                  <span className="ac-convo-time">
+                    {new Date(session.updatedAt).toLocaleDateString([], { month: "short", day: "numeric" })}
+                  </span>
+                </button>
+                {isSheet ? (
+                  <button
+                    type="button"
+                    className="ui-icon-btn ac-row-btn ac-row-more press"
+                    aria-haspopup="dialog"
+                    aria-label={`More actions for ${session.title}`}
+                    onClick={() => setActionsFor(session)}
+                  >
+                    <MoreHorizontal size={18} />
+                  </button>
+                ) : (
+                  <div className="ac-convo-actions">
+                    <button
+                      type="button"
+                      className="ui-icon-btn ui-icon-btn--sm ac-row-btn"
+                      onClick={() => openRename(session)}
+                      title="Rename conversation"
+                      aria-label={`Rename conversation: ${session.title}`}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <a
+                      className="ui-icon-btn ui-icon-btn--sm ac-row-btn"
+                      href={`/api/chats/${session.id}/export`}
+                      download={`corely-${session.title.slice(0, 20)}.md`}
+                      title="Export as Markdown"
+                      aria-label={`Export conversation as Markdown: ${session.title}`}
+                    >
+                      <Download size={14} />
+                    </a>
+                    <button
+                      type="button"
+                      className="ui-icon-btn ui-icon-btn--sm ac-row-btn ac-row-btn--danger"
+                      onClick={() => void handleDelete(session)}
+                      title="Delete conversation"
+                      aria-label={`Delete conversation: ${session.title}`}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {!listError && (
+        <LoadMore
+          hasMore={hasMore}
+          loading={loadingMore}
+          onLoadMore={() => void loadMore()}
+          label="Load older conversations"
+        />
+      )}
+    </div>
+  );
+
+  const renameDialog = (
+    <Dialog
+      open={renaming !== null}
+      onClose={() => setRenaming(null)}
+      title="Rename conversation"
+      size="sm"
+      dismissible={!renameSaving}
+      footer={
+        <>
+          <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setRenaming(null)} disabled={renameSaving}>
+            Cancel
+          </button>
+          <button type="submit" form="ac-rename-form" className="ui-btn ui-btn--primary" disabled={renameSaving}>
+            {renameSaving ? "Saving…" : "Save name"}
+          </button>
+        </>
+      }
+    >
+      <form id="ac-rename-form" onSubmit={saveRename} className="ac-rename-form">
+        <label htmlFor="ac-rename-input" className="type-label">Name</label>
+        <input
+          id="ac-rename-input"
+          className="ui-input"
+          value={renameValue}
+          maxLength={120}
+          onChange={(e) => {
+            setRenameValue(e.target.value);
+            setRenameError(null);
+          }}
+          aria-invalid={renameError ? true : undefined}
+          aria-describedby={renameError ? "ac-rename-error" : undefined}
+        />
+        {renameError && (
+          <p id="ac-rename-error" className="ac-field-error" role="alert">{renameError}</p>
+        )}
+      </form>
+    </Dialog>
+  );
+
+  if (isSheet) {
+    return (
+      <div className="ac-sheet" data-lenis-prevent>
+        {onNewConversation && (
+          <button type="button" className="ui-btn ui-btn--primary ac-sheet-new press" onClick={onNewConversation}>
+            <SquarePen size={18} />
+            New conversation
+          </button>
+        )}
+        {searchBox}
+        <section className="ac-sheet-list" aria-label="Recent conversations">
+          {list}
+        </section>
+
+        <Dialog
+          open={actionsFor !== null}
+          onClose={() => setActionsFor(null)}
+          title={actionsFor?.title ?? "Conversation"}
+          size="sm"
+          className="ac-action-sheet"
+        >
+          <ListGroup>
+            <ListRow icon={Pencil} tone="blue" label="Rename" chevron={false} onClick={() => runAction(openRename)} />
+            <ListRow
+              icon={Download}
+              tone="slate"
+              label="Export as Markdown"
+              chevron={false}
+              onClick={() => runAction(exportSession)}
+            />
+          </ListGroup>
+          <ListGroup className="ac-action-sheet-danger">
+            <ListRow
+              icon={Trash2}
+              tone="red"
+              label="Delete conversation"
+              destructive
+              chevron={false}
+              onClick={() => runAction((s) => void handleDelete(s))}
+            />
+          </ListGroup>
+        </Dialog>
+        {renameDialog}
+      </div>
+    );
+  }
+
   return (
     <aside
-      className={`ac-side${variant === "drawer" ? " ac-side--drawer" : ""}`}
+      className="ac-side"
       aria-label="Conversations and context"
       data-lenis-prevent
     >
@@ -254,113 +497,8 @@ export default function AskRightSidebar({
           {!loading && !listError && sessions.length > 0 && <span className="ui-badge">{countLabel}</span>}
         </div>
 
-        <div className="ac-convo-search">
-          <Search size={16} className="ac-convo-search-icon" aria-hidden="true" />
-          <input
-            type="search"
-            className="ui-input"
-            aria-label="Search conversations"
-            placeholder="Search conversations…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-
-        <div className="ac-convo-list" data-lenis-prevent onWheel={(e) => e.stopPropagation()}>
-          {loading && sessions.length === 0 && !listError && (
-            <div className="ac-convo-skeletons" aria-busy="true" aria-label="Loading conversations">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="ac-convo-skel">
-                  <div className="ui-skeleton ac-skel-70" />
-                  <div className="ui-skeleton ac-skel-30" />
-                </div>
-              ))}
-            </div>
-          )}
-
-          {listError && (
-            <div className="ac-card-pad">
-              <ErrorState
-                compact
-                title="Couldn't load your conversations"
-                message={listError}
-                onRetry={() => void loadFirstPage(serverQuery, false)}
-              />
-            </div>
-          )}
-
-          {!loading && !listError && sessions.length === 0 && (
-            <p className="type-caption ac-convo-empty">
-              {serverQuery ? "No conversations match your search." : "No conversations yet. Ask a question to start one."}
-            </p>
-          )}
-          {!listError && sessions.length > 0 && visibleSessions.length === 0 && (
-            <p className="type-caption ac-convo-empty">
-              {loading ? "Searching…" : "No conversations match your search."}
-            </p>
-          )}
-
-          {!listError && visibleSessions.length > 0 && (
-            <ul className="ac-convo-ul">
-              {visibleSessions.map((session) => {
-                const active = activeSessionId === session.id;
-                return (
-                  <li key={session.id} className={`ac-convo-item${active ? " active" : ""}`}>
-                    <button
-                      type="button"
-                      className="ac-convo-open"
-                      aria-current={active ? "true" : undefined}
-                      onClick={() => setActiveSessionId(session.id)}
-                    >
-                      <span className="ac-convo-title">{session.title}</span>
-                      <span className="ac-convo-time">
-                        {new Date(session.updatedAt).toLocaleDateString([], { month: "short", day: "numeric" })}
-                      </span>
-                    </button>
-                    <div className="ac-convo-actions">
-                      <button
-                        type="button"
-                        className="ui-icon-btn ui-icon-btn--sm ac-row-btn"
-                        onClick={() => openRename(session)}
-                        title="Rename conversation"
-                        aria-label={`Rename conversation: ${session.title}`}
-                      >
-                        <Pencil size={14} />
-                      </button>
-                      <a
-                        className="ui-icon-btn ui-icon-btn--sm ac-row-btn"
-                        href={`/api/chats/${session.id}/export`}
-                        download={`corely-${session.title.slice(0, 20)}.md`}
-                        title="Export as Markdown"
-                        aria-label={`Export conversation as Markdown: ${session.title}`}
-                      >
-                        <Download size={14} />
-                      </a>
-                      <button
-                        type="button"
-                        className="ui-icon-btn ui-icon-btn--sm ac-row-btn ac-row-btn--danger"
-                        onClick={() => void handleDelete(session)}
-                        title="Delete conversation"
-                        aria-label={`Delete conversation: ${session.title}`}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          {!listError && (
-            <LoadMore
-              hasMore={hasMore}
-              loading={loadingMore}
-              onLoadMore={() => void loadMore()}
-              label="Load older conversations"
-            />
-          )}
-        </div>
+        {searchBox}
+        {list}
       </section>
 
       {/* Call to action */}
@@ -377,42 +515,7 @@ export default function AskRightSidebar({
         </Link>
       </section>
 
-      <Dialog
-        open={renaming !== null}
-        onClose={() => setRenaming(null)}
-        title="Rename conversation"
-        size="sm"
-        dismissible={!renameSaving}
-        footer={
-          <>
-            <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setRenaming(null)} disabled={renameSaving}>
-              Cancel
-            </button>
-            <button type="submit" form="ac-rename-form" className="ui-btn ui-btn--primary" disabled={renameSaving}>
-              {renameSaving ? "Saving…" : "Save name"}
-            </button>
-          </>
-        }
-      >
-        <form id="ac-rename-form" onSubmit={saveRename} className="ac-rename-form">
-          <label htmlFor="ac-rename-input" className="type-label">Name</label>
-          <input
-            id="ac-rename-input"
-            className="ui-input"
-            value={renameValue}
-            maxLength={120}
-            onChange={(e) => {
-              setRenameValue(e.target.value);
-              setRenameError(null);
-            }}
-            aria-invalid={renameError ? true : undefined}
-            aria-describedby={renameError ? "ac-rename-error" : undefined}
-          />
-          {renameError && (
-            <p id="ac-rename-error" className="ac-field-error" role="alert">{renameError}</p>
-          )}
-        </form>
-      </Dialog>
+      {renameDialog}
     </aside>
   );
 }

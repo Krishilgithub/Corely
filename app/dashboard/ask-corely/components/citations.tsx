@@ -10,8 +10,10 @@ import {
   type ReactNode,
 } from "react";
 import { ExternalLink } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
 import { SourceLogo, normaliseSourceType } from "@/components/ui/source-logo";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
+import { useIsCompact } from "@/lib/mobile";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -86,19 +88,22 @@ function formatDate(iso?: string | null): string | null {
 
 // ─── Preview card ─────────────────────────────────────────────────────────────
 
-function PreviewCard({ index, source }: { index: number; source: SourceInfo }) {
+/** The preview's content. In the phone sheet the title and link live in the sheet's own header and footer. */
+function PreviewCard({ index, source, inSheet = false }: { index: number; source: SourceInfo; inSheet?: boolean }) {
   const url = safeHttpUrl(source.url);
   const tool = toolLabel(source);
   const updated = formatDate(source.updatedAt);
   return (
     <>
-      <span className="ac-preview-head">
-        <SourceLogo type={source.sourceType || source.type} size={16} tile={false} />
-        <span className="ac-preview-title">
-          <span className="ac-preview-num">{index}</span>
-          {source.title}
+      {!inSheet && (
+        <span className="ac-preview-head">
+          <SourceLogo type={source.sourceType || source.type} size={16} tile={false} />
+          <span className="ac-preview-title">
+            <span className="ac-preview-num">{index}</span>
+            {source.title}
+          </span>
         </span>
-      </span>
+      )}
       <span className="ac-preview-meta">
         <span>
           {source.sourceName || tool || "Source"} · {formatSourceType(source.type)}
@@ -117,7 +122,7 @@ function PreviewCard({ index, source }: { index: number; source: SourceInfo }) {
           No passage preview is available for this source.
         </span>
       )}
-      {url && (
+      {url && !inSheet && (
         <a className="ac-preview-open" href={url} target="_blank" rel="noopener noreferrer">
           Open in {tool ?? "source"}
           <ExternalLink size={12} aria-hidden="true" />
@@ -147,6 +152,9 @@ export function Citation({
   source: SourceInfo;
   variant: "inline" | "card";
 }) {
+  const compact = useIsCompact();
+  // Phones: a tap opens the preview as a bottom sheet instead of a hover card.
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
   const wrapRef = useRef<HTMLSpanElement>(null);
@@ -215,7 +223,15 @@ export function Citation({
     };
   }, [open, hide]);
 
+  // Moving between phone and desktop widths closes whichever preview was open.
+  useEffect(() => {
+    setOpen(false);
+    setSheetOpen(false);
+  }, [compact]);
+
   const label = `Source ${index}: ${source.title}`;
+  const expanded = compact ? sheetOpen : open;
+  const onTrigger = compact ? () => setSheetOpen(true) : show;
   let trigger: ReactNode;
   if (variant === "inline") {
     trigger = (
@@ -224,9 +240,10 @@ export function Citation({
         type="button"
         className="ac-cite"
         aria-label={label}
-        aria-expanded={open}
+        aria-haspopup={compact ? "dialog" : undefined}
+        aria-expanded={expanded}
         aria-controls={open ? popId : undefined}
-        onClick={show}
+        onClick={onTrigger}
       >
         <SourceLogo type={source.sourceType || source.type} size={12} tile={false} />
         <span className="ac-cite-title">{source.title}</span>
@@ -240,9 +257,10 @@ export function Citation({
         type="button"
         className="ac-r-source-badge"
         aria-label={`${label}. Show preview`}
-        aria-expanded={open}
+        aria-haspopup={compact ? "dialog" : undefined}
+        aria-expanded={expanded}
         aria-controls={open ? popId : undefined}
-        onClick={show}
+        onClick={onTrigger}
       >
         <span className="ac-source-num">{index}</span>
         <span className="ac-source-main">
@@ -263,10 +281,45 @@ export function Citation({
     );
   }
 
+  const wrapClass = variant === "inline" ? "ac-cite-wrap" : "ac-source-wrap";
+
+  if (compact) {
+    const url = safeHttpUrl(source.url);
+    const tool = toolLabel(source);
+    return (
+      <span className={wrapClass}>
+        {trigger}
+        <Dialog
+          open={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          title={
+            <span className="ac-preview-sheet-title">
+              <span className="ac-preview-num">{index}</span>
+              {source.title}
+            </span>
+          }
+          size="sm"
+          footer={
+            url ? (
+              <a className="ui-btn ui-btn--primary" href={url} target="_blank" rel="noopener noreferrer">
+                Open in {tool ?? "source"}
+                <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            ) : undefined
+          }
+        >
+          <span className="ac-preview-sheet">
+            <PreviewCard index={index} source={source} inSheet />
+          </span>
+        </Dialog>
+      </span>
+    );
+  }
+
   return (
     <span
       ref={wrapRef}
-      className={variant === "inline" ? "ac-cite-wrap" : "ac-source-wrap"}
+      className={wrapClass}
       onMouseEnter={show}
       onMouseLeave={hideSoon}
       onFocus={() => {

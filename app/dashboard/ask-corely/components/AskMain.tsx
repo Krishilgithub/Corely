@@ -27,6 +27,10 @@ import {
   Square,
   RotateCcw,
   ListFilter,
+  ArrowDown,
+  History,
+  SquarePen,
+  ChevronRight,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { TextShimmer } from "@/components/ui/text-shimmer";
@@ -34,6 +38,8 @@ import { ErrorState } from "@/components/ui/feedback";
 import { SourceLogo } from "@/components/ui/source-logo";
 import CorelyLogo from "@/components/icons/corely-logo";
 import { apiFetch, ApiError, errorMessage } from "@/lib/client-api";
+import { COMPACT_QUERY, useIsCompact, useRefreshHandler } from "@/lib/mobile";
+import { TopBarActions } from "../../components/mobile/TopBarActions";
 import { Citation, safeHttpUrl, type SourceInfo } from "./citations";
 import { MarkdownAnswer } from "./MarkdownAnswer";
 import { SourceScopeDialog, type ScopeSource } from "./SourceScopeDialog";
@@ -101,6 +107,41 @@ const MAX_ATTACHMENT_CHARS = 8000;
 const TEMP_ID_PREFIX = "temp-";
 
 const timeLabel = (d: Date = new Date()) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+// Composer height limits: about 7 lines on desktop, 5 on phones (24px lines + 8px padding).
+const COMPOSER_MAX_DESKTOP = 160;
+const COMPOSER_MAX_PHONE = 128;
+// Within this many pixels of the end, the thread counts as "at the latest message".
+const PINNED_SLACK = 80;
+// Show "Jump to latest" once the newest message is this far below the view.
+const JUMP_THRESHOLD = 160;
+
+/** Saved messages, as GET /api/chats/[id] returns them, turned into chat messages. */
+function toChatMessages(dbMessages: DbMessage[]): ChatMessage[] {
+  const transformed: ChatMessage[] = [];
+  for (let i = 0; i < dbMessages.length; i++) {
+    const msg = dbMessages[i];
+    const timestamp = timeLabel(new Date(msg.createdAt));
+    if (msg.sender === "corely") {
+      const prevMsg = i > 0 ? dbMessages[i - 1] : null;
+      const asked = prevMsg && prevMsg.sender === "user" ? prevMsg.text : undefined;
+      transformed.push({
+        id: msg.id,
+        sender: "corely",
+        query: asked,
+        text: msg.text,
+        sources: Array.isArray(msg.sources) ? (msg.sources as SourceInfo[]) : [],
+        feedback: msg.feedback === "positive" || msg.feedback === "negative" ? msg.feedback : null,
+        timestamp,
+        turn: asked ? { display: asked, question: asked } : undefined,
+        serverHasTurn: true,
+      });
+    } else if (msg.sender === "user") {
+      transformed.push({ id: msg.id, sender: "user", text: msg.text, timestamp });
+    }
+  }
+  return transformed;
+}
 
 function downloadMarkdown(lines: string[], filename: string) {
   const blob = new Blob([lines.join("\n")], { type: "text/markdown" });
@@ -193,6 +234,8 @@ interface AskMainProps {
   onToggleContext?: () => void;
   /** True on small screens, where the context panel opens as a drawer. */
   contextIsDrawer?: boolean;
+  /** Bumped by the page to start a new, empty conversation (for example from "?new=1"). */
+  newChatRequest?: number;
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -206,7 +249,10 @@ export default function AskMain({
   contextOpen = true,
   onToggleContext,
   contextIsDrawer = false,
+  newChatRequest = 0,
 }: AskMainProps) {
+  // Phones and small tablets: the page scrolls as a whole and the composer is docked at the bottom.
+  const isCompact = useIsCompact();
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -226,7 +272,10 @@ export default function AskMain({
   // ── Per-message copy state ─────────────────────────────────────────────────
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
 
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const mainRef = useRef<HTMLDivElement | null>(null);
+  const threadScrollRef = useRef<HTMLDivElement | null>(null);
+  const threadInnerRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const skipNextFetchRef = useRef(false);
 
@@ -280,30 +329,7 @@ export default function AskMain({
         const data = await apiFetch<{ messages?: DbMessage[] }>(`/api/chats/${activeSessionId}`);
         if (cancelled) return;
 
-        const dbMessages = data.messages || [];
-        const transformed: ChatMessage[] = [];
-        for (let i = 0; i < dbMessages.length; i++) {
-          const msg = dbMessages[i];
-          const timestamp = timeLabel(new Date(msg.createdAt));
-          if (msg.sender === "corely") {
-            const prevMsg = i > 0 ? dbMessages[i - 1] : null;
-            const asked = prevMsg && prevMsg.sender === "user" ? prevMsg.text : undefined;
-            transformed.push({
-              id: msg.id,
-              sender: "corely",
-              query: asked,
-              text: msg.text,
-              sources: Array.isArray(msg.sources) ? (msg.sources as SourceInfo[]) : [],
-              feedback: msg.feedback === "positive" || msg.feedback === "negative" ? msg.feedback : null,
-              timestamp,
-              turn: asked ? { display: asked, question: asked } : undefined,
-              serverHasTurn: true,
-            });
-          } else if (msg.sender === "user") {
-            transformed.push({ id: msg.id, sender: "user", text: msg.text, timestamp });
-          }
-        }
-        setMessages(transformed);
+        setMessages(toChatMessages(data.messages || []));
       } catch (err) {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 404) {
@@ -324,18 +350,118 @@ export default function AskMain({
     };
   }, [activeSessionId, setActiveSessionId, historyReload]);
 
+  // ─── Pull to refresh (phones): reload the open conversation unless an answer is being written ──
+  useRefreshHandler(async () => {
+    const id = activeSessionIdRef.current;
+    if (!id || busyRef.current) return;
+    try {
+      const data = await apiFetch<{ messages?: DbMessage[] }>(`/api/chats/${id}`);
+      if (activeSessionIdRef.current === id && !busyRef.current) setMessages(toChatMessages(data.messages || []));
+    } catch (err) {
+      toast.error(`Couldn't refresh this conversation. ${errorMessage(err)}`);
+    }
+  });
+
   // ─── Auto scroll ────────────────────────────────────────────────────────────
+  // Follow the newest message (also while it streams in) as long as the person is at the end
+  // of the thread. Once they scroll up to read, stay put and offer "Jump to latest" instead.
+  // Desktop scrolls the thread box; phones scroll the whole page.
+  const pinnedRef = useRef(true);
+  const [showJump, setShowJump] = useState(false);
+  const isCompactRef = useRef(isCompact);
+  const hasMessagesRef = useRef(false);
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages]);
+    isCompactRef.current = isCompact;
+  }, [isCompact]);
+  useEffect(() => {
+    hasMessagesRef.current = messages.length > 0;
+  }, [messages.length]);
+
+  const getScroller = useCallback((): HTMLElement | null => {
+    if (isCompactRef.current) return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+    return threadScrollRef.current;
+  }, []);
+
+  const scrollToLatest = useCallback(
+    (smooth = false) => {
+      const el = getScroller();
+      if (!el) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollTo({ top: el.scrollHeight, behavior: smooth && !reduce ? "smooth" : "auto" });
+    },
+    [getScroller]
+  );
+
+  // Track whether the person is at the end of the thread.
+  useEffect(() => {
+    const target: HTMLElement | Window | null = isCompact ? window : threadScrollRef.current;
+    if (!target) return;
+    const onScroll = () => {
+      const el = getScroller();
+      if (!el) return;
+      const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+      pinnedRef.current = distance < PINNED_SLACK;
+      setShowJump(hasMessagesRef.current && distance > JUMP_THRESHOLD);
+    };
+    onScroll();
+    target.addEventListener("scroll", onScroll, { passive: true });
+    return () => target.removeEventListener("scroll", onScroll);
+  }, [isCompact, getScroller]);
+
+  // Opening another conversation (or a new one) starts at its latest message.
+  useEffect(() => {
+    pinnedRef.current = true;
+    setShowJump(false);
+  }, [activeSessionId]);
+
+  // New text, a new message, or the thread growing for any other reason (sources, a resize,
+  // the phone keyboard opening): keep the latest message in view while pinned.
+  useEffect(() => {
+    if (pinnedRef.current && messages.length > 0) scrollToLatest();
+  }, [messages, scrollToLatest]);
+  useEffect(() => {
+    const inner = threadInnerRef.current;
+    if (!inner) return;
+    const follow = () => {
+      if (pinnedRef.current && hasMessagesRef.current) scrollToLatest();
+    };
+    const ro = new ResizeObserver(follow);
+    ro.observe(inner);
+    // On phones the page grows for other reasons too (the keyboard closing gives back the tab bar's space).
+    ro.observe(document.body);
+    window.addEventListener("resize", follow);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", follow);
+    };
+  }, [scrollToLatest]);
+
+  const jumpToLatest = () => {
+    pinnedRef.current = true;
+    setShowJump(false);
+    scrollToLatest(true);
+  };
+
+  // ─── Composer height (phones pad the thread so the docked composer never hides the last answer) ──
+  useEffect(() => {
+    const form = composerRef.current;
+    const main = mainRef.current;
+    if (!form || !main) return;
+    const ro = new ResizeObserver(() => {
+      main.style.setProperty("--ac-composer-h", `${Math.ceil(form.getBoundingClientRect().height)}px`);
+    });
+    ro.observe(form);
+    return () => ro.disconnect();
+  }, []);
 
   // ─── Auto resize textarea ───────────────────────────────────────────────────
   useEffect(() => {
     if (textareaRef.current) {
+      const max = isCompact ? COMPOSER_MAX_PHONE : COMPOSER_MAX_DESKTOP;
       textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 160)}px`;
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, max)}px`;
     }
-  }, [query]);
+  }, [query, isCompact]);
 
   // ─── Ask a question and stream the answer ──────────────────────────────────
   const send = useCallback(
@@ -351,6 +477,9 @@ export default function AskMain({
       const fullTurn: Turn = { ...turn, scopeIds };
       const timestamp = timeLabel();
       const stamp = Date.now();
+      // Asking always brings the new question into view.
+      pinnedRef.current = true;
+      setShowJump(false);
 
       // Swapped for the saved message id when the server sends "message_id".
       let corelyMsgId = `${TEMP_ID_PREFIX}corely-${stamp}`;
@@ -680,18 +809,32 @@ export default function AskMain({
   };
 
   // Enter sends, Shift+Enter adds a new line (and never while an IME is composing).
+  // On phones the keyboard's return key adds a new line, like other chat apps; the send button sends.
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isCompact && window.matchMedia("(pointer: coarse)").matches) return;
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       handleSubmit();
     }
   };
 
-  const startNewConversation = () => {
-    stopGenerating();
-    setActiveSessionId(null);
-    textareaRef.current?.focus();
-  };
+  // On phones the composer is not focused, so the keyboard doesn't cover the suggestions.
+  const startNewConversation = useCallback(
+    (focus: boolean) => {
+      stopGenerating();
+      setActiveSessionId(null);
+      if (focus) textareaRef.current?.focus();
+    },
+    [stopGenerating, setActiveSessionId]
+  );
+
+  // The page asks for a new conversation ("?new=1", or the history sheet's button).
+  const handledNewChatRef = useRef(newChatRequest);
+  useEffect(() => {
+    if (newChatRequest === handledNewChatRef.current) return;
+    handledNewChatRef.current = newChatRequest;
+    startNewConversation(!window.matchMedia(COMPACT_QUERY).matches);
+  }, [newChatRequest, startNewConversation]);
 
   const lastMessageId = messages[messages.length - 1]?.id;
 
@@ -700,7 +843,31 @@ export default function AskMain({
   return (
     // "ac-main" uses display: contents, so the header, thread and composer
     // below sit straight in the page grid set up in ask-corely.css.
-    <div className="ac-main">
+    <div className="ac-main" ref={mainRef}>
+      {/* Phones: history and "new conversation" live in the top bar. */}
+      {contextIsDrawer && onToggleContext && (
+        <TopBarActions>
+          <button
+            type="button"
+            className="mtb-icon-btn press"
+            onClick={onToggleContext}
+            aria-haspopup="dialog"
+            aria-expanded={contextOpen}
+            aria-label="Conversation history"
+          >
+            <History size={20} />
+          </button>
+          <button
+            type="button"
+            className="mtb-icon-btn press"
+            onClick={() => startNewConversation(false)}
+            aria-label="New conversation"
+          >
+            <SquarePen size={20} />
+          </button>
+        </TopBarActions>
+      )}
+
       {/* Hidden file input */}
       <input
         ref={fileInputRef}
@@ -750,7 +917,7 @@ export default function AskMain({
                 {contextOpen && !contextIsDrawer ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
               </button>
             )}
-            <button type="button" className="ui-btn ui-btn--primary" onClick={startNewConversation}>
+            <button type="button" className="ui-btn ui-btn--primary" onClick={() => startNewConversation(true)}>
               <Plus size={16} />
               New conversation
             </button>
@@ -760,8 +927,8 @@ export default function AskMain({
 
       {/* Chat thread */}
       <div className="ac-thread">
-        <div className="ac-thread-scroll" data-lenis-prevent onWheel={(e) => e.stopPropagation()}>
-          <div className="ac-thread-inner">
+        <div ref={threadScrollRef} className="ac-thread-scroll" data-lenis-prevent onWheel={(e) => e.stopPropagation()}>
+          <div ref={threadInnerRef} className="ac-thread-inner">
             {messages.map((msg) => {
               if (msg.sender === "user") {
                 return (
@@ -845,26 +1012,38 @@ export default function AskMain({
                                 type="button"
                                 className={`ui-btn ui-btn--ghost ui-btn--sm ac-action-btn${copiedMessageId === msg.id ? " is-copied" : ""}`}
                                 onClick={() => handleCopy(msg.text, msg.id)}
+                                aria-label={copiedMessageId === msg.id ? "Copied" : "Copy answer"}
                               >
-                                {copiedMessageId === msg.id ? <><Check size={16} /> Copied</> : <><Copy size={16} /> Copy</>}
+                                {copiedMessageId === msg.id ? (
+                                  <><Check size={16} /> <span className="ac-action-label">Copied</span></>
+                                ) : (
+                                  <><Copy size={16} /> <span className="ac-action-label">Copy</span></>
+                                )}
                               </button>
-                              <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm ac-action-btn" onClick={handleShare}>
-                                <Share2 size={16} /> Share
+                              <button
+                                type="button"
+                                className="ui-btn ui-btn--ghost ui-btn--sm ac-action-btn"
+                                onClick={handleShare}
+                                aria-label="Share conversation link"
+                              >
+                                <Share2 size={16} /> <span className="ac-action-label">Share</span>
                               </button>
                               <button
                                 type="button"
                                 className="ui-btn ui-btn--ghost ui-btn--sm ac-action-btn"
                                 onClick={() => void handleSaveToMemory(msg)}
+                                aria-label="Save to memory"
                               >
-                                <BookmarkPlus size={16} /> Save to memory
+                                <BookmarkPlus size={16} /> <span className="ac-action-label">Save to memory</span>
                               </button>
                               <button
                                 type="button"
                                 className="ui-btn ui-btn--ghost ui-btn--sm ac-action-btn"
                                 onClick={() => handleExportMessage(msg)}
                                 title="Export this question, answer and sources as Markdown"
+                                aria-label="Export answer as Markdown"
                               >
-                                <Download size={16} /> Export
+                                <Download size={16} /> <span className="ac-action-label">Export</span>
                               </button>
                             </>
                           )}
@@ -875,8 +1054,9 @@ export default function AskMain({
                               onClick={() => void regenerate(msg)}
                               disabled={busy}
                               title="Ask the same question again and replace this answer"
+                              aria-label="Regenerate answer"
                             >
-                              <RotateCcw size={16} /> Regenerate
+                              <RotateCcw size={16} /> <span className="ac-action-label">Regenerate</span>
                             </button>
                           )}
                         </div>
@@ -935,14 +1115,17 @@ export default function AskMain({
             {/* Empty state with preset prompts */}
             {messages.length === 0 && !historyLoading && !historyError && (
               <div className="ui-empty ac-empty">
-                <span className="ui-icon-well ui-icon-well--lg ui-icon-well--accent">
+                <span className="ui-icon-well ui-icon-well--lg ui-icon-well--accent ac-empty-icon">
                   <Sparkles />
                 </span>
-                <h2 className="type-heading">Ask anything about your company</h2>
+                {/* Phones open with a large page title instead of the page header. */}
+                <h1 className="ac-empty-title">Ask Corely</h1>
+                <h2 className="type-heading ac-empty-heading">Ask anything about your company</h2>
                 <p className="type-subtitle ui-empty__text">
                   Corely searches your connected sources and answers with citations you can check.
                 </p>
-                <div className="ac-prompts-grid">
+                <p className="ac-prompts-label" aria-hidden="true">Try asking</p>
+                <div className="ac-prompts-grid" role="group" aria-label="Suggested questions">
                   {PRESET_PROMPTS.map((p) => (
                     <button
                       key={p.text}
@@ -953,22 +1136,30 @@ export default function AskMain({
                     >
                       <span className="ac-prompt-icon">{p.icon}</span>
                       <span className="ac-prompt-text">{p.text}</span>
+                      <ChevronRight size={18} className="ac-prompt-chevron" aria-hidden="true" />
                     </button>
                   ))}
                 </div>
               </div>
             )}
 
-            <div ref={messagesEndRef} />
           </div>
         </div>
+
+        {showJump && (
+          <button type="button" className="ac-jump nav-follow press" onClick={jumpToLatest}>
+            <ArrowDown size={16} aria-hidden="true" />
+            Jump to latest
+          </button>
+        )}
       </div>
 
       {/* Composer */}
-      <form onSubmit={handleSubmit} className="ac-composer-form">
+      <form ref={composerRef} onSubmit={handleSubmit} className="ac-composer-form nav-follow">
         <div className="ac-input-wrapper">
           <AnimatePresence>
-            {(attachedFile || scope.length > 0) && (
+            {/* Phones show the source filter only as the compact chip below. */}
+            {(attachedFile || (scope.length > 0 && !isCompact)) && (
               <motion.div
                 className="ac-input-chips"
                 initial={{ opacity: 0, height: 0 }}
@@ -991,7 +1182,7 @@ export default function AskMain({
                       </button>
                     </span>
                   )}
-                  {scope.map((src) => (
+                  {!isCompact && scope.map((src) => (
                     <span key={src.id} className="ac-chip">
                       <SourceLogo type={src.type} size={12} tile={false} />
                       <span className="ac-chip-label">{src.name}</span>
@@ -1014,14 +1205,17 @@ export default function AskMain({
             ref={textareaRef}
             className="ac-input-field"
             aria-label="Ask Corely"
-            placeholder="Ask anything about your company…"
+            placeholder={isCompact ? "Ask Corely…" : "Ask anything about your company…"}
             aria-describedby="ac-composer-hint"
+            enterKeyHint={isCompact ? "enter" : "send"}
             rows={1}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
           />
-          <span id="ac-composer-hint" className="ac-sr-only">Press Enter to send and Shift+Enter for a new line.</span>
+          <span id="ac-composer-hint" className="ac-sr-only">
+            {isCompact ? "Use the send button to ask." : "Press Enter to send and Shift+Enter for a new line."}
+          </span>
           <div className="ac-input-actions">
             <div className="ac-input-tools">
               <button
@@ -1042,6 +1236,7 @@ export default function AskMain({
               >
                 <ListFilter size={16} />
                 {scope.length > 0 ? `${scope.length} source${scope.length === 1 ? "" : "s"}` : "All sources"}
+                {isCompact && <ChevronRight size={14} className="ac-scope-chevron" aria-hidden="true" />}
               </button>
             </div>
 
