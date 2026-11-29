@@ -2065,7 +2065,7 @@ html.vt-theme::view-transition-new(root) { animation: vt-reveal 520ms cubic-bezi
 .ui-dialog__description { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
 .ui-dialog__body { padding: 16px 20px; overflow-y: auto; min-height: 0; }
 .ui-dialog__footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 16px 20px; border-top: 1px solid var(--hairline); }
-.ui-dialog__header + .ui-dialog__footer { margin-top: 16px; }
+.ui-dialog__grab + .ui-dialog__footer { margin-top: 16px; }
 @keyframes ui-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ui-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
 
@@ -2109,3 +2109,123 @@ html.vt-theme::view-transition-new(root) { animation: vt-reveal 520ms cubic-bezi
 /* Scroll containers must be positioned so visually hidden (sr-only) labels inside
    them are clipped too; otherwise they widen the page on phones. */
 .ui-table-wrap, .settings-table-scroll { position: relative; }
+
+/* ════════════════════════════════════════════════════════════════════════════
+ * Phone experience (compact = max-width 1024px, see lib/mobile.ts COMPACT_QUERY)
+ * Patterns adapted from the Vyapar app: bottom sheets with a grabber, large titles,
+ * press feedback, a page slide-in, inset grouped lists, safe areas and a floating tab bar.
+ * ════════════════════════════════════════════════════════════════════════════ */
+:root {
+  /* Height the floating tab bar reserves at the bottom of the page on phones (0 on desktop). */
+  --tabbar-space: 0px;
+  --ios-blue: #007AFF; --ios-green: #34C759; --ios-indigo: #5856D6; --ios-orange: #FF9500;
+  --ios-red: #FF3B30; --ios-gray: #8E8E93; --ios-teal: #30B0C7;
+  --glass: rgb(255 255 255 / 0.74);
+  --glass-border: rgb(0 0 0 / 0.06);
+  --fill: rgb(118 118 128 / 0.12);
+}
+.dark {
+  --ios-blue: #0A84FF; --ios-green: #30D158; --ios-indigo: #5E5CE6; --ios-orange: #FF9F0A;
+  --ios-red: #FF453A; --ios-gray: #8E8E93; --ios-teal: #40C8E0;
+  --glass: rgb(30 30 32 / 0.72);
+  --glass-border: rgb(255 255 255 / 0.08);
+  --fill: rgb(118 118 128 / 0.24);
+}
+html { -webkit-tap-highlight-color: transparent; }
+
+/* Frosted glass surface for the phone's top bar, tab bar and floating controls. */
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border: 0.5px solid var(--glass-border);
+  box-shadow: 0 8px 32px -12px rgb(0 0 0 / 0.18);
+}
+
+/* Press feedback: controls dim and shrink a little while a finger is on them. */
+.press { transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 180ms ease, background-color 180ms ease; }
+.press:active { transform: scale(0.97); opacity: 0.85; }
+
+/* A page slides in a little when it opens on a phone, like a push in an iPhone app. */
+@keyframes corely-push-in { from { transform: translateX(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Inset grouped lists (components/ui/list-group.tsx). */
+.ui-list-group { display: grid; gap: 6px; }
+.ui-list-group__title { margin: 0; padding: 0 16px; font-size: 13px; line-height: 18px; font-weight: 500; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-tertiary); }
+.ui-list-group__card { background: var(--surface); border: 1px solid var(--hairline); border-radius: 14px; overflow: hidden; }
+.ui-list-group__footer { margin: 0; padding: 0 16px; font-size: 13px; line-height: 18px; color: var(--text-tertiary); }
+.ui-list-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 0 0 14px; background: transparent; border: 0; color: var(--text-primary); text-align: left; text-decoration: none; font: inherit; }
+.ui-list-row--action { cursor: pointer; }
+.ui-list-row--action:hover { background: var(--surface-hover); }
+.ui-list-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.ui-list-row__main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--hairline); }
+.ui-list-group__card > .ui-list-row:last-child .ui-list-row__main { border-bottom: 0; }
+.ui-list-row__text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.ui-list-row__label { font-size: 16px; line-height: 21px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-list-row__label--danger { color: var(--error); }
+.ui-list-row__hint { font-size: 13px; line-height: 17px; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-list-row__value { flex-shrink: 0; max-width: 45%; font-size: 15px; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-list-row__badge { flex-shrink: 0; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 9999px; background: var(--accent-fill); color: var(--accent-fg); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.ui-list-row__chevron { flex-shrink: 0; color: var(--text-disabled); }
+.ui-list-tile { width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: #FFFFFF; box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.06); }
+.ui-list-tile--accent { background: var(--accent-fill); }
+.ui-list-tile--blue { background: var(--ios-blue); }
+.ui-list-tile--green { background: var(--ios-green); }
+.ui-list-tile--violet { background: var(--ios-indigo); }
+.ui-list-tile--amber { background: var(--ios-orange); }
+.ui-list-tile--slate { background: var(--ios-gray); }
+.ui-list-tile--red { background: var(--ios-red); }
+.ui-list-tile--teal { background: var(--ios-teal); }
+
+/* Dialog grabber is a phone-only affordance. */
+.ui-dialog__grab { display: contents; }
+.ui-dialog__grabber { display: none; }
+
+@media (max-width: 1024px) {
+  :root { --tabbar-space: calc(88px + env(safe-area-inset-bottom, 0px)); }
+
+  /* No browser pull-to-reload (the shell's own pull-to-refresh runs instead) and no sideways
+     page jiggle. "clip" keeps sticky headers working; set on body only so scroll-lock still works. */
+  html, body { overscroll-behavior-y: none; }
+  body { overflow-x: clip; }
+
+  /* iOS zooms into inputs with text under 16px. Keep form text at 16px on phones. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea, .ui-input { font-size: 16px; }
+
+  /* Touch targets: at least 44px for buttons people tap often. */
+  .ui-btn { min-height: 40px; }
+  .ui-btn--sm { min-height: 36px; }
+  .ui-icon-btn--sm { width: 40px; height: 40px; }
+
+  /* Large titles: pages open with a big bold title, like iPhone apps. */
+  .ui-page-header { flex-direction: column; align-items: stretch; gap: 12px; }
+  .ui-page-header .type-title { font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.025em; }
+  .ui-page-header__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* Dialogs become bottom sheets with a grabber and big rounded top corners. */
+  .ui-dialog__backdrop { align-items: flex-end; padding: 0; }
+  .ui-dialog {
+    max-width: none !important; width: 100%; max-height: 92dvh;
+    border-radius: 22px 22px 0 0; border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: ui-sheet-in 320ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .ui-dialog__grab { display: block; touch-action: none; cursor: grab; }
+  .ui-dialog__grabber { display: block; width: 36px; height: 5px; margin: 8px auto 0; border-radius: 9999px; background: var(--border-strong); }
+  .ui-dialog__header { padding-top: 10px; }
+  .ui-dialog__title { font-size: 19px; line-height: 24px; }
+  .ui-dialog__footer { flex-wrap: nowrap; }
+  .ui-dialog__footer > .ui-btn { flex: 1 1 0; min-height: 46px; }
+
+  /* Bars docked above the tab bar follow it when it hides (on scroll or while typing). */
+  .nav-follow { transition: transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  html[data-nav-hidden] .nav-follow { transform: translateY(14px); }
+  html[data-keyboard] .nav-follow { transform: translateY(72px); }
+}
+@keyframes ui-sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .press, .press:active { transition: none; transform: none; }
+  .nav-follow { transition: none; }
+  .ui-dialog { animation: none; }
+}

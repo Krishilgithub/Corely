@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "lenis/dist/lenis.css";
@@ -23,7 +23,22 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // Draw under the notch and home indicator; the phone shell pads with safe-area insets.
+  viewportFit: "cover",
+  // When the on-screen keyboard opens, shrink the page so sheets and the composer stay above it.
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0A0A0C" },
+    { media: "(prefers-color-scheme: light)", color: "#FAFAFA" },
+  ],
+};
+
 export const metadata: Metadata = {
+  applicationName: "Corely",
+  appleWebApp: { capable: true, title: "Corely", statusBarStyle: "default" },
   title: "Corely — Answers from your company's tools",
   description:
     "Corely connects Notion, Google Drive, Gmail, GitHub, Slack and Linear, and answers questions about your company with citations you can check.",
