@@ -5,37 +5,39 @@ export const metadata = {
   description: "New features and product updates.",
 };
 
+/*
+ * Every entry matches a change in the repository history. Dates are the month
+ * the change landed. Planned work does not belong here.
+ */
 const LOGS = [
   {
-    version: "v1.2.0",
-    date: "October 18, 2023",
-    title: "Linear Integration & Automated Workflows",
+    date: "November 2026",
+    title: "Answers by Claude, and honest screens",
     features: [
-      "Added official support for Linear integration.",
-      "You can now create autonomous workflows directly from search results.",
-      "Significant performance improvements to the Notion ingestion pipeline."
-    ]
+      "Ask Corely answers and project memory extraction now use Anthropic's Claude. Search embeddings stay on OpenAI.",
+      "Choose Claude Opus 5.5 or Claude Haiku 5.5 for answers in workspace settings.",
+      "Dashboard screens show real numbers only; demo data and placeholder stats were removed.",
+      "Login, workspace and permission checks were added to more API routes.",
+    ],
   },
   {
-    version: "v1.1.5",
-    date: "September 30, 2023",
-    title: "Enhanced Permissions & Global Shortcut",
+    date: "October 2026",
+    title: "Redesign and project memory",
     features: [
-      "Introduced granular access control for Enterprise workspaces.",
-      "Added Ctrl+K shortcut for instant global search from anywhere in the dashboard.",
-      "Fixed UI layout jumping bugs on the settings page."
-    ]
+      "A new look for the website and the app.",
+      "Projects with project memory: decisions, risks and milestones pulled from the content linked to a project.",
+      "Layouts now work on phone-sized screens.",
+    ],
   },
   {
-    version: "v1.0.0",
-    date: "August 1, 2023",
-    title: "Public Beta Launch",
+    date: "May 2026",
+    title: "First release",
     features: [
-      "Corely is now available in public beta.",
-      "Connect Slack, GitHub, and Google Drive.",
-      "Ask natural language questions to your entire organizational memory."
-    ]
-  }
+      "Connect Notion, Google Drive, Gmail, GitHub, Slack and Linear.",
+      "Upload PDF and Word files.",
+      "Ask questions and get answers with inline numbered citations and freshness labels.",
+    ],
+  },
 ];
 
 export default function ChangelogPage() {
@@ -44,22 +46,21 @@ export default function ChangelogPage() {
       {/* Timeline: the newest release gets the brand-coloured marker */}
       <div className="not-prose relative flex flex-col gap-12 ml-1.5 pl-8 border-l border-hairline">
         {LOGS.map((log, idx) => (
-          <div key={idx} className="relative">
+          <section key={log.date} className="relative" aria-labelledby={`release-${idx}`}>
             <div
               className={`absolute -left-[39px] top-1 size-3 rounded-full ring-4 ring-canvas ${idx === 0 ? "bg-accent-fill" : "bg-border-strong"}`}
               aria-hidden="true"
             />
             <div className="text-sm font-medium text-text-tertiary mb-2">{log.date}</div>
-            <h3 className="text-xl font-semibold tracking-tight text-text-primary mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h2 id={`release-${idx}`} className="text-xl font-semibold tracking-tight text-text-primary mb-4">
               {log.title}
-              <span className="inline-flex items-center h-6 px-2 rounded-md border border-hairline bg-surface-secondary font-mono text-xs font-medium text-text-secondary">{log.version}</span>
-            </h3>
+            </h2>
             <ul className="list-disc pl-5 space-y-2 marker:text-text-disabled">
-              {log.features.map((feature, fIdx) => (
-                <li key={fIdx} className="text-base leading-relaxed text-text-secondary">{feature}</li>
+              {log.features.map((feature) => (
+                <li key={feature} className="text-base leading-relaxed text-text-secondary">{feature}</li>
               ))}
             </ul>
-          </div>
+          </section>
         ))}
       </div>
     </SimplePageLayout>

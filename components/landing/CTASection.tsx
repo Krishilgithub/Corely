@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight, Mail } from "lucide-react";
-import { ctaArrow, ctaPrimary, revealProps } from "./primitives";
+import { ArrowRight } from "lucide-react";
+import { ctaArrow, ctaPrimary, ctaSecondary, revealProps } from "./primitives";
 
 export default function CTASection() {
   return (
@@ -20,7 +21,7 @@ export default function CTASection() {
               {...revealProps}
               className="text-3xl sm:text-4xl lg:text-5xl font-medium tracking-tight leading-[1.1] text-text-primary"
             >
-              Ready to build your <span className="sm:block">company brain?</span>
+              Ask your first question <span className="sm:block">in a few minutes.</span>
             </motion.h2>
 
             <motion.p
@@ -28,32 +29,25 @@ export default function CTASection() {
               transition={{ ...revealProps.transition, delay: 0.1 }}
               className="text-base sm:text-lg leading-relaxed text-text-secondary max-w-2xl"
             >
-              Join forward-thinking organizations using Corely to unify their knowledge, automate workflows, and accelerate decision making.
+              Create a workspace, connect one of your tools, and ask Corely about it. Every answer comes with the sources it used.
             </motion.p>
 
             <motion.div
               {...revealProps}
               transition={{ ...revealProps.transition, delay: 0.2 }}
-              className="w-full max-w-md flex flex-col sm:flex-row items-stretch gap-2 pt-2"
+              className="w-full sm:w-auto flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2"
             >
-              <div className="relative flex-1 min-w-0">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                  <Mail className="size-4 text-icon-secondary" />
-                </div>
-                <input
-                  type="email"
-                  placeholder="Enter your work email"
-                  className="ui-input !h-11 !pl-10"
-                />
-              </div>
-              <button className={ctaPrimary}>
-                <span>Start free trial</span>
-                <ArrowRight className={ctaArrow} />
-              </button>
+              <Link href="/signup" className={ctaPrimary}>
+                Create a workspace
+                <ArrowRight className={ctaArrow} aria-hidden="true" />
+              </Link>
+              <Link href="/contact" className={ctaSecondary}>
+                Contact us
+              </Link>
             </motion.div>
 
             <p className="text-sm font-medium text-text-tertiary">
-              14-day free trial. No credit card required.
+              Free to sign up. Paid plans and billing are not live yet.
             </p>
           </div>
         </div>

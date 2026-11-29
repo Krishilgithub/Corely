@@ -8,7 +8,7 @@ import { useTheme } from "@/components/ThemeProvider";
 
 const NAV_LINKS = [
   { label: "Product", href: "#features" },
-  { label: "Solutions", href: "#how-it-works" },
+  { label: "How it works", href: "#how-it-works" },
   { label: "Pricing", href: "/pricing" },
   { label: "Changelog", href: "/changelog" },
 ];

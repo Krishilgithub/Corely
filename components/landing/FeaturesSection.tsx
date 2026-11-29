@@ -3,33 +3,46 @@
 import React from "react";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { Database, Shield, Search, Workflow, BrainCircuit } from "lucide-react";
+import { Database, Shield, Quote, ShieldCheck, BrainCircuit } from "lucide-react";
+import { SiGithub } from "react-icons/si";
 import { cn } from "../../lib/utils";
 import { IconTile, SectionHeader, revealProps } from "./primitives";
 
-const CONNECTORS = ["notion", "slack", "drive", "gmail", "linear"];
+/* The six connectors available today. GitHub has no PNG in /public, so it uses its icon. */
+const CONNECTORS: { name: string; src?: string; icon?: React.ReactNode }[] = [
+  { name: "Notion", src: "/notion.png" },
+  { name: "Slack", src: "/slack.png" },
+  { name: "Google Drive", src: "/drive.png" },
+  { name: "Gmail", src: "/gmail.png" },
+  { name: "GitHub", icon: <SiGithub /> },
+  { name: "Linear", src: "/linear.png" },
+];
 
 /* Visual for the large card: connector logos and two stacked result cards. */
 function KnowledgeGraphVisual() {
   return (
     <div className="relative mt-8 flex flex-col gap-6 md:absolute md:mt-0 md:right-8 md:bottom-8 md:w-[46%] md:max-w-[340px]" aria-hidden="true">
       <div className="flex flex-wrap gap-3">
-        {CONNECTORS.map((icon, i) => (
+        {CONNECTORS.map((connector, i) => (
           <motion.div
-            key={icon}
+            key={connector.name}
             initial={{ opacity: 0, y: 10 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ delay: 0.3 + i * 0.08, duration: 0.4, ease: "easeOut" }}
-            className="group/logo size-11 rounded-xl border border-hairline bg-white shadow-2xs flex items-center justify-center p-2.5"
+            className="group/logo size-11 rounded-xl border border-hairline bg-white shadow-2xs flex items-center justify-center p-2.5 text-neutral-900"
           >
-            <Image
-              src={`/${icon}.png`}
-              alt={icon}
-              width={24}
-              height={24}
-              className="w-full h-full object-contain grayscale opacity-80 transition duration-200 group-hover/logo:grayscale-0 group-hover/logo:opacity-100"
-            />
+            {connector.src ? (
+              <Image
+                src={connector.src}
+                alt={connector.name}
+                width={24}
+                height={24}
+                className="w-full h-full object-contain grayscale opacity-80 transition duration-200 group-hover/logo:grayscale-0 group-hover/logo:opacity-100"
+              />
+            ) : (
+              <span className="text-xl opacity-80 transition duration-200 group-hover/logo:opacity-100">{connector.icon}</span>
+            )}
           </motion.div>
         ))}
       </div>
@@ -47,7 +60,7 @@ function KnowledgeGraphVisual() {
         </div>
 
         <div className="relative rounded-xl border border-border-strong bg-surface p-4 flex gap-3 shadow-sm">
-          <span className="ui-badge ui-badge--accent absolute -top-3 right-4">Semantic match</span>
+          <span className="ui-badge ui-badge--accent absolute -top-3 right-4">Cited source</span>
           <span className="size-9 shrink-0 rounded-lg border border-hairline bg-surface-secondary flex items-center justify-center text-icon-primary">
             <BrainCircuit className="size-4" />
           </span>
@@ -75,28 +88,30 @@ interface FeatureItem {
 
 const features: FeatureItem[] = [
   {
-    title: "Unified Knowledge Graph",
-    description: "Corely connects to all your tools—Slack, Drive, Notion, GitHub—and builds a real-time organizational brain that understands deep semantic context.",
+    title: "One index across your tools",
+    description:
+      "Corely indexes Notion, Google Drive, Gmail, GitHub, Slack and Linear, plus the PDF and Word files you upload, into one searchable knowledge base. One question can draw on all of them.",
     icon: <Database />,
     className: "md:col-span-2 md:row-span-2 md:min-h-[420px]",
     visual: <KnowledgeGraphVisual />,
   },
   {
-    title: "Instant Retrieval",
-    description: "Sub-50ms semantic search across billions of documents.",
-    icon: <Search />,
+    title: "Citations you can check",
+    description: "Every answer lists numbered sources, each with a freshness label and a link to the original where one exists.",
+    icon: <Quote />,
     className: "md:col-span-1",
   },
   {
-    title: "Autonomous Agents",
-    description: "Deploy workflows that execute multi-step tasks across your ecosystem without human intervention.",
-    icon: <Workflow />,
+    title: "Grounded, not guessed",
+    description: "Answers come only from your connected content. If nothing relevant is found, Corely says so.",
+    icon: <ShieldCheck />,
     className: "md:col-span-1",
   },
   {
     id: "security",
-    title: "Zero-Trust Architecture",
-    description: "SOC2 Type II compliant. Your data never trains our models. Strict role-based access control.",
+    title: "Security, stated plainly",
+    description:
+      "OAuth tokens for connected tools are encrypted at rest with AES. Roles control what each workspace member can do. We don't train models on your content. Corely has not completed a SOC 2 audit, and SSO is on the roadmap.",
     icon: <Shield />,
     className: "md:col-span-3",
     inverse: true,
@@ -136,7 +151,7 @@ const FeatureCard = ({ feature, index }: { feature: FeatureItem; index: number }
         )}
         <div className="flex flex-col gap-2">
           <h3 className={cn("text-xl font-semibold tracking-tight", !inverse && "text-text-primary")}>{feature.title}</h3>
-          <p className={cn("text-sm sm:text-base leading-relaxed max-w-md", inverse ? "opacity-70" : "text-text-secondary")}>
+          <p className={cn("text-sm sm:text-base leading-relaxed", inverse ? "opacity-80 max-w-2xl" : "text-text-secondary max-w-md")}>
             {feature.description}
           </p>
         </div>
@@ -152,13 +167,13 @@ export default function FeaturesSection() {
     <section id="features" className="relative py-24 lg:py-32 bg-surface border-t border-hairline scroll-mt-24">
       <div className="max-w-6xl mx-auto px-6">
         <SectionHeader
-          eyebrow="The engine"
+          eyebrow="The product"
           title={
             <>
-              A nervous system for <span className="block">modern enterprises.</span>
+              Answers you can <span className="block">trace to the source.</span>
             </>
           }
-          description="Built from the ground up for massive scale, unmatched speed, and uncompromising security."
+          description="Every answer shows where it came from and how recent its sources are, so your team can trust it or check it."
           className="mb-14 lg:mb-16"
         />
 

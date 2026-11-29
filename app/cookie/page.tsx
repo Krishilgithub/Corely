@@ -7,23 +7,30 @@ export const metadata = {
 
 export default function CookiePage() {
   return (
-    <SimplePageLayout title="Cookie Policy" description="Last updated: October 2023">
+    <SimplePageLayout title="Cookie Policy" description="Last updated: November 2026">
       <h2>What Are Cookies</h2>
       <p>
-        Cookies are small text files that are stored on your computer or mobile device when you visit a website. They are widely used to make websites work, or work more efficiently, as well as to provide reporting information.
+        Cookies are small text files that are stored on your computer or mobile device when you visit a website. They
+        are widely used to make websites work, or work more efficiently.
       </p>
       <h2>How We Use Cookies</h2>
-      <p>
-        We use cookies for several reasons:
-      </p>
+      <p>Corely sets one cookie:</p>
       <ul>
-        <li><strong>Essential Cookies:</strong> Required for the operation of our platform, such as maintaining user sessions and authentication.</li>
-        <li><strong>Analytics Cookies:</strong> Used to understand how visitors interact with our website to improve our services.</li>
-        <li><strong>Preference Cookies:</strong> Used to remember your settings and preferences.</li>
+        <li>
+          <strong>Session cookie (<code>corely_session</code>):</strong> keeps you signed in. It is required for the
+          app to work and is set when you sign in or create an account.
+        </li>
       </ul>
+      <p>We do not use analytics or advertising cookies.</p>
+      <h2>Local Storage</h2>
+      <p>
+        Your browser&apos;s local storage remembers a few display preferences on your device, such as light or dark
+        theme and whether the sidebar is collapsed. These are not sent to us.
+      </p>
       <h2>Managing Cookies</h2>
       <p>
-        Most web browsers allow you to control cookies through their settings preferences. However, if you limit the ability of websites to set cookies, you may worsen your overall user experience, since it will no longer be personalized to you.
+        Most web browsers allow you to control cookies through their settings. If you block the session cookie, you
+        will not be able to sign in to Corely.
       </p>
     </SimplePageLayout>
   );

@@ -1,13 +1,11 @@
 "use client";
 
 import React from "react";
-import { Globe, MessageSquare, Hash } from "lucide-react";
 import Link from "next/link";
 import CorelyLogo from "@/components/icons/corely-logo";
+import { CONTACT_EMAIL } from "./site";
 
 const linkClass = "text-sm text-text-secondary hover:text-text-primary transition-colors duration-150";
-const socialClass =
-  "inline-flex items-center justify-center size-10 rounded-lg border border-hairline bg-surface text-icon-secondary hover:text-text-primary hover:border-border-strong transition-colors duration-150";
 
 export default function FooterSection() {
   return (
@@ -20,20 +18,12 @@ export default function FooterSection() {
               <CorelyLogo size={24} />
               <span className="text-lg font-bold tracking-tight">Corely</span>
             </div>
-            <p className="text-sm leading-relaxed text-text-secondary max-w-sm mb-6">
-              The Intelligence Layer for modern organizations. Connect your entire ecosystem and never lose institutional knowledge again.
+            <p className="text-sm leading-relaxed text-text-secondary max-w-sm mb-4">
+              Corely connects your team&apos;s tools and answers questions about them, with citations to the source.
             </p>
-            <div className="flex items-center gap-2">
-              <Link href="https://twitter.com/corely" className={socialClass} aria-label="Twitter">
-                <MessageSquare size={16} />
-              </Link>
-              <Link href="https://github.com/corely" className={socialClass} aria-label="GitHub">
-                <Hash size={16} />
-              </Link>
-              <Link href="https://corely.ai" className={socialClass} aria-label="Website">
-                <Globe size={16} />
-              </Link>
-            </div>
+            <p className="text-sm text-text-secondary">
+              Contact: <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-text-primary underline-offset-4 hover:underline">{CONTACT_EMAIL}</a>
+            </p>
           </div>
 
           {/* Link columns */}
@@ -41,7 +31,7 @@ export default function FooterSection() {
             <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-text-tertiary mb-4">Product</h3>
             <ul className="flex flex-col gap-3">
               <li><Link href="/#features" className={linkClass}>Features</Link></li>
-              <li><Link href="/#how-it-works" className={linkClass}>Integrations</Link></li>
+              <li><Link href="/#integrations" className={linkClass}>Integrations</Link></li>
               <li><Link href="/pricing" className={linkClass}>Pricing</Link></li>
               <li><Link href="/changelog" className={linkClass}>Changelog</Link></li>
               <li><Link href="/#security" className={linkClass}>Security</Link></li>
@@ -55,7 +45,6 @@ export default function FooterSection() {
               <li><Link href="/careers" className={linkClass}>Careers</Link></li>
               <li><Link href="/blog" className={linkClass}>Blog</Link></li>
               <li><Link href="/contact" className={linkClass}>Contact</Link></li>
-              <li><Link href="/#how-it-works" className={linkClass}>Manifesto</Link></li>
             </ul>
           </div>
 
@@ -70,14 +59,10 @@ export default function FooterSection() {
           </div>
         </div>
 
-        <div className="pt-8 border-t border-hairline flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="pt-8 border-t border-hairline">
           <p className="text-sm text-text-tertiary">
-            © {new Date().getFullYear()} Corely Enterprise. All rights reserved.
+            © {new Date().getFullYear()} Corely. All rights reserved.
           </p>
-          <div className="flex items-center gap-2">
-            <span className="size-2 rounded-full bg-success" aria-hidden="true" />
-            <span className="text-sm text-text-tertiary">All systems operational</span>
-          </div>
         </div>
       </div>
     </footer>
