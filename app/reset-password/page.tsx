@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, Suspense } from "react";
-import { Loader2, ArrowLeft, ArrowRight, AlertCircle } from "lucide-react";
+import { Loader2, ArrowLeft, ArrowRight, AlertCircle, CheckCircle, Eye, EyeOff } from "lucide-react";
+import { apiFetch, errorMessage } from "@/lib/client-api";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import CorelyLogo from "@/components/icons/corely-logo";
+import { useIsCompact } from "@/lib/mobile";
+import { advanceOnEnter, keepSubmitInView } from "../login/phone-form";
 import "../login/login.css";
 
 function ResetPasswordForm() {
@@ -16,19 +19,18 @@ function ResetPasswordForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const compact = useIsCompact();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) {
-      setError("Invalid or missing reset token.");
+    if (!token) return;
+    if (password.length < 8) {
+      setError("Use a password with at least 8 characters.");
       return;
     }
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
+      setError("The two passwords don't match. Type the same password in both fields.");
       return;
     }
 
@@ -36,31 +38,43 @@ function ResetPasswordForm() {
     setError("");
 
     try {
-      const res = await fetch("/api/auth/reset-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, newPassword: password }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to reset password");
-      }
-
+      await apiFetch("/api/auth/reset-password", { method: "POST", json: { token, newPassword: password } });
       setSuccess(true);
       setTimeout(() => {
         router.push("/login");
-      }, 3000);
+      }, 4000);
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("An error occurred.");
-      }
+      const msg = errorMessage(err, "We couldn't reset your password. Try again.");
+      setError(
+        /invalid or expired/i.test(msg)
+          ? "This reset link is invalid or has expired. Request a new one from the sign-in page."
+          : msg
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const errorBanner = error ? (
+    <div className="auth-banner auth-banner--error" role="alert">
+      <span className="auth-banner__icon" aria-hidden="true">
+        <AlertCircle size={14} />
+      </span>
+      <span className="auth-banner__text">{error}</span>
+    </div>
+  ) : null;
+
+  // Shared by both password fields; the show / hide button reveals both.
+  const passwordProps = {
+    type: showPassword ? "text" : "password",
+    placeholder: "••••••••",
+    required: true,
+    minLength: 8,
+    autoComplete: "new-password",
+    autoCapitalize: "none",
+    autoCorrect: "off",
+    spellCheck: false,
+  } as const;
 
   return (
     <div className="auth-shell">
@@ -74,47 +88,85 @@ function ResetPasswordForm() {
       <div className="auth-heading">
         <h1 className="auth-title">Choose a new password</h1>
         <p className="auth-subtitle">
-          {success ? "Password reset successfully. Redirecting..." : "Enter your new password below."}
+          {success
+            ? "Your password is updated."
+            : token
+              ? "Use at least 8 characters."
+              : "This page needs the link from your reset email."}
         </p>
       </div>
 
-      {!success && (
+      {success && (
         <div className="auth-card">
-          <form className="auth-form" onSubmit={handleSubmit}>
-            {error && (
-              <div className="auth-banner auth-banner--error">
-                <span className="auth-banner__icon">
-                  <AlertCircle size={14} />
-                </span>
-                <span className="auth-banner__text">{error}</span>
-              </div>
-            )}
+          <div className="auth-banner auth-banner--success" role="status">
+            <span className="auth-banner__icon" aria-hidden="true">
+              <CheckCircle size={14} />
+            </span>
+            <span className="auth-banner__text">Password reset. Taking you to sign in…</span>
+          </div>
+          <Link href="/login" className="auth-btn">
+            <span>Sign in now</span>
+            <ArrowRight size={16} className="auth-btn__arrow" />
+          </Link>
+        </div>
+      )}
+
+      {!success && !token && (
+        <div className="auth-card">
+          <div className="auth-banner auth-banner--error" role="alert">
+            <span className="auth-banner__icon" aria-hidden="true">
+              <AlertCircle size={14} />
+            </span>
+            <span className="auth-banner__text">
+              The reset link is missing or incomplete. Open the link from your email again, or request a new one.
+            </span>
+          </div>
+          <Link href="/login" className="auth-btn">
+            <span>Request a new link</span>
+            <ArrowRight size={16} className="auth-btn__arrow" />
+          </Link>
+        </div>
+      )}
+
+      {!success && token && (
+        <div className="auth-card">
+          <form className="auth-form" onSubmit={handleSubmit} onFocus={keepSubmitInView} onKeyDown={advanceOnEnter} noValidate>
+            {/* On phones the error sits just above the submit button instead */}
+            {!compact && errorBanner}
             <div className="auth-field">
-              <label htmlFor="password" className="auth-label">New Password</label>
-              <input
-                id="password"
-                type="password"
-                className="auth-input"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={8}
-              />
+              <label htmlFor="password" className="auth-label">New password</label>
+              <div className="auth-input-wrap">
+                <input
+                  id="password"
+                  {...passwordProps}
+                  className="auth-input auth-input--with-toggle"
+                  value={password}
+                  onChange={(e) => { setPassword(e.target.value); setError(""); }}
+                  enterKeyHint="next"
+                />
+                <button
+                  type="button"
+                  className="auth-eye-btn"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide passwords" : "Show passwords"}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </div>
             <div className="auth-field">
-              <label htmlFor="confirmPassword" className="auth-label">Confirm Password</label>
+              <label htmlFor="confirmPassword" className="auth-label">Confirm new password</label>
               <input
                 id="confirmPassword"
-                type="password"
+                {...passwordProps}
                 className="auth-input"
-                placeholder="••••••••"
                 value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                minLength={8}
+                onChange={(e) => { setConfirmPassword(e.target.value); setError(""); }}
+                enterKeyHint="go"
               />
             </div>
+
+            {compact && errorBanner}
 
             <button
               type="submit"
@@ -124,7 +176,7 @@ function ResetPasswordForm() {
               {isSubmitting ? (
                 <>
                   <Loader2 size={16} className="auth-spinner" />
-                  <span>Resetting...</span>
+                  <span>Resetting…</span>
                 </>
               ) : (
                 <>

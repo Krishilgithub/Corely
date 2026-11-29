@@ -1,7 +1,8 @@
 "use client";
 
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useEffect } from "react";
+import { AlertTriangle, Home, RefreshCw } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export default function DashboardError({
@@ -12,26 +13,30 @@ export default function DashboardError({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Log the error to an error reporting service
+    // Logged to the browser console only; nothing is sent to an error service.
     console.error("Dashboard error:", error);
   }, [error]);
 
   return (
-    <div
-      className="db-content"
-      style={{ alignItems: "center", justifyContent: "center", minHeight: 500 }}
-    >
+    <div className="db-content db-route-state" role="alert">
       <EmptyState
         icon={<AlertTriangle />}
-        title="Something went wrong"
-        description="We encountered an unexpected error while loading this page. Our team has been notified."
+        title="This page couldn't load"
+        description="Something went wrong while loading this page. Try again, or go back to your dashboard. If it keeps happening, contact support and include the reference below."
         action={
-          <button type="button" className="ui-btn ui-btn--secondary" onClick={() => reset()}>
-            <RefreshCw />
-            Try again
-          </button>
+          <div className="db-route-state__actions">
+            <button type="button" className="ui-btn ui-btn--primary" onClick={() => reset()}>
+              <RefreshCw aria-hidden="true" />
+              Try again
+            </button>
+            <Link href="/dashboard" className="ui-btn ui-btn--secondary">
+              <Home aria-hidden="true" />
+              Go to dashboard
+            </Link>
+          </div>
         }
       />
+      {error.digest && <p className="type-caption db-route-state__ref">Reference: {error.digest}</p>}
     </div>
   );
 }

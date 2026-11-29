@@ -8,10 +8,14 @@ import "./settings/settings.css";
 import "./workflows/workflows-page.css";
 import "./dashboard-responsive.css";
 import "./settings/settings-layout.css";
+import "./components/mobile/mobile-shell.css";
 import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
 import { Toaster } from "sonner";
 import { CommandPalette } from "./components/CommandPalette";
+import { ConfirmProvider } from "@/components/ui/confirm";
+import MobileTopBar from "./components/mobile/MobileTopBar";
+import { MobileChrome, PageShell } from "./components/mobile/MobileShell";
 
 export const metadata = {
   title: "Dashboard — Corely",
@@ -24,14 +28,18 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <>
+    <ConfirmProvider>
       <div className="db-layout">
+        <a href="#db-main" className="db-skip-link">Skip to content</a>
         <Sidebar />
         <Topbar />
-        <main className="db-page-wrapper">
+        {/* Phones and small tablets (≤1024px): their own top bar and tab bar replace the two above. */}
+        <MobileTopBar />
+        <main id="db-main" className="db-page-wrapper" tabIndex={-1}>
           {/* Every page sits inside one bordered page card on the canvas. */}
-          <div className="db-page-shell">{children}</div>
+          <PageShell>{children}</PageShell>
         </main>
+        <MobileChrome />
         <Toaster
           position="bottom-right"
           toastOptions={{
@@ -44,6 +52,6 @@ export default function DashboardLayout({
         />
         <CommandPalette />
       </div>
-    </>
+    </ConfirmProvider>
   );
 }

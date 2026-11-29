@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { format } from "date-fns";
 import { ArrowRight } from "lucide-react";
+import { ErrorState } from "@/components/ui/feedback";
+import { ListGroup, ListRow, type ListTone } from "@/components/ui/list-group";
+import { useIsCompact } from "@/lib/mobile";
+import { apiFetch, errorMessage } from "@/lib/client-api";
 import { MEMORY_META } from "./ProjectMemory";
 
 type Item = { id: string; type: "decision" | "risk" | "milestone"; title: string; occurredAt: string; source: { name: string; title: string | null } };
+type SectionState = { items: Item[] | null; error: string | null };
 
 const SECTIONS = [
   { type: "decision", title: "Decisions", empty: "No decisions recorded yet." },
@@ -13,52 +18,104 @@ const SECTIONS = [
   { type: "milestone", title: "Milestones", empty: "No milestones recorded yet." },
 ] as const;
 
+const TONE: Record<Item["type"], ListTone> = { decision: "accent", risk: "red", milestone: "green" };
+
+const EMPTY: Record<string, SectionState> = {
+  decision: { items: null, error: null },
+  risk: { items: null, error: null },
+  milestone: { items: null, error: null },
+};
+
 /** Overview cards: the newest decisions, risks and milestones of a project. */
 export default function ProjectHighlights({ projectId, onOpenMemory, refreshKey }: { projectId: string; onOpenMemory: () => void; refreshKey: number }) {
-  const [data, setData] = useState<Record<string, Item[] | null>>({ decision: null, risk: null, milestone: null });
+  const [data, setData] = useState<Record<string, SectionState>>(EMPTY);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
+    setData(EMPTY);
     for (const s of SECTIONS) {
-      fetch(`/api/projects/${projectId}/memory?type=${s.type}&limit=5`)
-        .then(r => r.json())
-        .then(d => { if (alive) setData(prev => ({ ...prev, [s.type]: d.success ? d.data.items : [] })); })
-        .catch(() => { if (alive) setData(prev => ({ ...prev, [s.type]: [] })); });
+      apiFetch<{ items: Item[] }>(`/api/projects/${projectId}/memory?type=${s.type}&limit=5`)
+        .then(d => { if (alive) setData(prev => ({ ...prev, [s.type]: { items: d.items, error: null } })); })
+        .catch(err => { if (alive) setData(prev => ({ ...prev, [s.type]: { items: null, error: errorMessage(err) } })); });
     }
     return () => { alive = false; };
-  }, [projectId, refreshKey]);
+  }, [projectId, refreshKey, attempt]);
+
+  const retry = useCallback(() => setAttempt(a => a + 1), []);
+  const compact = useIsCompact();
+
+  // Phones: one inset grouped list per kind, newest first, with a "See all" row.
+  if (compact) {
+    return (
+      <div className="pj-hl-groups">
+        {SECTIONS.map(s => {
+          const Icon = MEMORY_META[s.type].icon;
+          const { items, error } = data[s.type];
+          return (
+            <ListGroup key={s.type} title={s.title}>
+              {error ? (
+                <ErrorState compact title={`Couldn't load ${s.title.toLowerCase()}`} message={error} onRetry={retry} />
+              ) : items === null ? (
+                <div className="ui-card-body pj-stack">{[0, 1].map(i => <div key={i} className="ui-skeleton pj-skel-line" />)}</div>
+              ) : items.length === 0 ? (
+                <p className="pj-hl-empty">{s.empty}</p>
+              ) : (
+                <>
+                  {items.map(m => (
+                    <ListRow
+                      key={m.id}
+                      icon={Icon}
+                      tone={TONE[s.type]}
+                      label={m.title}
+                      hint={`${format(new Date(m.occurredAt), "d MMM yyyy")} · ${m.source.title ?? m.source.name}`}
+                    />
+                  ))}
+                  <ListRow className="pj-hl-more" label={`See all ${s.title.toLowerCase()}`} onClick={onOpenMemory} />
+                </>
+              )}
+            </ListGroup>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <div className="pj-highlights">
       {SECTIONS.map(s => {
         const Icon = MEMORY_META[s.type].icon;
-        const items = data[s.type];
+        const { items, error } = data[s.type];
         return (
-          <div key={s.type} className="ui-card">
+          <section key={s.type} className="ui-card" aria-labelledby={`pj-hl-${s.type}`}>
             <div className="ui-card-header">
-              <span className="type-heading" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <span className={`pj-memory__icon pj-memory__icon--${s.type}`} style={{ width: 28, height: 28 }}><Icon /></span>
+              <h2 id={`pj-hl-${s.type}`} className="type-heading pj-hl-title">
+                <span className={`pj-memory__icon pj-memory__icon--${s.type} pj-hl-icon`} aria-hidden="true"><Icon /></span>
                 {s.title}
-              </span>
-              <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={onOpenMemory}>View all <ArrowRight /></button>
+              </h2>
+              <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={onOpenMemory}>
+                View all<span className="sr-only"> {s.title.toLowerCase()}</span> <ArrowRight />
+              </button>
             </div>
-            {items === null ? (
-              <div className="ui-card-body pj-stack">{[0, 1].map(i => <div key={i} className="ui-skeleton" style={{ height: 36 }} />)}</div>
+            {error ? (
+              <ErrorState compact title={`Couldn't load ${s.title.toLowerCase()}`} message={error} onRetry={retry} />
+            ) : items === null ? (
+              <div className="ui-card-body pj-stack">{[0, 1].map(i => <div key={i} className="ui-skeleton pj-skel-line" />)}</div>
             ) : items.length === 0 ? (
               <div className="ui-card-body"><span className="pj-sub">{s.empty}</span></div>
             ) : (
-              <div className="pj-list">
+              <ul className="pj-list pj-plain-list">
                 {items.map(m => (
-                  <div key={m.id} className="pj-list-row" style={{ alignItems: "flex-start" }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div className="type-body" style={{ fontWeight: 500 }}>{m.title}</div>
+                  <li key={m.id} className="pj-list-row pj-hl-row">
+                    <div className="pj-min0">
+                      <div className="type-body pj-hl-item">{m.title}</div>
                       <div className="pj-sub">{format(new Date(m.occurredAt), "d MMM yyyy")} · {m.source.title ?? m.source.name}</div>
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
-          </div>
+          </section>
         );
       })}
     </div>

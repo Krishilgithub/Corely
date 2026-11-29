@@ -7,14 +7,14 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <SimplePageLayout title="Terms of Service" description="Last updated: October 2023">
+    <SimplePageLayout title="Terms of Service" description="Last updated: November 2026">
       <h2>1. Acceptance of Terms</h2>
       <p>
         By accessing or using the Corely service, you agree to be bound by these Terms of Service and all applicable laws and regulations.
       </p>
       <h2>2. Description of Service</h2>
       <p>
-        Corely provides an enterprise intelligence layer that integrates with third-party services (e.g., Slack, GitHub) to index and query organizational data. We reserve the right to modify or discontinue the service at any time.
+        Corely provides a service that connects to third-party tools (e.g., Slack, GitHub) to index organizational data and answer questions about it. We reserve the right to modify or discontinue the service at any time.
       </p>
       <h2>3. User Responsibilities</h2>
       <p>

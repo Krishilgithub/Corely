@@ -8,6 +8,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { createNotification } from "@/lib/notifications";
+import { legacyRoleFor, writeAuditLog } from "@/app/api/workspace/members/helpers";
 
 const onboardSchema = z.object({
   email: z.string().email(),
@@ -58,7 +59,8 @@ export async function POST(request: NextRequest) {
         email,
         name,
         passwordHash,
-        role: "member", // Legacy field, keeping for fallback
+        // Legacy field: some routes still read role === "admin", so it follows the workspace role.
+        role: legacyRoleFor(role.permissions),
         roleId: roleId,
         workspaceId: currentUser.workspaceId,
         teams: teamIds && teamIds.length > 0 ? {
@@ -72,7 +74,7 @@ export async function POST(request: NextRequest) {
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://corely-khaki.vercel.app";
     const html = `
       <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto; border: 1px solid #e4e4e7; border-radius: 8px;">
-        <h2 style="color: #ff6b00;">Welcome to Corely</h2>
+        <h2 style="color: #d9480f;">Welcome to Corely</h2>
         <p>Hi ${name},</p>
         <p>You have been invited to join your team's workspace on Corely.</p>
         <div style="background-color: #f4f4f5; padding: 15px; border-radius: 6px; margin: 20px 0;">
@@ -80,7 +82,7 @@ export async function POST(request: NextRequest) {
           <p style="margin: 5px 0 0 0; font-size: 20px; font-weight: bold; letter-spacing: 2px;">${generatedPassword}</p>
         </div>
         <p>Please login and change your password as soon as possible.</p>
-        <a href="${baseUrl}/login" style="display: inline-block; background-color: #ff6b00; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; margin-top: 10px;">Login to Corely</a>
+        <a href="${baseUrl}/login" style="display: inline-block; background-color: #d9480f; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; margin-top: 10px;">Login to Corely</a>
       </div>
     `;
 
@@ -92,6 +94,13 @@ export async function POST(request: NextRequest) {
     } catch (err) {
       console.error("Invite email failed:", err);
     }
+
+    await writeAuditLog(currentUser.workspaceId, currentUser.id, "member_invited", {
+      memberId: newUser.id,
+      memberEmail: newUser.email,
+      role: role.name,
+      emailSent,
+    });
 
     // Create a broadcast notification for the workspace that a new member joined
     await createNotification({

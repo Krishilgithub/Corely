@@ -7,7 +7,7 @@ import { IconTile, SectionHeader, landingCard, revealProps } from "./primitives"
 const problems = [
   {
     title: "Time lost searching",
-    description: "Teams waste hours searching across tools.",
+    description: "Finding one answer means checking several tools.",
     icon: <Clock />,
   },
   {
@@ -22,39 +22,40 @@ const problems = [
   },
 ];
 
+/* Plain descriptions of the problem. No invented statistics. */
 const stats = [
   {
-    value: "30%",
-    label: "Productivity lost",
-    icon: <TrendingDown />,
-  },
-  {
-    value: "8+",
-    label: "Tools per team",
+    value: "Scattered",
+    label: "Docs, threads, tickets and email",
     icon: <LayoutGrid />,
   },
   {
-    value: "Hours",
-    label: "Wasted weekly",
+    value: "Repeated",
+    label: "The same questions, asked again",
     icon: <Hourglass />,
   },
   {
-    value: "Critical",
-    label: "Context missing",
+    value: "Buried",
+    label: "Decisions lost in old threads",
     icon: <SearchX />,
+  },
+  {
+    value: "Stale",
+    label: "Pages nobody knows are out of date",
+    icon: <TrendingDown />,
   },
 ];
 
 export default function ProblemSection() {
   return (
-    <section id="problem" className="relative py-24 lg:py-32 bg-surface border-t border-hairline text-text-primary scroll-mt-24">
+    <section id="problem" className="relative py-24 lg:py-32 max-sm:py-16 bg-surface border-t border-hairline text-text-primary scroll-mt-24">
       <div className="max-w-6xl mx-auto px-6">
         <SectionHeader
-          eyebrow="The fragmentation crisis"
+          eyebrow="The problem"
           title={
             <>
               Your knowledge is everywhere.{" "}
-              <span className="block text-text-tertiary">Your intelligence is nowhere.</span>
+              <span className="block text-text-tertiary">Your answers are hard to find.</span>
             </>
           }
           description="Modern organizations operate across disconnected tools, fragmented conversations, and siloed systems—making knowledge impossible to access when it matters most."
@@ -70,7 +71,7 @@ export default function ProblemSection() {
             <div key={stat.label} className="flex flex-col gap-6 p-6 lg:p-8 bg-surface">
               <IconTile size="sm">{stat.icon}</IconTile>
               <div className="flex flex-col gap-1">
-                <span className="text-3xl font-semibold tracking-tight tabular-nums text-text-primary">{stat.value}</span>
+                <span className="text-xl sm:text-3xl font-semibold tracking-tight text-text-primary break-words">{stat.value}</span>
                 <span className="text-sm font-medium text-text-tertiary">{stat.label}</span>
               </div>
             </div>

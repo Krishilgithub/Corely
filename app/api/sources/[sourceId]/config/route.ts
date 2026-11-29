@@ -1,6 +1,9 @@
 /**
  * POST /api/sources/[sourceId]/config
- * Saves folder selection config (folderId, folderName) and resets status to idle.
+ * Saves source settings: who can see the source (permissions) and, for Google Drive
+ * and GitHub, the sync scope (folderIds/folderNames, selectedRepos).
+ * Only the fields sent are changed. A scope change resets the status to idle so a
+ * new sync can run; a visibility-only change leaves the sync state alone.
  */
 
 import { NextRequest } from "next/server";
@@ -33,6 +36,11 @@ export async function POST(
       return errorResponse("Source not found", 404);
     }
 
+    if (permissions !== undefined && permissions !== "everyone" && permissions !== "admins") {
+      return errorResponse("permissions must be \"everyone\" or \"admins\"", 400);
+    }
+
+    const scopeChanged = folderIds !== undefined || selectedRepos !== undefined;
     const currentConfig = (source.config as Record<string, unknown>) || {};
     const updatedConfig: Record<string, unknown> = {
       ...currentConfig,
@@ -42,8 +50,9 @@ export async function POST(
       ...(selectedRepos !== undefined && { selectedRepos }),
     };
 
-    // If folderIds is null/empty, clear it from configuration to sync entire drive
-    if (!folderIds || folderIds.length === 0) {
+    // An empty folder list means "sync the entire drive". Only touch the folder
+    // fields when the caller sent a folder list, so a visibility-only save keeps them.
+    if (folderIds !== undefined && (!folderIds || folderIds.length === 0)) {
       delete updatedConfig.folderIds;
       delete updatedConfig.folderNames;
       // also clear legacy fields just in case
@@ -55,8 +64,8 @@ export async function POST(
       where: { id: sourceId },
       data: {
         config: updatedConfig as Prisma.InputJsonObject,
-        status: "idle", // Reset to idle so the user can review and manual sync with the new config
-        errorMessage: null,
+        // Reset to idle when the scope changed so the user can review and sync with the new config.
+        ...(scopeChanged && { status: "idle", errorMessage: null }),
       },
       select: {
         id: true,

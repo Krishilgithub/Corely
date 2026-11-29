@@ -42,13 +42,13 @@ export async function GET(request: NextRequest) {
   if (error) {
     console.warn("[Notion Callback] User denied access:", error);
     return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=access_denied`
+      `${origin}/dashboard/sources?error=access_denied&provider=notion`
     );
   }
 
   if (!code || !stateRaw) {
     return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=missing_params`
+      `${origin}/dashboard/sources?error=missing_params&provider=notion`
     );
   }
 
@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
     userId = payload.userId as string;
   } catch {
     return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=invalid_state`
+      `${origin}/dashboard/sources?error=invalid_state&provider=notion`
     );
   }
 
@@ -96,7 +96,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error("[Notion Callback] Token exchange failed:", error);
     return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=token_exchange_failed`
+      `${origin}/dashboard/sources?error=token_exchange_failed&provider=notion`
     );
   }
 
@@ -114,7 +114,7 @@ export async function GET(request: NextRequest) {
 
   if (!userExists || userExists.workspaceId !== workspaceId) {
     return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=user_not_found`
+      `${origin}/dashboard/sources?error=user_not_found&provider=notion`
     );
   }
 

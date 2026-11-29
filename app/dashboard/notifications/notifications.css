@@ -1,0 +1,209 @@
+/* Notifications center (/dashboard/notifications). Row icon styles reuse .db-notif-icon. */
+
+.notif-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.notif-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 12px;
+  border-bottom: 1px solid var(--divider);
+}
+.notif-item:last-child { border-bottom: none; }
+.notif-item[data-unread="true"] { background: var(--accent-wash); }
+
+.notif-item__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 8px 14px 16px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  color: var(--text-primary);
+  cursor: pointer;
+  border-radius: 0;
+  transition: background-color 150ms ease-out;
+}
+.notif-item__main:hover { background: var(--surface-hover); }
+.notif-item__main:disabled { cursor: progress; opacity: 0.7; }
+.notif-item__main:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+
+.notif-item__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.notif-item__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.notif-item[data-unread="false"] .notif-item__title { font-weight: 500; }
+.notif-item__message {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.notif-item__time {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-tertiary);
+}
+.notif-item__chevron {
+  align-self: center;
+  flex-shrink: 0;
+  color: var(--icon-secondary);
+}
+.notif-item__mark { flex-shrink: 0; }
+
+.notif-unread-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--accent-fill);
+  flex-shrink: 0;
+}
+
+.notif-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--divider);
+}
+.notif-skeleton-row:last-child { border-bottom: none; }
+.notif-skeleton-text { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+
+@media (max-width: 640px) {
+  .notif-item { flex-wrap: wrap; padding-right: 0; }
+  .notif-item__main { flex-basis: 100%; padding-right: 16px; }
+  .notif-item__mark { margin: -8px 0 10px 60px; }
+}
+
+/* ── Phones and small tablets (≤1024px): iOS-style list ─────────────
+   "Mark all as read" moves to the top bar, the filter fills the width, rows get a
+   coloured icon tile, the time sits beside the title, and "Mark read" is a small
+   text button on the time line. */
+.notif-markall:disabled { opacity: 0.4; cursor: default; }
+
+@media (max-width: 1024px) {
+  .notif-header .ui-page-header__actions { display: none; }
+  .notif-header .type-subtitle { font-size: 15px; line-height: 21px; }
+
+  .notif-toolbar { display: block; }
+  .notif-filter.ui-segmented { display: flex; width: 100%; }
+  .notif-filter .ui-segmented__item { flex: 1; min-height: 36px; font-size: 14px; }
+
+  .notif-list.ui-card { border-radius: 14px; padding: 0; }
+  .notif-item {
+    position: relative;
+    flex-wrap: nowrap;
+    padding-right: 0;
+    border-bottom: 0;
+  }
+  .notif-item[data-unread="true"] { background: transparent; }
+  .notif-item__main {
+    flex-basis: auto;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 16px 12px 14px;
+    min-height: 64px;
+  }
+  .notif-item__main:active { background: var(--surface-hover); }
+  /* Divider starts after the icon tile, like iPhone lists. */
+  .notif-item + .notif-item::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 58px;
+    right: 0;
+    border-top: 1px solid var(--hairline);
+  }
+
+  /* Coloured icon tile per notification type. */
+  .notif-item .db-notif-icon {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 8px;
+    color: #FFFFFF;
+    background: var(--ios-gray);
+  }
+  .notif-item .db-notif-icon svg { width: 17px; height: 17px; }
+  .notif-item .db-notif-icon[data-type="AlertTriangle"] { background: var(--ios-red); }
+  .notif-item .db-notif-icon[data-type="CheckCircle2"] { background: var(--ios-green); }
+  .notif-item .db-notif-icon[data-type="Database"] { background: var(--ios-teal); }
+  .notif-item .db-notif-icon[data-type="UserPlus"] { background: var(--ios-blue); }
+  .notif-item .db-notif-icon[data-type="Sparkles"] { background: var(--ios-indigo); }
+  .notif-item .db-notif-icon[data-type="Cpu"] { background: var(--ios-orange); }
+  .notif-item[data-unread="true"] .db-notif-icon[data-type="Bell"] { background: var(--accent-fill); }
+
+  /* Title + time on one line, message under it. */
+  .notif-item__text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+    row-gap: 2px;
+  }
+  .notif-item__title { grid-column: 1; font-size: 15px; line-height: 20px; overflow-wrap: anywhere; }
+  .notif-item__time { grid-column: 2; grid-row: 1; margin-top: 2px; font-size: 13px; line-height: 18px; white-space: nowrap; }
+  .notif-item__message {
+    grid-column: 1 / -1;
+    font-size: 14px;
+    line-height: 19px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .notif-item__chevron { display: none; }
+  .notif-unread-dot { width: 9px; height: 9px; }
+  /* Unread rows leave room under the message for "Mark read". */
+  .notif-item[data-unread="true"] .notif-item__main { padding-bottom: 44px; }
+  .notif-item__mark.ui-btn {
+    position: absolute;
+    left: 58px;
+    bottom: 6px;
+    margin: 0;
+    min-height: 34px;
+    padding: 0 8px;
+    margin-left: -8px;
+    font-size: 13px;
+    color: var(--accent-text);
+  }
+
+  .notif-skeleton-row { padding: 12px 14px; }
+}
+
+/* Short time ("25m ago") on phones, full words on desktop. */
+.notif-time-short { display: none; }
+@media (max-width: 1024px) {
+  .notif-time-long { display: none; }
+  .notif-time-short { display: inline; }
+}

@@ -13,28 +13,28 @@ export async function GET(request: NextRequest) {
     const stateParam = searchParams.get("state");
 
     if (!stateParam) {
-      return NextResponse.redirect(`${dashboardUrl}?error=missing_state`);
+      return NextResponse.redirect(`${dashboardUrl}?error=missing_params&provider=slack`);
     }
 
     const token = Buffer.from(stateParam, "base64url").toString("utf-8");
     const payload = await decrypt(token);
 
     if (!payload || !payload.workspaceId || !payload.userId) {
-      return NextResponse.redirect(`${dashboardUrl}?error=invalid_state`);
+      return NextResponse.redirect(`${dashboardUrl}?error=invalid_state&provider=slack`);
     }
 
     const { workspaceId, userId } = payload as { workspaceId: string; userId: string };
 
     const code = searchParams.get("code");
     if (!code) {
-      return NextResponse.redirect(`${dashboardUrl}?error=missing_code`);
+      return NextResponse.redirect(`${dashboardUrl}?error=missing_params&provider=slack`);
     }
 
     const clientId = process.env.SLACK_CLIENT_ID;
     const clientSecret = process.env.SLACK_CLIENT_SECRET;
     if (!clientId || !clientSecret) {
       console.error("[Slack Callback] Missing SLACK_CLIENT_ID or SLACK_CLIENT_SECRET");
-      return NextResponse.redirect(`${dashboardUrl}?error=server_configuration`);
+      return NextResponse.redirect(`${dashboardUrl}?error=not_configured&provider=slack`);
     }
 
     // Exchange code for access token
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
     const tokenData = await tokenRes.json();
     if (!tokenData.ok) {
       console.error("[Slack Callback] Token exchange failed:", tokenData);
-      return NextResponse.redirect(`${dashboardUrl}?error=slack_auth_failed`);
+      return NextResponse.redirect(`${dashboardUrl}?error=token_exchange_failed&provider=slack`);
     }
 
     const { access_token, team } = tokenData;
@@ -73,10 +73,11 @@ export async function GET(request: NextRequest) {
         data: {
           accessToken: encryptedToken,
           name: team?.name || "Slack Workspace",
-          status: "synced",
-          lastSyncedAt: new Date(),
+          // Reconnecting restores access; it doesn't sync. Keep the last real sync time.
+          status: "idle",
           errorMessage: null,
-          config: { teamId: team?.id }
+          // Merge so a reconnect keeps settings such as who can see the source.
+          config: { ...((existing.config as Record<string, unknown>) ?? {}), teamId: team?.id },
         }
       });
     } else {
@@ -86,18 +87,18 @@ export async function GET(request: NextRequest) {
           userId,
           type: "slack",
           name: team?.name || "Slack Workspace",
-          status: "synced",
+          // Not synced yet: the Sources page shows "Never synced" and a Sync now button.
+          status: "idle",
           itemsIndexed: 0,
-          lastSyncedAt: new Date(),
           accessToken: encryptedToken,
           config: { teamId: team?.id }
         },
       });
     }
 
-    return NextResponse.redirect(`${dashboardUrl}?success=slack_connected`);
+    return NextResponse.redirect(`${dashboardUrl}?connected=slack`);
   } catch (err) {
     console.error("[Slack Callback Error]", err);
-    return NextResponse.redirect(`${dashboardUrl}?error=slack_auth_failed`);
+    return NextResponse.redirect(`${dashboardUrl}?error=connect_failed&provider=slack`);
   }
 }

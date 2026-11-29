@@ -13,28 +13,28 @@ export async function GET(request: NextRequest) {
     const stateParam = searchParams.get("state");
 
     if (!stateParam) {
-      return NextResponse.redirect(`${dashboardUrl}?error=missing_state`);
+      return NextResponse.redirect(`${dashboardUrl}?error=missing_params&provider=linear`);
     }
 
     const token = Buffer.from(stateParam, "base64url").toString("utf-8");
     const payload = await decrypt(token);
 
     if (!payload || !payload.workspaceId || !payload.userId) {
-      return NextResponse.redirect(`${dashboardUrl}?error=invalid_state`);
+      return NextResponse.redirect(`${dashboardUrl}?error=invalid_state&provider=linear`);
     }
 
     const { workspaceId, userId } = payload as { workspaceId: string; userId: string };
 
     const code = searchParams.get("code");
     if (!code) {
-      return NextResponse.redirect(`${dashboardUrl}?error=missing_code`);
+      return NextResponse.redirect(`${dashboardUrl}?error=missing_params&provider=linear`);
     }
 
     const clientId = process.env.LINEAR_CLIENT_ID;
     const clientSecret = process.env.LINEAR_CLIENT_SECRET;
     if (!clientId || !clientSecret) {
       console.error("[Linear Callback] Missing LINEAR_CLIENT_ID or LINEAR_CLIENT_SECRET");
-      return NextResponse.redirect(`${dashboardUrl}?error=server_configuration`);
+      return NextResponse.redirect(`${dashboardUrl}?error=not_configured&provider=linear`);
     }
 
     // Exchange code for access token
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
     const tokenData = await tokenRes.json();
     if (!tokenRes.ok || !tokenData.access_token) {
       console.error("[Linear Callback] Token exchange failed:", tokenData);
-      return NextResponse.redirect(`${dashboardUrl}?error=linear_auth_failed`);
+      return NextResponse.redirect(`${dashboardUrl}?error=token_exchange_failed&provider=linear`);
     }
 
     const { access_token } = tokenData;
@@ -89,8 +89,8 @@ export async function GET(request: NextRequest) {
         data: {
           accessToken: encryptedToken,
           name: orgName,
-          status: "synced",
-          lastSyncedAt: new Date(),
+          // Reconnecting restores access; it doesn't sync. Keep the last real sync time.
+          status: "idle",
           errorMessage: null,
         }
       });
@@ -101,17 +101,17 @@ export async function GET(request: NextRequest) {
           userId,
           type: "linear",
           name: orgName,
-          status: "synced",
+          // Not synced yet: the Sources page shows "Never synced" and a Sync now button.
+          status: "idle",
           itemsIndexed: 0,
-          lastSyncedAt: new Date(),
           accessToken: encryptedToken,
         },
       });
     }
 
-    return NextResponse.redirect(`${dashboardUrl}?success=linear_connected`);
+    return NextResponse.redirect(`${dashboardUrl}?connected=linear`);
   } catch (err) {
     console.error("[Linear Callback Error]", err);
-    return NextResponse.redirect(`${dashboardUrl}?error=linear_auth_failed`);
+    return NextResponse.redirect(`${dashboardUrl}?error=connect_failed&provider=linear`);
   }
 }

@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { Upload, Database, FileText } from "lucide-react";
+import { Upload, Database, FileText, SquareKanban, BookOpen, ContactRound, Cloud, Grid2x2, MessageCircle } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Brand logo files in /public, by source type. */
@@ -19,6 +20,26 @@ const LABEL: Record<string, string> = {
   linear: "Linear",
   github: "GitHub",
   manual_upload: "Upload",
+  jira: "Jira",
+  confluence: "Confluence",
+  hubspot: "HubSpot",
+  salesforce: "Salesforce",
+  microsoft_365: "Microsoft 365",
+  whatsapp: "WhatsApp Business",
+};
+
+/**
+ * Tools without a connector yet (shown as "planned" in the Sources catalog).
+ * There are no brand files for them in /public, so they get a neutral
+ * monochrome glyph instead of an imitation of their logo.
+ */
+const GLYPH: Record<string, LucideIcon> = {
+  jira: SquareKanban,
+  confluence: BookOpen,
+  hubspot: ContactRound,
+  salesforce: Cloud,
+  microsoft_365: Grid2x2,
+  whatsapp: MessageCircle,
 };
 
 /** Turns loose names ("Google Drive", "google-drive", "GitHub") into a source type key. */
@@ -31,6 +52,12 @@ export function normaliseSourceType(type?: string | null) {
   if (t.includes("notion")) return "notion";
   if (t.includes("linear")) return "linear";
   if (t.includes("upload") || t === "manual") return "manual_upload";
+  if (t.includes("jira")) return "jira";
+  if (t.includes("confluence")) return "confluence";
+  if (t.includes("hubspot")) return "hubspot";
+  if (t.includes("salesforce")) return "salesforce";
+  if (t.includes("whatsapp")) return "whatsapp";
+  if (["microsoft_365", "m365", "office_365", "outlook", "teams", "microsoft_teams", "sharepoint", "onedrive"].includes(t)) return "microsoft_365";
   return t;
 }
 
@@ -45,7 +72,7 @@ function GitHubMark({ size }: { size: number }) {
 
 /**
  * The real logo of a source (Slack, Notion, Drive, Gmail, GitHub, Linear,
- * uploads) inside a small tile. `tile={false}` renders the bare logo.
+ * uploads, planned tools) inside a small tile. `tile={false}` renders the bare logo.
  */
 export function SourceLogo({
   type,
@@ -62,6 +89,7 @@ export function SourceLogo({
 }) {
   const key = normaliseSourceType(type);
   const label = LABEL[key] ?? (type || "Source");
+  const Glyph = GLYPH[key];
 
   const mark = PNG[key] ? (
     <Image src={PNG[key]} alt="" width={size} height={size} style={{ width: size, height: size, objectFit: "contain" }} />
@@ -69,6 +97,8 @@ export function SourceLogo({
     <GitHubMark size={size} />
   ) : key === "manual_upload" ? (
     <Upload size={size * 0.85} />
+  ) : Glyph ? (
+    <Glyph size={size * 0.85} aria-hidden="true" />
   ) : key ? (
     <FileText size={size * 0.85} />
   ) : (

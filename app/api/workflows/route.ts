@@ -2,6 +2,7 @@ import { requirePermission } from "@/lib/auth-server";
 import { WorkflowPermissions } from "@/lib/rbac";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-response";
+import { workflowInputSchema, triggerIconFor } from "./schema";
 
 export async function GET() {
   try {
@@ -27,10 +28,14 @@ export async function GET() {
   }
 }
 
+// POST /api/workflows: save a workflow definition. Nothing is scheduled or executed.
 export async function POST(req: Request) {
   try {
     const user = await requirePermission(WorkflowPermissions.MANAGE);
-    const data = await req.json();
+    const parsed = workflowInputSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return errorResponse(parsed.error.issues[0]?.message || "Invalid workflow", 400);
+    const data = parsed.data;
+    const ownerName = data.ownerName || user.name || user.email;
 
     const workflow = await prisma.workflow.create({
       data: {
@@ -38,15 +43,15 @@ export async function POST(req: Request) {
         title: data.title,
         desc: data.desc,
         icon: data.icon,
-        iconBg: data.iconBg,
-        iconCol: data.iconCol,
+        iconBg: "",
+        iconCol: "",
         triggerType: data.triggerType,
-        triggerIcon: data.triggerIcon,
+        triggerIcon: triggerIconFor(data.triggerType),
         triggerDesc: data.triggerDesc,
         status: data.status,
-        owner: data.owner,
-        ownerBg: data.ownerBg,
-        ownerName: data.ownerName,
+        owner: data.owner || ownerName.slice(0, 2).toUpperCase(),
+        ownerBg: "",
+        ownerName,
         executions: 0,
         lastRun: "—",
         lastRunTime: "",

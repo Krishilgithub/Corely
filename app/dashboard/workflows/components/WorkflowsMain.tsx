@@ -1,497 +1,202 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  GitBranch,
-  Upload,
-  Plus,
-  PlayCircle,
-  CheckCircle2,
-  Clock,
-  Filter,
-  LayoutGrid,
-  List,
-  MoreHorizontal,
-  Mail,
-  Video,
-  Cloud,
-  Headphones,
-  DollarSign,
-  Users,
-  LineChart,
-  FileText,
-  Zap,
-  Play,
-  ToggleLeft,
-  Edit2,
-  Trash2,
-  AlertTriangle,
-  ArrowRight,
-  Info
-} from "lucide-react";
-import { useAuth } from "../../../lib/auth-context";
-import { WorkflowItem } from "./WorkflowsLayout";
+import { useMemo, useState } from "react";
+import { ClipboardCheck, FileEdit, GitBranch, Info, LayoutGrid, List, Loader2, MoreHorizontal, Pencil, Plus, Trash2, Users, Zap, FilterX } from "lucide-react";
+import { useIsCompact } from "@/lib/mobile";
+import { ActionSheet, ChipRow } from "@/app/dashboard/components/mobile/ActionSheet";
 import { PageHeader } from "@/components/ui/page-header";
-import { StatusBadge, toneForStatus } from "@/components/ui/status-badge";
+import { KpiTile } from "@/components/ui/kpi-tile";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Select } from "@/components/ui/select";
+import { WorkflowIcon } from "./icons";
+import { STATUS_LABEL, STATUS_TONE, TRIGGER_LABEL, type TriggerType, type WorkflowItem, type WorkflowStatus } from "./types";
 
-/** KPI tile: icon well, big number, label, and an optional note under the label. */
-const StatTile = ({
-  icon,
-  value,
-  label,
-  delta,
-  accent = false,
-}: {
-  icon: React.ReactNode;
-  value: React.ReactNode;
-  label: string;
-  delta?: string;
-  accent?: boolean;
-}) => (
-  <div className="ui-kpi">
-    <span className={`ui-icon-well${accent ? " ui-icon-well--accent" : ""}`}>{icon}</span>
-    <div className="wf-kpi-text">
-      <span className="type-metric">{value}</span>
-      <span className="type-caption">{label}</span>
-      {delta && <span className="wf-kpi-delta">{delta}</span>}
-    </div>
-  </div>
-);
-
-/** Choices for the trigger type field in the forms. */
-const TRIGGER_OPTIONS = [
-  { value: "Schedule", label: "Schedule (Daily, Hourly, etc.)" },
-  { value: "Event", label: "Event (When something happens)" },
-  { value: "Condition", label: "Condition (Logical evaluation)" },
-];
-
-/** Choices for the status field in the forms. */
-const STATUS_OPTIONS = [
-  { value: "Draft", label: "Draft" },
-  { value: "Active", label: "Active" },
-  { value: "Inactive", label: "Inactive" },
-];
-
-/** A person in the workspace, from GET /api/projects/options. */
-interface WorkspacePerson {
-  id: string;
-  name: string | null;
-  email: string;
-}
-
-/** Two-letter initials for the owner badge, e.g. "Jane Doe" → "JD". */
-export const ownerInitials = (name?: string | null, email?: string | null) => {
-  const words = (name || "").trim().split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return (email || "U").slice(0, 2).toUpperCase();
-};
-
-const TABS = ["all workflows", "active", "draft", "scheduled", "inactive"];
-
-/** Icon choices for the forms. Values are unchanged; labels no longer name colours. */
-const ICON_OPTIONS = [
-  { value: "Mail", label: "Mail envelope" },
-  { value: "Video", label: "Video camera" },
-  { value: "Cloud", label: "Database cloud" },
-  { value: "Headphones", label: "Support headphones" },
-  { value: "DollarSign", label: "Dollar sign" },
-  { value: "Users", label: "Users team" },
-  { value: "LineChart", label: "Analytics chart" },
-  { value: "FileText", label: "Document text" },
-];
-
-// ── Icon Helper ──────────────────────────────────────────────────────────────
-export const getLucideIcon = (name: string, size = 16, className = "") => {
-  switch (name) {
-    case "Mail": return <Mail size={size} className={className} />;
-    case "Video": return <Video size={size} className={className} />;
-    case "Cloud": return <Cloud size={size} className={className} />;
-    case "Headphones": return <Headphones size={size} className={className} />;
-    case "DollarSign": return <DollarSign size={size} className={className} />;
-    case "Users": return <Users size={size} className={className} />;
-    case "LineChart": return <LineChart size={size} className={className} />;
-    case "FileText": return <FileText size={size} className={className} />;
-    case "Zap": return <Zap size={size} className={className} />;
-    case "Clock": return <Clock size={size} className={className} />;
-    case "GitBranch": return <GitBranch size={size} className={className} />;
-    case "PlayCircle": return <PlayCircle size={size} className={className} />;
-    case "CheckCircle2": return <CheckCircle2 size={size} className={className} />;
-    case "LayoutGrid": return <LayoutGrid size={size} className={className} />;
-    case "Filter": return <Filter size={size} className={className} />;
-    default: return <GitBranch size={size} className={className} />;
-  }
-};
+type Tab = "all" | WorkflowStatus;
 
 interface WorkflowsMainProps {
   workflows: WorkflowItem[];
-  onRun: (id: string) => void;
-  onToggleStatus: (id: string) => void;
-  onDelete: (id: string) => void;
-  onAdd: (wf: Omit<WorkflowItem, "id" | "executions" | "lastRun" | "lastRunTime">) => void;
+  canManage: boolean;
+  busyId: string | null;
+  onNew: () => void;
   onEdit: (wf: WorkflowItem) => void;
+  onLogRun: (wf: WorkflowItem) => void;
+  onDelete: (wf: WorkflowItem) => void;
 }
 
-export default function WorkflowsMain({
-  workflows,
-  onRun,
-  onToggleStatus,
-  onDelete,
-  onAdd,
-  onEdit,
-}: WorkflowsMainProps) {
-  const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<string>("all workflows");
+export default function WorkflowsMain({ workflows, canManage, busyId, onNew, onEdit, onLogRun, onDelete }: WorkflowsMainProps) {
+  const [tab, setTab] = useState<Tab>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
-
-  // ── Filters State ──────────────────────────────────────────────────────────
   const [selectedTrigger, setSelectedTrigger] = useState("all");
   const [selectedOwner, setSelectedOwner] = useState("all");
+  const compact = useIsCompact();
+  const [sheetFor, setSheetFor] = useState<WorkflowItem | null>(null);
 
-  // ── Dropdown & Modal State ──────────────────────────────────────────────────
-  const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [selectedWorkflow, setSelectedWorkflow] = useState<WorkflowItem | null>(null);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [workflowToDelete, setWorkflowToDelete] = useState<WorkflowItem | null>(null);
-
-  // ── New/Edit Form State ─────────────────────────────────────────────────────
-  const [formTitle, setFormTitle] = useState("");
-  const [formDesc, setFormDesc] = useState("");
-  const [formIcon, setFormIcon] = useState("Mail");
-  const [formTriggerType, setFormTriggerType] = useState<WorkflowItem["triggerType"]>("Schedule");
-  const [formTriggerDesc, setFormTriggerDesc] = useState("");
-  const [formStatus, setFormStatus] = useState<WorkflowItem["status"]>("Draft");
-  // Owner is a real person's user id while the form is open.
-  const [formOwner, setFormOwner] = useState("");
-
-  // Real people in this workspace for the owner picker.
-  const [people, setPeople] = useState<WorkspacePerson[]>([]);
-  useEffect(() => {
-    fetch("/api/projects/options")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => setPeople(json?.data?.members || []))
-      .catch((err) => console.error("Failed to load workspace people", err));
-  }, []);
-
-  // Owner choices: workspace people, or at least the signed-in user if the list could not load.
-  const ownerOptions = useMemo(() => {
-    const list: WorkspacePerson[] = people.length > 0
-      ? people
-      : user?.id ? [{ id: user.id, name: user.name ?? null, email: "" }] : [];
-    return list.map((p) => ({
-      value: p.id,
-      label: `${p.name || p.email}${p.id === user?.id ? " (You)" : ""}`,
-    }));
-  }, [people, user]);
-
-  /** Name and initials saved with the workflow for the chosen owner. */
-  const ownerFields = (ownerId: string) => {
-    const person = people.find((p) => p.id === ownerId);
-    const name = person?.name || person?.email || user?.name || "User";
-    return { owner: ownerInitials(person?.name ?? user?.name, person?.email), ownerName: name };
-  };
-
-  // Dropdown reference for click outside
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  // Click outside to close dropdown
-  useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (activeDropdownId && dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setActiveDropdownId(null);
-      }
-    };
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, [activeDropdownId]);
-
-  // ── KPIs: real counts only ─────────────────────────────────────────────────
   const stats = useMemo(() => ({
-    totalCount: workflows.length,
-    activeCount: workflows.filter((w) => w.status === "Active").length,
-    // Manual runs recorded with "Run now". No actions are executed yet.
-    recordedRuns: workflows.reduce((acc, curr) => acc + curr.executions, 0),
+    total: workflows.length,
+    ready: workflows.filter((w) => w.status === "Active").length,
+    drafts: workflows.filter((w) => w.status === "Draft").length,
+    logged: workflows.reduce((n, w) => n + w.executions, 0),
   }), [workflows]);
 
-  // Owner filter: only the owners that really appear on workflows.
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: workflows.length };
+    for (const w of workflows) c[w.status] = (c[w.status] ?? 0) + 1;
+    return c;
+  }, [workflows]);
+
   const ownerFilterOptions = useMemo(
-    () => Array.from(new Set(workflows.map((w) => w.ownerName).filter(Boolean))).map((name) => ({ value: name, label: name })),
+    () => Array.from(new Set(workflows.map((w) => w.ownerName).filter(Boolean))).sort().map((name) => ({ value: name, label: name })),
     [workflows]
   );
 
-  // ── Filtered Workflows ─────────────────────────────────────────────────────
-  const filteredWorkflows = useMemo(() => {
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return workflows.filter((wf) => {
-      // Tab filter
-      if (activeTab !== "all workflows") {
-        if (activeTab === "active" && wf.status !== "Active") return false;
-        if (activeTab === "draft" && wf.status !== "Draft") return false;
-        if (activeTab === "inactive" && wf.status !== "Inactive") return false;
-        if (activeTab === "scheduled" && wf.triggerType !== "Schedule") return false;
-      }
-
-      // Dropdown Trigger Filter
+      if (tab !== "all" && wf.status !== tab) return false;
       if (selectedTrigger !== "all" && wf.triggerType !== selectedTrigger) return false;
-
-      // Dropdown Owner Filter
       if (selectedOwner !== "all" && wf.ownerName !== selectedOwner) return false;
-
-      // Search Query
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        return (
-          wf.title.toLowerCase().includes(query) ||
-          wf.desc.toLowerCase().includes(query) ||
-          wf.triggerDesc.toLowerCase().includes(query) ||
-          wf.status.toLowerCase().includes(query)
-        );
-      }
-
-      return true;
+      if (!q) return true;
+      return [wf.title, wf.desc, wf.triggerDesc, wf.ownerName].some((v) => v?.toLowerCase().includes(q));
     });
-  }, [workflows, activeTab, selectedTrigger, selectedOwner, searchQuery]);
+  }, [workflows, tab, selectedTrigger, selectedOwner, searchQuery]);
 
-  // ── Modal Actions ──────────────────────────────────────────────────────────
-  const openEditModal = (wf: WorkflowItem) => {
-    setSelectedWorkflow(wf);
-    setFormTitle(wf.title);
-    setFormDesc(wf.desc);
-    setFormIcon(wf.icon);
-    setFormTriggerType(wf.triggerType);
-    setFormTriggerDesc(wf.triggerDesc);
-    setFormStatus(wf.status);
-    // Match the saved owner name to a real person. Fall back to the signed-in user.
-    setFormOwner(people.find((p) => (p.name || p.email) === wf.ownerName)?.id || user?.id || "");
-    setShowEditModal(true);
-    setActiveDropdownId(null);
+  const clearFilters = () => {
+    setTab("all");
+    setSearchQuery("");
+    setSelectedTrigger("all");
+    setSelectedOwner("all");
   };
 
-  const handleAddSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formTitle.trim() || !formDesc.trim() || !formTriggerDesc.trim()) return;
+  const lastLogged = (wf: WorkflowItem) => (wf.executions > 0 && wf.lastRun && wf.lastRun !== "—" ? `${wf.lastRun} ${wf.lastRunTime}`.trim() : "Never");
 
-    let iconBg = "#eff6ff";
-    let iconCol = "#3b82f6";
-    if (formIcon === "Video") { iconBg = "#f3e8ff"; iconCol = "#9333ea"; }
-    else if (formIcon === "Cloud") { iconBg = "#dcfce7"; iconCol = "#16a34a"; }
-    else if (formIcon === "Headphones") { iconBg = "#ffedd5"; iconCol = "#ea580c"; }
-    else if (formIcon === "DollarSign") { iconBg = "#fee2e2"; iconCol = "#ef4444"; }
-    else if (formIcon === "Users") { iconBg = "#f3e8ff"; iconCol = "#9333ea"; }
-    else if (formIcon === "LineChart") { iconBg = "#ffedd5"; iconCol = "#ea580c"; }
-    else if (formIcon === "FileText") { iconBg = "#fee2e2"; iconCol = "#ef4444"; }
+  const rowActions = (wf: WorkflowItem) =>
+    canManage && (
+      <div className="wf-row-actions">
+        <button
+          type="button"
+          className="ui-icon-btn ui-icon-btn--sm"
+          onClick={() => onLogRun(wf)}
+          disabled={busyId === wf.id}
+          aria-label={`Log a manual run of ${wf.title}`}
+          title="Log a manual run"
+        >
+          {busyId === wf.id ? <Loader2 size={14} className="animate-spin" /> : <ClipboardCheck size={14} />}
+        </button>
+        <button type="button" className="ui-icon-btn ui-icon-btn--sm" onClick={() => onEdit(wf)} aria-label={`Edit ${wf.title}`} title="Edit">
+          <Pencil size={14} />
+        </button>
+        <button
+          type="button"
+          className="ui-icon-btn ui-icon-btn--sm wf-delete-btn"
+          onClick={() => onDelete(wf)}
+          aria-label={`Delete ${wf.title}`}
+          title="Delete"
+        >
+          <Trash2 size={14} />
+        </button>
+      </div>
+    );
 
-    const ownerBg = "#0ea5e9";
-    const { owner, ownerName } = ownerFields(formOwner);
-
-    onAdd({
-      icon: formIcon,
-      iconBg,
-      iconCol,
-      title: formTitle.trim(),
-      desc: formDesc.trim(),
-      triggerType: formTriggerType,
-      triggerIcon: formTriggerType === "Schedule" ? "Clock" : formTriggerType === "Condition" ? "LayoutGrid" : "Zap",
-      triggerDesc: formTriggerDesc.trim(),
-      status: formStatus,
-      owner,
-      ownerBg,
-      ownerName
-    });
-
-    // Reset Form
-    setFormTitle("");
-    setFormDesc("");
-    setFormIcon("Mail");
-    setFormTriggerType("Schedule");
-    setFormTriggerDesc("");
-    setFormStatus("Draft");
-    setFormOwner("");
-    setShowAddModal(false);
-  };
-
-  const handleEditSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedWorkflow || !formTitle.trim() || !formDesc.trim() || !formTriggerDesc.trim()) return;
-
-    let iconBg = "#eff6ff";
-    let iconCol = "#3b82f6";
-    if (formIcon === "Video") { iconBg = "#f3e8ff"; iconCol = "#9333ea"; }
-    else if (formIcon === "Cloud") { iconBg = "#dcfce7"; iconCol = "#16a34a"; }
-    else if (formIcon === "Headphones") { iconBg = "#ffedd5"; iconCol = "#ea580c"; }
-    else if (formIcon === "DollarSign") { iconBg = "#fee2e2"; iconCol = "#ef4444"; }
-    else if (formIcon === "Users") { iconBg = "#f3e8ff"; iconCol = "#9333ea"; }
-    else if (formIcon === "LineChart") { iconBg = "#ffedd5"; iconCol = "#ea580c"; }
-    else if (formIcon === "FileText") { iconBg = "#fee2e2"; iconCol = "#ef4444"; }
-
-    const ownerBg = "#0ea5e9";
-    const { owner, ownerName } = ownerFields(formOwner);
-
-    onEdit({
-      ...selectedWorkflow,
-      icon: formIcon,
-      iconBg,
-      iconCol,
-      title: formTitle.trim(),
-      desc: formDesc.trim(),
-      triggerType: formTriggerType,
-      triggerIcon: formTriggerType === "Schedule" ? "Clock" : formTriggerType === "Condition" ? "LayoutGrid" : "Zap",
-      triggerDesc: formTriggerDesc.trim(),
-      status: formStatus,
-      owner,
-      ownerBg,
-      ownerName
-    });
-
-    setShowEditModal(false);
-    setSelectedWorkflow(null);
-  };
-
-  const confirmDeleteWorkflow = (wf: WorkflowItem) => {
-    setWorkflowToDelete(wf);
-    setShowDeleteConfirm(true);
-    setActiveDropdownId(null);
-  };
-
-  const handleDeleteExecute = () => {
-    if (workflowToDelete) {
-      onDelete(workflowToDelete.id);
-      setShowDeleteConfirm(false);
-      setWorkflowToDelete(null);
-    }
-  };
-
-  // One menu, used by both the table rows and the grid cards.
-  const renderRowMenu = (row: WorkflowItem) => (
-    <div className="wf-actions-container" ref={activeDropdownId === row.id ? dropdownRef : null}>
-      <button
-        className="ui-icon-btn ui-icon-btn--sm wf-more-btn"
-        aria-label="Workflow actions"
-        onClick={() => setActiveDropdownId(activeDropdownId === row.id ? null : row.id)}
-      >
-        <MoreHorizontal size={16} />
-      </button>
-
-      {activeDropdownId === row.id && (
-        <div className="ui-popover wf-actions-dropdown">
-          <button className="ui-menu-item" onClick={() => onRun(row.id)}>
-            <Play size={16} />
-            Record a run
-          </button>
-          <button className="ui-menu-item" onClick={() => onToggleStatus(row.id)}>
-            <ToggleLeft size={16} />
-            Toggle active
-          </button>
-          <button className="ui-menu-item" onClick={() => openEditModal(row)}>
-            <Edit2 size={16} />
-            Edit settings
-          </button>
-          <button className="ui-menu-item ui-menu-item--danger" onClick={() => confirmDeleteWorkflow(row)}>
-            <Trash2 size={16} />
-            Delete
-          </button>
-        </div>
+  const empty = workflows.length === 0 ? (
+    <EmptyState
+      icon={<GitBranch />}
+      title="No workflows yet"
+      description="Write down an automation your team wants: what should start it and what it should do. Start from a template or from scratch."
+      action={canManage && (
+        <button type="button" className="ui-btn ui-btn--primary" onClick={onNew}>
+          <Plus /> New workflow
+        </button>
       )}
-    </div>
+    />
+  ) : (
+    <EmptyState
+      compact
+      icon={<GitBranch />}
+      title="No workflows match"
+      description="Try another status, trigger, owner or search."
+      action={
+        <button type="button" className="ui-btn ui-btn--secondary" onClick={clearFilters}>
+          <FilterX /> Clear filters
+        </button>
+      }
+    />
   );
-
-  const modalMotion = {
-    initial: { scale: 0.98, opacity: 0 },
-    animate: { scale: 1, opacity: 1 },
-    exit: { scale: 0.98, opacity: 0 },
-    transition: { duration: 0.15, ease: "easeOut" as const },
-  };
 
   return (
     <div className="wf-main">
-
-      {/* ── 1. Header ── */}
       <PageHeader
-        title="Workflows"
-        subtitle="Automate repetitive work and orchestrate intelligent actions across your organization."
-        actions={
-          <>
-            {/* Import has no file picker or parser yet, so it is disabled. */}
-            <button className="ui-btn ui-btn--secondary" disabled title="Not available yet">
-              <Upload size={16} /> Import workflow
-              <span className="ui-badge ui-badge--neutral">Coming soon</span>
-            </button>
-            <button
-              className="ui-btn ui-btn--primary"
-              onClick={() => {
-                setFormOwner(user?.id || "");
-                setShowAddModal(true);
-              }}
-            >
-              <Plus size={16} /> New workflow
-            </button>
-          </>
+        title={
+          <span className="wf-title">
+            Automations <span className="ui-badge ui-badge--neutral">Preview</span>
+          </span>
         }
+        subtitle="Plan the workflows your team wants Corely to automate across Notion, Google Drive, Gmail, GitHub, Slack and Linear."
+        actions={canManage && (
+          <button type="button" className="ui-btn ui-btn--primary" onClick={onNew}>
+            <Plus size={16} /> New workflow
+          </button>
+        )}
       />
 
-      {/* ── Beta Notice ── */}
-      <div className="wf-notice">
-        <Info size={16} />
-        <div style={{ minWidth: 0 }}>
-          <div className="wf-notice__head">
-            <span className="wf-notice__title">Workflows is in Beta.</span>
-            <span className="ui-badge ui-badge--neutral">Coming soon</span>
-          </div>
-          <div className="wf-notice__text">
-            You can create and organize workflow definitions. Triggers and actions are not executed yet.
-            &quot;Record a run&quot; only adds a run record and a log entry. Nothing else happens.
-          </div>
+      <div className="wf-notice" role="note">
+        <Info size={16} aria-hidden="true" />
+        <div className="wf-min0">
+          <div className="wf-notice__title">Workflows are saved definitions. They don&apos;t run yet.</div>
+          {compact ? (
+            <p className="wf-notice__text">Corely doesn&apos;t fire triggers or act in your tools. Describe automations here and log manual runs.</p>
+          ) : (
+            <p className="wf-notice__text">
+              Corely doesn&apos;t fire triggers or take actions in your tools today. Use this page to describe the automations you want,
+              agree on them with your team, and keep a log when someone carries one out by hand.
+            </p>
+          )}
         </div>
       </div>
 
       <div className="wf-kpi-grid">
-        <StatTile
-          accent
-          icon={<GitBranch />}
-          value={stats.totalCount}
-          label="Workflows"
-        />
-        <StatTile
-          icon={<PlayCircle />}
-          value={stats.activeCount}
-          label="Active workflows"
-        />
-        <StatTile
-          icon={<CheckCircle2 />}
-          value={stats.recordedRuns.toLocaleString()}
-          label="Runs recorded"
-          delta="Manual runs only. Actions are not executed yet."
-        />
+        <KpiTile tone="accent" icon={<GitBranch />} value={stats.total} label="Definitions" />
+        <KpiTile icon={<ClipboardCheck />} value={stats.ready} label="Ready" />
+        <KpiTile icon={<FileEdit />} value={stats.drafts} label="Drafts" />
+        <KpiTile icon={<Users />} value={stats.logged.toLocaleString()} label={compact ? "Runs logged" : "Manual runs logged"} />
       </div>
 
-      {/* ── 3. Table/Grid Card ── */}
+      {compact && (
+        <ChipRow<Tab>
+          label="Filter by status"
+          value={tab}
+          onChange={setTab}
+          chips={[
+            { value: "all", label: "All", count: counts.all ?? 0 },
+            ...(["Draft", "Active", "Inactive"] as WorkflowStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s], count: counts[s] ?? 0 })),
+          ]}
+        />
+      )}
+
       <div className="wf-table-card">
-        {/* Table Header Controls */}
         <FilterToolbar
           className="wf-toolbar"
-          leading={
-            <SegmentedControl
-              label="Filter workflows"
+          leading={compact ? undefined : (
+            <SegmentedControl<Tab>
+              label="Filter by status"
               size="sm"
-              value={activeTab}
-              onChange={setActiveTab}
-              segments={TABS.map((tab) => ({ value: tab, label: tab.charAt(0).toUpperCase() + tab.slice(1) }))}
+              value={tab}
+              onChange={setTab}
+              segments={[
+                { value: "all", label: "All", count: counts.all ?? 0 },
+                ...(["Draft", "Active", "Inactive"] as WorkflowStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s], count: counts[s] ?? 0 })),
+              ]}
             />
-          }
+          )}
           search={{ value: searchQuery, onChange: setSearchQuery, placeholder: "Search workflows" }}
           filters={[
             {
               id: "trigger",
               label: "Trigger",
               icon: <Zap size={14} />,
-              options: TRIGGER_OPTIONS.map((o) => ({ value: o.value, label: o.value })),
+              options: (Object.keys(TRIGGER_LABEL) as TriggerType[]).map((t) => ({ value: t, label: TRIGGER_LABEL[t] })),
               value: selectedTrigger,
               onChange: setSelectedTrigger,
               emptyValue: "all",
@@ -506,436 +211,183 @@ export default function WorkflowsMain({
               emptyValue: "all",
             },
           ]}
-          actions={
+          actions={compact ? undefined : (
             <SegmentedControl
               label="View"
               size="sm"
               value={viewMode}
               onChange={setViewMode}
               segments={[
-                { value: "grid", label: <span className="sr-only">Grid view</span>, icon: <LayoutGrid size={16} aria-hidden="true" /> },
                 { value: "list", label: <span className="sr-only">List view</span>, icon: <List size={16} aria-hidden="true" /> },
+                { value: "grid", label: <span className="sr-only">Card view</span>, icon: <LayoutGrid size={16} aria-hidden="true" /> },
               ]}
             />
-          }
+          )}
         />
 
-        {/* ── Table List View ── */}
-        {viewMode === "list" ? (
-          <div className="table-responsive-wrapper">
-            <table className="ui-table">
-            <thead>
-              <tr>
-                <th>Workflow</th>
-                <th>Trigger</th>
-                <th>Last run</th>
-                <th>Runs recorded</th>
-                <th>Status</th>
-                <th style={{ textAlign: "center" }}>Owner</th>
-                <th aria-label="Actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {filteredWorkflows.length === 0 && (
-                <tr className="wf-empty-row">
-                  <td colSpan={7}>
-                    <EmptyState compact icon={<GitBranch />} title="No workflows found" description="Try another tab, search or filter." />
-                  </td>
+        {filtered.length === 0 ? (
+          compact ? <div className="ui-card">{empty}</div> : empty
+        ) : compact ? (
+          <ul className="wf-mlist" aria-label="Workflows">
+            {filtered.map((wf) => {
+              const body = (
+                <>
+                  <span className="wf-mcard__head">
+                    <span className="wf-icon-box" aria-hidden="true">
+                      <WorkflowIcon name={wf.icon} size={18} />
+                    </span>
+                    <span className="wf-mcard__id">
+                      <span className="wf-mcard__title">{wf.title}</span>
+                      <span className="wf-cell-desc">{wf.ownerName}</span>
+                    </span>
+                    <StatusBadge tone={STATUS_TONE[wf.status]} dot>{STATUS_LABEL[wf.status] ?? wf.status}</StatusBadge>
+                  </span>
+                  {wf.desc && <span className="wf-mcard__desc">{wf.desc}</span>}
+                  <span className="wf-mcard__foot">
+                    <span className="wf-mcard__trigger">
+                      <WorkflowIcon name={wf.triggerIcon} size={13} />
+                      <span>{wf.triggerDesc || TRIGGER_LABEL[wf.triggerType]}</span>
+                    </span>
+                    <span className="wf-mcard__log">{wf.executions > 0 ? `${wf.executions} logged` : "No runs logged"}</span>
+                    {canManage && (busyId === wf.id ? <Loader2 size={16} className="animate-spin wf-mcard__more" /> : <MoreHorizontal size={18} className="wf-mcard__more" aria-hidden="true" />)}
+                  </span>
+                </>
+              );
+              return (
+                <li key={wf.id}>
+                  {canManage ? (
+                    <button
+                      type="button"
+                      className="wf-mcard wf-mcard--action press"
+                      onClick={() => setSheetFor(wf)}
+                      disabled={busyId === wf.id}
+                      aria-haspopup="dialog"
+                      aria-label={`${wf.title}, ${STATUS_LABEL[wf.status] ?? wf.status}. Actions`}
+                    >
+                      {body}
+                    </button>
+                  ) : (
+                    <div className="wf-mcard">{body}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : viewMode === "list" ? (
+          <div className="ui-table-wrap wf-table-wrap">
+            <table className="ui-table wf-table">
+              <thead>
+                <tr>
+                  <th scope="col">Workflow</th>
+                  <th scope="col" className="wf-col-trigger">Trigger</th>
+                  <th scope="col" className="wf-col-status">Status</th>
+                  <th scope="col" className="wf-col-owner">Owner</th>
+                  <th scope="col" className="wf-col-log">Last logged run</th>
+                  {canManage && <th scope="col" className="wf-col-actions"><span className="sr-only">Actions</span></th>}
                 </tr>
-              )}
-              {filteredWorkflows.map((row) => (
-                <tr key={row.id}>
-                  <td style={{ minWidth: 240 }}>
-                    <div className="wf-cell-flex">
-                      <div className="wf-icon-box">
-                        {getLucideIcon(row.icon, 16, "", )}
+              </thead>
+              <tbody>
+                {filtered.map((wf) => (
+                  <tr key={wf.id}>
+                    <td className="wf-col-main">
+                      <div className="wf-cell-flex">
+                        <div className="wf-icon-box" aria-hidden="true">
+                          <WorkflowIcon name={wf.icon} />
+                        </div>
+                        <div className="wf-min0">
+                          <div className="wf-cell-title">{wf.title}</div>
+                          {wf.desc && <div className="wf-cell-desc wf-clamp">{wf.desc}</div>}
+                          {/* On phones the trigger and status columns are hidden; show them here instead. */}
+                          <div className="wf-cell-mobile">
+                            <StatusBadge tone={STATUS_TONE[wf.status]} dot>{STATUS_LABEL[wf.status]}</StatusBadge>
+                            <span className="wf-cell-desc">{wf.triggerDesc}</span>
+                          </div>
+                        </div>
                       </div>
-                      <div style={{ minWidth: 0 }}>
-                        <div className="wf-cell-title">{row.title}</div>
-                        <div className="wf-cell-desc wf-clamp">{row.desc}</div>
+                    </td>
+                    <td className="wf-col-trigger">
+                      <div className="wf-trigger-icon">
+                        <WorkflowIcon name={wf.triggerIcon} size={14} /> {TRIGGER_LABEL[wf.triggerType] ?? wf.triggerType}
                       </div>
-                    </div>
-                  </td>
-                  <td>
-                    <div className="wf-trigger-icon">
-                      {getLucideIcon(row.triggerIcon, 14)} {row.triggerType}
-                    </div>
-                    <div className="wf-cell-desc">{row.triggerDesc}</div>
-                  </td>
-                  <td className="wf-nowrap">
-                    <div>{row.lastRun}</div>
-                    <div className="wf-cell-desc">{row.lastRunTime}</div>
-                  </td>
-                  <td className="wf-num">
-                    {row.executions}
-                  </td>
-                  <td>
-                    <StatusBadge tone={toneForStatus(row.status)} dot>{row.status}</StatusBadge>
-                  </td>
-                  <td align="center">
-                    <div className="wf-avatar" title={row.ownerName}>
-                      {row.owner}
-                    </div>
-                  </td>
-                  <td align="right" style={{ position: "relative" }}>
-                    {renderRowMenu(row)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
+                      <div className="wf-cell-desc">{wf.triggerDesc}</div>
+                    </td>
+                    <td className="wf-col-status">
+                      <StatusBadge tone={STATUS_TONE[wf.status]} dot>{STATUS_LABEL[wf.status] ?? wf.status}</StatusBadge>
+                    </td>
+                    <td className="wf-col-owner">
+                      <span className="wf-owner">
+                        <span className="wf-avatar" aria-hidden="true">{wf.owner}</span>
+                        <span className="wf-cell-desc">{wf.ownerName}</span>
+                      </span>
+                    </td>
+                    <td className="wf-col-log wf-nowrap">
+                      <div>{lastLogged(wf)}</div>
+                      {wf.executions > 0 && <div className="wf-cell-desc">{wf.executions} logged</div>}
+                    </td>
+                    {canManage && <td className="wf-col-actions">{rowActions(wf)}</td>}
+                  </tr>
+                ))}
+              </tbody>
             </table>
           </div>
         ) : (
-          /* ── Grid Cards View ── */
-          filteredWorkflows.length === 0 ? (
-            <EmptyState compact icon={<GitBranch />} title="No workflows found" description="Try another tab, search or filter." />
-          ) : (
-          <div className="wf-grid-layout">
-            {filteredWorkflows.map((row) => (
-              <div key={row.id} className="wf-grid-card">
+          <ul className="wf-grid-layout">
+            {filtered.map((wf) => (
+              <li key={wf.id} className="wf-grid-card">
                 <div className="wf-grid-card-header">
                   <div className="wf-grid-card-icon-title">
-                    <div className="wf-icon-box">
-                      {getLucideIcon(row.icon, 18)}
+                    <div className="wf-icon-box" aria-hidden="true">
+                      <WorkflowIcon name={wf.icon} size={18} />
                     </div>
-                    <div className="wf-cell-title" style={{ minWidth: 0 }}>{row.title}</div>
+                    <h3 className="wf-cell-title wf-min0">{wf.title}</h3>
                   </div>
-
-                  {renderRowMenu(row)}
+                  <StatusBadge tone={STATUS_TONE[wf.status]} dot>{STATUS_LABEL[wf.status] ?? wf.status}</StatusBadge>
                 </div>
 
-                <p className="wf-grid-card-desc">{row.desc}</p>
+                {wf.desc && <p className="wf-grid-card-desc">{wf.desc}</p>}
 
-                <div className="wf-grid-card-meta">
+                <dl className="wf-grid-card-meta">
                   <div className="wf-grid-meta-row">
-                    <span>Trigger</span>
-                    <span>
-                      {getLucideIcon(row.triggerIcon, 12)}
-                      {row.triggerDesc}
-                    </span>
-                  </div>
-                  <div className="wf-grid-meta-row">
-                    <span>Runs recorded</span>
-                    <span className="wf-num">{row.executions}</span>
+                    <dt>Trigger</dt>
+                    <dd>
+                      <WorkflowIcon name={wf.triggerIcon} size={12} />
+                      {wf.triggerDesc}
+                    </dd>
                   </div>
                   <div className="wf-grid-meta-row">
-                    <span>Last run</span>
-                    <span>{row.lastRun} {row.lastRunTime}</span>
+                    <dt>Owner</dt>
+                    <dd>{wf.ownerName}</dd>
                   </div>
-                  <div className="wf-grid-meta-row wf-grid-meta-row--foot">
-                    <StatusBadge tone={toneForStatus(row.status)} dot>{row.status}</StatusBadge>
-                    <div className="wf-avatar" title={row.ownerName}>
-                      {row.owner}
-                    </div>
+                  <div className="wf-grid-meta-row">
+                    <dt>Last logged run</dt>
+                    <dd>{lastLogged(wf)}</dd>
                   </div>
-                </div>
-              </div>
+                </dl>
+
+                {canManage && <div className="wf-grid-card-foot">{rowActions(wf)}</div>}
+              </li>
             ))}
-          </div>
-          )
+          </ul>
         )}
       </div>
 
-      {/* ── 4. Bottom Flowchart Banner ── */}
-      <div className="wf-banner">
-        <div>
-          <div className="type-heading">Build smarter workflows with Corely</div>
-          <div className="type-subtitle wf-banner-desc">Use triggers, conditions, and actions to automate any process.</div>
-        </div>
-
-        <div className="wf-banner-flow">
-          <div className="wf-flow-step">
-            <div className="wf-flow-icon">
-              <Zap size={18} />
-            </div>
-            <div>
-              <div className="wf-flow-title">1. Trigger</div>
-              <div className="wf-flow-desc">Choose an event</div>
-            </div>
-          </div>
-
-          <div className="wf-flow-arrow" aria-hidden="true"><ArrowRight size={16} /></div>
-
-          <div className="wf-flow-step">
-            <div className="wf-flow-icon">
-              <LayoutGrid size={18} />
-            </div>
-            <div>
-              <div className="wf-flow-title">2. Condition</div>
-              <div className="wf-flow-desc">Set rules</div>
-            </div>
-          </div>
-
-          <div className="wf-flow-arrow" aria-hidden="true"><ArrowRight size={16} /></div>
-
-          <div className="wf-flow-step">
-            <div className="wf-flow-icon">
-              <PlayCircle size={18} />
-            </div>
-            <div>
-              <div className="wf-flow-title">3. Action</div>
-              <div className="wf-flow-desc">Define what happens</div>
-            </div>
-          </div>
-
-          <div className="wf-flow-arrow" aria-hidden="true"><ArrowRight size={16} /></div>
-
-          <div className="wf-flow-step">
-            <div className="wf-flow-icon">
-              <CheckCircle2 size={18} />
-            </div>
-            <div>
-              <div className="wf-flow-title">4. Outcome</div>
-              <div className="wf-flow-desc">Get results</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── 5. Add Workflow Modal Form ── */}
-      <AnimatePresence>
-        {showAddModal && (
-          <div className="wf-modal-overlay">
-            <motion.div className="ui-popover wf-modal-card" {...modalMotion}>
-              <div className="wf-modal-header">
-                <h2 className="type-heading wf-modal-title">Create new workflow</h2>
-              </div>
-
-              <form onSubmit={handleAddSubmit} className="wf-modal-form">
-                <div className="wf-modal-body">
-                  <div className="wf-form-group">
-                    <label className="wf-form-label">Workflow title</label>
-                    <input
-                      type="text"
-                      className="ui-input"
-                      placeholder="e.g. Sales Opportunity Alerts"
-                      value={formTitle}
-                      onChange={(e) => setFormTitle(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="wf-form-group">
-                    <label className="wf-form-label">Description</label>
-                    <textarea
-                      className="ui-input"
-                      rows={3}
-                      placeholder="Describe what this workflow automates..."
-                      value={formDesc}
-                      onChange={(e) => setFormDesc(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="wf-form-row">
-                    <div className="wf-form-group">
-                      <label className="wf-form-label">Icon</label>
-                      <Select
-                        aria-label="Icon"
-                        value={formIcon}
-                        onChange={setFormIcon}
-                        options={ICON_OPTIONS.map((o) => ({ ...o, icon: getLucideIcon(o.value) }))}
-                      />
-                    </div>
-
-                    <div className="wf-form-group">
-                      <label className="wf-form-label">Trigger rule type</label>
-                      <Select
-                        aria-label="Trigger rule type"
-                        value={formTriggerType}
-                        onChange={(v) => setFormTriggerType(v as WorkflowItem["triggerType"])}
-                        options={TRIGGER_OPTIONS}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="wf-form-group">
-                    <label className="wf-form-label">Trigger scope details</label>
-                    <input
-                      type="text"
-                      className="ui-input"
-                      placeholder="e.g. Daily at 8:00 AM, Deal > $50K, Meeting Ended"
-                      value={formTriggerDesc}
-                      onChange={(e) => setFormTriggerDesc(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="wf-form-row">
-                    <div className="wf-form-group">
-                      <label className="wf-form-label">Initial status</label>
-                      <Select
-                        aria-label="Status"
-                        value={formStatus}
-                        onChange={(v) => setFormStatus(v as WorkflowItem["status"])}
-                        options={STATUS_OPTIONS}
-                      />
-                    </div>
-
-                    <div className="wf-form-group">
-                      <label className="wf-form-label">Workflow owner</label>
-                      <Select
-                        aria-label="Workflow owner"
-                        value={formOwner}
-                        onChange={setFormOwner}
-                        placeholder="Select an owner"
-                        options={ownerOptions}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="wf-modal-actions">
-                  <button type="button" className="ui-btn ui-btn--ghost" onClick={() => setShowAddModal(false)}>
-                    Cancel
-                  </button>
-                  <button type="submit" className="ui-btn ui-btn--primary">
-                    Create workflow
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* ── 6. Edit Workflow Modal Form ── */}
-      <AnimatePresence>
-        {showEditModal && (
-          <div className="wf-modal-overlay">
-            <motion.div className="ui-popover wf-modal-card" {...modalMotion}>
-              <div className="wf-modal-header">
-                <h2 className="type-heading wf-modal-title">Edit workflow settings</h2>
-              </div>
-
-              <form onSubmit={handleEditSubmit} className="wf-modal-form">
-                <div className="wf-modal-body">
-                  <div className="wf-form-group">
-                    <label className="wf-form-label">Workflow title</label>
-                    <input
-                      type="text"
-                      className="ui-input"
-                      value={formTitle}
-                      onChange={(e) => setFormTitle(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="wf-form-group">
-                    <label className="wf-form-label">Description</label>
-                    <textarea
-                      className="ui-input"
-                      rows={3}
-                      value={formDesc}
-                      onChange={(e) => setFormDesc(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="wf-form-row">
-                    <div className="wf-form-group">
-                      <label className="wf-form-label">Icon</label>
-                      <Select
-                        aria-label="Icon"
-                        value={formIcon}
-                        onChange={setFormIcon}
-                        options={ICON_OPTIONS.map((o) => ({ ...o, icon: getLucideIcon(o.value) }))}
-                      />
-                    </div>
-
-                    <div className="wf-form-group">
-                      <label className="wf-form-label">Trigger rule type</label>
-                      <Select
-                        aria-label="Trigger rule type"
-                        value={formTriggerType}
-                        onChange={(v) => setFormTriggerType(v as WorkflowItem["triggerType"])}
-                        options={TRIGGER_OPTIONS}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="wf-form-group">
-                    <label className="wf-form-label">Trigger scope details</label>
-                    <input
-                      type="text"
-                      className="ui-input"
-                      value={formTriggerDesc}
-                      onChange={(e) => setFormTriggerDesc(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="wf-form-row">
-                    <div className="wf-form-group">
-                      <label className="wf-form-label">Status</label>
-                      <Select
-                        aria-label="Status"
-                        value={formStatus}
-                        onChange={(v) => setFormStatus(v as WorkflowItem["status"])}
-                        options={STATUS_OPTIONS}
-                      />
-                    </div>
-
-                    <div className="wf-form-group">
-                      <label className="wf-form-label">Workflow owner</label>
-                      <Select
-                        aria-label="Workflow owner"
-                        value={formOwner}
-                        onChange={setFormOwner}
-                        placeholder="Select an owner"
-                        options={ownerOptions}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="wf-modal-actions">
-                  <button type="button" className="ui-btn ui-btn--ghost" onClick={() => setShowEditModal(false)}>
-                    Cancel
-                  </button>
-                  <button type="submit" className="ui-btn ui-btn--primary">
-                    Save changes
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* ── 7. Cascade Deletion Confirmation Modal ── */}
-      <AnimatePresence>
-        {showDeleteConfirm && workflowToDelete && (
-          <div className="wf-modal-overlay">
-            <motion.div className="ui-popover wf-modal-card wf-modal-card--sm" {...modalMotion}>
-              <div className="wf-modal-header">
-                <span className="wf-danger-tile"><AlertTriangle size={18} /></span>
-                <h2 className="type-heading wf-modal-title">Delete workflow</h2>
-              </div>
-
-              <div className="wf-modal-body">
-                <p className="wf-confirm-text">
-                  Are you sure you want to delete the workflow <strong>&quot;{workflowToDelete.title}&quot;</strong>?
-                </p>
-
-                <p className="wf-confirm-note">
-                  This permanently removes the workflow definition and all of its recorded runs from the activity panel.
-                </p>
-              </div>
-
-              <div className="wf-modal-actions">
-                <button type="button" className="ui-btn ui-btn--ghost" onClick={() => setShowDeleteConfirm(false)}>
-                  Cancel
-                </button>
-                <button type="button" className="ui-btn ui-btn--destructive" onClick={handleDeleteExecute}>
-                  Confirm delete
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
+      {compact && canManage && (
+        <ActionSheet
+          open={sheetFor !== null}
+          onClose={() => setSheetFor(null)}
+          title={sheetFor?.title ?? "Workflow"}
+          description={sheetFor ? `Last logged run: ${lastLogged(sheetFor)}` : undefined}
+          actions={
+            sheetFor
+              ? [
+                  { label: "Log a manual run", hint: "Someone carried it out by hand", icon: ClipboardCheck, tone: "green", onSelect: () => onLogRun(sheetFor) },
+                  { label: "Edit", icon: Pencil, tone: "blue", onSelect: () => onEdit(sheetFor) },
+                  { label: "Delete", icon: Trash2, tone: "red", destructive: true, onSelect: () => onDelete(sheetFor) },
+                ]
+              : []
+          }
+        />
+      )}
     </div>
   );
 }

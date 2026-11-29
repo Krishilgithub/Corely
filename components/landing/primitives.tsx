@@ -13,11 +13,11 @@ import { cn } from "../../lib/utils";
 
 /* Primary call to action: near-black fill, inverts in dark mode. */
 export const ctaPrimary =
-  "group inline-flex items-center justify-center gap-2 h-11 px-5 rounded-md bg-accent-fill text-accent-fg text-sm font-semibold shadow-2xs hover:bg-[var(--accent-fill-hover)] active:scale-[0.98] transition-[transform,background-color] duration-200 cursor-pointer whitespace-nowrap";
+  "group inline-flex items-center justify-center gap-2 h-11 px-5 rounded-md bg-accent-fill text-accent-fg text-sm font-semibold shadow-2xs hover:bg-[var(--accent-fill-hover)] active:scale-[0.98] transition-[transform,background-color] duration-200 cursor-pointer whitespace-nowrap max-[1024px]:h-12 max-[1024px]:text-base motion-reduce:active:scale-100 [-webkit-tap-highlight-color:transparent]";
 
 /* Secondary call to action: white surface with a hairline border. */
 export const ctaSecondary =
-  "inline-flex items-center justify-center gap-2 h-11 px-5 rounded-md border border-hairline bg-surface text-text-primary text-sm font-semibold shadow-2xs hover:bg-surface-hover hover:border-border-strong active:scale-[0.98] transition-[transform,background-color,border-color] duration-200 cursor-pointer whitespace-nowrap";
+  "inline-flex items-center justify-center gap-2 h-11 px-5 rounded-md border border-hairline bg-surface text-text-primary text-sm font-semibold shadow-2xs hover:bg-surface-hover hover:border-border-strong active:scale-[0.98] transition-[transform,background-color,border-color] duration-200 cursor-pointer whitespace-nowrap max-[1024px]:h-12 max-[1024px]:text-base motion-reduce:active:scale-100 [-webkit-tap-highlight-color:transparent]";
 
 /* Arrow that slides right when its parent `group` is hovered. */
 export const ctaArrow = "w-4 h-4 transition-transform duration-200 group-hover:translate-x-1";

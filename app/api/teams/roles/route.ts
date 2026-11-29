@@ -2,6 +2,7 @@ import { auth, requirePermission } from "@/lib/auth-server";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { createDefaultRolesForWorkspace, Permissions } from "@/lib/rbac";
+import { writeAuditLog } from "@/app/api/workspace/members/helpers";
 
 export async function GET() {
   try {
@@ -49,12 +50,26 @@ export async function POST(req: Request) {
       return errorResponse("Unknown permission in the list", 400);
     }
 
+    // Two roles with the same name would be impossible to tell apart in the member list.
+    const duplicate = await prisma.workspaceRole.findFirst({
+      where: { workspaceId: user.workspaceId, name: { equals: data.name.trim(), mode: "insensitive" } },
+      select: { id: true },
+    });
+    if (duplicate) {
+      return errorResponse("A role with this name already exists", 409);
+    }
+
     const role = await prisma.workspaceRole.create({
       data: {
         workspaceId: user.workspaceId,
         name: data.name.trim(),
         permissions: Array.from(new Set(permissions)),
       },
+    });
+
+    await writeAuditLog(user.workspaceId, user.id, "role_created", {
+      name: role.name,
+      permissions: Array.from(new Set(permissions)),
     });
 
     return successResponse(role);

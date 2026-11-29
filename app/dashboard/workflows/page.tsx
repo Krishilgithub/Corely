@@ -1,8 +1,8 @@
 import WorkflowsLayout from "./components/WorkflowsLayout";
 
 export const metadata = {
-  title: "Workflows — Corely Enterprise",
-  description: "Automate repetitive work and orchestrate intelligent actions across your organization.",
+  title: "Automations — Corely",
+  description: "Plan the workflows your team wants to automate. Workflows are saved definitions and do not run yet.",
 };
 
 export default function WorkflowsPage() {

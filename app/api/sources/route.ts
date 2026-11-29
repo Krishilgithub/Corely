@@ -26,6 +26,8 @@ export async function GET() {
       lastSyncedAt: true,
       errorMessage: true,
       createdAt: true,
+      // Lets the page spot a sync that stopped reporting (the sync route treats 15 min as stale).
+      updatedAt: true,
       config: true,
     },
     orderBy: { createdAt: "desc" },

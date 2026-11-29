@@ -1,28 +1,35 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth-server";
+import { successResponse, errorResponse } from "@/lib/api-response";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** PATCH /api/notifications/:id/read — mark one notification the caller can see as read. */
 export async function PATCH(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
-    const { workspace } = await auth();
+    const { user, workspace } = await auth();
+    if (!UUID_RE.test(id)) return errorResponse("Notification not found", 404);
 
-    // Verify ownership
-    const notif = await prisma.notification.findUnique({ where: { id } });
-    if (!notif) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    if (notif.workspaceId !== workspace.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
-    await prisma.notification.update({
-      where: { id },
-      data: { isRead: true }
+    // Only the caller's own notifications and workspace broadcasts can be changed.
+    const result = await prisma.notification.updateMany({
+      where: {
+        id,
+        workspaceId: workspace.id,
+        OR: [{ userId: user.id }, { userId: null }],
+      },
+      data: { isRead: true },
     });
 
-    return NextResponse.json({ success: true });
+    if (result.count === 0) return errorResponse("Notification not found", 404);
+    return successResponse({ id, isRead: true });
   } catch (error) {
-    const msg = error instanceof Error ? error.message : "Failed to update notification";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
+    console.error("[Notifications API Error]:", error);
+    return errorResponse("Couldn't update the notification. Try again in a moment.", 500);
   }
 }

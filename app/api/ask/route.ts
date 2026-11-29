@@ -10,6 +10,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { calculateTemporalConfidence } from "@/lib/freshness";
+import { getVisibleSourceIds } from "@/lib/source-access";
 import { trace, context as otelContext, SpanStatusCode, type Span } from "@opentelemetry/api";
 
 // Agent step spans for Omni Studio. ADOT exports them; these give evaluators
@@ -32,6 +33,34 @@ interface ChunkResult {
   source_updated_at: Date | null;
   created_at: Date;
   similarity: number;
+  document_title: string | null;
+  document_url: string | null;
+  document_file_type: string | null;
+  source_kind: string | null;
+  source_name: string | null;
+}
+
+/** Characters of the matched passage sent with each citation for the preview card. */
+const SNIPPET_LENGTH = 240;
+
+// Collapses whitespace and cuts at a word boundary near `max` characters.
+function makeSnippet(text: string, max = SNIPPET_LENGTH): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  if (flat.length <= max) return flat;
+  const cut = flat.slice(0, max);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+}
+
+// Only real web links are offered as "Open in <tool>"; anything else is dropped.
+function safeHttpUrl(value: unknown): string | null {
+  if (typeof value !== "string" || !value) return null;
+  try {
+    const u = new URL(value);
+    return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 const askSchema = z.object({
@@ -40,6 +69,11 @@ const askSchema = z.object({
   sessionId: z.string().uuid().optional(),
   /** When set, only this project's documents and memory are used. */
   projectId: z.string().uuid().optional(),
+  /**
+   * Optional: only search these sources. Intersected with the sources the user
+   * may already read, so it can narrow the search but never widen it.
+   */
+  sourceIds: z.array(z.string().uuid()).max(100).optional(),
 });
 
 // The Claude model the workspace picked in Settings (or the default).
@@ -97,7 +131,7 @@ export async function POST(request: NextRequest) {
       return errorResponse("Invalid payload", 400);
     }
 
-    const { question, sessionId, projectId } = result.data;
+    const { question, sessionId, projectId, sourceIds } = result.data;
     const workspaceId = workspace.id;
     const model = pickModel(workspace.settings);
 
@@ -151,36 +185,16 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. PERMISSION-AWARE RETRIEVAL LAYER
-    // Query sources the user owns OR sources explicitly shared with everyone in the workspace
-    const userSources = await prisma.source.findMany({
-      where: { workspaceId, userId: user.id },
-      select: { id: true },
-    });
+    // The user's own sources, sources shared with everyone, and every workspace
+    // source for admins / sources:read (lib/source-access.ts holds the rule).
+    const visibleSourceIds = await getVisibleSourceIds(user);
+    // A source filter from the composer can only narrow that set.
+    const scopedSourceIds = sourceIds && sourceIds.length > 0
+      ? visibleSourceIds.filter((id) => sourceIds.includes(id))
+      : visibleSourceIds;
 
-    const sharedSources = await prisma.source.findMany({
-      where: {
-        workspaceId,
-        config: { path: ["permissions"], equals: "everyone" }
-      },
-      select: { id: true },
-    });
-
-    const allowedSourceIdSet = new Set([
-      ...userSources.map(s => s.id),
-      ...sharedSources.map(s => s.id),
-    ]);
-
-    // If user is admin, they can query all workspace sources
-    if (user.role === "admin" || (user.workspaceRole?.permissions as string[] | undefined)?.includes("sources:read")) {
-      const allSources = await prisma.source.findMany({
-        where: { workspaceId },
-        select: { id: true },
-      });
-      allSources.forEach(s => allowedSourceIdSet.add(s.id));
-    }
-
-    const allowedSourceIds = allowedSourceIdSet.size > 0
-      ? Array.from(allowedSourceIdSet)
+    const allowedSourceIds = scopedSourceIds.length > 0
+      ? scopedSourceIds
       : ["00000000-0000-0000-0000-000000000000"];
 
     const retrieveChunks = async () => {
@@ -197,9 +211,15 @@ export async function POST(request: NextRequest) {
         dc.metadata,
         dc.created_at,
         d.updated_at as source_updated_at,
+        d.title as document_title,
+        d.url as document_url,
+        d.file_type as document_file_type,
+        s.type as source_kind,
+        s.name as source_name,
         1 - (dc.embedding <=> ${vectorQuery}::vector) as similarity
       FROM document_chunks dc
       LEFT JOIN documents d ON d.id = dc.document_id
+      LEFT JOIN sources s ON s.id = dc.source_id
       WHERE dc.workspace_id = ${workspaceId}::uuid
         AND dc.source_id::text IN (${Prisma.join(allowedSourceIds)})
         ${project
@@ -236,7 +256,9 @@ export async function POST(request: NextRequest) {
     // 2. HALLUCINATION PREVENTION — if no relevant chunks found, return safe response
     if (chunks.length === 0) {
       const encoder = new TextEncoder();
-      const noKnowledgeText = NO_KNOWLEDGE_RESPONSE;
+      const noKnowledgeText = sourceIds && sourceIds.length > 0
+        ? `${NO_KNOWLEDGE_RESPONSE}\n\n_This question only searched the sources you picked. Clear the source filter to search everything you can access._`
+        : NO_KNOWLEDGE_RESPONSE;
       const readable = new ReadableStream({
         async start(controller) {
           const safeEnqueue = (data: string) => {
@@ -273,37 +295,60 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 3. TEMPORAL CONFIDENCE SCORING (using actual document dates)
-    const context = chunks
-      .map((c, i) => {
-        const meta = c.metadata as Record<string, unknown>;
-        const sourceType = meta?.file_type as string | undefined ?? meta?.source_type as string | undefined;
-        const confidence = calculateTemporalConfidence(
-          c.source_updated_at ? new Date(c.source_updated_at) : null,
-          new Date(c.created_at),
-          sourceType
-        );
-        return `[Source ${i + 1}: ${meta?.document_title ?? "Unnamed"} | Type: ${sourceType ?? "document"} | Freshness: ${confidence.label} (${confidence.score}%)]
-${c.content}`;
-      })
-      .join("\n\n---\n\n");
+    // 3. GROUP CHUNKS BY DOCUMENT + TEMPORAL CONFIDENCE SCORING
+    // One citation per document: chunks arrive best-first, so the first chunk of
+    // each document is its best match. "Source N" in the prompt is the document's
+    // number, which keeps the model's [N] citations in step with the list below.
+    const groups: { key: string; chunks: ChunkResult[] }[] = [];
+    const groupIndex = new Map<string, number>();
+    for (const c of chunks) {
+      const key = c.document_id ?? c.id;
+      const at = groupIndex.get(key);
+      if (at === undefined) {
+        groupIndex.set(key, groups.length);
+        groups.push({ key, chunks: [c] });
+      } else {
+        groups[at].chunks.push(c);
+      }
+    }
 
-    const sources = chunks.map((c) => {
-      const meta = c.metadata as Record<string, unknown>;
-      const sourceType = meta?.file_type as string | undefined ?? meta?.source_type as string | undefined;
+    const documents = groups.map(({ chunks: docChunks }) => {
+      const best = docChunks[0];
+      const meta = (best.metadata ?? {}) as Record<string, unknown>;
+      const sourceType =
+        (meta.file_type as string | undefined) ??
+        (meta.source_type as string | undefined) ??
+        best.document_file_type ??
+        undefined;
       const confidence = calculateTemporalConfidence(
-        c.source_updated_at ? new Date(c.source_updated_at) : null,
-        new Date(c.created_at),
+        best.source_updated_at ? new Date(best.source_updated_at) : null,
+        new Date(best.created_at),
         sourceType
       );
-      return {
-        title: meta?.document_title ?? "Unnamed",
-        url: meta?.url ?? null,
-        type: sourceType ?? "knowledge",
-        confidenceScore: confidence.score,
-        confidenceLabel: confidence.label,
-      };
+      const title = (meta.document_title as string | undefined) ?? best.document_title ?? "Unnamed";
+      return { best, docChunks, meta, sourceType, confidence, title };
     });
+
+    const context = documents
+      .map((d, i) => `[Source ${i + 1}: ${d.title} | Type: ${d.sourceType ?? "document"} | Freshness: ${d.confidence.label} (${d.confidence.score}%)]
+${d.docChunks.map((c) => c.content).join("\n\n[…]\n\n")}`)
+      .join("\n\n---\n\n");
+
+    const sources = documents.map((d) => ({
+      title: d.title,
+      url: safeHttpUrl(d.meta.url) ?? safeHttpUrl(d.best.document_url),
+      type: d.sourceType ?? "knowledge",
+      confidenceScore: d.confidence.score,
+      confidenceLabel: d.confidence.label,
+      // For the citation preview card.
+      documentId: d.best.document_id ?? null,
+      sourceId: d.best.source_id,
+      sourceType: d.best.source_kind ?? null,
+      sourceName: d.best.source_name ?? null,
+      snippet: makeSnippet(d.best.content ?? ""),
+      similarity: Math.round(Number(d.best.similarity) * 100) / 100,
+      updatedAt: d.best.source_updated_at ? new Date(d.best.source_updated_at).toISOString() : null,
+    }));
 
     // 4. REAL STREAMING from the workspace's chosen Claude model
     // Project questions also get the project's recorded decisions, risks and milestones.
@@ -365,8 +410,20 @@ ${c.content}`;
 
     const encoder = new TextEncoder();
     let fullAnswer = "";
+    // "Stop generating" in the UI aborts the request: stop the model call too,
+    // and don't save a half answer as if it were complete.
+    let stopped = false;
+    const stopGenerating = () => {
+      if (stopped) return;
+      stopped = true;
+      try { stream.abort(); } catch {}
+    };
+    request.signal.addEventListener("abort", stopGenerating);
 
     const readable = new ReadableStream({
+      cancel() {
+        stopGenerating();
+      },
       async start(controller) {
         const safeEnqueue = (data: string) => {
           try { controller.enqueue(encoder.encode(data)); } catch {}
@@ -394,7 +451,7 @@ ${c.content}`;
           llmSpan.end();
 
           // Persist the full answer after streaming completes
-          if (sessionId && fullAnswer) {
+          if (sessionId && fullAnswer && !stopped) {
             const saved = await prisma.chatMessage.create({
               data: {
                 sessionId,
@@ -425,15 +482,17 @@ ${c.content}`;
 
           safeEnqueue("data: [DONE]\n\n");
         } catch (error) {
-          console.error("Streaming error:", error);
+          if (!stopped) console.error("Streaming error:", error);
           if (llmSpan.isRecording()) {
-            failSpan(llmSpan, error);
+            if (stopped) llmSpan.setAttribute("output.value", "Stopped by the user");
+            else failSpan(llmSpan, error);
             llmSpan.end();
           }
-          if (turnSpan) failSpan(turnSpan, error);
+          if (turnSpan && !stopped) failSpan(turnSpan, error);
           safeEnqueue(`data: ${JSON.stringify({ type: "error", message: "An error occurred while generating the response." })}\n\n`);
           safeEnqueue("data: [DONE]\n\n");
         } finally {
+          request.signal.removeEventListener("abort", stopGenerating);
           try { controller.close(); } catch {}
           turnSpan?.setAttribute("output.value", fullAnswer.slice(0, 4000));
           turnSpan?.end();

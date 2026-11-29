@@ -175,6 +175,9 @@
   }
 }
 
+/* Buttons that are links (reset-password success / missing token) */
+a.auth-btn { text-decoration: none; }
+
 /* Used while the reset-password form is loading */
 .auth-card--loading {
   align-items: center;
@@ -467,41 +470,6 @@
   color: var(--success);
 }
 
-/* ── Signup: plan facts strip ────────────────────────────── */
-.auth-perks {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  background: var(--surface-secondary);
-  overflow: hidden;
-}
-.auth-perk {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 12px 8px;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.auth-perk + .auth-perk {
-  border-left: 1px solid var(--hairline);
-}
-.auth-perk__stat {
-  font-size: 16px;
-  line-height: 22px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-}
-.auth-perk__desc {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  color: var(--text-tertiary);
-}
-
 /* ── Signup: password strength meter ─────────────────────── */
 .auth-strength {
   display: flex;
@@ -568,9 +536,6 @@
     padding-left: 16px;
     padding-right: 16px;
   }
-  .auth-perk {
-    padding: 10px 4px;
-  }
 }
 
 /* ── Dark mode ───────────────────────────────────────────── */
@@ -614,4 +579,95 @@
 }
 .dark .auth-strength__bar {
   background: var(--surface-hover);
+}
+
+/* ── Phones and small tablets (≤1024px) ──────────────────── */
+/* Full-height column that starts near the top (so the keyboard has room below it),
+   safe-area padding for the notch and home indicator, 16px inputs (no iOS zoom),
+   48px fields and button, 44px tap targets for every small control. */
+@media (max-width: 1024px) {
+  .auth-page {
+    min-height: 100vh;
+    min-height: 100dvh;
+    justify-content: flex-start;
+    padding:
+      calc(env(safe-area-inset-top, 0px) + 72px)
+      max(16px, env(safe-area-inset-right, 0px))
+      calc(env(safe-area-inset-bottom, 0px) + 40px)
+      max(16px, env(safe-area-inset-left, 0px));
+  }
+  .auth-back-link {
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    left: max(8px, env(safe-area-inset-left, 0px));
+    height: 44px;
+    padding: 0 12px;
+    font-size: 15px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .auth-back-link:active { background: var(--surface-hover); }
+  .auth-shell {
+    max-width: 480px;
+    gap: 20px;
+  }
+  .auth-logo-tile { padding: 10px; }
+  .auth-title {
+    font-size: 30px;
+    line-height: 36px;
+    font-weight: 700;
+  }
+  .auth-subtitle {
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .auth-card { padding: 20px; }
+  .auth-label { font-size: 12px; }
+  .auth-input,
+  .dark .auth-input {
+    min-height: 48px;
+    padding: 12px 14px;
+    font-size: 16px;
+    line-height: 22px;
+  }
+  .auth-input--with-toggle { padding-right: 52px; }
+  .auth-eye-btn {
+    right: 2px;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .auth-eye-btn svg { width: 18px; height: 18px; }
+  /* Small text buttons keep their look but get a 44px tall tap area */
+  .auth-link-btn {
+    padding: 14px 0 14px 12px;
+    margin: -14px 0;
+    font-size: 13px;
+  }
+  .auth-footer {
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .auth-footer a,
+  .auth-footer-btn {
+    display: inline-block;
+    padding: 11px 4px;
+    margin: -11px -4px;
+  }
+  /* Checkbox row (terms): a bigger box and a taller row */
+  .auth-check { min-height: 44px; }
+  .auth-check--top { padding: 4px 0; }
+  .auth-checkbox { width: 20px; height: 20px; }
+  .auth-check--top .auth-checkbox { margin-top: 1px; }
+  .auth-btn {
+    min-height: 48px;
+    font-size: 16px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .auth-banner { font-size: 14px; }
+}
+
+@media (max-width: 1024px) and (prefers-reduced-motion: reduce) {
+  .auth-btn,
+  .auth-btn__arrow { transition: none; }
+  .auth-btn:active { transform: none; }
 }

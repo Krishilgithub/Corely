@@ -75,66 +75,83 @@
   min-width: 0;
 }
 
-/* Restyle the shared DataTable to match .ui-table inside this card */
-.in-table-container .dt-container {
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-  background: transparent;
+/* Signal list: a header row and one link per signal. Desktop lays each row
+   out as table-like columns; phones stack it as a card (no sideways scroll). */
+.in-list-head,
+.in-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px 88px 160px;
+  align-items: center;
+  gap: 16px;
 }
 
-.in-table-container .dt-table {
-  min-width: 760px;
-}
-
-.in-table-container .dt-header {
+.in-list-head {
+  padding: 12px 20px;
   background: var(--surface-secondary);
   border-bottom: 1px solid var(--hairline);
-}
-
-.in-table-container .dt-header-cell {
-  padding: 12px 20px;
   font-size: 12px;
   line-height: 16px;
   letter-spacing: 0.02em;
   font-weight: 600;
   text-transform: uppercase;
   color: var(--text-secondary);
-  white-space: nowrap;
+}
+
+.in-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.in-list > li {
   border-bottom: 1px solid var(--hairline);
 }
 
-.in-table-container .dt-row {
-  border-bottom: 1px solid var(--hairline);
-  transition: background-color 150ms ease-out;
-}
-
-.in-table-container .dt-row:last-child {
+.in-list > li:last-child {
   border-bottom: none;
 }
 
-.in-table-container .dt-row:hover {
+.in-row {
+  padding: 14px 20px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 150ms ease-out;
+}
+
+.in-row:hover {
   background: var(--surface-hover);
 }
 
-.in-table-container .dt-row[data-state="selected"] {
-  background: var(--accent-wash);
+.in-row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
-.in-table-container .dt-cell {
-  padding: 14px 20px;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--text-primary);
-  vertical-align: middle;
+.in-cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
 
-.in-table-container .dt-empty {
-  padding: 48px 24px;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  color: var(--text-tertiary);
+.in-action {
+  justify-content: flex-end;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.in-action svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  transition: transform 150ms ease-out;
+}
+
+.in-row:hover .in-action svg {
+  transform: translateX(2px);
 }
 
 /* Insight cell: neutral icon tile + title + one or two lines of detail */
@@ -142,7 +159,13 @@
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding-right: 16px;
+  min-width: 0;
+}
+
+.in-insight-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .in-insight-icon {
@@ -212,10 +235,6 @@
   text-overflow: ellipsis;
 }
 
-.in-actions-cell {
-  display: flex;
-  justify-content: flex-end;
-}
 
 /* Loading rows */
 .in-skeleton-row {
@@ -248,10 +267,21 @@
   flex: 1;
 }
 
+.in-skel-icon { width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; }
+.in-skel-line { width: 95%; height: 12px; border-radius: 6px; }
+.in-skel-line--title { width: 70%; height: 14px; }
+.in-skel-pill { width: 80px; max-width: 100%; height: 22px; border-radius: 9999px; }
+.in-kpi-skeleton { min-height: 140px; }
+
+@keyframes in-spin { to { transform: rotate(360deg); } }
+.in-spin { animation: in-spin 900ms linear infinite; }
+@media (prefers-reduced-motion: reduce) { .in-spin { animation: none; } }
+
 .in-table-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   padding: 12px 20px;
   border-top: 1px solid var(--hairline);
@@ -330,6 +360,9 @@
 }
 
 .in-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -396,19 +429,44 @@
 
 /* Category bars */
 .in-progress-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
 .in-progress-row {
+  width: 100%;
   display: grid;
   grid-template-columns: 120px minmax(0, 1fr) 28px;
   align-items: center;
   gap: 12px;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
   font-size: 14px;
   line-height: 20px;
   color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.in-progress-row:hover {
+  background: var(--surface-hover);
+}
+
+.in-progress-row[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.in-progress-row[aria-pressed="true"] .in-progress-fill {
+  background: var(--accent-fill);
 }
 
 .in-progress-label {
@@ -435,6 +493,7 @@
 }
 
 .in-progress-bg {
+  display: block;
   position: relative;
   height: 6px;
   border-radius: 9999px;
@@ -443,6 +502,8 @@
 }
 
 .in-progress-fill {
+  display: block;
+  background: var(--icon-secondary);
   position: absolute;
   top: 0;
   left: 0;
@@ -474,10 +535,29 @@
 }
 
 .in-cta-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  color: var(--text-secondary);
 }
+
+.in-chart-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.in-chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.in-legend-dot--accent { background: var(--accent-fill); }
+.in-legend-dot--muted { background: var(--in-pie-3); }
 
 /* ── Responsive ──────────────────────────────────────────────── */
 @media (max-width: 1280px) {
@@ -490,13 +570,130 @@
   }
 }
 
+/* Below 900px the list header goes away and each signal becomes a card:
+   icon and text on top, then category, priority, time and the fix link. */
+@media (max-width: 900px) {
+  .in-list-head {
+    display: none;
+  }
+
+  .in-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px 8px;
+    padding: 14px 16px;
+  }
+
+  .in-insight-col {
+    grid-column: 1 / -1;
+  }
+
+  .in-time {
+    justify-self: start;
+  }
+
+  .in-action {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
 @media (max-width: 640px) {
   .in-stats-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .in-table-footer {
+    padding: 12px 16px;
   }
 
   .in-donut-row {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+/* ── Phones and small tablets (≤1024px) ──────────────────────────
+   Large title from the shell, actions behind the ⋯ in the top bar,
+   category chips that scroll sideways, compact 2×2 KPI tiles, signals as
+   an inset grouped list, and the charts stacked full width. */
+@media (max-width: 1024px) {
+  /* Run checks again / Export CSV live in the top bar's ⋯ sheet. */
+  .in-header .ui-page-header__actions { display: none; }
+  .in-header .type-subtitle { font-size: 15px; line-height: 21px; }
+
+  .in-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .in-stats-grid .ui-kpi {
+    min-height: 0;
+    padding: 12px 14px;
+    gap: 6px;
+    border-radius: 14px;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .in-stats-grid .ui-kpi .ui-icon-well { width: 32px; height: 32px; border-radius: 9px; }
+  .in-stats-grid .ui-kpi .ui-icon-well svg { width: 16px; height: 16px; }
+  .in-stats-grid .ui-kpi .type-metric { font-size: 26px; line-height: 30px; }
+  .in-kpi-skeleton { min-height: 64px; border-radius: 14px; }
+
+  /* Category tabs become a row of chips that scrolls edge to edge. */
+  .in-filters { gap: 12px; }
+  .in-tabs.ui-segmented {
+    align-self: stretch;
+    max-width: none;
+    margin: 0 -16px;
+    padding: 0 16px;
+    gap: 8px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    scroll-padding: 0 16px;
+  }
+  .in-tabs .ui-segmented__item {
+    flex-shrink: 0;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 9999px;
+    border: 1px solid var(--hairline);
+    background: var(--surface);
+    font-size: 14px;
+  }
+  .in-tabs .ui-segmented__item[aria-checked="true"] { border-color: transparent; color: var(--accent-fg); }
+  .in-tabs .ui-segmented__pill { border-radius: 9999px; background: var(--accent-fill); box-shadow: none; }
+  .in-tabs .ui-segmented__item[aria-checked="true"] .ui-segmented__count { background: rgb(255 255 255 / 0.24); color: var(--accent-fg); }
+
+  /* Signals: inset grouped list. Icon + text on top, then priority, time and the fix link. */
+  .in-table-container { border-radius: 14px; }
+  .in-list-head { display: none; }
+  .in-row {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 10px 10px;
+    padding: 14px 16px;
+    min-height: 44px;
+  }
+  .in-row:active { background: var(--surface-hover); }
+  .in-insight-col { grid-column: 1 / -1; }
+  .in-insight-title { font-size: 15px; line-height: 20px; }
+  .in-insight-desc { font-size: 13px; line-height: 18px; color: var(--text-secondary); letter-spacing: 0; font-weight: 400; }
+  .in-row > .in-cell:nth-child(2) { padding-left: 44px; }
+  .in-time { justify-self: start; }
+  .in-action {
+    grid-column: auto;
+    justify-self: end;
+    justify-content: flex-end;
+    min-height: 32px;
+    font-size: 14px;
+  }
+  .in-table-footer { padding: 10px 16px; }
+
+  /* Right column stacks under the list. */
+  .in-sidebar { gap: 12px; }
+  .in-side-card { padding: 16px; gap: 12px; border-radius: 14px; }
+  .in-donut-row { flex-direction: row; align-items: center; gap: 20px; }
+  .in-chart { height: 160px; }
+}
+
+@media (max-width: 360px) {
+  .in-donut-row { flex-direction: column; align-items: flex-start; }
 }

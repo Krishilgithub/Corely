@@ -16,11 +16,11 @@ export async function GET(request: NextRequest) {
 
   if (error) {
     console.warn("[Gmail Callback] User denied access:", error);
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=access_denied`);
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=access_denied&provider=gmail`);
   }
 
   if (!code || !stateRaw) {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=missing_params`);
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=missing_params&provider=gmail`);
   }
 
   let workspaceId: string;
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
     workspaceId = payload.workspaceId as string;
     userId = payload.userId as string;
   } catch {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=invalid_state`);
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=invalid_state&provider=gmail`);
   }
 
   const clientId = process.env.GMAIL_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID;
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
   const redirectUri = `${origin}/api/sources/gmail/callback`;
 
   if (!clientId || !clientSecret) {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=gmail_not_configured`);
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=not_configured&provider=gmail`);
   }
 
   const oauth2Client = new google.auth.OAuth2(clientId, clientSecret, redirectUri);
@@ -49,12 +49,12 @@ export async function GET(request: NextRequest) {
     tokens = tokenResponse.tokens;
   } catch (err) {
     console.error("[Gmail Callback] Token exchange failed:", err);
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=token_exchange_failed`);
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=token_exchange_failed&provider=gmail`);
   }
 
   if (!tokens.refresh_token) {
     console.error("[Gmail Callback] No refresh token received.");
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=no_refresh_token`);
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=no_refresh_token&provider=gmail`);
   }
 
   const userExists = await prisma.user.findUnique({
@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
   });
 
   if (!userExists || userExists.workspaceId !== workspaceId) {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=user_not_found`);
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=user_not_found&provider=gmail`);
   }
 
   oauth2Client.setCredentials(tokens);

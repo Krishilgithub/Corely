@@ -1,154 +1,175 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
-import { createPortal } from "react-dom";
+import { useState, useEffect, useRef, useCallback, useId, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  Building2, Sparkles, Bell, ChevronDown, Search, X,
-  Menu, Sun, Moon, CheckCircle2, Cpu, AlertTriangle, UserPlus, Database,
-  ExternalLink, Loader2, Settings, HelpCircle, LogOut, User
-} from "lucide-react";
-import { useAuth } from "../../lib/auth-context";
-import { useTheme } from "@/components/ThemeProvider";
+import { Building2, Bell, ChevronDown, Search, Sun, Moon, Loader2, Settings, HelpCircle, LogOut, User } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import HelpModal from "./HelpModal";
-import { SourceLogo } from "@/components/ui/source-logo";
+import { usePathname, useRouter } from "next/navigation";
+import { useAuth } from "../../lib/auth-context";
+import { useTheme } from "@/components/ThemeProvider";
+import { apiFetch } from "@/lib/client-api";
 import { switchThemeWithTransition } from "@/lib/theme-transition";
+import { useIsCompact } from "@/lib/mobile";
+import HelpModal from "./HelpModal";
+import { openCommandPalette } from "./CommandPalette";
+import {
+  type AppNotification,
+  type NotificationPage,
+  NOTIFICATIONS_CHANGED,
+  NotificationIcon,
+  announceNotificationsChanged,
+  internalLink,
+} from "../notifications/notification-utils";
 
-interface AppNotification {
-  id: string;
-  title: string;
-  message: string;
-  iconType: string;
-  isRead: boolean;
-  createdAt: string;
+const NOTIF_POLL_MS = 30_000;
+const SYNC_POLL_MS = 10_000;
+const POPOVER_LIMIT = 8;
+
+/**
+ * Runs `fn` now and then every `ms` while the tab is visible. Polling pauses when the
+ * tab is hidden and catches up immediately when it becomes visible again.
+ */
+function useVisiblePolling(fn: () => void, ms: number, enabled = true) {
+  const fnRef = useRef(fn);
+  fnRef.current = fn;
+  useEffect(() => {
+    if (!enabled) return;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const start = () => {
+      if (timer) return;
+      timer = setInterval(() => fnRef.current(), ms);
+    };
+    const stop = () => {
+      if (timer) clearInterval(timer);
+      timer = null;
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        fnRef.current();
+        start();
+      } else {
+        stop();
+      }
+    };
+    if (document.visibilityState === "visible") start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [ms, enabled]);
 }
 
-interface SearchResult {
-  id: string;
-  content: string;
-  document_id: string;
-  similarity: number;
-  metadata: {
-    document_title?: string;
-    url?: string;
-    source_type?: string;
-    file_type?: string;
-  };
+/** Arrow-key / Home / End movement between menu items, for role="menu" popovers. */
+function handleMenuKeys(e: ReactKeyboardEvent<HTMLElement>) {
+  const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+  if (items.length === 0) return;
+  const i = items.indexOf(document.activeElement as HTMLElement);
+  let next = -1;
+  if (e.key === "ArrowDown") next = (i + 1) % items.length;
+  else if (e.key === "ArrowUp") next = (i - 1 + items.length) % items.length;
+  else if (e.key === "Home") next = 0;
+  else if (e.key === "End") next = items.length - 1;
+  if (next >= 0) {
+    e.preventDefault();
+    items[next].focus();
+  }
 }
 
-const SUGGESTED_SEARCHES = [
-  "What was the decision on the Q3 roadmap?",
-  "Find onboarding docs for new engineers",
-  "What are the open bugs from last sprint?",
-];
-
-const QUICK_ACTIONS = [
-  { id: "action-ask", label: "Ask Corely AI", icon: <Sparkles size={14} />, href: "/dashboard/ask-corely" },
-  { id: "action-sources", label: "Connect Data Source", icon: <Database size={14} />, href: "/dashboard/sources" },
-  { id: "action-invite", label: "Invite Team Members", icon: <UserPlus size={14} />, href: "/dashboard/settings/members" },
-  { id: "action-settings", label: "Workspace Settings", icon: <Settings size={14} />, href: "/dashboard/settings" },
-];
-
-const sectionLabelStyle: React.CSSProperties = {
-  padding: "12px 20px 6px",
-};
-
-const rowStyle = (selected: boolean): React.CSSProperties => ({
-  padding: "10px 20px",
-  cursor: "pointer",
-  background: selected ? "var(--surface-hover)" : "transparent",
-  transition: "background-color 150ms ease-out",
-  display: "flex",
-  alignItems: "center",
-  gap: 12,
-});
-
-const chipStyle = (selected: boolean): React.CSSProperties => ({
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 4,
-  height: 24,
-  minWidth: 24,
-  padding: "0 6px",
-  borderRadius: 6,
-  border: "1px solid var(--hairline)",
-  background: selected ? "var(--surface)" : "var(--surface-secondary)",
-  color: selected ? "var(--icon-primary)" : "var(--icon-secondary)",
-  fontSize: 12,
-  fontWeight: 600,
-  textTransform: "capitalize",
-  flexShrink: 0,
-});
-
+/**
+ * Desktop top bar (≥1025px). Phones and small tablets get the phone shell instead
+ * (components/mobile), so this unmounts there and stops its polling.
+ */
 export default function Topbar() {
-  const { user, workspace } = useAuth();
+  const compact = useIsCompact();
+  return compact ? null : <DesktopTopbar />;
+}
+
+function DesktopTopbar() {
+  const { user, workspace, logout } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
   const router = useRouter();
-  const [mounted, setMounted] = useState(false);
-  const [showSearch, setShowSearch] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const pathname = usePathname();
+
   const [showNotifs, setShowNotifs] = useState(false);
-  const [notifFilter, setNotifFilter] = useState<"all" | "unread">("all");
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [notifState, setNotifState] = useState<"loading" | "ready" | "error">("loading");
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [shortcut, setShortcut] = useState("Ctrl K");
+
   const notifRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
-
-  const [isSyncing, setIsSyncing] = useState(false);
+  const bellRef = useRef<HTMLButtonElement>(null);
+  const userBtnRef = useRef<HTMLButtonElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+  const notifPanelId = useId();
+  const notifTitleId = useId();
+  const userMenuId = useId();
 
   useEffect(() => {
-    setMounted(true);
-    // Initial fetch to check sync status
-    const checkSyncStatus = async () => {
-      try {
-        const res = await fetch("/api/sources");
-        if (res.ok) {
-          const data = await res.json();
-          const syncing = data.data?.sources?.some((s: { status: string }) => s.status === "syncing" || s.status === "pending");
-          setIsSyncing(!!syncing);
-        }
-      } catch (e) {
-        console.error("Failed to fetch sync status", e);
-      }
-    };
-    checkSyncStatus();
-
-    // Poll every 10s if syncing
-    const interval = setInterval(() => {
-      checkSyncStatus();
-    }, 10000);
-    return () => clearInterval(interval);
+    if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) setShortcut("⌘K");
   }, []);
 
-  // ── Keyboard Shortcuts ───────────────────────────────────────────────────
-  // Cmd+K shortcut moved to global CommandPalette component
+  // ── Notifications: one poller, paused while the tab is hidden ────────────
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const data = await apiFetch<NotificationPage>(`/api/notifications?limit=${POPOVER_LIMIT}`);
+      setNotifications(data.notifications);
+      setUnreadCount(data.unreadCount);
+      setNotifState("ready");
+    } catch {
+      // Keep the last good list; the popover shows a retry when there is nothing to show.
+      setNotifState(prev => (prev === "ready" ? "ready" : "error"));
+    }
+  }, []);
+
+  useEffect(() => { fetchNotifications(); }, [fetchNotifications]);
+  useVisiblePolling(fetchNotifications, NOTIF_POLL_MS);
+
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setShowSearch(false);
+    window.addEventListener(NOTIFICATIONS_CHANGED, fetchNotifications);
+    return () => window.removeEventListener(NOTIFICATIONS_CHANGED, fetchNotifications);
+  }, [fetchNotifications]);
+
+  // ── Sync pill: check on navigation, poll only while something is syncing ──
+  const checkSyncStatus = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ sources?: { status: string }[] }>("/api/sources");
+      setIsSyncing(!!data?.sources?.some(s => s.status === "syncing" || s.status === "pending"));
+    } catch {
+      setIsSyncing(false);
+    }
+  }, []);
+
+  useEffect(() => { checkSyncStatus(); }, [checkSyncStatus, pathname]);
+  useVisiblePolling(checkSyncStatus, SYNC_POLL_MS, isSyncing);
+
+  // Close popovers when the route changes.
+  useEffect(() => {
+    setShowNotifs(false);
+    setShowUserMenu(false);
+  }, [pathname]);
+
+  // ── Escape closes whatever is open and returns focus to its trigger ──────
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (showNotifs) {
         setShowNotifs(false);
+        bellRef.current?.focus();
+      } else if (showUserMenu) {
         setShowUserMenu(false);
-        if (typeof document !== "undefined") {
-          document.body.classList.remove("mobile-sidebar-open");
-        }
+        userBtnRef.current?.focus();
       }
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showNotifs, showUserMenu]);
 
   // Close popovers on an outside click.
   useEffect(() => {
@@ -162,224 +183,82 @@ export default function Topbar() {
     return () => document.removeEventListener("mousedown", onDown);
   }, [showNotifs, showUserMenu]);
 
-  // Focus input when search modal opens
+  // Move focus into the account menu when it opens.
   useEffect(() => {
-    if (showSearch) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
-  }, [showSearch]);
-
-  // ── Real Search with Debounce ────────────────────────────────────────────
-  const performSearch = useCallback(async (query: string) => {
-    if (!query.trim() || query.trim().length < 2) {
-      setSearchResults([]);
-      setIsSearching(false);
-      return;
-    }
-
-    setIsSearching(true);
-    setSearchError(null);
-
-    try {
-      const res = await fetch("/api/search", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: query.trim(), limit: 6 }),
-      });
-
-      if (!res.ok) throw new Error("Search failed");
-      const data = await res.json();
-      setSearchResults(data.data?.results || []);
-      setSelectedIndex(0);
-    } catch {
-      setSearchError("Search failed. Please try again.");
-      setSearchResults([]);
-    } finally {
-      setIsSearching(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
-    if (!searchQuery.trim()) {
-      setSearchResults([]);
-      setIsSearching(false);
-      return;
-    }
-    setIsSearching(true);
-    searchTimerRef.current = setTimeout(() => {
-      performSearch(searchQuery);
-    }, 350);
-    return () => {
-      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
-    };
-  }, [searchQuery, performSearch]);
-
-  // ── Arrow key navigation ─────────────────────────────────────────────────
-  const getActionResults = (q: string) => {
-    if (!q.trim()) return QUICK_ACTIONS;
-    const lowerQ = q.toLowerCase();
-    return QUICK_ACTIONS.filter(a => a.label.toLowerCase().includes(lowerQ));
-  };
-
-  const currentActionResults = getActionResults(searchQuery);
-  const totalItems = currentActionResults.length + searchResults.length;
-
-  const handleSearchKeyDown = (e: React.KeyboardEvent) => {
-    const maxIdx = totalItems - 1;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setSelectedIndex(i => Math.min(i + 1, maxIdx));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setSelectedIndex(i => Math.max(i - 1, 0));
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      if (selectedIndex < currentActionResults.length) {
-        const action = currentActionResults[selectedIndex];
-        setShowSearch(false);
-        router.push(action.href);
-      } else {
-        const resIdx = selectedIndex - currentActionResults.length;
-        if (searchResults[resIdx]?.metadata?.url) {
-          window.open(searchResults[resIdx].metadata.url!, "_blank");
-        } else if (searchQuery.trim()) {
-          setShowSearch(false);
-          router.push(`/dashboard/ask-corely?q=${encodeURIComponent(searchQuery)}`);
-        }
-      }
-    }
-  };
-
-  // ── Notifications ────────────────────────────────────────────────────────
-  const fetchNotifications = async () => {
-    try {
-      const res = await fetch("/api/notifications");
-      const data = await res.json();
-      if (data.notifications) {
-        setNotifications(data.notifications);
-        setUnreadCount(data.notifications.filter((n: AppNotification) => !n.isRead).length);
-      }
-    } catch (err) {
-      console.error("Failed to fetch notifications", err);
-    }
-  };
-
-  useEffect(() => {
-    fetchNotifications();
-    const interval = setInterval(fetchNotifications, 30000);
-    return () => clearInterval(interval);
-  }, []);
+    if (!showUserMenu) return;
+    const id = requestAnimationFrame(() => {
+      userMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [showUserMenu]);
 
   const markAllAsRead = async () => {
     try {
-      await fetch("/api/notifications", { method: "PATCH" });
+      await apiFetch("/api/notifications", { method: "PATCH" });
       setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
       setUnreadCount(0);
+      announceNotificationsChanged();
+    } catch {
+      // The poller will show the true state; nothing else to do here.
+    }
+  };
+
+  const openNotification = async (n: AppNotification) => {
+    const href = internalLink(n.link);
+    if (!n.isRead) {
+      setNotifications(prev => prev.map(x => (x.id === n.id ? { ...x, isRead: true } : x)));
+      setUnreadCount(c => Math.max(0, c - 1));
+      try {
+        await apiFetch(`/api/notifications/${n.id}/read`, { method: "PATCH" });
+        announceNotificationsChanged();
+      } catch {
+        fetchNotifications();
+      }
+    }
+    if (href) {
       setShowNotifs(false);
-    } catch (err) {
-      console.error("Failed to mark all as read", err);
+      router.push(href);
     }
   };
 
-  const markAsRead = async (id: string, currentIsRead: boolean) => {
-    if (currentIsRead) return;
-    try {
-      await fetch(`/api/notifications/${id}/read`, { method: "PATCH" });
-      setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
-      setUnreadCount(prev => Math.max(0, prev - 1));
-    } catch (err) {
-      console.error("Failed to mark as read", err);
-    }
-  };
-
-  const renderNotifIcon = (type: string) => {
-    switch (type) {
-      case "Sparkles": return <Sparkles />;
-      case "CheckCircle2": return <CheckCircle2 />;
-      case "AlertTriangle": return <AlertTriangle />;
-      case "Cpu": return <Cpu />;
-      case "UserPlus": return <UserPlus />;
-      case "Database": return <Database />;
-      default: return <Bell />;
-    }
-  };
-
-  const handleClose = () => {
-    setShowSearch(false);
-    setSearchQuery("");
-    setSearchResults([]);
-    setSearchError(null);
-  };
-
-  const highlightSnippet = (content: string, query: string) => {
-    const maxLen = 110;
-    const lower = content.toLowerCase();
-    const idx = lower.indexOf(query.toLowerCase().split(" ")[0]);
-    const start = Math.max(0, idx - 20);
-    const snippet = content.slice(start, start + maxLen);
-    return (start > 0 ? "..." : "") + snippet + (snippet.length >= maxLen ? "..." : "");
-  };
-
-  const visibleNotifications = notifFilter === "unread" ? notifications.filter(n => !n.isRead) : notifications;
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : user?.email?.charAt(0).toUpperCase() || "U";
 
   return (
     <header className="db-topbar">
       <div className="db-topbar-left">
-        <button
-          className="db-hamburger-btn"
-          aria-label="Toggle menu"
-          onClick={() => {
-            if (typeof document !== "undefined") {
-              document.body.classList.toggle("mobile-sidebar-open");
-            }
-          }}
-        >
-          <Menu size={18} />
-        </button>
-
         {/* Workspace name. Each user has one workspace, so this is a label, not a switcher. */}
-        <div
-          className="db-ws-btn"
-          title={workspace?.name || "Workspace"}
-          style={{ cursor: "default", background: "var(--surface)", borderColor: "var(--hairline)" }}
-        >
+        <div className="db-ws-btn db-ws-label" title={workspace?.name || "Workspace"}>
           <Building2 size={16} aria-hidden="true" />
           <span>{workspace?.name || "Workspace"}</span>
         </div>
 
-        {/* Search */}
+        {/* Opens the one command palette (also Cmd/Ctrl+K). */}
         <button
+          type="button"
           className="db-search-bar"
-          onClick={() => setShowSearch(true)}
-          aria-label="Global search"
+          onClick={openCommandPalette}
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Meta+K Control+K"
         >
           <span className="db-search-inner">
-            <Search size={16} />
-            <span className="db-search-text">Search your knowledge...</span>
+            <Search size={16} aria-hidden="true" />
+            <span className="db-search-text">Search or ask Corely…</span>
           </span>
+          <kbd className="db-search-kbd" aria-hidden="true">{shortcut}</kbd>
         </button>
       </div>
 
-      {/* Right Actions */}
       <div className="db-topbar-right">
         {isSyncing && (
-          <span className="db-sync-pill">
-            <Loader2 className="animate-spin" /> Syncing
-          </span>
+          <Link href="/dashboard/sources" className="db-sync-pill" title="A source is syncing. Open Sources for details.">
+            <Loader2 className="animate-spin" aria-hidden="true" /> <span>Syncing</span>
+          </Link>
         )}
 
-        {/* Help Button */}
-        <button
-          className="ui-icon-btn"
-          onClick={() => setShowHelp(true)}
-          aria-label="Help and shortcuts"
-        >
-          <HelpCircle size={18} />
+        <button type="button" className="ui-icon-btn db-help-btn" onClick={() => setShowHelp(true)} aria-label="Help and shortcuts">
+          <HelpCircle size={18} aria-hidden="true" />
         </button>
 
-        {/* Light / dark mode */}
         <button
           type="button"
           className="ui-icon-btn"
@@ -390,139 +269,161 @@ export default function Topbar() {
           aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
           title={isDark ? "Switch to light mode" : "Switch to dark mode"}
         >
-          {isDark ? <Sun size={18} /> : <Moon size={18} />}
+          {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
         </button>
 
         {/* Notifications */}
         <div className="db-popover-anchor" ref={notifRef}>
           <button
+            ref={bellRef}
+            type="button"
             className="ui-icon-btn db-notif-btn"
             aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
             aria-expanded={showNotifs}
-            onClick={() => setShowNotifs(!showNotifs)}
+            aria-controls={showNotifs ? notifPanelId : undefined}
+            aria-haspopup="dialog"
+            onClick={() => {
+              setShowUserMenu(false);
+              setShowNotifs(v => !v);
+              if (!showNotifs) fetchNotifications();
+            }}
           >
-            <Bell size={18} />
+            <Bell size={18} aria-hidden="true" />
             {unreadCount > 0 && <span className="db-notif-dot" aria-hidden="true" />}
           </button>
 
           <AnimatePresence>
             {showNotifs && (
               <motion.div
-                className="db-popover ui-popover"
+                id={notifPanelId}
+                role="dialog"
+                aria-labelledby={notifTitleId}
+                className="db-popover ui-popover db-notif-popover"
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.15, ease: "easeOut" }}
-                style={{ width: 360, display: "flex", flexDirection: "column" }}
               >
                 <div className="db-popover-head">
-                  <span className="type-heading">Notifications</span>
-                  <div style={{ display: "flex", gap: 4 }}>
-                    {(["all", "unread"] as const).map(f => (
-                      <button
-                        key={f}
-                        type="button"
-                        onClick={() => setNotifFilter(f)}
-                        className={`ui-badge ${notifFilter === f ? "ui-badge--solid" : "ui-badge--neutral"}`}
-                        style={{ cursor: "pointer", textTransform: "capitalize" }}
-                      >
-                        {f}{f === "unread" && unreadCount > 0 ? ` ${unreadCount}` : ""}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div style={{ overflowY: "auto", maxHeight: 300 }}>
-                  {visibleNotifications.length === 0 ? (
-                    <div className="ui-empty" style={{ padding: "40px 24px", gap: 8 }}>
-                      <Bell size={20} style={{ color: "var(--icon-disabled)" }} />
-                      <span className="type-caption">
-                        {notifFilter === "unread" ? "No unread notifications" : "No notifications yet"}
-                      </span>
-                    </div>
-                  ) : (
-                    visibleNotifications.map(notif => (
-                      <div
-                        key={notif.id}
-                        className="db-notif-row"
-                        data-unread={notif.isRead ? "false" : "true"}
-                        onClick={() => markAsRead(notif.id, notif.isRead)}
-                      >
-                        <span className="db-notif-icon">{renderNotifIcon(notif.iconType)}</span>
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div className="type-body" style={{ fontWeight: notif.isRead ? 500 : 700 }}>{notif.title}</div>
-                          <div className="type-caption" style={{ color: "var(--text-secondary)", marginTop: 2, fontWeight: 400 }}>{notif.message}</div>
-                          <div className="type-caption" style={{ marginTop: 4 }}>
-                            {formatDistanceToNow(new Date(notif.createdAt), { addSuffix: true })}
-                          </div>
-                        </div>
-                        {!notif.isRead && (
-                          <span style={{ width: 6, height: 6, background: "var(--accent-fill)", borderRadius: 9999, alignSelf: "center", flexShrink: 0 }} />
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-                {unreadCount > 0 && (
-                  <div style={{ padding: 8, borderTop: "1px solid var(--hairline)" }}>
-                    <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--block" onClick={markAllAsRead}>
+                  <h2 id={notifTitleId} className="type-heading">Notifications</h2>
+                  {unreadCount > 0 && (
+                    <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={markAllAsRead}>
                       Mark all as read
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
+
+                <div className="db-notif-scroll">
+                  {notifState === "loading" && notifications.length === 0 ? (
+                    <div className="db-notif-empty type-caption" role="status">Loading notifications…</div>
+                  ) : notifState === "error" && notifications.length === 0 ? (
+                    <div className="db-notif-empty" role="alert">
+                      <span className="type-caption">Couldn&apos;t load notifications.</span>
+                      <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={fetchNotifications}>
+                        Try again
+                      </button>
+                    </div>
+                  ) : notifications.length === 0 ? (
+                    <div className="db-notif-empty">
+                      <Bell size={20} aria-hidden="true" className="db-notif-empty-icon" />
+                      <span className="type-caption">No notifications yet</span>
+                    </div>
+                  ) : (
+                    <ul className="db-notif-list">
+                      {notifications.map(n => (
+                        <li key={n.id}>
+                          <button
+                            type="button"
+                            className="db-notif-row"
+                            data-unread={n.isRead ? "false" : "true"}
+                            onClick={() => openNotification(n)}
+                          >
+                            <span className="db-notif-icon"><NotificationIcon type={n.iconType} /></span>
+                            <span className="db-notif-text">
+                              <span className="db-notif-title">
+                                {n.title}
+                                {!n.isRead && <span className="sr-only"> (unread)</span>}
+                              </span>
+                              <span className="db-notif-message">{n.message}</span>
+                              <span className="db-notif-time">
+                                {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
+                              </span>
+                            </span>
+                            {!n.isRead && <span className="db-notif-unread" aria-hidden="true" />}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="db-notif-foot">
+                  <Link href="/dashboard/notifications" className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--block" onClick={() => setShowNotifs(false)}>
+                    View all notifications
+                  </Link>
+                </div>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
 
-        {/* Profile chip */}
+        {/* Account menu */}
         <div className="db-popover-anchor" ref={userRef}>
           <button
+            ref={userBtnRef}
             type="button"
             className="db-profile-chip"
-            onClick={() => setShowUserMenu(!showUserMenu)}
+            onClick={() => {
+              setShowNotifs(false);
+              setShowUserMenu(v => !v);
+            }}
             aria-label="Account menu"
+            aria-haspopup="menu"
             aria-expanded={showUserMenu}
+            aria-controls={showUserMenu ? userMenuId : undefined}
           >
-            <span className="db-user-avatar">{initial}</span>
-            <ChevronDown size={14} />
+            <span className="db-user-avatar" aria-hidden="true">{initial}</span>
+            <ChevronDown size={14} aria-hidden="true" />
           </button>
 
           <AnimatePresence>
             {showUserMenu && (
               <motion.div
-                className="db-popover ui-popover"
+                ref={userMenuRef}
+                id={userMenuId}
+                role="menu"
+                aria-label="Account"
+                className="db-popover ui-popover db-account-popover"
+                onKeyDown={handleMenuKeys}
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.15, ease: "easeOut" }}
-                style={{ width: 240 }}
               >
-                <div style={{ padding: 16, borderBottom: "1px solid var(--hairline)" }}>
-                  <div className="type-body" style={{ fontWeight: 600 }}>{user?.name || "User"}</div>
-                  <div className="type-caption" style={{ marginTop: 2, overflow: "hidden", textOverflow: "ellipsis" }}>{user?.email}</div>
-                  {user?.roleName && (
-                    <span className="ui-badge ui-badge--neutral" style={{ marginTop: 10 }}>{user.roleName}</span>
-                  )}
+                <div className="db-account-head" role="presentation">
+                  <div className="type-body db-account-name">{user?.name || "User"}</div>
+                  <div className="type-caption db-account-email">{user?.email}</div>
+                  {user?.roleName && <span className="ui-badge ui-badge--neutral db-account-role">{user.roleName}</span>}
                 </div>
-                <div style={{ padding: 6 }}>
-                  <Link href="/dashboard/profile" onClick={() => setShowUserMenu(false)} className="ui-menu-item">
-                    <User /> Profile
+                <div className="db-account-group" role="presentation">
+                  <Link href="/dashboard/profile" role="menuitem" onClick={() => setShowUserMenu(false)} className="ui-menu-item">
+                    <User aria-hidden="true" /> Profile
                   </Link>
-                  <Link href="/dashboard/settings" onClick={() => setShowUserMenu(false)} className="ui-menu-item">
-                    <Settings /> Settings
+                  <Link href="/dashboard/settings" role="menuitem" onClick={() => setShowUserMenu(false)} className="ui-menu-item">
+                    <Settings aria-hidden="true" /> Settings
                   </Link>
                 </div>
-                <div style={{ padding: 6, borderTop: "1px solid var(--hairline)" }}>
+                <div className="db-account-group db-account-group--divided" role="presentation">
                   <button
                     type="button"
+                    role="menuitem"
                     className="ui-menu-item ui-menu-item--danger"
-                    onClick={async () => {
-                      await fetch("/api/auth/logout", { method: "POST" });
-                      router.push("/login");
-                      router.refresh();
+                    onClick={() => {
+                      setShowUserMenu(false);
+                      logout();
                     }}
                   >
-                    <LogOut /> Log out
+                    <LogOut aria-hidden="true" /> Log out
                   </button>
                 </div>
               </motion.div>
@@ -531,195 +432,6 @@ export default function Topbar() {
         </div>
       </div>
 
-      {/* ── Global Search Modal ───────────────────────────────────────────────── */}
-      {mounted && showSearch && createPortal(
-        <div
-          className="global-search-overlay"
-          onClick={handleClose}
-          style={{
-            position: "fixed", inset: 0,
-            backgroundColor: "var(--overlay)", backdropFilter: "blur(4px)",
-            zIndex: 99999, display: "flex", alignItems: "flex-start",
-            justifyContent: "center", padding: "10vh 16px 0"
-          }}
-        >
-          <motion.div
-            className="global-search-modal ui-popover"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.15, ease: "easeOut" }}
-            onClick={(e) => e.stopPropagation()}
-            style={{ width: "100%", maxWidth: 640, display: "flex", flexDirection: "column" }}
-          >
-            {/* Search Input */}
-            <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 20px", borderBottom: "1px solid var(--hairline)" }}>
-              {isSearching
-                ? <Loader2 size={18} className="animate-spin" style={{ color: "var(--icon-secondary)", flexShrink: 0 }} />
-                : <Search size={18} style={{ color: "var(--icon-secondary)", flexShrink: 0 }} />
-              }
-              <input
-                ref={inputRef}
-                type="text"
-                placeholder="Search documents, decisions, discussions..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                onKeyDown={handleSearchKeyDown}
-                style={{
-                  flex: 1, border: "none", outline: "none", fontSize: 16, lineHeight: "24px",
-                  background: "transparent", color: "var(--text-primary)", fontWeight: 500, fontFamily: "inherit", boxShadow: "none"
-                }}
-              />
-              {searchQuery && (
-                <button
-                  className="ui-icon-btn ui-icon-btn--sm"
-                  style={{ border: "none", boxShadow: "none", background: "transparent" }}
-                  onClick={() => { setSearchQuery(""); setSearchResults([]); inputRef.current?.focus(); }}
-                  aria-label="Clear search"
-                >
-                  <X size={16} />
-                </button>
-              )}
-              <button type="button" className="ui-kbd" onClick={handleClose} style={{ cursor: "pointer" }}>
-                ESC
-              </button>
-            </div>
-
-            {/* Results Area */}
-            <div style={{ maxHeight: 420, overflowY: "auto" }}>
-              {searchError && (
-                <div className="type-body" style={{ padding: "20px 24px", textAlign: "center", color: "var(--error)" }}>
-                  {searchError}
-                </div>
-              )}
-
-              {!searchError && searchQuery.trim() && !isSearching && searchResults.length === 0 && currentActionResults.length === 0 && (
-                <div className="ui-empty" style={{ padding: "40px 24px" }}>
-                  <span className="ui-icon-well ui-icon-well--sm"><Search /></span>
-                  <p className="type-heading">No results for &ldquo;{searchQuery}&rdquo;</p>
-                  <p className="type-subtitle ui-empty__text">Try connecting more sources or rephrasing your question.</p>
-                  <Link
-                    href={`/dashboard/ask-corely?q=${encodeURIComponent(searchQuery)}`}
-                    onClick={handleClose}
-                    className="ui-btn ui-btn--primary"
-                    style={{ marginTop: 4 }}
-                  >
-                    <Sparkles /> Ask Corely instead
-                  </Link>
-                </div>
-              )}
-
-              {!searchQuery.trim() && (
-                <div style={{ paddingBottom: 8 }}>
-                  <div className="type-label" style={sectionLabelStyle}>Suggested searches</div>
-                  {SUGGESTED_SEARCHES.map(q => (
-                    <div
-                      key={q}
-                      onClick={() => setSearchQuery(q)}
-                      style={rowStyle(false)}
-                      onMouseOver={e => { e.currentTarget.style.background = "var(--surface-hover)"; }}
-                      onMouseOut={e => { e.currentTarget.style.background = "transparent"; }}
-                    >
-                      <Search size={14} style={{ color: "var(--icon-secondary)" }} />
-                      <span className="type-body">{q}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {(currentActionResults.length > 0 || searchResults.length > 0) && (
-                <div style={{ paddingBottom: 8 }}>
-                  {currentActionResults.length > 0 && (
-                    <>
-                      <div className="type-label" style={sectionLabelStyle}>Quick actions</div>
-                      {currentActionResults.map((action, idx) => {
-                        const isSelected = idx === selectedIndex;
-                        return (
-                          <div
-                            key={action.id}
-                            onClick={() => {
-                              handleClose();
-                              router.push(action.href);
-                            }}
-                            onMouseEnter={() => setSelectedIndex(idx)}
-                            style={rowStyle(isSelected)}
-                          >
-                            <span style={chipStyle(isSelected)}>{action.icon}</span>
-                            <span className="type-body" style={{ fontWeight: 500 }}>{action.label}</span>
-                          </div>
-                        );
-                      })}
-                    </>
-                  )}
-
-                  {searchResults.length > 0 && (
-                    <>
-                      <div className="type-label" style={sectionLabelStyle}>Knowledge results ({searchResults.length})</div>
-                      {searchResults.map((result, resIdx) => {
-                        const idx = currentActionResults.length + resIdx;
-                        const meta = result.metadata || {};
-                        const isSelected = idx === selectedIndex;
-                        const sourceType = meta.file_type || meta.source_type || "document";
-                        return (
-                          <div
-                            key={result.id}
-                            onClick={() => {
-                              if (meta.url) {
-                                window.open(meta.url, "_blank");
-                              } else {
-                                router.push(`/dashboard/ask-corely?q=${encodeURIComponent(searchQuery)}`);
-                                handleClose();
-                              }
-                            }}
-                            onMouseEnter={() => setSelectedIndex(idx)}
-                            style={{ ...rowStyle(isSelected), flexDirection: "column", alignItems: "stretch", gap: 4, padding: "12px 20px" }}
-                          >
-                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                              <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                                <span style={chipStyle(isSelected)}>
-                                  <SourceLogo type={meta.source_type || meta.file_type} size={14} tile={false} />
-                                  {sourceType.replace(/_/g, " ")}
-                                </span>
-                                <span className="type-body" style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                  {meta.document_title || "Untitled Document"}
-                                </span>
-                              </div>
-                              {meta.url && <ExternalLink size={12} style={{ color: "var(--icon-secondary)", flexShrink: 0 }} />}
-                            </div>
-                            <p className="type-caption" style={{ color: "var(--text-secondary)", fontWeight: 400, lineHeight: "18px" }}>
-                              {highlightSnippet(result.content, searchQuery)}
-                            </p>
-                            <div className="type-caption">
-                              Relevance {Math.round(result.similarity * 100)}%
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Footer */}
-            <div className="type-caption" style={{
-              padding: "10px 20px", borderTop: "1px solid var(--hairline)",
-              background: "var(--surface-secondary)", display: "flex", alignItems: "center",
-              justifyContent: "space-between", gap: 12
-            }}>
-              <div style={{ display: "flex", gap: 14 }}>
-                <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <kbd className="ui-kbd">↵</kbd> to open
-                </span>
-                <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <kbd className="ui-kbd">↓</kbd><kbd className="ui-kbd">↑</kbd> to move
-                </span>
-              </div>
-              <span>Corely knowledge search</span>
-            </div>
-          </motion.div>
-        </div>,
-        document.body
-      )}
       <HelpModal isOpen={showHelp} onClose={() => setShowHelp(false)} />
     </header>
   );

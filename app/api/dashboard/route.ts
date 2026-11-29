@@ -11,11 +11,13 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const dateRange = parseDateRange(searchParams.get('dateRange'));
 
-    // Same real data the dashboard home page renders. No name fallback beyond "User".
+    // Same real data the dashboard home page renders. Panels the user's role
+    // can't read (sources, signals) come back as null.
     const data = await getDashboardData({
       userId: user.id,
       userName: user.name,
       workspaceId: workspace.id,
+      permissions: user.workspaceRole?.permissions,
       dateRange,
     });
 

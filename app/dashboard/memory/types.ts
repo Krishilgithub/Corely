@@ -1,37 +1,38 @@
-export interface TimelineItem {
+/** One org memory row from GET /api/memory. */
+export interface MemoryItem {
   id: string;
-  time: string;
-  // The last four come from project memory (see lib/project-memory.ts).
-  category: "decision" | "discussion" | "document" | "insight" | "knowledge" | "risk" | "milestone" | "question" | "fact";
+  /**
+   * Saved by people: decision | discussion | knowledge | insight (older rows may say "document").
+   * Extracted from project documents (lib/project-memory.ts): decision | risk | milestone | question | fact.
+   */
+  category: string;
   title: string;
   content: string;
   badges: string[];
+  /** Who or what the memory came from: the author's name, "Corely AI", or the source of a project document. */
   sourceName: string;
-  avatarUrl: string;
-  date: string;
-  url?: string | null;
-  // Raw ISO time, used for real "this month" counts.
+  avatarUrl: string | null;
   createdAt: string;
-  // True for synced Documents. They can only be removed from Sources.
-  isSyncedDocument?: boolean;
-}
-
-export interface SnapshotItem {
-  id: string;
-  title: string;
-  date: string;
-  isLatest?: boolean;
+  occurredAt: string | null;
+  project: { id: string; name: string } | null;
+  sourceDocument: { id: string; title: string; url: string | null; type: string } | null;
 }
 
 export interface MemoryStats {
-  totalMemories: number;
-  totalDecisions: number;
-  totalDiscussions: number;
-  totalDocuments: number;
-  totalKnowledge: number;
-  totalInsight: number;
-  totalActiveKnowledgeSets: number;
+  total: number;
   addedThisMonth: number;
+  /** Items Corely extracted from project documents. */
+  extracted: number;
+  byCategory: Record<string, number>;
+  bySource: Array<{ name: string; count: number }>;
+}
+
+export interface MemoryListResponse {
+  memories: MemoryItem[];
+  total: number;
+  limit: number;
+  offset: number;
+  stats: MemoryStats;
 }
 
 export interface SourceChartData {
@@ -40,4 +41,12 @@ export interface SourceChartData {
   color: string;
   dash: string;
   offset: number;
+}
+
+/** Values the add/edit form saves. */
+export interface MemoryDraft {
+  category: string;
+  title: string;
+  content: string;
+  tags: string[];
 }

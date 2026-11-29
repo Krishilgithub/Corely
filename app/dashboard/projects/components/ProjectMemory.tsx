@@ -5,6 +5,10 @@ import { format } from "date-fns";
 import {
   AlertTriangle, Brain, CheckCircle2, ExternalLink, Flag, HelpCircle, Info, Loader2, Plus, RefreshCw, Sparkles, Trash2, X,
 } from "lucide-react";
+import { toast } from "sonner";
+import { useConfirm } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/feedback";
+import { apiFetch, errorMessage } from "@/lib/client-api";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
@@ -12,6 +16,8 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { SOURCE_LABEL } from "../types";
+import { useIsCompact } from "@/lib/mobile";
+import { ChipRow } from "@/app/dashboard/components/mobile/ActionSheet";
 
 type MemoryType = "decision" | "risk" | "milestone" | "question" | "fact";
 type Memory = {
@@ -36,6 +42,9 @@ export const MEMORY_META: Record<MemoryType, { label: string; plural: string; ic
 
 const FRESH_TONE = { Fresh: "success", Aged: "warning", Stale: "error" } as const;
 
+type MemoryPage = { items: Memory[]; counts: Record<string, number>; pendingDocuments: number };
+type ExtractResult = { processed: number; created: number; remaining: number };
+
 type Props = { projectId: string; canManage: boolean; onChanged: () => void };
 
 export default function ProjectMemory({ projectId, canManage, onChanged }: Props) {
@@ -45,21 +54,28 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [pending, setPending] = useState(0);
   const [running, setRunning] = useState<{ done: number; created: number } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState({ type: "decision" as MemoryType, title: "", content: "", occurredAt: "" });
   const [saving, setSaving] = useState(false);
+  const confirm = useConfirm();
+  const compact = useIsCompact();
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
     if (type !== "all") params.set("type", type);
     if (query.trim()) params.set("q", query.trim());
-    const res = await fetch(`/api/projects/${projectId}/memory?${params}`);
-    const data = await res.json();
-    if (!data.success) { setError(data.error || "Could not load memory"); setItems([]); return; }
-    setItems(data.data.items);
-    setCounts(data.data.counts);
-    setPending(data.data.pendingDocuments);
+    try {
+      const data = await apiFetch<MemoryPage>(`/api/projects/${projectId}/memory?${params}`);
+      setLoadError(null);
+      setItems(data.items);
+      setCounts(data.counts);
+      setPending(data.pendingDocuments);
+    } catch (err) {
+      setLoadError(errorMessage(err, "Couldn't load this project's memory."));
+    }
   }, [projectId, type, query]);
 
   useEffect(() => {
@@ -69,22 +85,22 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
 
   // Reads pending documents a few at a time until none are left.
   const runExtraction = async () => {
-    setError(null);
     setRunning({ done: 0, created: 0 });
     let done = 0, created = 0;
     try {
       for (let i = 0; i < 40; i++) {
-        const res = await fetch(`/api/projects/${projectId}/memory/extract`, { method: "POST" });
-        const data = await res.json();
-        if (!res.ok || !data.success) throw new Error(data.error || "Memory update failed");
-        done += data.data.processed;
-        created += data.data.created;
+        const data = await apiFetch<ExtractResult>(`/api/projects/${projectId}/memory/extract`, { method: "POST" });
+        done += data.processed;
+        created += data.created;
         setRunning({ done, created });
-        setPending(data.data.remaining);
-        if (data.data.remaining === 0 || data.data.processed === 0) break;
+        setPending(data.remaining);
+        if (data.remaining === 0 || data.processed === 0) break;
       }
+      toast.success(`Read ${done} document${done === 1 ? "" : "s"}`, {
+        description: created > 0 ? `${created} new memor${created === 1 ? "y" : "ies"} recorded.` : "Nothing new to record.",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Memory update failed");
+      toast.error("Couldn't finish updating memory", { description: errorMessage(err) });
     } finally {
       setRunning(null);
       await load();
@@ -94,23 +110,42 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true); setError(null);
-    const res = await fetch(`/api/projects/${projectId}/memory`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...draft, occurredAt: draft.occurredAt || null }),
-    });
-    const data = await res.json();
-    setSaving(false);
-    if (!res.ok || !data.success) { setError(data.error || "Could not save"); return; }
-    setAdding(false);
-    setDraft({ type: "decision", title: "", content: "", occurredAt: "" });
-    load(); onChanged();
+    if (!draft.title.trim()) { setFormError("Give the memory a title."); return; }
+    setSaving(true); setFormError(null);
+    try {
+      await apiFetch(`/api/projects/${projectId}/memory`, {
+        method: "POST",
+        json: { ...draft, title: draft.title.trim(), content: draft.content.trim(), occurredAt: draft.occurredAt || null },
+      });
+      toast.success("Memory added");
+      setAdding(false);
+      setDraft({ type: "decision", title: "", content: "", occurredAt: "" });
+      load(); onChanged();
+    } catch (err) {
+      setFormError(errorMessage(err, "Couldn't save this memory. Try again."));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const remove = async (memoryId: string) => {
-    await fetch(`/api/projects/${projectId}/memory/${memoryId}`, { method: "DELETE" });
-    load(); onChanged();
+  const remove = async (m: Memory) => {
+    const ok = await confirm({
+      title: "Delete this memory?",
+      description: `"${m.title}" is removed from the project's memory, and Corely stops using it in answers.${m.manual ? "" : " It isn't added back unless its document changes."} This can't be undone.`,
+      confirmLabel: "Delete memory",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setDeleting(m.id);
+    try {
+      await apiFetch(`/api/projects/${projectId}/memory/${m.id}`, { method: "DELETE" });
+      toast.success("Memory deleted");
+      load(); onChanged();
+    } catch (err) {
+      toast.error("Couldn't delete this memory", { description: errorMessage(err) });
+    } finally {
+      setDeleting(null);
+    }
   };
 
   // Group the timeline by month.
@@ -129,7 +164,7 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
     <div className="pj-stack">
       {pending > 0 && canManage && (
         <div className="ui-card pj-banner" role="status">
-          <div className="pj-list-row" style={{ flexWrap: "wrap" }}>
+          <div className="pj-list-row pj-wrap">
             <div className="pj-ident">
               <span className="ui-icon-well ui-icon-well--sm ui-icon-well--accent"><Sparkles /></span>
               <div>
@@ -145,10 +180,19 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
         </div>
       )}
 
-      {error && <div className="pj-error" role="alert">{error}</div>}
-
+      {compact && (
+        <ChipRow<"all" | MemoryType>
+          label="Filter by type"
+          value={type}
+          onChange={setType}
+          chips={[
+            { value: "all", label: "All", count: total },
+            ...(Object.keys(MEMORY_META) as MemoryType[]).map(t => ({ value: t, label: MEMORY_META[t].plural, count: counts[t] ?? 0 })),
+          ]}
+        />
+      )}
       <FilterToolbar
-        leading={
+        leading={compact ? undefined : (
           <SegmentedControl<"all" | MemoryType>
             label="Filter by type"
             size="sm"
@@ -159,7 +203,7 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
               ...(Object.keys(MEMORY_META) as MemoryType[]).map(t => ({ value: t, label: MEMORY_META[t].plural, count: counts[t] ?? 0 })),
             ]}
           />
-        }
+        )}
         search={{ value: query, onChange: setQuery, placeholder: "Search memory" }}
         actions={canManage && (
           <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setAdding(v => !v)}>
@@ -175,6 +219,7 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
             <button type="button" className="ui-icon-btn ui-icon-btn--sm" onClick={() => setAdding(false)} aria-label="Close"><X size={14} /></button>
           </div>
           <div className="ui-card-body pj-stack">
+            {formError && <div className="pj-error" role="alert">{formError}</div>}
             <div className="pj-row">
               <div className="pj-field">
                 <label htmlFor="mem-type">Type</label>
@@ -198,7 +243,7 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
               <label htmlFor="mem-content">Details</label>
               <textarea id="mem-content" className="ui-input" rows={3} maxLength={2000} value={draft.content} onChange={e => setDraft(d => ({ ...d, content: e.target.value }))} placeholder="Why, who decided, and anything else worth remembering." />
             </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+            <div className="pj-form-actions">
               <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setAdding(false)}>Cancel</button>
               <button type="submit" className="ui-btn ui-btn--primary" disabled={saving || !draft.title.trim()}>{saving && <Loader2 className="animate-spin" />} Save memory</button>
             </div>
@@ -206,8 +251,12 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
         </form>
       )}
 
-      {items === null ? (
-        <div className="pj-stack">{[0, 1, 2].map(i => <div key={i} className="ui-skeleton" style={{ height: 88 }} />)}</div>
+      {loadError ? (
+        <div className="ui-card">
+          <ErrorState title="Couldn't load project memory" message={loadError} onRetry={load} />
+        </div>
+      ) : items === null ? (
+        <div className="pj-stack">{[0, 1, 2].map(i => <div key={i} className="ui-skeleton pj-skel-memory" />)}</div>
       ) : items.length === 0 ? (
         <div className="ui-card">
           <EmptyState
@@ -244,7 +293,7 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
                           ) : m.source.url ? (
                             <a className="pj-source-chip" href={m.source.url} target="_blank" rel="noreferrer">
                               <SourceLogo type={m.source.type} size={12} tile={false} />
-                              {SOURCE_LABEL[m.source.type] ?? m.source.type} · {m.source.title} <ExternalLink size={11} />
+                              {SOURCE_LABEL[m.source.type] ?? m.source.type} · {m.source.title} <ExternalLink size={11} aria-hidden="true" />
                             </a>
                           ) : (
                             <span className="pj-source-chip"><SourceLogo type={m.source.type} size={12} tile={false} />{SOURCE_LABEL[m.source.type] ?? m.source.type} · {m.source.title}</span>
@@ -254,8 +303,14 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
                         </div>
                       </div>
                       {canManage && (
-                        <button type="button" className="ui-icon-btn ui-icon-btn--sm pj-memory__delete" onClick={() => remove(m.id)} aria-label={`Delete memory: ${m.title}`}>
-                          <Trash2 size={14} />
+                        <button
+                          type="button"
+                          className="ui-icon-btn ui-icon-btn--sm pj-memory__delete"
+                          onClick={() => remove(m)}
+                          disabled={deleting === m.id}
+                          aria-label={`Delete memory: ${m.title}`}
+                        >
+                          {deleting === m.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                         </button>
                       )}
                     </article>

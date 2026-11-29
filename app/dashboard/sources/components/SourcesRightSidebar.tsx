@@ -1,20 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { SourceLogo } from "@/components/ui/source-logo";
-
-import { useAuth } from "../../../lib/auth-context";
-
-interface Source {
-  id: string;
-  name: string;
-  type: string;
-  status: "idle" | "syncing" | "synced" | "error";
-  itemsIndexed: number;
-  lastSyncedAt: string | null;
-  errorMessage: string | null;
-  createdAt: string;
-}
+import { StatusBadge } from "@/components/ui/status-badge";
+import { ErrorState } from "@/components/ui/feedback";
+import { apiFetch, errorMessage } from "@/lib/client-api";
+import { useRefreshHandler } from "@/lib/mobile";
+import { useSources } from "./SourcesData";
+import { DISPLAY_STATUS, displayStatus, sourceTypeLabel, type DisplayStatus } from "./source-utils";
 
 /** Documents indexed on one day (UTC), from GET /api/sources/ingestion. */
 interface IngestionDay {
@@ -27,116 +20,58 @@ function weekdayLabel(date: string) {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString([], { weekday: "short", timeZone: "UTC" });
 }
 
-/** Readable name for a source type, e.g. "manual_upload" becomes "Manual upload". */
-function sourceTypeLabel(type: string) {
-  const known: Record<string, string> = {
-    google_drive: "Google Drive", gmail: "Gmail", github: "GitHub", slack: "Slack",
-    notion: "Notion", linear: "Linear", manual_upload: "Manual upload",
-  };
-  if (known[type]) return known[type];
-  const t = type.replace(/_/g, " ");
-  return t.charAt(0).toUpperCase() + t.slice(1);
-}
+const CIRCUMFERENCE = 2 * Math.PI * 40;
 
+/** Donut segments, in drawing order. Uploads count with "synced" (their content is indexed). */
+const SEGMENTS: { key: string; label: string; match: DisplayStatus[]; color: string }[] = [
+  { key: "synced", label: "Synced", match: ["synced", "uploads"], color: "var(--src-ring-synced)" },
+  { key: "syncing", label: "Syncing", match: ["syncing"], color: "var(--src-ring-syncing)" },
+  { key: "failed", label: "Failed", match: ["error", "stalled"], color: "var(--src-ring-error)" },
+  { key: "never", label: "Never synced", match: ["never"], color: "var(--src-ring-idle)" },
+];
+
+/**
+ * Right rail: status overview, documents indexed per day, recently added sources.
+ * Reads the shared source list from SourcesProvider, so it does not fetch or poll
+ * /api/sources itself.
+ */
 export default function SourcesRightSidebar() {
-  const { workspaceId } = useAuth();
-  const [sources, setSources] = useState<Source[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { sources, loaded, loading, error: sourcesError } = useSources();
 
-  // ── Fetch all sources ──────────────────────────────────────────────────────
-  const fetchSources = useCallback(async () => {
-    try {
-      if (!workspaceId) return;
-      const res = await fetch(`/api/sources?workspaceId=${workspaceId}`);
-      if (!res.ok) return;
-      const json = await res.json();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const data = (json.data || json) as any;
-      setSources(data.sources ?? []);
-    } catch (err) {
-      console.error("Sidebar failed to fetch sources:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, [workspaceId]);
+  const statuses = sources.map((s) => displayStatus(s));
+  const counts = SEGMENTS.map((seg) => statuses.filter((st) => seg.match.includes(st)).length);
+  const total = sources.length;
 
-  useEffect(() => {
-    void fetchSources();
-    const interval = setInterval(fetchSources, 5000);
-    return () => clearInterval(interval);
-  }, [fetchSources]);
+  let offset = 0;
+  const arcs = SEGMENTS.map((seg, i) => {
+    const len = total > 0 ? (counts[i] / total) * CIRCUMFERENCE : 0;
+    const arc = { ...seg, dash: `${len} ${CIRCUMFERENCE}`, offset: -offset };
+    offset += len;
+    return arc;
+  });
 
-  // ── Fetch real documents-indexed-per-day for the last 7 days ───────────────
+  // ── Documents indexed per day (last 7 days) ───────────────────────────────
+  // Refetched when the indexed total changes (a sync or upload finished), not on a timer.
+  const totalIndexed = sources.reduce((sum, s) => sum + s.itemsIndexed, 0);
   const [ingestion, setIngestion] = useState<IngestionDay[] | null>(null);
-  const [ingestionError, setIngestionError] = useState(false);
+  const [ingestionError, setIngestionError] = useState<string | null>(null);
 
   const fetchIngestion = useCallback(async () => {
     try {
-      const res = await fetch("/api/sources/ingestion");
-      if (!res.ok) throw new Error("Failed to load ingestion");
-      const json = await res.json();
-      setIngestion(json.data?.days ?? []);
-      setIngestionError(false);
+      const data = await apiFetch<{ days?: IngestionDay[] }>("/api/sources/ingestion");
+      setIngestion(data?.days ?? []);
+      setIngestionError(null);
     } catch (err) {
-      console.error("Sidebar failed to fetch ingestion:", err);
-      setIngestionError(true);
+      setIngestionError(errorMessage(err, "Couldn't load ingestion data."));
     }
   }, []);
 
   useEffect(() => {
     void fetchIngestion();
-    // Counts change slowly, so refresh once a minute.
-    const interval = setInterval(fetchIngestion, 60000);
-    return () => clearInterval(interval);
-  }, [fetchIngestion]);
+  }, [fetchIngestion, totalIndexed]);
+  // Pull to refresh on phones also re-reads the chart.
+  useRefreshHandler(() => fetchIngestion());
 
-  // ── Stats Calculations ─────────────────────────────────────────────────────
-  const totalCount = sources.length;
-  const syncedCount = sources.filter((s) => s.status === "synced").length;
-  const syncingCount = sources.filter((s) => s.status === "syncing").length;
-  const errorCount = sources.filter((s) => s.status === "error").length;
-  const idleCount = sources.filter((s) => s.status === "idle").length;
-
-  // Donut chart circumferences based on radius = 40 (circumference ≈ 251.2)
-  const calculateStroke = () => {
-    if (totalCount === 0) {
-      return {
-        syncedDash: "0 251.2",
-        syncingDash: "0 251.2",
-        errorDash: "0 251.2",
-        idleDash: "251.2 251.2",
-        syncedOffset: 0,
-        syncingOffset: 0,
-        errorOffset: 0,
-        idleOffset: 0,
-      };
-    }
-
-    const syncedPct = syncedCount / totalCount;
-    const syncingPct = syncingCount / totalCount;
-    const errorPct = errorCount / totalCount;
-    const idlePct = idleCount / totalCount;
-
-    const syncedLen = syncedPct * 251.2;
-    const syncingLen = syncingPct * 251.2;
-    const errorLen = errorPct * 251.2;
-    const idleLen = idlePct * 251.2;
-
-    return {
-      syncedDash: `${syncedLen} 251.2`,
-      syncingDash: `${syncingLen} 251.2`,
-      errorDash: `${errorLen} 251.2`,
-      idleDash: `${idleLen} 251.2`,
-      syncedOffset: 0,
-      syncingOffset: -syncedLen,
-      errorOffset: -(syncedLen + syncingLen),
-      idleOffset: -(syncedLen + syncingLen + errorLen),
-    };
-  };
-
-  const chartInfo = calculateStroke();
-
-  // ── Chart path from the real daily counts ──────────────────────────────────
   const ingestionTotal = (ingestion ?? []).reduce((sum, d) => sum + d.documents, 0);
   const ingestionMax = Math.max(1, ...(ingestion ?? []).map((d) => d.documents));
 
@@ -152,205 +87,166 @@ export default function SourcesRightSidebar() {
       })
       .join(" ");
   }, [ingestion, ingestionMax]);
-
-  // Area under the line, for a faint wash below the series.
   const areaPath = `${chartPath} L 250,100 L 0,100 Z`;
 
+  const failedCount = counts[2];
+  const syncingCount = counts[1];
+  const recent = [...sources].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
   return (
-    <div className="src-rail">
-      {/* Source Overview (Donut Chart) */}
-      <div className="ui-card src-rail-card">
+    <aside className="src-rail" aria-label="Sources overview">
+      {/* Phones: the rail sits under the list, introduced by a small section heading. */}
+      <h2 className="src-rail__title">Overview</h2>
+      {/* Status overview (donut) */}
+      <section className="ui-card src-rail-card" aria-labelledby="src-rail-overview">
         <div className="ui-card-header">
-          <div className="type-heading">Source overview</div>
+          <h2 id="src-rail-overview" className="type-heading">
+            Source overview
+          </h2>
         </div>
         <div className="ui-card-body src-overview-body">
           <div className="src-donut-wrap">
-            <svg viewBox="0 0 100 100" style={{ transform: "rotate(-90deg)", width: "100%", height: "100%" }}>
-              {/* Empty track */}
+            <svg viewBox="0 0 100 100" className="src-donut" role="img" aria-label={`${total} sources: ${SEGMENTS.map((s, i) => `${counts[i]} ${s.label.toLowerCase()}`).join(", ")}`}>
               <circle cx="50" cy="50" r="40" fill="transparent" stroke="var(--divider)" strokeWidth="11" />
-              {/* Synced (key series, accent) */}
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="transparent"
-                stroke="var(--src-ring-synced)"
-                strokeWidth="11"
-                strokeDasharray={chartInfo.syncedDash}
-                strokeDashoffset={chartInfo.syncedOffset}
-                style={{ transition: "stroke-dasharray 0.3s ease" }}
-              />
-              {/* Syncing */}
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="transparent"
-                stroke="var(--src-ring-syncing)"
-                strokeWidth="11"
-                strokeDasharray={chartInfo.syncingDash}
-                strokeDashoffset={chartInfo.syncingOffset}
-                style={{ transition: "stroke-dasharray 0.3s ease" }}
-              />
-              {/* Error */}
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="transparent"
-                stroke="var(--src-ring-error)"
-                strokeWidth="11"
-                strokeDasharray={chartInfo.errorDash}
-                strokeDashoffset={chartInfo.errorOffset}
-                style={{ transition: "stroke-dasharray 0.3s ease" }}
-              />
-              {/* Idle */}
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="transparent"
-                stroke="var(--src-ring-idle)"
-                strokeWidth="11"
-                strokeDasharray={chartInfo.idleDash}
-                strokeDashoffset={chartInfo.idleOffset}
-                style={{ transition: "stroke-dasharray 0.3s ease" }}
-              />
+              {arcs.map((a) => (
+                <circle
+                  key={a.key}
+                  cx="50"
+                  cy="50"
+                  r="40"
+                  fill="transparent"
+                  stroke={a.color}
+                  strokeWidth="11"
+                  strokeDasharray={a.dash}
+                  strokeDashoffset={a.offset}
+                  className="src-donut__arc"
+                />
+              ))}
             </svg>
-            <div className="src-donut-text">
-              <div className="type-metric">{totalCount}</div>
+            <div className="src-donut-text" aria-hidden="true">
+              <div className="type-metric">{loaded ? total : "—"}</div>
               <div className="type-caption">Total</div>
             </div>
           </div>
 
-          <div className="src-legend">
-            <div className="src-legend-item">
-              <span className="src-legend-dot" style={{ background: "var(--src-ring-synced)" }} />
-              <strong>{syncedCount}</strong> Synced
-            </div>
-            <div className="src-legend-item">
-              <span className="src-legend-dot" style={{ background: "var(--src-ring-syncing)" }} />
-              <strong>{syncingCount}</strong> Syncing
-            </div>
-            <div className="src-legend-item">
-              <span className="src-legend-dot" style={{ background: "var(--src-ring-error)" }} />
-              <strong>{errorCount}</strong> Error
-            </div>
-            <div className="src-legend-item">
-              <span className="src-legend-dot" style={{ background: "var(--src-ring-idle)" }} />
-              <strong>{idleCount}</strong> Idle
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Data Ingestion (Line Chart) */}
-      <div className="ui-card src-rail-card">
-        <div className="ui-card-header">
-          <div className="type-heading">Data ingestion <span className="type-caption">(last 7 days)</span></div>
-        </div>
-        <div className="ui-card-body">
-          <div className="src-chart-head">
-            <div className="src-chart-value">
-              <span className="type-metric">{ingestion ? ingestionTotal.toLocaleString() : "—"}</span>
-              <span className="type-caption">documents</span>
-            </div>
-            <div className="type-caption">
-              {ingestionError ? "Could not load ingestion data." : "Indexed per day (UTC), by each document's latest index time"}
-            </div>
-            {/* Real status from the sources list, not a fixed message */}
-            {(syncingCount > 0 || errorCount > 0) && (
-              <div className={`src-kpi__hint src-kpi__hint--${errorCount > 0 ? "error" : "warning"}`}>
-                <span className="ui-dot" aria-hidden="true" />
-                {errorCount > 0
-                  ? `${errorCount} source${errorCount !== 1 ? "s" : ""} need${errorCount === 1 ? "s" : ""} attention`
-                  : `${syncingCount} syncing now`}
-              </div>
-            )}
-          </div>
-
-          <div className="src-chart">
-            <div className="src-chart__y" aria-hidden="true">
-              <span style={{ top: "10%" }}>{ingestionMax.toLocaleString()}</span>
-              <span style={{ top: "90%" }}>0</span>
-            </div>
-            <svg className="src-chart__plot" viewBox="0 0 250 100" preserveAspectRatio="none">
-              {/* Horizontal dashed grid only */}
-              {[10, 36.67, 63.33, 90].map((y) => (
-                <line
-                  key={y}
-                  x1="0"
-                  x2="250"
-                  y1={y}
-                  y2={y}
-                  stroke="var(--divider)"
-                  strokeDasharray="3 3"
-                  vectorEffect="non-scaling-stroke"
-                />
-              ))}
-              <path d={areaPath} fill="var(--accent-wash)" stroke="none" />
-              <path
-                d={chartPath}
-                fill="none"
-                stroke="var(--accent-fill)"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
-            <div className="src-chart__x" aria-hidden="true">
-              {/* Every second day, so the 4 labels line up with points 1, 3, 5 and 7 */}
-              {(ingestion ?? []).filter((_, i) => i % 2 === 0).map((d) => (
-                <span key={d.date}>{weekdayLabel(d.date)}</span>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Recently Added */}
-      <div className="ui-card src-rail-card">
-        <div className="ui-card-header">
-          <div className="type-heading">Recently added</div>
-        </div>
-        <div className="ui-card-body">
-          <div
-            className="src-recent-list"
-            data-lenis-prevent
-            onWheel={(e) => e.stopPropagation()}
-          >
-            {loading && (
-              <div className="type-caption src-recent-empty">
-                Loading recently added...
-              </div>
-            )}
-            {!loading && sources.length === 0 && (
-              <div className="type-caption src-recent-empty">
-                No sources connected.
-              </div>
-            )}
-            {[...sources]
-              .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-              .map((source) => (
-              <div key={source.id} className="src-recent-item">
-                <div className="src-recent-left">
-                  <SourceLogo type={source.type} size={18} tileSize={32} />
-                  <div className="src-recent-text">
-                    <div className="src-recent-name" title={source.name}>{source.name}</div>
-                    <div className="type-caption src-recent-type">
-                      {sourceTypeLabel(source.type)}
-                    </div>
-                  </div>
-                </div>
-                <div className="type-caption" style={{ flexShrink: 0 }}>
-                  {source.lastSyncedAt ? "Active" : "New"}
-                </div>
-              </div>
+          <ul className="src-legend">
+            {SEGMENTS.map((s, i) => (
+              <li key={s.key} className="src-legend-item">
+                <span className="src-legend-dot" style={{ background: s.color }} aria-hidden="true" />
+                <strong>{loaded ? counts[i] : "—"}</strong> {s.label}
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
-      </div>
-    </div>
+      </section>
+
+      {/* Data ingestion (line chart) */}
+      <section className="ui-card src-rail-card" aria-labelledby="src-rail-ingestion">
+        <div className="ui-card-header">
+          <h2 id="src-rail-ingestion" className="type-heading">
+            Data ingestion <span className="type-caption">(last 7 days)</span>
+          </h2>
+        </div>
+        <div className="ui-card-body">
+          {ingestionError ? (
+            <ErrorState compact title="Couldn't load ingestion" message={ingestionError} onRetry={() => void fetchIngestion()} />
+          ) : (
+            <>
+              <div className="src-chart-head">
+                <div className="src-chart-value">
+                  <span className="type-metric">{ingestion ? ingestionTotal.toLocaleString() : "—"}</span>
+                  <span className="type-caption">documents</span>
+                </div>
+                <div className="type-caption">Indexed per day (UTC), by each document&apos;s latest index time</div>
+                {(syncingCount > 0 || failedCount > 0) && (
+                  <div className={`src-kpi__hint src-kpi__hint--${failedCount > 0 ? "error" : "warning"}`}>
+                    <span className="ui-dot" aria-hidden="true" />
+                    {failedCount > 0
+                      ? `${failedCount} source${failedCount !== 1 ? "s" : ""} need${failedCount === 1 ? "s" : ""} attention`
+                      : `${syncingCount} syncing now`}
+                  </div>
+                )}
+              </div>
+
+              <div className="src-chart">
+                <div className="src-chart__y" aria-hidden="true">
+                  <span style={{ top: "10%" }}>{ingestionMax.toLocaleString()}</span>
+                  <span style={{ top: "90%" }}>0</span>
+                </div>
+                <svg
+                  className="src-chart__plot"
+                  viewBox="0 0 250 100"
+                  preserveAspectRatio="none"
+                  role="img"
+                  aria-label={
+                    ingestion
+                      ? `Documents indexed per day: ${ingestion.map((d) => `${weekdayLabel(d.date)} ${d.documents}`).join(", ")}`
+                      : "Loading documents indexed per day"
+                  }
+                >
+                  {[10, 36.67, 63.33, 90].map((y) => (
+                    <line key={y} x1="0" x2="250" y1={y} y2={y} stroke="var(--divider)" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+                  ))}
+                  <path d={areaPath} fill="var(--accent-wash)" stroke="none" />
+                  <path
+                    d={chartPath}
+                    fill="none"
+                    stroke="var(--accent-fill)"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+                <div className="src-chart__x" aria-hidden="true">
+                  {/* Every second day, so the 4 labels line up with points 1, 3, 5 and 7 */}
+                  {(ingestion ?? []).filter((_, i) => i % 2 === 0).map((d) => (
+                    <span key={d.date}>{weekdayLabel(d.date)}</span>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* Recently added */}
+      <section className="ui-card src-rail-card" aria-labelledby="src-rail-recent">
+        <div className="ui-card-header">
+          <h2 id="src-rail-recent" className="type-heading">
+            Recently added
+          </h2>
+        </div>
+        <div className="ui-card-body">
+          {!loaded && loading ? (
+            <p className="type-caption src-recent-empty">Loading recently added…</p>
+          ) : !loaded && sourcesError ? (
+            <p className="type-caption src-recent-empty">Couldn&apos;t load sources.</p>
+          ) : recent.length === 0 ? (
+            <p className="type-caption src-recent-empty">No sources connected.</p>
+          ) : (
+            <ul className="src-recent-list" data-lenis-prevent onWheel={(e) => e.stopPropagation()}>
+              {recent.map((source) => {
+                const meta = DISPLAY_STATUS[displayStatus(source)];
+                return (
+                  <li key={source.id} className="src-recent-item">
+                    <div className="src-recent-left">
+                      <SourceLogo type={source.type} size={18} tileSize={32} />
+                      <div className="src-recent-text">
+                        <div className="src-recent-name" title={source.name}>
+                          {source.name}
+                        </div>
+                        <div className="type-caption src-recent-type">{sourceTypeLabel(source.type)}</div>
+                      </div>
+                    </div>
+                    <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </section>
+    </aside>
   );
 }

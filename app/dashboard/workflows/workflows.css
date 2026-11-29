@@ -1,12 +1,14 @@
-/* Workflows: grid cards, row menu, modals and toast.
+/* Workflows: grid cards, row actions, form and loading placeholders.
    Colours are tokens only, so dark mode follows automatically. */
 
 /* Grid view */
 .wf-grid-layout {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 16px;
   padding: 16px;
+  margin: 0;
+  list-style: none;
 }
 .wf-grid-card {
   background: var(--surface);
@@ -16,7 +18,6 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  position: relative;
   min-width: 0;
   transition: border-color 150ms ease-out;
 }
@@ -33,12 +34,14 @@
   gap: 12px;
   min-width: 0;
 }
+.wf-grid-card-icon-title h3 { margin: 0; overflow-wrap: anywhere; }
 .wf-grid-card-desc {
   font-size: 14px;
   line-height: 20px;
   color: var(--text-secondary);
   margin: 0;
   flex: 1;
+  overflow-wrap: anywhere;
 }
 .wf-grid-card-meta {
   display: flex;
@@ -46,10 +49,11 @@
   gap: 8px;
   border-top: 1px solid var(--divider);
   padding-top: 12px;
+  margin: 0;
 }
 .wf-grid-meta-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   font-size: 12px;
@@ -57,88 +61,42 @@
   font-weight: 500;
   color: var(--text-tertiary);
 }
-.wf-grid-meta-row > span:last-child {
+.wf-grid-meta-row dt { flex-shrink: 0; }
+.wf-grid-meta-row dd {
+  margin: 0;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   color: var(--text-primary);
   text-align: right;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
-.wf-grid-meta-row--foot {
+.wf-grid-meta-row dd svg { color: var(--icon-secondary); flex-shrink: 0; }
+.wf-grid-card-foot {
+  display: flex;
+  justify-content: flex-end;
   padding-top: 12px;
   border-top: 1px solid var(--divider);
 }
 
-/* Row menu */
-.wf-more-btn {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-.wf-more-btn:hover { border-color: transparent; }
-.wf-actions-container {
-  position: relative;
+/* Row actions: icon buttons, always reachable by keyboard */
+.wf-row-actions {
   display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
-.wf-actions-dropdown {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
-  width: 176px;
-  z-index: 1000;
-  padding: 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  text-align: left;
-  animation: wf-pop-in 150ms ease-out;
-}
-@keyframes wf-pop-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
+.wf-delete-btn.ui-icon-btn:hover {
+  color: var(--error);
+  background: var(--error-soft);
+  border-color: color-mix(in srgb, var(--error) 20%, transparent);
 }
 
-/* Modals */
-.wf-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: var(--overlay);
-}
-.wf-modal-card {
-  width: min(520px, calc(100vw - 32px));
-  max-height: 85vh;
-  display: flex;
-  flex-direction: column;
-}
-.wf-modal-card--sm { width: min(440px, calc(100vw - 32px)); }
-.wf-modal-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 24px;
-  border-bottom: 1px solid var(--hairline);
-  flex-shrink: 0;
-}
-.wf-modal-title { margin: 0; }
-.wf-modal-form {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-}
-.wf-modal-body {
+/* Form inside <Dialog> */
+.wf-form {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 24px;
-  overflow-y: auto;
-  min-height: 0;
 }
 .wf-form-row {
   display: grid;
@@ -148,7 +106,7 @@
 .wf-form-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 .wf-form-label {
@@ -157,71 +115,101 @@
   font-weight: 500;
   color: var(--text-primary);
 }
-.wf-modal-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  padding: 16px 24px;
-  border-top: 1px solid var(--hairline);
-  flex-shrink: 0;
+.wf-form-optional { font-weight: 400; color: var(--text-tertiary); }
+.wf-form-hint {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-tertiary);
 }
-
-/* Delete confirmation */
-.wf-danger-tile {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  background: var(--error-soft);
+.wf-field-error {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
   color: var(--error);
 }
-.wf-confirm-text {
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--text-primary);
-  margin: 0;
-}
-.wf-confirm-note {
-  font-size: 12px;
-  line-height: 18px;
-  font-weight: 500;
-  color: var(--text-tertiary);
-  margin: 0;
-}
+.ui-input.wf-input-error,
+.ui-input.wf-input-error:focus { border-color: var(--error); }
 
-/* Toast */
-.wf-toast-container {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  left: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  z-index: 11000;
-  max-width: calc(100vw - 32px);
-}
-.wf-toast {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  box-shadow: var(--shadow-popover);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.wf-toast svg { color: var(--icon-secondary); flex-shrink: 0; }
+/* Loading placeholders */
+.wf-skel-header { height: 64px; border-radius: 12px; }
+.wf-skel-notice { height: 88px; border-radius: 12px; }
+.wf-skel-table { height: 360px; border-radius: 12px; }
+.wf-skel-side { height: 200px; border-radius: 12px; }
+.wf-skel-side--tall { height: 320px; }
 
 @media (max-width: 640px) {
   .wf-form-row { grid-template-columns: minmax(0, 1fr); }
-  .wf-toast-container { right: 16px; bottom: 16px; }
+}
+
+/* ════════════════════════════════════════════════════════════════
+ * Phones and small tablets (≤1024px). Desktop is untouched above.
+ * ════════════════════════════════════════════════════════════════ */
+
+/* Workflow cards (the list on phones). With edit rights the whole card opens its action sheet. */
+.wf-mlist { list-style: none; margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.wf-mcard {
+  display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 14px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--hairline); color: inherit; text-align: left; font: inherit;
+}
+.wf-mcard--action { cursor: pointer; }
+.wf-mcard--action:active { background: var(--surface-hover); }
+.wf-mcard--action:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.wf-mcard--action:disabled { opacity: 0.6; cursor: default; }
+.wf-mcard__head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.wf-mcard__head .ui-badge { flex-shrink: 0; }
+.wf-mcard__id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wf-mcard__id > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-mcard__title { font-size: 16px; line-height: 21px; font-weight: 600; color: var(--text-primary); }
+.wf-mcard__desc {
+  font-size: 14px; line-height: 20px; color: var(--text-secondary);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.wf-mcard__foot {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding-top: 10px; border-top: 1px solid var(--divider);
+  font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-tertiary);
+}
+.wf-mcard__trigger { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+.wf-mcard__trigger svg { flex-shrink: 0; color: var(--icon-secondary); }
+.wf-mcard__trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-mcard__log { flex-shrink: 0; white-space: nowrap; }
+.wf-mcard__more { flex-shrink: 0; color: var(--icon-secondary); }
+
+@media (max-width: 1024px) {
+  .wf-main { gap: 16px; }
+
+  /* "Don't run yet" notice: compact. */
+  .wf-notice { padding: 12px 14px; gap: 10px; }
+  .wf-notice__title { font-size: 14px; margin-bottom: 2px; }
+  .wf-notice__text { font-size: 13px; line-height: 18px; }
+
+  /* KPI tiles: compact two-up. */
+  .wf-main .wf-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .wf-kpi-grid .ui-kpi { min-height: 0; padding: 12px; gap: 10px; flex-direction: row; align-items: center; justify-content: flex-start; border-radius: 14px; }
+  .wf-kpi-grid .ui-kpi .ui-icon-well { width: 36px; height: 36px; }
+  .wf-kpi-grid .ui-kpi .ui-icon-well svg { width: 18px; height: 18px; }
+  .wf-kpi-grid .ui-kpi > div:last-child { min-width: 0; gap: 0 !important; }
+  .wf-kpi-grid .ui-kpi .type-metric { font-size: 20px; line-height: 24px; }
+  .wf-kpi-grid .ui-kpi .type-caption { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Filters: search on its own line, then the Trigger and Owner chips in one sideways row. */
+  /* No card around the list on phones: the workflow cards stand on their own. */
+  .wf-main .wf-table-card { background: transparent; border: 0; border-radius: 0; overflow: visible; }
+  .wf-main .wf-toolbar { padding: 0 0 12px; border-bottom: 0; }
+  .wf-mlist { padding: 0; }
+  .wf-toolbar .ui-filter-toolbar__chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  .wf-toolbar .ui-filter-toolbar__chips::-webkit-scrollbar { display: none; }
+  .wf-toolbar .ui-filter-toolbar__chips > * { flex-shrink: 0; }
+
+  /* Run log and templates stack below, full width. */
+  .wf-page-grid { gap: 16px; }
+  .wf-page-grid .wf-sidebar { display: flex; flex-direction: column; gap: 16px; }
+  .wf-side-header { padding: 14px 16px; }
+  .wf-activity-item { padding: 12px 16px; }
+  /* Templates: plain rows inside their card instead of cards in a card. */
+  .wf-template-list { padding: 0; gap: 0; }
+  .wf-template-list .wf-template-item { flex-wrap: nowrap; align-items: flex-start; padding: 14px 16px; border: 0; border-radius: 0; border-top: 1px solid var(--divider); }
+  .wf-template-list .wf-template-item:first-child { border-top: 0; }
+  .wf-template-item .ui-btn { flex-shrink: 0; }
+  .db-content .wf-loading { grid-template-columns: minmax(0, 1fr); }
 }

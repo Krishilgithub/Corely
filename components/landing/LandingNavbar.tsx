@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowLeft, ArrowRight, Menu, Moon, Sun, X } from "lucide-react";
 import CorelyLogo from "@/components/icons/corely-logo";
 import { useTheme } from "@/components/ThemeProvider";
+import { useBackToClose } from "@/lib/use-back-to-close";
 
 const NAV_LINKS = [
   { label: "Product", href: "#features" },
-  { label: "Solutions", href: "#how-it-works" },
+  { label: "How it works", href: "#how-it-works" },
   { label: "Pricing", href: "/pricing" },
   { label: "Changelog", href: "/changelog" },
 ];
@@ -20,7 +22,7 @@ function ThemeToggle() {
   return (
     <button
       type="button"
-      className="ui-icon-btn"
+      className="ui-icon-btn max-md:!size-11"
       onClick={() => setTheme(isDark ? "light" : "dark")}
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
     >
@@ -33,10 +35,53 @@ function ThemeToggle() {
  * Floating pill navbar for the marketing pages.
  * "home" shows the section links and the sign in / sign up actions.
  * "page" is for inner pages and shows a "Back to Home" link instead.
- * Below 768px the home links move into a dropdown panel behind a menu button.
+ * Below 768px the home links move into a sheet that drops down from the bar and fills the
+ * screen: large rows, sign in / sign up at the bottom. It closes on a link tap, a route or hash
+ * change, Escape, the phone's Back button and a tap on the dimmed page behind it.
  */
 export default function LandingNavbar({ variant = "home" }: { variant?: "home" | "page" }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const close = () => setMenuOpen(false);
+
+  // Back closes the menu instead of leaving the page.
+  useBackToClose(menuOpen, close);
+
+  // Section links (#features): close the menu first, then scroll once its history entry is gone.
+  // Following the link straight away would race the menu's own history step and be undone.
+  const goToSection = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (!href.startsWith("#")) return close();
+    e.preventDefault();
+    close();
+    window.setTimeout(() => {
+      const target = document.getElementById(href.slice(1));
+      if (!target) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      history.replaceState(history.state, "", href);
+    }, 150);
+  };
+
+  // A new page, or a jump to a section on this one, closes the menu.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    const onHash = () => setMenuOpen(false);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("hashchange", onHash);
+    // The page behind the sheet does not scroll while it is open.
+    const prev = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("hashchange", onHash);
+      document.documentElement.style.overflow = prev;
+    };
+  }, [menuOpen]);
 
   // Close the phone menu when the screen grows past the phone breakpoint.
   useEffect(() => {
@@ -47,8 +92,21 @@ export default function LandingNavbar({ variant = "home" }: { variant?: "home" |
   }, []);
 
   return (
-    <header className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-6xl rounded-xl border border-hairline bg-[color-mix(in_srgb,var(--surface)_80%,transparent)] backdrop-blur-md shadow-2xs transition-colors">
-      <div className="flex items-center justify-between gap-3 h-16 px-3 sm:px-4">
+    <>
+    {/* Dimmed page behind the phone menu; a tap closes it */}
+    {variant === "home" && menuOpen && (
+      <div
+        className="md:hidden fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
+        onClick={close}
+        aria-hidden="true"
+      />
+    )}
+    <header
+      className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-6xl rounded-xl border border-hairline bg-[color-mix(in_srgb,var(--surface)_80%,transparent)] backdrop-blur-md shadow-2xs transition-colors max-[1024px]:top-[max(12px,env(safe-area-inset-top))] max-[1024px]:w-[calc(100%-24px)] ${
+        menuOpen ? "max-md:flex max-md:flex-col max-md:max-h-[calc(100dvh-24px-env(safe-area-inset-top))] max-md:bg-surface" : ""
+      }`}
+    >
+      <div className="flex items-center justify-between gap-3 h-16 px-3 sm:px-4 shrink-0">
         {/* Brand */}
         <Link href="/" className="flex items-center gap-2.5 rounded-lg p-1 text-text-primary shrink-0">
           <CorelyLogo size={24} />
@@ -86,13 +144,13 @@ export default function LandingNavbar({ variant = "home" }: { variant?: "home" |
               </Link>
               <button
                 type="button"
-                className="ui-icon-btn md:hidden"
+                className="ui-icon-btn md:hidden max-md:!size-11"
                 onClick={() => setMenuOpen((open) => !open)}
                 aria-label={menuOpen ? "Close menu" : "Open menu"}
                 aria-expanded={menuOpen}
                 aria-controls="landing-mobile-menu"
               >
-                {menuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+                {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
               </button>
             </div>
           </>
@@ -101,7 +159,7 @@ export default function LandingNavbar({ variant = "home" }: { variant?: "home" |
             <ThemeToggle />
             <Link
               href="/"
-              className="inline-flex items-center gap-2 h-10 px-3 rounded-md text-sm font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-colors duration-150"
+              className="inline-flex items-center gap-2 h-10 max-[1024px]:h-11 px-3 rounded-md text-sm font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover active:bg-surface-hover transition-colors duration-150"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               Back to Home
@@ -110,41 +168,44 @@ export default function LandingNavbar({ variant = "home" }: { variant?: "home" |
         )}
       </div>
 
-      {/* Phone menu panel */}
+      {/* Phone menu sheet */}
       {variant === "home" && menuOpen && (
-        <div
+        <nav
           id="landing-mobile-menu"
-          className="md:hidden border-t border-hairline p-3 flex flex-col gap-1 animate-in fade-in slide-in-from-top-2 duration-150"
+          aria-label="Main"
+          className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain border-t border-hairline px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] flex flex-col gap-1 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-150"
         >
           {NAV_LINKS.map((link) => (
             <Link
               key={link.label}
               href={link.href}
-              onClick={() => setMenuOpen(false)}
-              className="flex items-center h-11 px-3 rounded-lg text-sm font-medium text-text-primary hover:bg-surface-hover transition-colors duration-150"
+              onClick={(e) => goToSection(e, link.href)}
+              className="flex items-center justify-between h-14 px-3 rounded-xl text-lg font-medium text-text-primary hover:bg-surface-hover active:bg-surface-hover transition-colors duration-150 [-webkit-tap-highlight-color:transparent]"
             >
               {link.label}
+              <ArrowRight className="size-4 text-icon-secondary" aria-hidden="true" />
             </Link>
           ))}
-          <div className="grid grid-cols-2 gap-2 pt-2 mt-1 border-t border-hairline">
-            <Link
-              href="/login"
-              onClick={() => setMenuOpen(false)}
-              className="inline-flex items-center justify-center h-11 rounded-lg border border-hairline bg-surface text-sm font-semibold text-text-primary hover:bg-surface-hover transition-colors duration-150"
-            >
-              Sign in
-            </Link>
+          <div className="flex flex-col gap-2 pt-3 mt-2 border-t border-hairline">
             <Link
               href="/signup"
-              onClick={() => setMenuOpen(false)}
-              className="inline-flex items-center justify-center gap-2 h-11 rounded-lg bg-accent-fill text-accent-fg text-sm font-semibold hover:bg-[var(--accent-fill-hover)] transition-colors duration-150"
+              onClick={close}
+              className="inline-flex items-center justify-center gap-2 h-12 rounded-xl bg-accent-fill text-accent-fg text-base font-semibold hover:bg-[var(--accent-fill-hover)] active:scale-[0.98] motion-reduce:active:scale-100 transition-[transform,background-color] duration-150"
             >
               Sign up
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
+            <Link
+              href="/login"
+              onClick={close}
+              className="inline-flex items-center justify-center h-12 rounded-xl border border-hairline bg-surface text-base font-semibold text-text-primary hover:bg-surface-hover active:bg-surface-hover transition-colors duration-150"
+            >
+              Sign in
+            </Link>
           </div>
-        </div>
+        </nav>
       )}
     </header>
+    </>
   );
 }
