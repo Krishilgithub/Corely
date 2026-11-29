@@ -7,6 +7,8 @@ import AskCorelyBox from "./components/home/AskCorelyBox";
 import GettingStarted from "./components/home/GettingStarted";
 import RecentQuestionsPanel from "./components/home/RecentQuestionsPanel";
 import SourcesPanel from "./components/home/SourcesPanel";
+import MobileHome from "./components/home/MobileHome";
+import { useRefreshHandler } from "@/lib/mobile";
 import { Calendar, ChevronDown, Check } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -125,6 +127,26 @@ export default function DashboardClient({
   const greeting = useGreeting();
   const firstName = (initialData?.user.name || userName || "").split(" ")[0] || "there";
 
+  // Pull to refresh on phones: re-run the server page and wait until the new data is in.
+  const [refreshing, startRefresh] = useTransition();
+  const settleRefresh = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!refreshing && settleRefresh.current) {
+      settleRefresh.current();
+      settleRefresh.current = null;
+    }
+  }, [refreshing]);
+  useRefreshHandler(
+    () =>
+      new Promise<void>((resolve) => {
+        settleRefresh.current?.();
+        settleRefresh.current = resolve;
+        startRefresh(() => router.refresh());
+        // Never leave the spinner up if the transition is dropped.
+        window.setTimeout(resolve, 10000);
+      })
+  );
+
   if (!initialData) {
     return (
       <main className="db-content">
@@ -152,41 +174,50 @@ export default function DashboardClient({
     />
   );
 
+  const phone = <MobileHome data={initialData} dateRange={dateRange} greeting={greeting} firstName={firstName} />;
+
   // First run: nothing is connected, so lead with the checklist and keep the rest out of the way.
+  // Phones get their own layout (MobileHome); CSS shows one or the other at 1024px.
   if (noSources) {
     return (
       <main className="db-content">
-        <PageHeader
-          title={<>Welcome to Corely, {firstName}</>}
-          subtitle="Connect the tools your team already uses, sync them, and ask questions across all of them."
-        />
-        <GettingStarted steps={onboarding} collapsible={false} />
-        {askBox}
-        {initialData.activity.length > 0 && <ActivityFeedPanel data={initialData.activity} />}
+        <div className="db-home-desk">
+          <PageHeader
+            title={<>Welcome to Corely, {firstName}</>}
+            subtitle="Connect the tools your team already uses, sync them, and ask questions across all of them."
+          />
+          <GettingStarted steps={onboarding} collapsible={false} />
+          {askBox}
+          {initialData.activity.length > 0 && <ActivityFeedPanel data={initialData.activity} />}
+        </div>
+        {phone}
       </main>
     );
   }
 
   return (
     <main className="db-content">
-      <PageHeader
-        title={<>{greeting}, {firstName}</>}
-        subtitle="Ask a question, check your sources, and see what changed across your workspace."
-        actions={<DateRangeMenu dateRange={dateRange} />}
-      />
+      <div className="db-home-desk">
+        <PageHeader
+          title={<>{greeting}, {firstName}</>}
+          subtitle="Ask a question, check your sources, and see what changed across your workspace."
+          actions={<DateRangeMenu dateRange={dateRange} />}
+        />
 
-      {askBox}
+        {askBox}
 
-      <GettingStarted steps={onboarding} />
+        <GettingStarted steps={onboarding} />
 
-      <StatsCards data={stats} dateWindow={initialData.dateWindow} />
+        <StatsCards data={stats} dateWindow={initialData.dateWindow} />
 
-      <div className="db-main-grid db-home-grid">
-        {initialData.insights && <InsightsPanel data={initialData.insights} total={initialData.insightsTotal} />}
-        <ActivityFeedPanel data={initialData.activity} />
-        <RecentQuestionsPanel data={initialData.recentQuestions} />
-        {initialData.sources && <SourcesPanel data={initialData.sources} />}
+        <div className="db-main-grid db-home-grid">
+          {initialData.insights && <InsightsPanel data={initialData.insights} total={initialData.insightsTotal} />}
+          <ActivityFeedPanel data={initialData.activity} />
+          <RecentQuestionsPanel data={initialData.recentQuestions} />
+          {initialData.sources && <SourcesPanel data={initialData.sources} />}
+        </div>
       </div>
+      {phone}
     </main>
   );
 }

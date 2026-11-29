@@ -10,7 +10,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ErrorState, Pagination } from "@/components/ui/feedback";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { useRefreshHandler } from "@/lib/mobile";
 import { Skeleton } from "../components/Skeleton";
+import { TopBarActions } from "../components/mobile/TopBarActions";
+import { formatTimeAgo } from "../components/time-ago";
 import {
   type AppNotification,
   type NotificationPage,
@@ -54,6 +57,9 @@ export default function NotificationsCenter() {
   }, [filter, page]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Pull to refresh on phones.
+  useRefreshHandler(() => load({ quiet: true }));
 
   // Stay in step when the Topbar bell marks things read.
   useEffect(() => {
@@ -116,9 +122,24 @@ export default function NotificationsCenter() {
 
   return (
     <div className="db-content notif-page">
+      {/* Phones: "Mark all as read" sits in the top bar. */}
+      <TopBarActions>
+        <button
+          type="button"
+          className="mtb-icon-btn press notif-markall"
+          onClick={markAllRead}
+          disabled={markingAll || unreadCount === 0}
+          aria-busy={markingAll}
+          aria-label={unreadCount > 0 ? `Mark all ${unreadCount} as read` : "Mark all as read"}
+          title="Mark all as read"
+        >
+          <CheckCheck size={20} aria-hidden="true" />
+        </button>
+      </TopBarActions>
       <PageHeader
         title="Notifications"
         subtitle="Updates from your workspace, newest first. Select one to open what it's about."
+        className="notif-header"
         actions={
           <button
             type="button"
@@ -136,6 +157,7 @@ export default function NotificationsCenter() {
       <div className="notif-toolbar">
         <SegmentedControl<Filter>
           label="Show notifications"
+          className="notif-filter"
           value={filter}
           onChange={changeFilter}
           segments={[
@@ -185,7 +207,7 @@ export default function NotificationsCenter() {
                     onClick={() => openNotification(n)}
                     disabled={pendingId === n.id}
                   >
-                    <span className="db-notif-icon"><NotificationIcon type={n.iconType} /></span>
+                    <span className="db-notif-icon" data-type={n.iconType}><NotificationIcon type={n.iconType} /></span>
                     <span className="notif-item__text">
                       <span className="notif-item__title">
                         {!n.isRead && <span className="notif-unread-dot" aria-hidden="true" />}
@@ -194,7 +216,8 @@ export default function NotificationsCenter() {
                       </span>
                       <span className="notif-item__message">{n.message}</span>
                       <time className="notif-item__time" dateTime={n.createdAt} title={format(created, "PPpp")}>
-                        {formatDistanceToNow(created, { addSuffix: true })}
+                        <span className="notif-time-long">{formatDistanceToNow(created, { addSuffix: true })}</span>
+                        <span className="notif-time-short">{formatTimeAgo(n.createdAt)}</span>
                       </time>
                     </span>
                     {href && <ChevronRight className="notif-item__chevron" size={16} aria-hidden="true" />}

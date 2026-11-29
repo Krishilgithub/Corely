@@ -731,7 +731,8 @@ html[data-sidebar="collapsed"] .db-sidebar .db-user-menu { right: auto; width: 2
 }
 .db-main-grid > * { min-width: 0; }
 /* The responsive file sets a 14px gap below 1280px. Keep 24px between Home cards. */
-.db-content > .db-main-grid { gap: 24px; }
+.db-content > .db-main-grid,
+.db-home-desk > .db-main-grid { gap: 24px; }
 
 /* Flat nested card: hairline border, 16px radius, no shadow.
    overflow: hidden keeps footers inside the rounded corners. */

@@ -16,6 +16,7 @@ import {
   Users,
   Settings2,
   Info,
+  MoreHorizontal,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -29,7 +30,11 @@ import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { ErrorState, LoadMore } from "@/components/ui/feedback";
+import { Dialog } from "@/components/ui/dialog";
+import { ListGroup, ListRow } from "@/components/ui/list-group";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { useRefreshHandler } from "@/lib/mobile";
+import { TopBarActions } from "../components/mobile/TopBarActions";
 import type { Insight } from "@/lib/insights-generator";
 import { SIGNAL_ICONS, priorityTone } from "../components/InsightsPanel";
 import { formatTimeAgo } from "../components/time-ago";
@@ -130,6 +135,11 @@ export default function InsightsPage() {
     load();
   }, [load]);
 
+  // Pull to refresh on phones runs the checks again.
+  useRefreshHandler(() => load());
+  // Phone "⋯" menu in the top bar (Run checks again, Export CSV).
+  const [actionsOpen, setActionsOpen] = useState(false);
+
   const insights = useMemo(() => data?.insights ?? [], [data]);
   const timeline = data?.timeline ?? [];
 
@@ -216,12 +226,57 @@ export default function InsightsPage() {
   };
 
   const firstLoad = loading && !data;
+  const canExport = Boolean(data) && filtered.length > 0;
 
   return (
     <main className="db-content in-container">
+      {/* Phones: the two page actions live behind a ⋯ button in the top bar. */}
+      <TopBarActions>
+        <button
+          type="button"
+          className="mtb-icon-btn press"
+          aria-label="Insights actions"
+          aria-haspopup="dialog"
+          onClick={() => setActionsOpen(true)}
+        >
+          <MoreHorizontal size={20} aria-hidden="true" />
+        </button>
+      </TopBarActions>
+      <Dialog open={actionsOpen} onClose={() => setActionsOpen(false)} title="Insights" size="sm">
+        <ListGroup>
+          <ListRow
+            icon={RotateCw}
+            tone="blue"
+            label={loading && data ? "Checking..." : "Run checks again"}
+            hint="Re-run every rule on your workspace now"
+            chevron={false}
+            onClick={() => {
+              setActionsOpen(false);
+              if (!loading) load({ announce: true });
+            }}
+          />
+          <ListRow
+            icon={Download}
+            tone="green"
+            label="Export CSV"
+            hint={canExport ? `${filtered.length} signal${filtered.length === 1 ? "" : "s"} shown now` : "No signals to export"}
+            chevron={false}
+            onClick={
+              canExport
+                ? () => {
+                    setActionsOpen(false);
+                    handleExport();
+                  }
+                : undefined
+            }
+          />
+        </ListGroup>
+      </Dialog>
+
       <PageHeader
         title="Insights"
         subtitle="Workspace signals: rule-based checks on your sources, documents, questions and members. They run again each time this page loads."
+        className="in-header"
         actions={
           <>
             <button
@@ -238,7 +293,7 @@ export default function InsightsPage() {
               type="button"
               className="ui-btn ui-btn--secondary"
               onClick={handleExport}
-              disabled={!data || filtered.length === 0}
+              disabled={!canExport}
             >
               <Download aria-hidden="true" />
               Export CSV
