@@ -1,0 +1,309 @@
+/* ═══════════════════════════════════════════════════════════
+   Phone shell (≤1024px): top bar, floating tab bar, Create sheet,
+   pull to refresh and the Menu page. Desktop (≥1025px) never sees any of it.
+   Imported last from app/dashboard/layout.tsx. Patterns from the Vyapar app.
+   ═══════════════════════════════════════════════════════════ */
+
+.mtb, .mtab, .mptr { display: none; }
+
+@media (max-width: 1024px) {
+  /* ── Retire the desktop chrome ─────────────────────────── */
+  .db-sidebar, .db-topbar, .db-mobile-overlay { display: none !important; }
+
+  .db-layout { background: var(--canvas); }
+  .db-page-wrapper {
+    margin-left: 0;
+    padding: 0 0 var(--tabbar-space);
+    /* The full screen minus the phone top bar above it, so short pages don't scroll. */
+    min-height: calc(100vh - 56px - env(safe-area-inset-top, 0px));
+    min-height: calc(100dvh - 56px - env(safe-area-inset-top, 0px));
+  }
+  /* No card on phones: the page sits straight on the canvas, cards inside it carry the borders. */
+  .db-page-shell {
+    min-height: calc(100dvh - 56px - env(safe-area-inset-top, 0px) - var(--tabbar-space));
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    animation: corely-push-in 340ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .db-content { padding-top: 4px; }
+
+  /* Toasts sit above the tab bar. */
+  [data-sonner-toaster][data-y-position="bottom"] { bottom: calc(var(--tabbar-space) + 8px) !important; }
+
+  /* ── Top bar ───────────────────────────────────────────── */
+  .mtb {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    padding-top: env(safe-area-inset-top, 0px);
+    background: var(--canvas);
+    /* Exactly 56px + safe area tall: the hairline is a shadow, not a border. */
+    border: 0;
+    box-shadow: inset 0 -0.5px 0 transparent;
+    transition: background-color 300ms ease, box-shadow 300ms ease;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .mtb.glass {
+    border: 0;
+    box-shadow: inset 0 -0.5px 0 var(--hairline);
+  }
+  .mtb-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 56px;
+    padding: 0 12px 0 16px;
+  }
+  .mtb-left { flex-shrink: 0; display: flex; align-items: center; }
+  .mtb-logo {
+    width: 36px; height: 36px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 10px;
+    border: 1px solid var(--hairline);
+    background: var(--surface);
+    box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.08), inset 0 -1px 3px 0 rgb(0 0 0 / 0.06);
+  }
+  .mtb-back {
+    width: 44px; height: 44px; margin-left: -12px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 9999px; background: transparent;
+    color: var(--accent-text);
+    cursor: pointer;
+  }
+  .mtb-back:active { background: var(--fill); }
+  .mtb-title {
+    flex: 1; min-width: 0;
+    font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.02em;
+    color: var(--text-primary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    opacity: 0; transform: translateY(6px);
+    transition: opacity 180ms ease-out, transform 180ms ease-out;
+    pointer-events: none;
+  }
+  .mtb-title[data-shown="true"] { opacity: 1; transform: none; }
+  .mtb-right { margin-left: auto; flex-shrink: 0; display: flex; align-items: center; gap: 8px; }
+  .mtb-actions { display: flex; align-items: center; gap: 8px; }
+  .mtb-actions:empty { display: none; }
+  .mtb-icon-btn,
+  .mtb-actions .ui-icon-btn {
+    position: relative;
+    width: 40px; height: 40px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 9999px;
+    background: var(--fill);
+    color: var(--text-primary);
+    text-decoration: none;
+    cursor: pointer;
+    transition: width 300ms ease, height 300ms ease, transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 180ms ease;
+  }
+  /* 44px touch target around the 40px circle. */
+  .mtb-icon-btn::before { content: ""; position: absolute; inset: -2px; }
+  .mtb[data-scrolled="true"] .mtb-icon-btn,
+  .mtb[data-scrolled="true"] .mtb-actions .ui-icon-btn { width: 36px; height: 36px; }
+  .mtb-icon-btn:focus-visible, .mtb-back:focus-visible, .mtb-logo:focus-visible {
+    outline: 2px solid var(--focus-ring); outline-offset: 2px;
+  }
+  .mtb-icon-btn[aria-current="page"] { color: var(--accent-text); }
+  .mtb-dot {
+    position: absolute; top: 8px; right: 9px;
+    width: 9px; height: 9px; border-radius: 9999px;
+    background: var(--accent-fill);
+    box-shadow: 0 0 0 2px var(--canvas);
+  }
+
+  /* ── Tab bar ───────────────────────────────────────────── */
+  .mtab {
+    display: block;
+    position: fixed;
+    left: 0; right: 0;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    z-index: 45;
+    padding: 0 16px;
+    pointer-events: none;
+    transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1), opacity 260ms ease;
+  }
+  .mtab[data-away="true"] { transform: translateY(calc(100% + 48px)); opacity: 0; }
+  .mtab-inner { max-width: 448px; margin: 0 auto; display: flex; align-items: flex-end; gap: 12px; }
+
+  .mtab-capsule {
+    pointer-events: auto;
+    position: relative;
+    display: flex; align-items: center;
+    flex: 1 1 48px;
+    height: 62px;
+    padding: 4px;
+    border-radius: 9999px;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none; -webkit-user-select: none;
+    transition: flex-grow 420ms cubic-bezier(0.32, 0.72, 0, 1), height 420ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .mtab[data-min="true"] .mtab-capsule { flex-grow: 0; height: 48px; cursor: pointer; }
+
+  .mtab-pill {
+    position: absolute; top: 4px; bottom: 4px; left: 4px;
+    width: calc((100% - 8px) / 4);
+    border-radius: 9999px;
+    background: rgb(0 0 0 / 0.06);
+    pointer-events: none;
+    transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1), opacity 260ms ease, background-color 200ms ease;
+  }
+  .dark .mtab-pill { background: rgb(255 255 255 / 0.12); }
+  .mtab-pill[data-scrubbing="true"] { background: rgb(0 0 0 / 0.09); }
+  .dark .mtab-pill[data-scrubbing="true"] { background: rgb(255 255 255 / 0.16); }
+  .mtab[data-min="true"] .mtab-pill { opacity: 0; }
+
+  .mtab-slot {
+    position: relative;
+    height: 100%;
+    min-width: 0;
+    flex: 1 1 0;
+    overflow: hidden;
+    transition: flex-grow 420ms cubic-bezier(0.32, 0.72, 0, 1), opacity 260ms ease;
+  }
+  .mtab-slot[data-hidden="true"] { flex-grow: 0; opacity: 0; pointer-events: none; }
+
+  .mtab-tab {
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: 100%; height: 100%;
+    border-radius: 9999px;
+    color: var(--text-secondary);
+    font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: 0.01em;
+    text-decoration: none;
+    outline: none;
+    -webkit-touch-callout: none;
+    transition: color 200ms ease;
+  }
+  .mtab-tab[data-selected="true"] { color: var(--accent-text); }
+  .mtab-tab:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+  .mtab-icon { display: inline-flex; transition: transform 200ms ease; }
+  .mtab-tab:active .mtab-icon { transform: scale(0.84); }
+  .mtab-tab[data-pop="true"] .mtab-icon { transform: scale(1.15); }
+  .mtab-label {
+    margin-top: 3px; max-height: 12px; overflow: hidden; white-space: nowrap;
+    transition: max-height 420ms cubic-bezier(0.32, 0.72, 0, 1), opacity 260ms ease, margin 420ms ease;
+  }
+  .mtab[data-min="true"] .mtab-label { margin-top: 0; max-height: 0; opacity: 0; }
+
+  .mtab-plus {
+    pointer-events: auto;
+    position: relative;
+    flex-shrink: 0;
+    margin-left: auto;
+    width: 62px; height: 62px;
+    display: grid; place-items: center;
+    border: 0; border-radius: 9999px;
+    background: var(--accent-fill);
+    color: var(--accent-fg);
+    overflow: hidden;
+    cursor: pointer;
+    box-shadow: 0 10px 24px -8px rgb(255 107 0 / 0.7);
+    transition: width 420ms cubic-bezier(0.32, 0.72, 0, 1), height 420ms cubic-bezier(0.32, 0.72, 0, 1), transform 180ms ease;
+  }
+  .mtab-plus:active { transform: scale(0.88); }
+  .mtab-plus:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+  .mtab[data-min="true"] .mtab-plus { width: 48px; height: 48px; }
+  .mtab-plus-shine {
+    position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(to bottom, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05) 50%, transparent);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45);
+  }
+  .mtab-plus-icon { position: relative; display: grid; place-items: center; transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .mtab-plus-icon svg { transition: width 420ms ease, height 420ms ease; }
+  .mtab[data-min="true"] .mtab-plus-icon svg { width: 24px; height: 24px; }
+  .mtab-plus[data-open="true"] .mtab-plus-icon { transform: rotate(135deg); }
+
+  /* ── Create sheet ──────────────────────────────────────── */
+  .mcs-body { display: grid; gap: 16px; padding-bottom: 8px; }
+  .mcs-primary {
+    display: flex; align-items: center; gap: 12px;
+    width: 100%; min-height: 60px; padding: 8px 16px;
+    border: 0; border-radius: 16px;
+    background: var(--accent-fill); color: var(--accent-fg);
+    font: inherit; text-align: left; cursor: pointer;
+    box-shadow: 0 10px 24px -12px rgb(255 107 0 / 0.75);
+  }
+  .mcs-primary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .mcs-primary-icon {
+    width: 36px; height: 36px; flex-shrink: 0;
+    display: grid; place-items: center;
+    border-radius: 9999px; background: rgb(255 255 255 / 0.2);
+  }
+  .mcs-primary-text { display: grid; gap: 1px; min-width: 0; }
+  .mcs-primary-label { font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.02em; }
+  .mcs-primary-hint { font-size: 13px; line-height: 17px; opacity: 0.88; }
+
+  /* ── Pull to refresh ───────────────────────────────────── */
+  .mptr {
+    display: flex;
+    position: fixed;
+    left: 0; right: 0;
+    top: calc(env(safe-area-inset-top, 0px) + 56px);
+    z-index: 39;
+    justify-content: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 200ms ease, transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .mptr[data-visible="true"] { opacity: 1; }
+  .mptr[data-dragging="true"] { transition: opacity 200ms ease; }
+  .mptr-bubble {
+    width: 36px; height: 36px;
+    display: grid; place-items: center;
+    border-radius: 9999px;
+    background: var(--surface);
+    border: 0.5px solid var(--hairline);
+    box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.25);
+    color: var(--text-tertiary);
+  }
+  .mptr-spin { animation: mptr-rotate 0.9s steps(12) infinite; }
+}
+
+@keyframes mptr-rotate { to { transform: rotate(360deg); } }
+
+/* ── Menu page (/dashboard/menu, phones only) ────────────── */
+.mmenu {
+  display: grid;
+  gap: 24px;
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 4px 16px 24px;
+}
+.mmenu-title { margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.025em; color: var(--text-primary); }
+.mmenu-account {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.mmenu-account:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.mmenu-avatar {
+  width: 52px; height: 52px; flex-shrink: 0;
+  display: grid; place-items: center;
+  border-radius: 9999px;
+  background: var(--accent-fill); color: var(--accent-fg);
+  font-size: 19px; font-weight: 600;
+}
+.mmenu-account-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mmenu-account-name { font-size: 17px; line-height: 22px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mmenu-account-email { font-size: 13px; line-height: 17px; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mmenu-account-role { justify-self: start; margin-top: 4px; }
+.mmenu-account-chevron { flex-shrink: 0; color: var(--text-disabled); }
+.mmenu-theme { padding: 10px 14px; }
+.mmenu-version { margin: 0; text-align: center; font-size: 12px; color: var(--text-tertiary); }
+
+@media (prefers-reduced-motion: reduce) {
+  .db-page-shell { animation: none !important; }
+  .mtb, .mtb-title, .mtb-icon-btn, .mtab, .mtab-capsule, .mtab-pill, .mtab-slot, .mtab-tab, .mtab-icon,
+  .mtab-label, .mtab-plus, .mtab-plus-icon, .mtab-plus-icon svg, .mptr { transition: none !important; }
+  .mtab-tab:active .mtab-icon, .mtab-tab[data-pop="true"] .mtab-icon { transform: none; }
+  .mptr-spin { animation-duration: 2.4s; }
+}

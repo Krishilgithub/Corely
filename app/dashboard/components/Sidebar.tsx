@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { apiFetch } from "@/lib/client-api";
+import { useIsCompact } from "@/lib/mobile";
 import {
   Home,
   MessageSquare,
@@ -17,7 +18,6 @@ import {
   ChevronDown,
   ChevronRight,
   PanelLeftClose,
-  X,
   LogOut,
 } from "lucide-react";
 import CorelyLogo from "@/components/icons/corely-logo";
@@ -79,12 +79,6 @@ function handleNavKeys(e: ReactKeyboardEvent<HTMLElement>) {
 
 type Usage = { plan: string; docsIndexed: number; chatsThisMonth: number };
 
-function closeMobileSidebar() {
-  if (typeof document !== "undefined") {
-    document.body.classList.remove("mobile-sidebar-open");
-  }
-}
-
 // ── Branch connector: the tree line next to a group's children ───────────────
 // Each child row is 32px tall. The active branch is drawn on top in orange.
 function BranchConnector({ count, activeIndex }: { count: number; activeIndex: number }) {
@@ -115,7 +109,16 @@ function BranchConnector({ count, activeIndex }: { count: number; activeIndex: n
   );
 }
 
+/**
+ * Desktop sidebar (≥1025px). Phones and small tablets use the phone shell's tab bar and
+ * Menu page instead (components/mobile, app/dashboard/menu), so this unmounts there.
+ */
 export default function Sidebar() {
+  const compact = useIsCompact();
+  return compact ? null : <DesktopSidebar />;
+}
+
+function DesktopSidebar() {
   const pathname = usePathname() ?? "";
   const { user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
@@ -162,169 +165,150 @@ export default function Sidebar() {
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : "U";
 
   return (
-    <>
-      <aside id="db-sidebar" className="db-sidebar" aria-label="Sidebar">
-        <div className="db-sidebar-inner">
-          {/* Header: logo, wordmark, collapse */}
-          <div className="db-sidebar-header">
-            <Link href="/" className="db-logo-link" aria-label="Corely">
-              <span className="db-logo-tile">
-                <CorelyLogo size={18} />
-              </span>
-              <span className="db-logo-text">Corely</span>
-            </Link>
-            <button
-              type="button"
-              className="db-collapse-btn"
-              onClick={toggleCollapsed}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            >
-              <PanelLeftClose size={18} />
-            </button>
-            <button
-              type="button"
-              className="ui-icon-btn ui-icon-btn--sm db-drawer-close"
-              onClick={closeMobileSidebar}
-              aria-label="Close menu"
-            >
-              <X size={16} />
-            </button>
-          </div>
+    <aside id="db-sidebar" className="db-sidebar" aria-label="Sidebar">
+      <div className="db-sidebar-inner">
+        {/* Header: logo, wordmark, collapse */}
+        <div className="db-sidebar-header">
+          <Link href="/" className="db-logo-link" aria-label="Corely">
+            <span className="db-logo-tile">
+              <CorelyLogo size={18} />
+            </span>
+            <span className="db-logo-text">Corely</span>
+          </Link>
+          <button
+            type="button"
+            className="db-collapse-btn"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <PanelLeftClose size={18} />
+          </button>
+        </div>
 
-          {/* Navigation */}
-          <nav className="db-nav" aria-label="Dashboard navigation" onKeyDown={handleNavKeys}>
-            {NAV.map((item, idx) => {
-              if (item.kind === "divider") {
-                return <hr key={`divider-${idx}`} className="db-nav-divider" />;
-              }
+        {/* Navigation */}
+        <nav className="db-nav" aria-label="Dashboard navigation" onKeyDown={handleNavKeys}>
+          {NAV.map((item, idx) => {
+            if (item.kind === "divider") {
+              return <hr key={`divider-${idx}`} className="db-nav-divider" />;
+            }
 
-              const Icon = item.icon;
+            const Icon = item.icon;
 
-              if (item.kind === "link") {
-                const active = isActivePath(pathname, item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`db-nav-item${active ? " active" : ""}`}
-                    aria-current={active ? "page" : undefined}
-                    title={item.label}
-                    onClick={closeMobileSidebar}
-                  >
-                    <Icon strokeWidth={2} aria-hidden="true" />
-                    <span className="db-nav-item-label">{item.label}</span>
-                  </Link>
-                );
-              }
-
-              // Group with children
-              const activeIndex = item.children.findIndex(c => isActivePath(pathname, c.href));
-              const groupActive = activeIndex >= 0;
-              const isOpen = !!open[item.label];
-              const panelId = `nav-group-${item.label.toLowerCase()}`;
-
+            if (item.kind === "link") {
+              const active = isActivePath(pathname, item.href);
               return (
-                <div key={item.label} className="db-nav-group">
-                  {/* In the collapsed rail the group icon jumps to its first page. */}
-                  <Link
-                    href={item.children[0].href}
-                    className={`db-nav-item db-nav-group-rail${groupActive ? " active" : ""}`}
-                    title={`${item.label}: ${item.children[0].label}`}
-                    aria-label={`${item.label}: ${item.children[0].label}`}
-                    aria-current={activeIndex === 0 ? "page" : undefined}
-                    onClick={closeMobileSidebar}
-                  >
-                    <Icon strokeWidth={2} aria-hidden="true" />
-                  </Link>
-                  <button
-                    type="button"
-                    className={`db-nav-item db-nav-group-toggle${groupActive ? " active" : ""}`}
-                    onClick={() => setOpen(prev => ({ ...prev, [item.label]: !prev[item.label] }))}
-                    aria-expanded={isOpen}
-                    aria-controls={panelId}
-                  >
-                    <Icon strokeWidth={2} aria-hidden="true" />
-                    <span className="db-nav-item-label">{item.label}</span>
-                    <ChevronDown className="db-nav-chevron" data-open={isOpen ? "true" : "false"} aria-hidden="true" />
-                  </button>
-
-                  {isOpen && (
-                    <div id={panelId} className="db-subnav">
-                      <BranchConnector count={item.children.length} activeIndex={activeIndex} />
-                      {item.children.map((child, i) => {
-                        const childActive = i === activeIndex;
-                        return (
-                          <Link
-                            key={child.href}
-                            href={child.href}
-                            className={`db-subnav-link${childActive ? " active" : ""}`}
-                            aria-current={childActive ? "page" : undefined}
-                            onClick={closeMobileSidebar}
-                          >
-                            <span>{child.label}</span>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`db-nav-item${active ? " active" : ""}`}
+                  aria-current={active ? "page" : undefined}
+                  title={item.label}
+                >
+                  <Icon strokeWidth={2} aria-hidden="true" />
+                  <span className="db-nav-item-label">{item.label}</span>
+                </Link>
               );
-            })}
-          </nav>
+            }
 
-          {/* Footer: plan, log out, account */}
-          <div className="db-sidebar-footer">
-            {usage && (
-              <div className="db-plan-card">
-                {/* Plain counts only: no plan limits are enforced yet */}
-                <div className="db-plan-head">
-                  <span className="db-plan-tag">{planLabel} plan</span>
-                </div>
-                <div className="db-plan-row">
-                  <span>Documents</span>
-                  <span><strong>{usage.docsIndexed.toLocaleString()}</strong></span>
-                </div>
-                <div className="db-plan-row">
-                  <span>Chats this month</span>
-                  <span><strong>{usage.chatsThisMonth.toLocaleString()}</strong></span>
-                </div>
+            // Group with children
+            const activeIndex = item.children.findIndex(c => isActivePath(pathname, c.href));
+            const groupActive = activeIndex >= 0;
+            const isOpen = !!open[item.label];
+            const panelId = `nav-group-${item.label.toLowerCase()}`;
+
+            return (
+              <div key={item.label} className="db-nav-group">
+                {/* In the collapsed rail the group icon jumps to its first page. */}
+                <Link
+                  href={item.children[0].href}
+                  className={`db-nav-item db-nav-group-rail${groupActive ? " active" : ""}`}
+                  title={`${item.label}: ${item.children[0].label}`}
+                  aria-label={`${item.label}: ${item.children[0].label}`}
+                  aria-current={activeIndex === 0 ? "page" : undefined}
+                >
+                  <Icon strokeWidth={2} aria-hidden="true" />
+                </Link>
+                <button
+                  type="button"
+                  className={`db-nav-item db-nav-group-toggle${groupActive ? " active" : ""}`}
+                  onClick={() => setOpen(prev => ({ ...prev, [item.label]: !prev[item.label] }))}
+                  aria-expanded={isOpen}
+                  aria-controls={panelId}
+                >
+                  <Icon strokeWidth={2} aria-hidden="true" />
+                  <span className="db-nav-item-label">{item.label}</span>
+                  <ChevronDown className="db-nav-chevron" data-open={isOpen ? "true" : "false"} aria-hidden="true" />
+                </button>
+
+                {isOpen && (
+                  <div id={panelId} className="db-subnav">
+                    <BranchConnector count={item.children.length} activeIndex={activeIndex} />
+                    {item.children.map((child, i) => {
+                      const childActive = i === activeIndex;
+                      return (
+                        <Link
+                          key={child.href}
+                          href={child.href}
+                          className={`db-subnav-link${childActive ? " active" : ""}`}
+                          aria-current={childActive ? "page" : undefined}
+                        >
+                          <span>{child.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            )}
+            );
+          })}
+        </nav>
 
-            <button type="button" className="db-logout-row" onClick={() => { closeMobileSidebar(); logout(); }} title="Log out">
-              <LogOut strokeWidth={2} aria-hidden="true" />
-              <span className="db-nav-item-label">Log out</span>
-            </button>
-
-            {/* The account menu lives in the Topbar; this row opens the profile. */}
-            <div className="db-user-wrap">
-              <Link
-                href="/dashboard/profile"
-                className="db-user-row"
-                aria-current={isActivePath(pathname, "/dashboard/profile") ? "page" : undefined}
-                aria-label={`Your profile: ${user?.name || "User"}, ${user?.roleName || "Member"}`}
-                title="Your profile"
-                onClick={closeMobileSidebar}
-              >
-                <span className="db-user-info">
-                  <span className="db-user-avatar" aria-hidden="true">{initial}</span>
-                  <span className="db-user-text db-user-text--stack">
-                    <span className="db-user-name">{user?.name || "User"}</span>
-                    <span className="db-user-role">{user?.roleName || "Member"}</span>
-                  </span>
-                </span>
-                <ChevronRight className="db-user-chevron" size={16} aria-hidden="true" />
-              </Link>
+        {/* Footer: plan, log out, account */}
+        <div className="db-sidebar-footer">
+          {usage && (
+            <div className="db-plan-card">
+              {/* Plain counts only: no plan limits are enforced yet */}
+              <div className="db-plan-head">
+                <span className="db-plan-tag">{planLabel} plan</span>
+              </div>
+              <div className="db-plan-row">
+                <span>Documents</span>
+                <span><strong>{usage.docsIndexed.toLocaleString()}</strong></span>
+              </div>
+              <div className="db-plan-row">
+                <span>Chats this month</span>
+                <span><strong>{usage.chatsThisMonth.toLocaleString()}</strong></span>
+              </div>
             </div>
+          )}
+
+          <button type="button" className="db-logout-row" onClick={() => logout()} title="Log out">
+            <LogOut strokeWidth={2} aria-hidden="true" />
+            <span className="db-nav-item-label">Log out</span>
+          </button>
+
+          {/* The account menu lives in the Topbar; this row opens the profile. */}
+          <div className="db-user-wrap">
+            <Link
+              href="/dashboard/profile"
+              className="db-user-row"
+              aria-current={isActivePath(pathname, "/dashboard/profile") ? "page" : undefined}
+              aria-label={`Your profile: ${user?.name || "User"}, ${user?.roleName || "Member"}`}
+              title="Your profile"
+            >
+              <span className="db-user-info">
+                <span className="db-user-avatar" aria-hidden="true">{initial}</span>
+                <span className="db-user-text db-user-text--stack">
+                  <span className="db-user-name">{user?.name || "User"}</span>
+                  <span className="db-user-role">{user?.roleName || "Member"}</span>
+                </span>
+              </span>
+              <ChevronRight className="db-user-chevron" size={16} aria-hidden="true" />
+            </Link>
           </div>
         </div>
-      </aside>
-      <div
-        className="db-mobile-overlay"
-        onClick={closeMobileSidebar}
-        aria-hidden="true"
-      />
-    </>
+      </div>
+    </aside>
   );
 }

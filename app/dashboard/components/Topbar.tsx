@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useId, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Building2, Bell, ChevronDown, Search, Menu, Sun, Moon, Loader2, Settings, HelpCircle, LogOut, User } from "lucide-react";
+import { Building2, Bell, ChevronDown, Search, Sun, Moon, Loader2, Settings, HelpCircle, LogOut, User } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -10,6 +10,7 @@ import { useAuth } from "../../lib/auth-context";
 import { useTheme } from "@/components/ThemeProvider";
 import { apiFetch } from "@/lib/client-api";
 import { switchThemeWithTransition } from "@/lib/theme-transition";
+import { useIsCompact } from "@/lib/mobile";
 import HelpModal from "./HelpModal";
 import { openCommandPalette } from "./CommandPalette";
 import {
@@ -76,7 +77,16 @@ function handleMenuKeys(e: ReactKeyboardEvent<HTMLElement>) {
   }
 }
 
+/**
+ * Desktop top bar (≥1025px). Phones and small tablets get the phone shell instead
+ * (components/mobile), so this unmounts there and stops its polling.
+ */
 export default function Topbar() {
+  const compact = useIsCompact();
+  return compact ? null : <DesktopTopbar />;
+}
+
+function DesktopTopbar() {
   const { user, workspace, logout } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
@@ -86,7 +96,6 @@ export default function Topbar() {
   const [showNotifs, setShowNotifs] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifState, setNotifState] = useState<"loading" | "ready" | "error">("loading");
@@ -140,20 +149,10 @@ export default function Topbar() {
   useEffect(() => { checkSyncStatus(); }, [checkSyncStatus, pathname]);
   useVisiblePolling(checkSyncStatus, SYNC_POLL_MS, isSyncing);
 
-  // ── Mobile drawer state mirrors the body class the Sidebar uses ──────────
-  useEffect(() => {
-    const sync = () => setDrawerOpen(document.body.classList.contains("mobile-sidebar-open"));
-    sync();
-    const observer = new MutationObserver(sync);
-    observer.observe(document.body, { attributes: true, attributeFilter: ["class"] });
-    return () => observer.disconnect();
-  }, []);
-
-  // Close popovers and the drawer when the route changes.
+  // Close popovers when the route changes.
   useEffect(() => {
     setShowNotifs(false);
     setShowUserMenu(false);
-    document.body.classList.remove("mobile-sidebar-open");
   }, [pathname]);
 
   // ── Escape closes whatever is open and returns focus to its trigger ──────
@@ -166,9 +165,6 @@ export default function Topbar() {
       } else if (showUserMenu) {
         setShowUserMenu(false);
         userBtnRef.current?.focus();
-      } else if (document.body.classList.contains("mobile-sidebar-open")) {
-        document.body.classList.remove("mobile-sidebar-open");
-        document.querySelector<HTMLElement>(".db-hamburger-btn")?.focus();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -225,29 +221,11 @@ export default function Topbar() {
     }
   };
 
-  const toggleDrawer = () => {
-    const open = document.body.classList.toggle("mobile-sidebar-open");
-    if (open) {
-      requestAnimationFrame(() => document.querySelector<HTMLElement>(".db-drawer-close")?.focus());
-    }
-  };
-
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : user?.email?.charAt(0).toUpperCase() || "U";
 
   return (
     <header className="db-topbar">
       <div className="db-topbar-left">
-        <button
-          type="button"
-          className="db-hamburger-btn"
-          aria-label={drawerOpen ? "Close navigation menu" : "Open navigation menu"}
-          aria-expanded={drawerOpen}
-          aria-controls="db-sidebar"
-          onClick={toggleDrawer}
-        >
-          <Menu size={18} aria-hidden="true" />
-        </button>
-
         {/* Workspace name. Each user has one workspace, so this is a label, not a switcher. */}
         <div className="db-ws-btn db-ws-label" title={workspace?.name || "Workspace"}>
           <Building2 size={16} aria-hidden="true" />
@@ -276,11 +254,6 @@ export default function Topbar() {
             <Loader2 className="animate-spin" aria-hidden="true" /> <span>Syncing</span>
           </Link>
         )}
-
-        {/* Search on small screens, where the search field is hidden */}
-        <button type="button" className="ui-icon-btn db-search-icon-btn" onClick={openCommandPalette} aria-label="Search or ask Corely">
-          <Search size={18} aria-hidden="true" />
-        </button>
 
         <button type="button" className="ui-icon-btn db-help-btn" onClick={() => setShowHelp(true)} aria-label="Help and shortcuts">
           <HelpCircle size={18} aria-hidden="true" />
