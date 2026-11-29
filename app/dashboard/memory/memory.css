@@ -640,3 +640,92 @@ textarea.ui-input.mem-form-textarea {
     margin-bottom: 8px;
   }
 }
+
+/* ── Phones and small tablets (≤1024px, see lib/mobile.ts) ──────────────────
+   The timeline becomes a list of tappable rows; desktop keeps the table. */
+.mem-m-list { display: none; }
+.mem-filters { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+@media (max-width: 1024px) {
+  .mem-container { gap: 16px; }
+  .mem-hide-compact { display: none !important; }
+  .mem-add-btn { width: 100%; min-height: 44px; }
+
+  /* KPI tiles: compact 2×2, the icon tucked into the corner. */
+  .mem-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mem-stats-grid .ui-kpi { position: relative; min-height: 0; padding: 14px; gap: 0; border-radius: 14px; }
+  .mem-stats-grid .ui-icon-well { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; }
+  .mem-stats-grid .ui-icon-well svg { width: 15px; height: 15px; }
+  .mem-stats-grid .type-metric { font-size: 22px; line-height: 28px; padding-right: 34px; }
+  .mem-stats-grid .type-caption { font-size: 13px; line-height: 17px; }
+
+  /* Filters: full-width search, then the category chips scroll sideways with "From" pinned at the end. */
+  .mem-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 8px; }
+  .mem-filters .ui-filter-toolbar { display: contents; }
+  .mem-filters .ui-filter-toolbar__search { grid-row: 1; grid-column: 1 / -1; max-width: none; min-width: 0; }
+  .mem-filters .ui-filter-toolbar__search .ui-input { height: 44px; }
+  .mem-filters .mem-tabs-list {
+    grid-row: 2; grid-column: 1; align-self: center; width: 100%;
+    overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+  }
+  .mem-filters .mem-tabs-list .ui-segmented__item { height: 36px; padding: 0 12px; flex-shrink: 0; scroll-snap-align: start; }
+  .mem-filters .ui-filter-toolbar__chips { grid-row: 2; grid-column: 2; flex-wrap: nowrap; }
+  .mem-filters .ui-filter-toolbar__chips > * { min-height: 40px; }
+
+  /* Timeline: rows instead of the table. */
+  .mem-data-table { display: none; }
+  .mem-timeline-list { overflow: visible; }
+  .mem-table-card-header { padding: 14px 16px; }
+  .mem-m-list { display: block; list-style: none; margin: 0; padding: 0; transition: opacity 150ms ease-out; }
+  .mem-m-list--busy { opacity: 0.6; }
+  .mem-m-day + .mem-m-day { border-top: 1px solid var(--hairline); }
+  .mem-m-day__title {
+    margin: 0; padding: 8px 16px;
+    font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase;
+    color: var(--text-tertiary);
+    background: color-mix(in srgb, var(--surface-secondary) 55%, var(--surface));
+    border-bottom: 1px solid var(--hairline);
+  }
+  .mem-m-day__rows { list-style: none; margin: 0; padding: 0; }
+  .mem-m-day__rows > li + li .mem-m-row__text { border-top: 1px solid var(--hairline); }
+  .mem-m-row {
+    display: flex; align-items: flex-start; gap: 12px; width: 100%;
+    padding: 0 0 0 16px; background: transparent; border: 0;
+    font: inherit; color: inherit; text-align: left; cursor: pointer;
+  }
+  .mem-m-row:active { background: var(--surface-hover); }
+  .mem-m-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+  .mem-origin-icon { display: inline-flex; flex-shrink: 0; margin-top: 12px; }
+  .mem-origin-icon .mem-avatar { font-size: 12px; }
+  .mem-m-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 12px 16px 12px 0; }
+  .mem-m-row__top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .mem-m-row__title {
+    flex: 1; min-width: 0; font-size: 16px; line-height: 21px; font-weight: 600; color: var(--text-primary);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .mem-m-row__time { flex-shrink: 0; font-size: 13px; line-height: 17px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+  .mem-m-row__preview {
+    font-size: 14px; line-height: 19px; color: var(--text-secondary);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+  }
+  .mem-m-row__meta { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 3px; }
+  .mem-m-row__meta .ui-badge { flex-shrink: 0; }
+  .mem-m-row__origin { min-width: 0; font-size: 13px; line-height: 17px; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mem-pagination { padding: 12px 16px; }
+  .mem-skeleton-row { padding: 14px 16px; }
+
+  /* Sidebar cards sit under the list. */
+  .mem-right-column { gap: 12px; }
+  .mem-sidebar-card { padding: 16px; border-radius: 14px; }
+
+  /* Sheets: the grabber and × already close, so Close is dropped when Edit and Delete are there. */
+  .mem-detail-close:not(:only-child) { display: none; }
+  .mem-detail-delete { margin-right: 0; }
+}
+@media (max-width: 1024px) and (min-width: 720px) {
+  .mem-stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .mem-right-column { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mem-m-list { transition: none; }
+}

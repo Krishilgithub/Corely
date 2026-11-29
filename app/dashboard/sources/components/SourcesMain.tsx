@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { Suspense, useCallback, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { AlertTriangle, Clock, Database, FileText, LayoutGrid, Link2, List, Lock, Plus, RefreshCw, Search, Upload } from "lucide-react";
 import { toast } from "sonner";
 
@@ -12,11 +12,15 @@ import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { useRefreshHandler } from "@/lib/mobile";
+import { TopBarActions } from "../../components/mobile/TopBarActions";
 
 import { connectorFor } from "./catalog";
 import { ConnectDialog } from "./ConnectDialog";
+import { DeepLink } from "./DeepLink";
 import { ManageDocumentsDialog } from "./ManageDocumentsDialog";
 import { SourceItem, type SourceActions } from "./SourceItem";
+import { SourceActionSheet, SourceCompactRow, UploadSheet } from "./SourceMobile";
 import { SourceSettingsDialog } from "./SourceSettingsDialog";
 import { useSources } from "./SourcesData";
 import SyncHistoryModal from "./SyncHistoryModal";
@@ -46,6 +50,9 @@ export default function SourcesMain() {
   const [historyId, setHistoryId] = useState<string | null>(null);
   const [docsSource, setDocsSource] = useState<Source | null>(null);
   const [syncStarting, setSyncStarting] = useState<Set<string>>(() => new Set());
+  // Phones: the action sheet for one source, and the upload sheet.
+  const [sheetSource, setSheetSource] = useState<Source | null>(null);
+  const [uploadSheetOpen, setUploadSheetOpen] = useState(false);
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -54,6 +61,15 @@ export default function SourcesMain() {
 
   const uploadInput = useRef<HTMLInputElement>(null);
   const openUpload = useCallback(() => uploadInput.current?.click(), []);
+
+  // Pull to refresh on phones re-reads the list.
+  useRefreshHandler(() => refresh());
+
+  // Create sheet deep links: ?add=1 opens the catalog, ?upload=1 the upload sheet.
+  const openDeepLink = useCallback((param: string) => {
+    if (param === "add") setConnectOpen(true);
+    else if (param === "upload") setUploadSheetOpen(true);
+  }, []);
 
   // ── OAuth callback result (?connected= / ?error=) ─────────────────────────
   const handleConnected = useCallback(
@@ -265,7 +281,7 @@ export default function SourcesMain() {
         <div className="ui-page-header__actions">
           <button
             type="button"
-            className="ui-icon-btn"
+            className="ui-icon-btn src-hide-compact"
             onClick={() => void refresh()}
             disabled={refreshing}
             title="Refresh"
@@ -275,16 +291,34 @@ export default function SourcesMain() {
           </button>
           {canWrite && (
             <>
-              <button type="button" className="ui-btn ui-btn--secondary" onClick={openUpload}>
+              <button type="button" className="ui-btn ui-btn--secondary src-hide-compact" onClick={openUpload}>
                 <Upload aria-hidden="true" /> Upload file
               </button>
-              <button type="button" className="ui-btn ui-btn--primary" onClick={() => setConnectOpen(true)}>
+              <button type="button" className="ui-btn ui-btn--primary src-add-btn" onClick={() => setConnectOpen(true)}>
                 <Plus aria-hidden="true" /> Add source
               </button>
             </>
           )}
         </div>
       </div>
+
+      {/* Phones: refresh and upload sit in the top bar. */}
+      <TopBarActions>
+        <button
+          type="button"
+          className="mtb-icon-btn press"
+          onClick={() => void refresh()}
+          disabled={refreshing}
+          aria-label="Refresh sources"
+        >
+          <RefreshCw size={20} className={refreshing ? "animate-spin" : ""} aria-hidden="true" />
+        </button>
+        {canWrite && (
+          <button type="button" className="mtb-icon-btn press" onClick={() => setUploadSheetOpen(true)} aria-label="Upload file">
+            <Upload size={20} aria-hidden="true" />
+          </button>
+        )}
+      </TopBarActions>
 
       {!authLoading && !canWrite && (
         <p className="src-readonly" role="note">
@@ -403,9 +437,25 @@ export default function SourcesMain() {
         </div>
       )}
 
+      {/* Phones: one tappable row per source; the ⋯ button opens the action sheet. */}
+      {loaded && filtered.length > 0 && (
+        <ul className="src-m-list" aria-label="Connected sources">
+          {filtered.map((s) => (
+            <SourceCompactRow
+              key={s.id}
+              source={s}
+              canWrite={canWrite}
+              syncStarting={syncStarting.has(s.id)}
+              onOpen={(src) => (canWrite ? setSettings({ id: src.id, tab: "access" }) : setDocsSource(src))}
+              onMore={setSheetSource}
+            />
+          ))}
+        </ul>
+      )}
+
       {loaded && filtered.length > 0 && (
         rowMode ? (
-          <div className="src-list">
+          <div className="src-list src-hide-compact">
             <div className="src-list-head" aria-hidden="true">
               <span className="type-label">Source</span>
               <span className="type-label">Status</span>
@@ -421,7 +471,7 @@ export default function SourcesMain() {
             </ul>
           </div>
         ) : (
-          <ul className="src-grid">
+          <ul className="src-grid src-hide-compact">
             {filtered.map((s) => (
               <SourceItem key={s.id} source={s} mode="card" canWrite={canWrite} syncStarting={syncStarting.has(s.id)} actions={actions} />
             ))}
@@ -436,6 +486,17 @@ export default function SourcesMain() {
       )}
 
       {/* ── Dialogs ──────────────────────────────────────── */}
+      <Suspense fallback={null}>
+        <DeepLink params={["add", "upload"]} onOpen={openDeepLink} />
+      </Suspense>
+      {canWrite && <UploadSheet open={uploadSheetOpen} onClose={() => setUploadSheetOpen(false)} onChoose={openUpload} />}
+      <SourceActionSheet
+        source={sheetSource ? sources.find((s) => s.id === sheetSource.id) ?? sheetSource : null}
+        canWrite={canWrite}
+        syncStarting={sheetSource ? syncStarting.has(sheetSource.id) : false}
+        actions={actions}
+        onClose={() => setSheetSource(null)}
+      />
       {canWrite && (
         <ConnectDialog
           open={connectOpen}

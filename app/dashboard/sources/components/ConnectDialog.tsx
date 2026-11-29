@@ -50,6 +50,7 @@ export function ConnectDialog({
       open={open}
       onClose={onClose}
       size="lg"
+      className="src-connect-dialog"
       title="Add a source"
       description="Connect a tool or upload a file. Corely indexes the content so you can ask questions about it."
       footer={

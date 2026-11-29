@@ -29,30 +29,41 @@ export function AuthorAvatar({ name, avatarUrl, size = 24 }: { name: string; ava
   );
 }
 
-/** Where a memory came from: a document in a connected tool, or the person who saved it. */
-export function MemoryOrigin({ item, size = 24 }: { item: MemoryItem; size?: number }) {
+/** The logo or avatar and the name for where a memory came from. */
+function originParts(item: MemoryItem, size: number) {
   if (item.sourceDocument) {
-    return (
-      <span className="mem-origin">
-        <SourceLogo type={item.sourceDocument.type} size={Math.round(size * 0.58)} tileSize={size} />
-        <span className="mem-origin__text">{item.sourceName}</span>
-      </span>
-    );
+    return {
+      icon: <SourceLogo type={item.sourceDocument.type} size={Math.round(size * 0.58)} tileSize={size} />,
+      label: item.sourceName,
+    };
   }
   const sourceKey = normaliseSourceType(item.sourceName);
   if (KNOWN_SOURCES.has(sourceKey)) {
-    return (
-      <span className="mem-origin">
-        <SourceLogo type={sourceKey} size={Math.round(size * 0.58)} tileSize={size} />
-        <span className="mem-origin__text">{item.sourceName}</span>
-      </span>
-    );
+    return { icon: <SourceLogo type={sourceKey} size={Math.round(size * 0.58)} tileSize={size} />, label: item.sourceName };
   }
-  const label = isPlaceholderAuthor(item.sourceName) ? "Added manually" : item.sourceName;
+  return {
+    icon: <AuthorAvatar name={item.sourceName} avatarUrl={item.avatarUrl} size={size} />,
+    label: isPlaceholderAuthor(item.sourceName) ? "Added manually" : item.sourceName,
+  };
+}
+
+/** Where a memory came from: a document in a connected tool, or the person who saved it. */
+export function MemoryOrigin({ item, size = 24 }: { item: MemoryItem; size?: number }) {
+  const { icon, label } = originParts(item, size);
   return (
     <span className="mem-origin">
-      <AuthorAvatar name={item.sourceName} avatarUrl={item.avatarUrl} size={size} />
+      {icon}
       <span className="mem-origin__text">{label}</span>
     </span>
   );
+}
+
+/** The name shown for where a memory came from. */
+export function memoryOriginLabel(item: MemoryItem) {
+  return originParts(item, 24).label;
+}
+
+/** Just the logo or avatar, for the phone rows. */
+export function MemoryOriginIcon({ item, size = 40 }: { item: MemoryItem; size?: number }) {
+  return <span className="mem-origin-icon" aria-hidden="true">{originParts(item, size).icon}</span>;
 }

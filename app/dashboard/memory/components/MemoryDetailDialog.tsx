@@ -46,7 +46,7 @@ export function MemoryDetailDialog({
                 <Trash2 /> Delete
               </button>
             )}
-            <button type="button" className="ui-btn ui-btn--secondary" onClick={onClose}>
+            <button type="button" className="ui-btn ui-btn--secondary mem-detail-close" onClick={onClose}>
               Close
             </button>
             {canWrite && (

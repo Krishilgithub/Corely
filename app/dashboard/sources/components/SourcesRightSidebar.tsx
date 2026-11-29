@@ -5,6 +5,7 @@ import { SourceLogo } from "@/components/ui/source-logo";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ErrorState } from "@/components/ui/feedback";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { useRefreshHandler } from "@/lib/mobile";
 import { useSources } from "./SourcesData";
 import { DISPLAY_STATUS, displayStatus, sourceTypeLabel, type DisplayStatus } from "./source-utils";
 
@@ -68,6 +69,8 @@ export default function SourcesRightSidebar() {
   useEffect(() => {
     void fetchIngestion();
   }, [fetchIngestion, totalIndexed]);
+  // Pull to refresh on phones also re-reads the chart.
+  useRefreshHandler(() => fetchIngestion());
 
   const ingestionTotal = (ingestion ?? []).reduce((sum, d) => sum + d.documents, 0);
   const ingestionMax = Math.max(1, ...(ingestion ?? []).map((d) => d.documents));
@@ -92,6 +95,8 @@ export default function SourcesRightSidebar() {
 
   return (
     <aside className="src-rail" aria-label="Sources overview">
+      {/* Phones: the rail sits under the list, introduced by a small section heading. */}
+      <h2 className="src-rail__title">Overview</h2>
       {/* Status overview (donut) */}
       <section className="ui-card src-rail-card" aria-labelledby="src-rail-overview">
         <div className="ui-card-header">

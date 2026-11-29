@@ -459,3 +459,135 @@
   .src-provider__top { flex-wrap: wrap; }
   .src-provider__cta { margin-left: 52px; }
 }
+
+/* ── Phones and small tablets (≤1024px, see lib/mobile.ts) ──────────────────
+   Desktop never sees these pieces: the compact list, the rail heading. */
+.src-m-list, .src-rail__title { display: none; }
+
+@media (max-width: 1024px) {
+  .src-main { gap: 16px; }
+  .src-hide-compact { display: none !important; }
+  .src-add-btn { width: 100%; min-height: 44px; }
+
+  /* KPI tiles: a compact 2×2 grid, the icon tucked into the corner. */
+  .src-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px; }
+  .src-kpi.ui-kpi { position: relative; min-height: 0; padding: 14px; gap: 0; border-radius: 14px; }
+  .src-kpi .ui-icon-well { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; border-radius: 8px; }
+  .src-kpi .ui-icon-well svg { width: 15px; height: 15px; }
+  .src-kpi__values { gap: 2px; }
+  .src-kpi .type-metric { font-size: 22px; line-height: 28px; padding-right: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .src-kpi__label { font-size: 13px; line-height: 17px; }
+  .src-kpi__hint {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    margin-top: 4px; font-size: 12px; line-height: 16px;
+  }
+  .src-kpi__hint .ui-dot { display: inline-block; margin-right: 4px; vertical-align: middle; }
+
+  /* Filters: the status chips scroll sideways, search takes the full width, no grid/list toggle. */
+  /* Search on top, then the status chips scroll sideways with the "Type" chip pinned at the end. */
+  .src-main .ui-filter-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 8px; }
+  .src-main .ui-filter-toolbar__search { grid-row: 1; grid-column: 1 / -1; min-width: 0; max-width: none; }
+  .src-main .ui-filter-toolbar__search .ui-input { height: 44px; }
+  .src-main .ui-filter-toolbar > .ui-segmented {
+    grid-row: 2; grid-column: 1; width: 100%; max-width: none;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+  }
+  .src-main .ui-filter-toolbar > .ui-segmented .ui-segmented__item { height: 36px; padding: 0 12px; flex-shrink: 0; scroll-snap-align: start; }
+  .src-main .ui-filter-toolbar__chips { grid-row: 2; grid-column: 2; flex-wrap: nowrap; }
+  .src-main .ui-filter-toolbar__chips > * { min-height: 40px; }
+  .src-main .ui-filter-toolbar__actions { display: none; }
+
+  /* Source list: one card per source. */
+  .src-m-list { display: flex; flex-direction: column; gap: 10px; list-style: none; margin: 0; padding: 0; }
+  .src-m-row {
+    display: flex; align-items: stretch; min-width: 0;
+    background: var(--surface); border: 1px solid var(--hairline); border-radius: 14px; overflow: hidden;
+  }
+  .src-m-row__main {
+    flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 12px;
+    padding: 14px 4px 14px 14px; min-height: 72px;
+    background: transparent; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
+  }
+  .src-m-row__main:focus-visible, .src-m-row__more:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+  .src-m-row__main:active { background: var(--surface-hover); }
+  .src-m-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .src-m-row__name {
+    font-size: 16px; line-height: 21px; font-weight: 600; color: var(--text-primary);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .src-m-row__meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .src-m-row__meta .ui-badge { flex-shrink: 0; }
+  .src-m-row__meta .ui-badge svg { width: 12px; height: 12px; }
+  .src-m-row__facts {
+    min-width: 0; font-size: 13px; line-height: 17px; color: var(--text-tertiary);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .src-m-row__error {
+    display: flex; align-items: flex-start; gap: 6px;
+    font-size: 13px; line-height: 17px; color: var(--error);
+  }
+  .src-m-row__error > svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px; }
+  .src-m-row__error > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .src-m-row__more {
+    flex-shrink: 0; width: 48px; display: inline-flex; align-items: flex-start; justify-content: center; padding-top: 22px;
+    background: transparent; border: 0; color: var(--icon-secondary); cursor: pointer;
+  }
+  .src-m-row__more:active { background: var(--surface-hover); }
+  .src-m-row__more svg { width: 20px; height: 20px; }
+  .src-list-footer { text-align: center; }
+
+  /* Action sheet for one source. */
+  .src-sheet__body { display: flex; flex-direction: column; gap: 16px; }
+  .src-sheet__error { margin: 0; font-size: 13px; line-height: 18px; }
+  .src-sheet .ui-list-group__card { background: var(--surface-secondary); }
+
+  /* Add-source catalog: a full-height sheet whose search stays pinned while the list scrolls. */
+  .ui-dialog.src-connect-dialog { height: 92dvh; }
+  .src-connect-dialog .ui-dialog__body { padding-top: 0; }
+  .src-connect-dialog .src-search--full {
+    position: sticky; top: 0; z-index: 2;
+    padding: 12px 0; margin-bottom: -8px; background: var(--surface);
+  }
+  .src-connect-dialog .src-search--full > svg { top: calc(50%); }
+  .src-connect-dialog .src-search--full .ui-input { height: 44px; }
+  .src-connect-dialog .src-provider { padding: 14px; }
+  /* Provider card: logo | name + Connect on the first line, the description full width beneath. */
+  .src-connect-dialog .src-provider__top {
+    display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; align-items: center;
+  }
+  .src-connect-dialog .src-provider__top > .ui-source-logo { grid-column: 1; grid-row: 1 / span 2; align-self: start; }
+  .src-connect-dialog .src-provider__text { display: contents; }
+  .src-connect-dialog .src-provider__name-row { grid-column: 2; grid-row: 1; }
+  .src-connect-dialog .src-provider__cta { grid-column: 3; grid-row: 1; margin-left: 0; min-height: 40px; }
+  .src-connect-dialog .src-provider__desc { grid-column: 2 / -1; grid-row: 2; font-size: 13px; line-height: 18px; }
+  .src-connect-dialog .src-provider__extra { padding-left: 0; }
+  .src-connect-dialog .src-provider__extra .ui-btn { white-space: normal; text-align: left; height: auto; }
+  .src-connect-dialog .src-planned__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .src-connect-dialog .ui-dialog__footer { justify-content: center; text-align: center; }
+  .src-connect__foot { margin: 0; }
+
+  /* Upload sheet. */
+  .src-upload-sheet { display: flex; align-items: flex-start; gap: 14px; }
+  .src-upload-sheet__text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .src-upload-sheet__types { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+
+  /* Rail under the list: a grey section heading, then the cards. */
+  .src-rail__title {
+    display: block; grid-column: 1 / -1; margin: 8px 0 -6px; padding: 0 4px;
+    font-size: 13px; line-height: 18px; font-weight: 500; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-tertiary);
+  }
+  .src-rail { gap: 12px; }
+  .src-rail-card { border-radius: 14px; }
+  .src-rail-card .ui-card-header { padding: 12px 16px; }
+  .src-rail-card .ui-card-body { padding: 16px; }
+  .src-overview-body { justify-content: flex-start; gap: 24px; }
+  .src-donut-wrap { width: 96px; height: 96px; }
+  .src-recent-list { max-height: none; overflow: visible; }
+}
+@media (max-width: 1024px) and (min-width: 720px) {
+  .src-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  .src-connect-dialog .src-provider-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 400px) {
+  .src-connect-dialog .src-planned__list { grid-template-columns: minmax(0, 1fr); }
+}

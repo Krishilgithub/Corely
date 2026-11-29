@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { format, isToday, isYesterday } from "date-fns";
 import { Brain, Download, FilterX, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
@@ -12,12 +12,15 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ErrorState, Pagination } from "@/components/ui/feedback";
 import { useConfirm } from "@/components/ui/confirm";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { useRefreshHandler } from "@/lib/mobile";
+import { TopBarActions } from "../components/mobile/TopBarActions";
 import { useAuth } from "../../lib/auth-context";
 import { MemoryStatsGrid } from "./components/MemoryStatsGrid";
 import { MemoryRightSidebar } from "./components/MemoryRightSidebar";
 import { MemoryFormDialog } from "./components/MemoryFormDialog";
 import { MemoryDetailDialog } from "./components/MemoryDetailDialog";
-import { MemoryOrigin } from "./components/MemoryOrigin";
+import { MemoryOrigin, MemoryOriginIcon, memoryOriginLabel } from "./components/MemoryOrigin";
+import { DeepLink } from "./components/DeepLink";
 import { CATEGORY_ORDER, categoryMeta } from "./components/categories";
 import type { MemoryItem, MemoryListResponse, SourceChartData } from "./types";
 import "./memory.css";
@@ -39,7 +42,7 @@ function csvCell(value: string) {
 }
 
 export default function MemoryPage() {
-  const { hasPermission } = useAuth();
+  const { hasPermission, isLoading: authLoading } = useAuth();
   const canWrite = hasPermission("memory:write");
   const confirm = useConfirm();
 
@@ -96,6 +99,9 @@ export default function MemoryPage() {
   }, [buildParams, page]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Pull to refresh on phones re-reads the list.
+  useRefreshHandler(() => load());
 
   const stats = data?.stats ?? null;
   const items = useMemo(() => data?.memories ?? [], [data]);
@@ -159,6 +165,20 @@ export default function MemoryPage() {
     setEditing(null);
     setFormOpen(true);
   };
+
+  // Create sheet deep link (?new=1): open "Add to memory" once we know the person may write.
+  const [wantNew, setWantNew] = useState(false);
+  const onDeepLink = useCallback(() => setWantNew(true), []);
+  useEffect(() => {
+    if (!wantNew || authLoading) return;
+    setWantNew(false);
+    if (canWrite) {
+      setEditing(null);
+      setFormOpen(true);
+    } else {
+      toast.error("You can't add to memory", { description: "Saving memory needs the “Edit memory” permission. Ask a workspace admin." });
+    }
+  }, [wantNew, authLoading, canWrite]);
 
   const openEdit = (item: MemoryItem) => {
     setSelected(null);
@@ -242,7 +262,7 @@ export default function MemoryPage() {
             <>
               <button
                 type="button"
-                className="ui-btn ui-btn--secondary"
+                className="ui-btn ui-btn--secondary mem-hide-compact"
                 onClick={handleExportCSV}
                 disabled={exporting || !data || total === 0}
               >
@@ -250,7 +270,7 @@ export default function MemoryPage() {
                 <span>Export CSV</span>
               </button>
               {canWrite && (
-                <button type="button" className="ui-btn ui-btn--primary" onClick={openAdd}>
+                <button type="button" className="ui-btn ui-btn--primary mem-add-btn" onClick={openAdd}>
                   <Plus />
                   <span>Add to memory</span>
                 </button>
@@ -259,10 +279,25 @@ export default function MemoryPage() {
           }
         />
 
+        {/* Phones: Export CSV sits in the top bar. */}
+        <TopBarActions>
+          <button
+            type="button"
+            className="mtb-icon-btn press"
+            onClick={handleExportCSV}
+            disabled={exporting || !data || total === 0}
+            aria-label="Export CSV"
+          >
+            {exporting ? <Loader2 size={20} className="animate-spin" /> : <Download size={20} />}
+          </button>
+        </TopBarActions>
+
         <MemoryStatsGrid stats={stats} loading={firstLoad} />
 
         <div className="mem-main-grid">
           <div className="mem-left-column">
+            {/* Phones: search on top, then one sideways-scrolling row of category chips with "From" pinned at the end. */}
+            <div className="mem-filters">
             <SegmentedControl
               label="Memory category"
               className="mem-tabs-list"
@@ -284,6 +319,7 @@ export default function MemoryPage() {
                 },
               ]}
             />
+            </div>
 
             <section className="ui-table-wrap mem-timeline-list" aria-labelledby="mem-list-title" aria-busy={loading}>
               <div className="mem-table-card-header">
@@ -342,6 +378,39 @@ export default function MemoryPage() {
                   />
                 )
               ) : (
+                <>
+                <ul className={`mem-m-list${loading ? " mem-m-list--busy" : ""}`} aria-label="Memory timeline">
+                  {groups.map(([day, list]) => (
+                    <li key={day} className="mem-m-day">
+                      <h3 className="mem-m-day__title">{day}</h3>
+                      <ul className="mem-m-day__rows">
+                        {list.map((item) => {
+                          const meta = categoryMeta(item.category);
+                          return (
+                            <li key={item.id}>
+                              <button type="button" className="mem-m-row press" onClick={() => setSelected(item)}>
+                                <MemoryOriginIcon item={item} size={36} />
+                                <span className="mem-m-row__text">
+                                  <span className="mem-m-row__top">
+                                    <span className="mem-m-row__title">{item.title}</span>
+                                    <time className="mem-m-row__time" dateTime={item.createdAt}>
+                                      {format(new Date(item.createdAt), "HH:mm")}
+                                    </time>
+                                  </span>
+                                  <span className="mem-m-row__preview">{item.content}</span>
+                                  <span className="mem-m-row__meta">
+                                    <span className="ui-badge ui-badge--neutral">{meta.label}</span>
+                                    <span className="mem-m-row__origin">{memoryOriginLabel(item)}</span>
+                                  </span>
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </li>
+                  ))}
+                </ul>
                 <table className={`ui-table mem-data-table${loading ? " mem-data-table--busy" : ""}`}>
                   <thead>
                     <tr>
@@ -408,6 +477,7 @@ export default function MemoryPage() {
                     ))}
                   </tbody>
                 </table>
+                </>
               )}
 
               {!error && total > 0 && (
@@ -430,6 +500,10 @@ export default function MemoryPage() {
           load();
         }}
       />
+
+      <Suspense fallback={null}>
+        <DeepLink params={["new"]} onOpen={onDeepLink} />
+      </Suspense>
 
       <MemoryDetailDialog
         memory={selected}
