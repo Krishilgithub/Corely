@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth-server";
 import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
+import { getVisibleSourceIds } from "@/lib/source-access";
 import { z } from "zod";
 
 export const dynamic = 'force-dynamic';
@@ -34,8 +35,18 @@ function routeError(error: unknown, label: string) {
  *
  * Org memory only: decisions, facts and notes people saved, plus items Corely
  * extracted from project documents. Synced documents are not memory; they are
- * listed on the Sources page.
+ * listed on the Sources page. Extracted items are only shown when the caller may read the
+ * source of the document they came from.
  */
+
+/** Memories this user may see: hand-written ones, and ones from documents of visible sources. */
+async function visibleMemoryScope(user: Parameters<typeof getVisibleSourceIds>[0]): Promise<Prisma.OrgMemoryWhereInput> {
+  const visible = await getVisibleSourceIds(user);
+  return {
+    workspaceId: user.workspaceId,
+    OR: [{ sourceDocumentId: null }, { sourceDocument: { sourceId: { in: visible } } }],
+  };
+}
 export async function GET(request: NextRequest) {
   try {
     const user = await requirePermission(Permissions.MEMORY_READ);
@@ -49,17 +60,20 @@ export async function GET(request: NextRequest) {
     const source = searchParams.get("source")?.trim();
     const q = searchParams.get("q")?.trim();
 
-    const scope: Prisma.OrgMemoryWhereInput = { workspaceId: user.workspaceId };
-    const where: Prisma.OrgMemoryWhereInput = { ...scope };
-    if (category && category !== "all") where.category = category;
-    if (source && source !== "all") where.sourceName = source;
+    const scope = await visibleMemoryScope(user);
+    const filters: Prisma.OrgMemoryWhereInput[] = [scope];
+    if (category && category !== "all") filters.push({ category });
+    if (source && source !== "all") filters.push({ sourceName: source });
     if (q) {
-      where.OR = [
-        { title: { contains: q, mode: "insensitive" } },
-        { content: { contains: q, mode: "insensitive" } },
-        { sourceName: { contains: q, mode: "insensitive" } },
-      ];
+      filters.push({
+        OR: [
+          { title: { contains: q, mode: "insensitive" } },
+          { content: { contains: q, mode: "insensitive" } },
+          { sourceName: { contains: q, mode: "insensitive" } },
+        ],
+      });
     }
+    const where: Prisma.OrgMemoryWhereInput = { AND: filters };
 
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -79,8 +93,8 @@ export async function GET(request: NextRequest) {
       prisma.orgMemory.groupBy({ by: ["category"], where: scope, _count: { _all: true } }),
       prisma.orgMemory.groupBy({ by: ["sourceName"], where: scope, _count: { _all: true } }),
       prisma.orgMemory.count({ where: scope }),
-      prisma.orgMemory.count({ where: { ...scope, createdAt: { gte: monthStart } } }),
-      prisma.orgMemory.count({ where: { ...scope, sourceDocumentId: { not: null } } }),
+      prisma.orgMemory.count({ where: { AND: [scope, { createdAt: { gte: monthStart } }] } }),
+      prisma.orgMemory.count({ where: { AND: [scope, { sourceDocumentId: { not: null } }] } }),
     ]);
 
     return successResponse({
@@ -155,6 +169,7 @@ export async function PATCH(request: NextRequest) {
 
     const id = new URL(request.url).searchParams.get("id");
     if (!id) return errorResponse("Missing id", 400);
+    if (!z.string().uuid().safeParse(id).success) return errorResponse("Memory not found", 404);
 
     const body = await request.json().catch(() => null);
     const result = memoryUpdateSchema.safeParse(body);
@@ -162,8 +177,10 @@ export async function PATCH(request: NextRequest) {
       return errorResponse(result.error.issues[0]?.message || "Invalid payload", 400);
     }
 
+    // A memory from a source the caller can't read is "not found" for them.
+    const scope = await visibleMemoryScope(user);
     const updated = await prisma.orgMemory.updateMany({
-      where: { id, workspaceId: user.workspaceId },
+      where: { AND: [scope, { id }] },
       data: result.data,
     });
     if (updated.count === 0) return errorResponse("Memory not found", 404);
@@ -185,12 +202,11 @@ export async function DELETE(request: NextRequest) {
     if (!id) {
       return errorResponse("Missing id", 400);
     }
+    if (!z.string().uuid().safeParse(id).success) return errorResponse("Memory not found", 404);
 
+    const scope = await visibleMemoryScope(user);
     const deleted = await prisma.orgMemory.deleteMany({
-      where: {
-        id: id,
-        workspaceId: user.workspaceId
-      }
+      where: { AND: [scope, { id }] },
     });
 
     if (deleted.count === 0) {

@@ -1,146 +1,125 @@
+/**
+ * GET  /api/documents?sourceId=&q=&limit=100&cursor=<documentId>
+ *      Document metadata (never rawContent) from sources the caller may read. Newest first.
+ *      Returns { documents, hasMore, nextCursor }; pass nextCursor back as `cursor`.
+ * POST /api/documents  { sourceId, title, fileType?, rawContent }
+ *      Index a hand-written document into a source the caller may manage (sources:write).
+ */
+
 import { NextRequest } from "next/server";
-import { prisma } from "@/lib/db";
-import { supabaseAdmin } from "@/lib/supabase";
-import { generateEmbedding } from "@/lib/embeddings";
-import { chunkText } from "@/modules/ai/chunker";
 import crypto from "crypto";
-import { auth } from "@/lib/auth-server";
-import { successResponse, errorResponse } from "@/lib/api-response";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { requirePermission } from "@/lib/auth-server";
+import { Permissions } from "@/lib/rbac";
+import { successResponse, errorResponse } from "@/lib/api-response";
+import { getSourceForUser, getVisibleSourceIds } from "@/lib/source-access";
+import { deleteDocumentById, upsertDocument } from "@/modules/sources/pipeline";
+import { documentRouteError, DOCUMENT_LIST_SELECT, refreshSourceCount } from "./shared";
 
 export const dynamic = "force-dynamic";
 
+const DEFAULT_LIMIT = 100;
+const MAX_LIMIT = 500;
+
 const createDocumentSchema = z.object({
   sourceId: z.string().uuid(),
-  title: z.string().min(1),
-  fileType: z.string().optional(),
-  rawContent: z.string().min(1),
+  title: z.string().trim().min(1).max(500),
+  fileType: z.string().trim().max(40).optional(),
+  rawContent: z.string().min(1).max(2_000_000),
 });
+
+const isUuid = (v: string | null): v is string => !!v && z.string().uuid().safeParse(v).success;
 
 export async function GET(request: NextRequest) {
   try {
-    const { workspace } = await auth();
-    const sourceId = request.nextUrl.searchParams.get("sourceId");
+    const user = await requirePermission(Permissions.SOURCES_READ);
+    const params = request.nextUrl.searchParams;
 
-    const whereClause: { workspaceId: string; sourceId?: string } = { workspaceId: workspace.id };
-    if (sourceId) {
-      whereClause.sourceId = sourceId;
-    }
+    const rawLimit = Number.parseInt(params.get("limit") ?? "", 10);
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, MAX_LIMIT) : DEFAULT_LIMIT;
+    const sourceId = params.get("sourceId");
+    const cursor = params.get("cursor");
+    const q = params.get("q")?.trim().slice(0, 200) || "";
 
-    const documents = await prisma.document.findMany({
-      where: whereClause,
-      include: {
-        source: {
-          select: {
-            name: true,
-            type: true,
-          },
-        },
-      },
-      orderBy: { updatedAt: "desc" },
+    const visible = await getVisibleSourceIds(user);
+    if (sourceId && !isUuid(sourceId)) return errorResponse("Source not found", 404);
+    // A source the caller can't read looks the same as an empty one: no documents.
+    const sourceFilter = sourceId ? (visible.includes(sourceId) ? [sourceId] : []) : visible;
+
+    const where: Prisma.DocumentWhereInput = {
+      workspaceId: user.workspaceId,
+      sourceId: { in: sourceFilter },
+      ...(q ? { title: { contains: q, mode: "insensitive" } } : {}),
+    };
+
+    // A cursor from another workspace or an unreadable source just starts from the top.
+    const cursorValid = isUuid(cursor)
+      ? !!(await prisma.document.findFirst({ where: { ...where, id: cursor }, select: { id: true } }))
+      : false;
+
+    const rows = await prisma.document.findMany({
+      where,
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      take: limit + 1,
+      ...(cursorValid && cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      select: DOCUMENT_LIST_SELECT,
     });
 
-    return successResponse({ documents });
+    const hasMore = rows.length > limit;
+    const documents = hasMore ? rows.slice(0, limit) : rows;
+    return successResponse({
+      documents,
+      hasMore,
+      nextCursor: hasMore ? documents[documents.length - 1].id : null,
+    });
   } catch (error) {
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
-    console.error("GET /api/documents error:", error);
-    return errorResponse("Failed to fetch documents", 500);
+    return documentRouteError(error, "GET /api/documents");
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const { workspace } = await auth();
+    const user = await requirePermission(Permissions.SOURCES_WRITE);
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
     const result = createDocumentSchema.safeParse(body);
     if (!result.success) {
-      return errorResponse("Invalid payload", 400);
+      return errorResponse(result.error.issues[0]?.message || "Invalid payload", 400);
     }
-
     const { sourceId, title, fileType, rawContent } = result.data;
 
-    // 1. Fetch source to verify it belongs to user's workspace
-    const source = await prisma.source.findUnique({
-      where: { id: sourceId },
+    const access = await getSourceForUser(user, sourceId);
+    if (!access || !access.canRead) return errorResponse("Source not found", 404);
+    if (!access.canManage) return errorResponse("Only the person who connected this source can add documents to it", 403);
+
+    const content = rawContent.replace(/\0/g, "");
+    const upserted = await upsertDocument({
+      sourceId,
+      externalId: `manual-${crypto.randomUUID()}`,
+      title,
+      fileType: fileType || "manual_upload",
+      content,
+      sourceUpdatedAt: new Date(),
+      metadata: { addedBy: user.id },
     });
 
-    if (!source || source.workspaceId !== workspace.id) {
-      return errorResponse("Source not found or unauthorized", 404);
+    if (upserted.status === "failed") {
+      // Nothing searchable was stored. Remove the half-saved document and say so.
+      await deleteDocumentById(upserted.documentId).catch(() => undefined);
+      await refreshSourceCount(sourceId);
+      return errorResponse("The document could not be indexed. Please try again.", 502);
     }
 
-    // 2. Create the document in Prisma
-    const externalId = `manual-${Date.now()}`;
-    const contentHash = crypto.createHash("sha256").update(rawContent).digest("hex");
-
-    const document = await prisma.document.create({
-      data: {
-        workspaceId: workspace.id,
-        sourceId: source.id,
-        externalId,
-        title,
-        fileType: fileType || "manual_upload",
-        url: null,
-        rawContent,
-        contentHash,
-        indexedAt: new Date(),
-      },
+    await refreshSourceCount(sourceId);
+    const document = await prisma.document.findFirst({
+      where: { id: upserted.documentId, workspaceId: user.workspaceId },
+      select: DOCUMENT_LIST_SELECT,
     });
 
-    // 3. Chunk the text
-    const chunks = chunkText(rawContent, title);
-
-    // 4. Embed and store each chunk. Count failures so we never report success that did not happen.
-    let failedChunks = 0;
-    for (const chunk of chunks) {
-      try {
-        const embedding = await generateEmbedding(chunk.content);
-        const { error } = await supabaseAdmin.from("document_chunks").insert({
-          document_id: document.id,
-          source_id: source.id,
-          workspace_id: workspace.id,
-          content: chunk.content,
-          chunk_index: chunk.chunkIndex,
-          token_count: chunk.tokenCount,
-          embedding: embedding,
-          metadata: {
-            document_title: title,
-            file_type: fileType || "manual_upload",
-            source_type: "manual",
-          }
-        });
-        if (error) {
-          failedChunks++;
-          console.error("Failed to insert chunk into Supabase:", error);
-        }
-      } catch (err) {
-        failedChunks++;
-        console.error("Failed to embed or store chunk:", err);
-      }
-    }
-
-    // 5. Nothing was stored, so the document is not searchable. Remove it and report the error.
-    if (chunks.length > 0 && failedChunks === chunks.length) {
-      await supabaseAdmin.from("document_chunks").delete().eq("document_id", document.id);
-      await prisma.document.delete({ where: { id: document.id } });
-      return errorResponse("The document could not be indexed. No text chunks were saved. Please try again.", 502);
-    }
-
-    // 6. Count the new document on its source, like the upload route does.
-    await prisma.source.update({
-      where: { id: source.id },
-      data: { itemsIndexed: { increment: 1 } },
-    });
-
-    // Some chunks failed: the document is saved but only partly searchable.
-    const warning = failedChunks > 0
-      ? `Only ${chunks.length - failedChunks} of ${chunks.length} text chunks were indexed. Parts of this document will not show up in search.`
-      : null;
-
-    return successResponse({ document, chunksIndexed: chunks.length - failedChunks, chunksTotal: chunks.length, warning });
+    return successResponse({ document, status: upserted.status, warning: null }, 201);
   } catch (error) {
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
-    console.error("POST /api/documents error:", error);
-    return errorResponse("Failed to create document", 500);
+    return documentRouteError(error, "POST /api/documents");
   }
 }

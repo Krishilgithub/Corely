@@ -1,0 +1,33 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { errorResponse } from "@/lib/api-response";
+
+/** Metadata a document list may show. Never rawContent: content is only read through Ask/search. */
+export const DOCUMENT_LIST_SELECT = {
+  id: true,
+  title: true,
+  fileType: true,
+  url: true,
+  indexedAt: true,
+  updatedAt: true,
+  sourceUpdatedAt: true,
+  indexStatus: true,
+  sourceId: true,
+  source: { select: { id: true, name: true, type: true } },
+} satisfies Prisma.DocumentSelect;
+
+/** Keeps Source.itemsIndexed equal to the real number of documents. */
+export async function refreshSourceCount(sourceId: string) {
+  const count = await prisma.document.count({ where: { sourceId } });
+  await prisma.source.update({ where: { id: sourceId }, data: { itemsIndexed: count } }).catch(() => undefined);
+}
+
+/** Turns the errors auth()/requirePermission() throw into the usual API replies. */
+export function documentRouteError(error: unknown, label: string) {
+  if (error instanceof Error) {
+    if (error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);
+    if (error.message === "Unauthorized" || error.message === "User not found") return errorResponse("Unauthorized", 401);
+  }
+  console.error(`${label} error:`, error);
+  return errorResponse("Internal Server Error", 500);
+}

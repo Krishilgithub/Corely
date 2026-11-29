@@ -18,12 +18,13 @@ export async function GET(request: Request) {
       userName: user.name,
       workspaceId: workspace.id,
       permissions: user.workspaceRole?.permissions,
+      roleId: user.roleId,
       dateRange,
     });
 
     return successResponse(data);
   } catch (error) {
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
+    if (error instanceof Error && (error.message === "Unauthorized" || error.message === "User not found")) return errorResponse("Unauthorized", 401);
     console.error("GET /api/dashboard error:", error);
     return errorResponse("Internal Server Error", 500);
   }

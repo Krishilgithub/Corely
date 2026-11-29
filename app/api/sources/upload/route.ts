@@ -1,21 +1,35 @@
-import { NextRequest, NextResponse } from "next/server";
+/**
+ * POST /api/sources/upload  (multipart form, field "file")
+ * Extracts the text of a PDF, Word or text file and indexes it into the workspace's shared
+ * "Manual Uploads" source through the ingestion pipeline. Needs sources:write.
+ */
+import { NextRequest } from "next/server";
+import crypto from "crypto";
 import { prisma } from "@/lib/db";
-import { auth } from "@/lib/auth-server";
-import { chunkText } from "@/modules/ai/chunker";
-import { generateEmbedding } from "@/lib/embeddings";
-import { supabaseAdmin } from "@/lib/supabase";
+import { requirePermission } from "@/lib/auth-server";
+import { Permissions } from "@/lib/rbac";
+import { successResponse, errorResponse } from "@/lib/api-response";
+import { canManageSource, readerOf } from "@/lib/source-access";
+import { deleteDocumentById, upsertDocument } from "@/modules/sources/pipeline";
+
+export const dynamic = "force-dynamic";
+
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 export async function POST(request: NextRequest) {
   try {
-    const { user, workspace } = await auth();
+    const user = await requirePermission(Permissions.SOURCES_WRITE);
     const formData = await request.formData();
-    const file = formData.get("file") as File | null;
+    const file = formData.get("file");
 
-    if (!file) {
-      return NextResponse.json({ error: "No file provided" }, { status: 400 });
+    if (!file || typeof file === "string") {
+      return errorResponse("No file provided", 400);
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return errorResponse("Files must be 25 MB or smaller", 413);
     }
 
-    const title = file.name;
+    const title = (file.name || "Untitled upload").slice(0, 500);
     const fileType = (file.name.split('.').pop() || "txt").toLowerCase();
     
     let rawContent = "";
@@ -61,107 +75,66 @@ export async function POST(request: NextRequest) {
       rawContent = await file.text();
     }
 
-    const content = rawContent.replace(/\0/g, ''); // Strip null bytes for Postgres
+    const content = rawContent.replace(/\0/g, ""); // Strip null bytes for Postgres
+    if (!content.trim()) {
+      return errorResponse("No text could be read from this file", 422);
+    }
 
-    // Find or create the manual_upload source for this workspace
+    // Uploads share one "Manual Uploads" source per workspace, visible to everyone.
     let source = await prisma.source.findFirst({
-      where: { workspaceId: workspace.id, type: "manual_upload" }
+      where: { workspaceId: user.workspaceId, type: "manual_upload" },
     });
-
     if (!source) {
       source = await prisma.source.create({
         data: {
-          workspaceId: workspace.id,
+          workspaceId: user.workspaceId,
           userId: user.id,
           type: "manual_upload",
           name: "Manual Uploads",
           status: "synced",
           itemsIndexed: 0,
           lastSyncedAt: new Date(),
-          config: { permissions: "everyone" }
-        }
+          config: { permissions: "everyone" },
+        },
       });
     }
+    if (!canManageSource(readerOf(user), source)) {
+      return errorResponse("Forbidden", 403);
+    }
 
-    // Create a new document with the file content
-    const externalId = `upload_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-    const document = await prisma.document.create({
-      data: {
-        workspaceId: workspace.id,
-        sourceId: source.id,
-        externalId,
-        title,
-        fileType,
-        rawContent: content,
-        indexedAt: new Date(),
-      }
+    const upserted = await upsertDocument({
+      sourceId: source.id,
+      externalId: `upload_${crypto.randomUUID()}`,
+      title,
+      fileType,
+      content,
+      sourceUpdatedAt: new Date(),
+      metadata: { uploadedBy: user.id },
     });
 
-    // Chunk the text and generate embeddings.
-    // Count failures so we never report a success that did not happen.
-    const chunks = chunkText(content, title);
-    let failedChunks = 0;
-
-    for (const chunk of chunks) {
-      try {
-        const embedding = await generateEmbedding(chunk.content);
-        const { error } = await supabaseAdmin.from("document_chunks").insert({
-          document_id: document.id,
-          source_id: source.id,
-          workspace_id: workspace.id,
-          content: chunk.content,
-          chunk_index: chunk.chunkIndex,
-          token_count: chunk.tokenCount,
-          embedding: embedding,
-          metadata: {
-            document_title: title,
-            file_type: fileType,
-            source_type: "manual_upload",
-          }
-        });
-        if (error) {
-          failedChunks++;
-          console.error("Failed to insert chunk into Supabase:", error);
-        }
-      } catch (err) {
-        failedChunks++;
-        console.error("Failed to embed or store chunk:", err);
-      }
+    if (upserted.status === "failed") {
+      // Nothing searchable was stored. Remove the half-saved document and say so.
+      await deleteDocumentById(upserted.documentId).catch(() => undefined);
+      return errorResponse("The file could not be indexed. Please try again.", 502);
     }
 
-    // Nothing was stored, so the file is not searchable. Remove the document and report the error.
-    if (chunks.length > 0 && failedChunks === chunks.length) {
-      await supabaseAdmin.from("document_chunks").delete().eq("document_id", document.id);
-      await prisma.document.delete({ where: { id: document.id } });
-      return NextResponse.json(
-        { error: "The file could not be indexed. No text chunks were saved. Please try again." },
-        { status: 502 }
-      );
-    }
-
-    // Update items indexed on the source
+    const count = await prisma.document.count({ where: { sourceId: source.id } });
     await prisma.source.update({
       where: { id: source.id },
-      data: {
-        itemsIndexed: { increment: 1 },
-        lastSyncedAt: new Date(),
-      }
+      data: { itemsIndexed: count, lastSyncedAt: new Date(), status: "synced" },
     });
 
-    // Some chunks failed: the file is saved but only partly searchable.
-    const warning = failedChunks > 0
-      ? `Only ${chunks.length - failedChunks} of ${chunks.length} text chunks were indexed. Parts of this file will not show up in search.`
-      : null;
-
-    return NextResponse.json({
-      success: true,
+    return successResponse({
       message: "File uploaded successfully",
-      chunksIndexed: chunks.length - failedChunks,
-      chunksTotal: chunks.length,
-      warning,
+      documentId: upserted.documentId,
+      status: upserted.status,
+      warning: null,
     });
   } catch (err) {
+    if (err instanceof Error && err.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);
+    if (err instanceof Error && (err.message === "Unauthorized" || err.message === "User not found")) return errorResponse("Unauthorized", 401);
     console.error("[Manual Upload Error]", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Upload failed" }, { status: 500 });
+    // Parser errors can quote file internals; keep the reply generic.
+    return errorResponse("Upload failed. Check the file and try again.", 500);
   }
 }

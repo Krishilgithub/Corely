@@ -1,9 +1,10 @@
 /**
- * GET /api/chats/[sessionId]
- * PATCH /api/chats/[sessionId]   Body: { title }  (rename)
- * DELETE /api/chats/[sessionId]
+ * GET    /api/chats/[sessionId]   A conversation the caller may read (their own, or shared).
+ * PATCH  /api/chats/[sessionId]   Body: { title?, visibility?: "private" | "workspace" }
+ *                                 Rename (owner) and share/unshare with the workspace (owner only).
+ * DELETE /api/chats/[sessionId]   Owner only.
  *
- * All only work on sessions in the signed-in user's workspace.
+ * Rules live in lib/chat-access.ts. A conversation the caller may not read is "not found".
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -11,11 +12,10 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth-server";
 import { z } from "zod";
 import { getVisibleSourceIds } from "@/lib/source-access";
+import { chatPermissionsFor, findReadableChat, findWritableChat } from "@/lib/chat-access";
+import { redactCitations } from "../redact";
 
 export const dynamic = "force-dynamic";
-
-// Session ids are UUIDs. Anything else (for example a broken shared link) is "not found".
-const isUuid = (id: string) => z.string().uuid().safeParse(id).success;
 
 function authError(err: unknown) {
   if (err instanceof Error && (err.message === "Unauthorized" || err.message === "User not found")) {
@@ -24,6 +24,8 @@ function authError(err: unknown) {
   return null;
 }
 
+const notFound = () => NextResponse.json({ error: "Session not found" }, { status: 404 });
+
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ sessionId: string }> }
@@ -31,54 +33,41 @@ export async function GET(
   const { sessionId } = await params;
 
   try {
-    const { user, workspace } = await auth();
-    if (!isUuid(sessionId)) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 });
-    }
+    const { user } = await auth();
+    const chat = await findReadableChat(user, sessionId);
+    if (!chat) return notFound();
 
-    const session = await prisma.chatSession.findFirst({
-      where: { id: sessionId, workspaceId: workspace.id },
-      include: {
-        messages: {
-          orderBy: { createdAt: "asc" },
-        },
-      },
-    });
+    const [messages, owner] = await Promise.all([
+      prisma.chatMessage.findMany({ where: { sessionId: chat.id }, orderBy: { createdAt: "asc" } }),
+      chat.userId ? prisma.user.findUnique({ where: { id: chat.userId }, select: { name: true, email: true } }) : null,
+    ]);
 
-    if (!session) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 });
-    }
-
-    // Conversations are shared across the workspace, but a citation's quoted
-    // passage is only shown to people who can read that source themselves.
+    // A shared conversation can cite sources the reader may not open. Those citations keep
+    // only their type and score: no title, link, snippet or document id.
     const visible = new Set(await getVisibleSourceIds(user));
-    const messages = session.messages.map((m) => {
-      if (!Array.isArray(m.sources)) return m;
-      const sources = m.sources.map((src) => {
-        if (!src || typeof src !== "object" || Array.isArray(src)) return src;
-        const s = src as Record<string, unknown>;
-        if (!("snippet" in s)) return s;
-        if (typeof s.sourceId === "string" && visible.has(s.sourceId)) return s;
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { snippet: _snippet, ...rest } = s;
-        return rest;
-      });
-      return { ...m, sources };
-    });
+    const { userId, ...session } = chat;
+    const perms = chatPermissionsFor(user, { userId });
 
-    return NextResponse.json({ ...session, messages });
+    return NextResponse.json({
+      ...session,
+      ownerName: owner?.name || owner?.email || null,
+      ...perms,
+      messages: messages.map((m) => ({ ...m, sources: redactCitations(m.sources, visible, perms.isOwner) })),
+    });
   } catch (err) {
     const unauthorized = authError(err);
     if (unauthorized) return unauthorized;
-    const msg = (err as Error)?.message || "Failed to fetch conversation details";
     console.error(`[GET /api/chats/${sessionId}] Error:`, err);
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch conversation details" }, { status: 500 });
   }
 }
 
-const renameSchema = z.object({
-  title: z.string().trim().min(1, "Enter a name for the conversation").max(120, "Keep the name under 120 characters"),
-});
+const patchSchema = z
+  .object({
+    title: z.string().trim().min(1, "Enter a name for the conversation").max(120, "Keep the name under 120 characters").optional(),
+    visibility: z.enum(["private", "workspace"]).optional(),
+  })
+  .refine((b) => b.title !== undefined || b.visibility !== undefined, "Nothing to change");
 
 export async function PATCH(
   request: NextRequest,
@@ -87,32 +76,41 @@ export async function PATCH(
   const { sessionId } = await params;
 
   try {
-    const { workspace } = await auth();
-    if (!isUuid(sessionId)) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 });
-    }
-
+    const { user } = await auth();
     const body = await request.json().catch(() => ({}));
-    const parsed = renameSchema.safeParse(body);
+    const parsed = patchSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid name" }, { status: 400 });
+      return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request" }, { status: 400 });
     }
 
-    // updateMany with the workspace filter so a session from another workspace is never touched.
-    const updated = await prisma.chatSession.updateMany({
-      where: { id: sessionId, workspaceId: workspace.id },
-      data: { title: parsed.data.title },
+    const chat = await findWritableChat(user, sessionId);
+    if (!chat) {
+      // Readers of a shared conversation get a clear "no", everyone else "not found".
+      const readable = await findReadableChat(user, sessionId);
+      if (readable) return NextResponse.json({ error: "Only the person who started this conversation can change it" }, { status: 403 });
+      return notFound();
+    }
+    // Sharing is the owner's decision; an ownerless legacy conversation can't be shared.
+    if (parsed.data.visibility !== undefined && chat.userId !== user.id) {
+      return NextResponse.json({ error: "Only the person who started this conversation can share it" }, { status: 403 });
+    }
+
+    const updated = await prisma.chatSession.update({
+      where: { id: chat.id },
+      data: {
+        ...(parsed.data.title !== undefined && { title: parsed.data.title }),
+        ...(parsed.data.visibility !== undefined && { visibility: parsed.data.visibility }),
+      },
+      select: { id: true, title: true, visibility: true, userId: true },
     });
-    if (updated.count === 0) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 });
-    }
 
-    return NextResponse.json({ id: sessionId, title: parsed.data.title });
+    const { userId, ...rest } = updated;
+    return NextResponse.json({ ...rest, ...chatPermissionsFor(user, { userId }) });
   } catch (err) {
     const unauthorized = authError(err);
     if (unauthorized) return unauthorized;
     console.error(`[PATCH /api/chats/${sessionId}] Error:`, err);
-    return NextResponse.json({ error: "Failed to rename conversation" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update conversation" }, { status: 500 });
   }
 }
 
@@ -123,25 +121,20 @@ export async function DELETE(
   const { sessionId } = await params;
 
   try {
-    const { workspace } = await auth();
-    if (!isUuid(sessionId)) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    const { user } = await auth();
+    const chat = await findWritableChat(user, sessionId);
+    if (!chat) {
+      const readable = await findReadableChat(user, sessionId);
+      if (readable) return NextResponse.json({ error: "Only the person who started this conversation can delete it" }, { status: 403 });
+      return notFound();
     }
 
-    // deleteMany with the workspace filter so a session from another workspace is never touched.
-    const deleted = await prisma.chatSession.deleteMany({
-      where: { id: sessionId, workspaceId: workspace.id },
-    });
-    if (deleted.count === 0) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 });
-    }
-
+    await prisma.chatSession.delete({ where: { id: chat.id } });
     return NextResponse.json({ message: "Conversation deleted successfully" });
   } catch (err) {
     const unauthorized = authError(err);
     if (unauthorized) return unauthorized;
-    const msg = (err as Error)?.message || "Failed to delete conversation";
     console.error(`[DELETE /api/chats/${sessionId}] Error:`, err);
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json({ error: "Failed to delete conversation" }, { status: 500 });
   }
 }

@@ -5,12 +5,12 @@
  */
 
 import { NextRequest } from "next/server";
-import { prisma } from "@/lib/db";
 import { decrypt } from "@/lib/crypto";
 import { google } from "googleapis";
 import { requirePermission } from "@/lib/auth-server";
 import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
+import { getSourceForUser } from "@/lib/source-access";
 
 export const dynamic = "force-dynamic";
 
@@ -20,24 +20,26 @@ export async function GET(
 ) {
   let user;
   try {
-    user = await requirePermission(Permissions.SOURCES_READ);
+    // Listing folders reads the owner's Drive, and is only used to change the sync scope.
+    user = await requirePermission(Permissions.SOURCES_WRITE);
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
+    if (error instanceof Error && (error.message === "Unauthorized" || error.message === "User not found")) return errorResponse("Unauthorized", 401);
     console.error("[Get Folders] Auth error:", error);
     return errorResponse("Internal Server Error", 500);
   }
 
   const { sourceId } = await params;
 
-  // The source must belong to the caller's workspace. Otherwise act as if it does not exist.
-  const source = await prisma.source.findFirst({
-    where: { id: sourceId, workspaceId: user.workspaceId },
-  });
-
-  if (!source) {
+  // The source must belong to the caller's workspace and be one they may manage.
+  const access = await getSourceForUser(user, sourceId);
+  if (!access || (!access.canRead && !access.canManage)) {
     return errorResponse("Source not found", 404);
   }
+  if (!access.canManage) {
+    return errorResponse("Only the person who connected this source or a source admin can change its folders", 403);
+  }
+  const source = access.source;
 
   if (source.type !== "google_drive") {
     return errorResponse("Folder selection is only supported for Google Drive sources", 400);

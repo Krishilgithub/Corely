@@ -4,13 +4,13 @@
  * Removes the newest question in a conversation and everything after it (its
  * answer, if one was saved). Ask Corely calls this before "Regenerate" so the
  * old answer neither stays in the history nor feeds the next answer's context.
- * Only works on sessions in the signed-in user's workspace.
+ * Only the conversation's owner may do this (lib/chat-access.ts).
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth-server";
-import { z } from "zod";
+import { findWritableChat } from "@/lib/chat-access";
 
 export const dynamic = "force-dynamic";
 
@@ -21,15 +21,8 @@ export async function DELETE(
   const { sessionId } = await params;
 
   try {
-    const { workspace } = await auth();
-    if (!z.string().uuid().safeParse(sessionId).success) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 });
-    }
-
-    const session = await prisma.chatSession.findFirst({
-      where: { id: sessionId, workspaceId: workspace.id },
-      select: { id: true },
-    });
+    const { user } = await auth();
+    const session = await findWritableChat(user, sessionId);
     if (!session) {
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }

@@ -5,13 +5,16 @@ import { successResponse } from "@/lib/api-response";
 import { parseProjectInput, projectRouteError, lastActivityByProject, PROJECT_STATUSES } from "@/lib/projects";
 import type { Prisma } from "@prisma/client";
 import { refreshProjectTags } from "@/lib/project-matching";
+import { getVisibleSourceIds } from "@/lib/source-access";
 
 export const dynamic = "force-dynamic";
 
 // GET /api/projects?status=active&q=atlas
+// Document and memory counts only include sources the caller may read.
 export async function GET(req: Request) {
   try {
     const user = await requirePermission(Permissions.PROJECTS_READ);
+    const visible = await getVisibleSourceIds(user);
     const url = new URL(req.url);
     const status = url.searchParams.get("status");
     const q = url.searchParams.get("q")?.trim();
@@ -36,8 +39,8 @@ export async function GET(req: Request) {
         _count: {
           select: {
             links: true,
-            memories: true,
-            documents: { where: { status: "confirmed" } },
+            memories: { where: { OR: [{ sourceDocumentId: null }, { sourceDocument: { sourceId: { in: visible } } }] } },
+            documents: { where: { status: "confirmed", document: { sourceId: { in: visible } } } },
           },
         },
       },
@@ -45,7 +48,7 @@ export async function GET(req: Request) {
 
     const suggested = await prisma.documentProject.groupBy({
       by: ["projectId"],
-      where: { projectId: { in: projects.map(p => p.id) }, status: "suggested" },
+      where: { projectId: { in: projects.map(p => p.id) }, status: "suggested", document: { sourceId: { in: visible } } },
       _count: { _all: true },
     });
     const suggestedMap = new Map(suggested.map(s => [s.projectId, s._count._all]));

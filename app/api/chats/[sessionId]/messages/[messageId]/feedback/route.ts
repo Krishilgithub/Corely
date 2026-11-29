@@ -1,12 +1,14 @@
 /**
  * POST /api/chats/[sessionId]/messages/[messageId]/feedback
  * Body: { feedback: 'positive' | 'negative' | null }
+ * Anyone who may read the conversation (its owner, or anyone when it is shared) can rate answers.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth-server";
 import { z } from "zod";
+import { chatReadWhere } from "@/lib/chat-access";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +19,7 @@ export async function POST(
   const { sessionId, messageId } = await params;
 
   try {
-    const { workspace } = await auth();
+    const { user } = await auth();
     const body = (await request.json().catch(() => null)) as { feedback?: unknown } | null;
     const feedback = body?.feedback;
 
@@ -31,13 +33,14 @@ export async function POST(
       return NextResponse.json({ error: "Message not found in this session" }, { status: 404 });
     }
 
-    // Verify message exists in a session of this workspace
+    // The message must be in a conversation the caller may read.
     const message = await prisma.chatMessage.findFirst({
       where: {
         id: messageId,
         sessionId,
-        session: { workspaceId: workspace.id },
+        session: chatReadWhere(user),
       },
+      select: { id: true },
     });
 
     if (!message) {
@@ -55,7 +58,7 @@ export async function POST(
     if (err instanceof Error && (err.message === "Unauthorized" || err.message === "User not found")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const msg = (err as Error)?.message || "Failed to update feedback";
+    const msg = "Failed to update feedback";
     console.error(`[POST /api/chats/${sessionId}/messages/${messageId}/feedback] Error:`, err);
     return NextResponse.json({ error: msg }, { status: 500 });
   }

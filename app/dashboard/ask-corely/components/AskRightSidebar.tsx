@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Users, Folder, Database, Search, Sparkles, Trash2, Download, Pencil, MoreHorizontal, SquarePen } from "lucide-react";
+import { Users, Folder, Database, Search, Sparkles, Trash2, Download, Pencil, MoreHorizontal, SquarePen, Lock } from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Dialog } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/confirm";
@@ -17,6 +17,14 @@ interface ChatSessionInfo {
   title: string;
   createdAt: string;
   updatedAt: string;
+  /** "workspace" when the owner shared it with everyone in the workspace. */
+  visibility?: "private" | "workspace";
+  ownerName?: string | null;
+  /** The caller started it. Only the owner can share it. */
+  isOwner?: boolean;
+  /** The caller may rename and delete it. */
+  canManage?: boolean;
+  canShare?: boolean;
 }
 
 interface SessionsPage {
@@ -183,7 +191,10 @@ export default function AskRightSidebar({
   const handleDelete = async (session: ChatSessionInfo) => {
     const ok = await confirm({
       title: "Delete this conversation?",
-      description: `"${session.title}" and all its messages will be deleted for everyone in your workspace. This can't be undone.`,
+      description:
+        session.visibility === "workspace"
+          ? `"${session.title}" and all its messages will be deleted. It's shared, so it also disappears for everyone in your workspace. This can't be undone.`
+          : `"${session.title}" and all its messages will be deleted. This can't be undone.`,
       confirmLabel: "Delete conversation",
       tone: "danger",
     });
@@ -196,6 +207,32 @@ export default function AskRightSidebar({
       if (!isSheet) void loadStats();
     } catch (err) {
       toast.error(`Couldn't delete the conversation. ${errorMessage(err)}`);
+    }
+  };
+
+  // ── Share with workspace (owner only) ───────────────────────────────────────
+  const [sharingId, setSharingId] = useState<string | null>(null);
+  const toggleShare = async (session: ChatSessionInfo) => {
+    if (!session.canShare || sharingId) return;
+    const share = session.visibility !== "workspace";
+    if (share) {
+      const ok = await confirm({
+        title: "Share this conversation with your workspace?",
+        description:
+          "Everyone in your workspace can read it, export it and rate its answers. Answers can include information from sources only you can see; citations to those sources stay hidden from others. You can stop sharing at any time.",
+        confirmLabel: "Share with workspace",
+      });
+      if (!ok) return;
+    }
+    setSharingId(session.id);
+    try {
+      await apiFetch(`/api/chats/${session.id}`, { method: "PATCH", json: { visibility: share ? "workspace" : "private" } });
+      setSessions((prev) => prev.map((s) => (s.id === session.id ? { ...s, visibility: share ? "workspace" : "private" } : s)));
+      toast.success(share ? "Shared with your workspace." : "Only you can see this conversation now.");
+    } catch (err) {
+      toast.error(`Couldn't change sharing. ${errorMessage(err)}`);
+    } finally {
+      setSharingId(null);
     }
   };
 
@@ -299,6 +336,13 @@ export default function AskRightSidebar({
                 >
                   <span className="ac-convo-title">{session.title}</span>
                   <span className="ac-convo-time">
+                    {session.isOwner === false
+                      ? session.ownerName
+                        ? `Shared by ${session.ownerName} · `
+                        : "No owner · "
+                      : session.visibility === "workspace"
+                        ? "Shared · "
+                        : ""}
                     {new Date(session.updatedAt).toLocaleDateString([], { month: "short", day: "numeric" })}
                   </span>
                 </button>
@@ -314,15 +358,30 @@ export default function AskRightSidebar({
                   </button>
                 ) : (
                   <div className="ac-convo-actions">
-                    <button
-                      type="button"
-                      className="ui-icon-btn ui-icon-btn--sm ac-row-btn"
-                      onClick={() => openRename(session)}
-                      title="Rename conversation"
-                      aria-label={`Rename conversation: ${session.title}`}
-                    >
-                      <Pencil size={14} />
-                    </button>
+                    {session.canShare && (
+                      <button
+                        type="button"
+                        className="ui-icon-btn ui-icon-btn--sm ac-row-btn"
+                        onClick={() => void toggleShare(session)}
+                        disabled={sharingId === session.id}
+                        aria-pressed={session.visibility === "workspace"}
+                        title={session.visibility === "workspace" ? "Shared with workspace. Click to stop sharing" : "Share with workspace"}
+                        aria-label={`Share with workspace: ${session.title}`}
+                      >
+                        {session.visibility === "workspace" ? <Users size={14} /> : <Lock size={14} />}
+                      </button>
+                    )}
+                    {session.canManage && (
+                      <button
+                        type="button"
+                        className="ui-icon-btn ui-icon-btn--sm ac-row-btn"
+                        onClick={() => openRename(session)}
+                        title="Rename conversation"
+                        aria-label={`Rename conversation: ${session.title}`}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                    )}
                     <a
                       className="ui-icon-btn ui-icon-btn--sm ac-row-btn"
                       href={`/api/chats/${session.id}/export`}
@@ -332,15 +391,17 @@ export default function AskRightSidebar({
                     >
                       <Download size={14} />
                     </a>
-                    <button
-                      type="button"
-                      className="ui-icon-btn ui-icon-btn--sm ac-row-btn ac-row-btn--danger"
-                      onClick={() => void handleDelete(session)}
-                      title="Delete conversation"
-                      aria-label={`Delete conversation: ${session.title}`}
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    {session.canManage && (
+                      <button
+                        type="button"
+                        className="ui-icon-btn ui-icon-btn--sm ac-row-btn ac-row-btn--danger"
+                        onClick={() => void handleDelete(session)}
+                        title="Delete conversation"
+                        aria-label={`Delete conversation: ${session.title}`}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
                   </div>
                 )}
               </li>
@@ -421,7 +482,20 @@ export default function AskRightSidebar({
           className="ac-action-sheet"
         >
           <ListGroup>
-            <ListRow icon={Pencil} tone="blue" label="Rename" chevron={false} onClick={() => runAction(openRename)} />
+            {actionsFor?.canShare && (
+              <ListRow
+                icon={actionsFor.visibility === "workspace" ? Users : Lock}
+                tone="teal"
+                label="Share with workspace"
+                hint={actionsFor.visibility === "workspace" ? "Everyone in your workspace can read it" : "Only you can see it"}
+                value={actionsFor.visibility === "workspace" ? "On" : "Off"}
+                chevron={false}
+                onClick={() => runAction((s) => void toggleShare(s))}
+              />
+            )}
+            {actionsFor?.canManage && (
+              <ListRow icon={Pencil} tone="blue" label="Rename" chevron={false} onClick={() => runAction(openRename)} />
+            )}
             <ListRow
               icon={Download}
               tone="slate"
@@ -430,16 +504,18 @@ export default function AskRightSidebar({
               onClick={() => runAction(exportSession)}
             />
           </ListGroup>
-          <ListGroup className="ac-action-sheet-danger">
-            <ListRow
-              icon={Trash2}
-              tone="red"
-              label="Delete conversation"
-              destructive
-              chevron={false}
-              onClick={() => runAction((s) => void handleDelete(s))}
-            />
-          </ListGroup>
+          {actionsFor?.canManage && (
+            <ListGroup className="ac-action-sheet-danger">
+              <ListRow
+                icon={Trash2}
+                tone="red"
+                label="Delete conversation"
+                destructive
+                chevron={false}
+                onClick={() => runAction((s) => void handleDelete(s))}
+              />
+            </ListGroup>
+          )}
         </Dialog>
         {renameDialog}
       </div>

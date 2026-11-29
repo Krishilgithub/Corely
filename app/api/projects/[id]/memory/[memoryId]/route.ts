@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { projectRouteError, getWorkspaceProject } from "@/lib/projects";
+import { getVisibleSourceIds } from "@/lib/source-access";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,13 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     const user = await requirePermission(Permissions.PROJECTS_MANAGE);
     const { id, memoryId } = await params;
     await getWorkspaceProject(id, user.workspaceId);
-    const memory = await prisma.orgMemory.findFirst({ where: { id: memoryId, projectId: id } });
+    if (!/^[0-9a-f-]{36}$/i.test(memoryId)) return errorResponse("Memory not found", 404);
+    // A memory from a source the caller can't read is "not found" for them.
+    const visible = await getVisibleSourceIds(user);
+    const memory = await prisma.orgMemory.findFirst({
+      where: { id: memoryId, projectId: id, OR: [{ sourceDocumentId: null }, { sourceDocument: { sourceId: { in: visible } } }] },
+      select: { id: true },
+    });
     if (!memory) return errorResponse("Memory not found", 404);
     await prisma.orgMemory.delete({ where: { id: memoryId } });
     return successResponse({ id: memoryId });

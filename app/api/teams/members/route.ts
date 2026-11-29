@@ -10,27 +10,30 @@ import crypto from "crypto";
 import { createNotification } from "@/lib/notifications";
 import { legacyRoleFor, writeAuditLog } from "@/app/api/workspace/members/helpers";
 import { appUrl } from "@/lib/app-url";
+import { inviteEmailHtml } from "./invite-email";
 
 const onboardSchema = z.object({
-  email: z.string().email(),
-  name: z.string().min(1, "Name is required"),
+  email: z.string().trim().email().max(254),
+  name: z.string().trim().min(1, "Name is required").max(100, "Keep the name under 100 characters"),
   roleId: z.string().uuid("Invalid Role ID"),
-  teamIds: z.array(z.string().uuid()).optional(),
+  teamIds: z.array(z.string().uuid()).max(50).optional(),
 });
+
 
 export async function POST(request: NextRequest) {
   try {
     // RBAC Check: Only users with TEAMS_MANAGE can onboard new members
     const currentUser = await requirePermission(Permissions.TEAMS_MANAGE);
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
     const result = onboardSchema.safeParse(body);
     
     if (!result.success) {
-      return errorResponse("Invalid input formatting", 400);
+      return errorResponse(result.error.issues[0]?.message || "Invalid input formatting", 400);
     }
 
-    const { email, name, roleId, teamIds } = result.data;
+    const { email, name, roleId } = result.data;
+    const teamIds = Array.from(new Set(result.data.teamIds ?? []));
 
     // Verify role belongs to this workspace
     const role = await prisma.workspaceRole.findUnique({
@@ -41,9 +44,22 @@ export async function POST(request: NextRequest) {
       return errorResponse("Invalid Role", 400);
     }
 
+    // Every team must belong to this workspace (ENT-13): a team id from another workspace
+    // would otherwise attach the new person to that workspace's team.
+    if (teamIds.length > 0) {
+      const teams = await prisma.team.findMany({
+        where: { id: { in: teamIds }, workspaceId: currentUser.workspaceId },
+        select: { id: true },
+      });
+      if (teams.length !== teamIds.length) {
+        return errorResponse("Some of those teams are not in this workspace", 400);
+      }
+    }
+
     // Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
+    const existingUser = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } },
+      select: { id: true },
     });
 
     if (existingUser) {
@@ -64,28 +80,19 @@ export async function POST(request: NextRequest) {
         role: legacyRoleFor(role.permissions),
         roleId: roleId,
         workspaceId: currentUser.workspaceId,
-        teams: teamIds && teamIds.length > 0 ? {
+        teams: teamIds.length > 0 ? {
           connect: teamIds.map(id => ({ id }))
         } : undefined,
       },
       include: { workspaceRole: true, teams: true },
     });
+    // Keep each team's stored member count in step with its real list (as /api/teams/:id/members does).
+    for (const teamId of teamIds) {
+      await prisma.team.update({ where: { id: teamId }, data: { members: { increment: 1 } } });
+    }
 
-    // Same base URL rule as the password-reset email.
-    const baseUrl = appUrl();
-    const html = `
-      <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto; border: 1px solid #e4e4e7; border-radius: 8px;">
-        <h2 style="color: #d9480f;">Welcome to Corely</h2>
-        <p>Hi ${name},</p>
-        <p>You have been invited to join your team's workspace on Corely.</p>
-        <div style="background-color: #f4f4f5; padding: 15px; border-radius: 6px; margin: 20px 0;">
-          <p style="margin: 0; font-size: 14px; color: #52525b;">Your temporary password is:</p>
-          <p style="margin: 5px 0 0 0; font-size: 20px; font-weight: bold; letter-spacing: 2px;">${generatedPassword}</p>
-        </div>
-        <p>Please login and change your password as soon as possible.</p>
-        <a href="${baseUrl}/login" style="display: inline-block; background-color: #d9480f; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; margin-top: 10px;">Login to Corely</a>
-      </div>
-    `;
+    // Same base URL rule as the password-reset email. Everything a person typed is escaped.
+    const html = inviteEmailHtml({ name, temporaryPassword: generatedPassword, loginUrl: appUrl("/login") });
 
     // Use the real result. sendEmail returns { success: false } when the email could not go out.
     let emailSent = false;
@@ -127,10 +134,13 @@ export async function POST(request: NextRequest) {
     });
 
   } catch (error) {
-    console.error("Onboarding error:", error);
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") {
-      return errorResponse(error.message, 403);
+      return errorResponse("Forbidden", 403);
     }
+    if (error instanceof Error && (error.message === "Unauthorized" || error.message === "User not found")) {
+      return errorResponse("Unauthorized", 401);
+    }
+    console.error("Onboarding error:", error);
     return errorResponse("Internal server error", 500);
   }
 }
@@ -157,7 +167,7 @@ export async function GET() {
     return successResponse({ members });
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
+    if (error instanceof Error && (error.message === "Unauthorized" || error.message === "User not found")) return errorResponse("Unauthorized", 401);
     console.error("GET members error:", error);
     return errorResponse("Internal server error", 500);
   }

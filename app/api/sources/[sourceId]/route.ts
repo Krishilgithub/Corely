@@ -1,12 +1,16 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { supabaseAdmin } from "@/lib/supabase";
 import { requirePermission } from "@/lib/auth-server";
 import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
+import { getSourceForUser } from "@/lib/source-access";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * DELETE /api/sources/:sourceId — disconnect a source and delete everything indexed from it.
+ * Needs sources:write and the source must be the caller's own (or the caller holds sources:manage).
+ */
 export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ sourceId: string }> }
@@ -14,35 +18,25 @@ export async function DELETE(
   const { sourceId } = await params;
 
   try {
-    // Only signed-in users who can change sources may delete one.
     const user = await requirePermission(Permissions.SOURCES_WRITE);
 
-    // The source must belong to the caller's workspace. Otherwise act as if it does not exist.
-    const source = await prisma.source.findFirst({
-      where: { id: sourceId, workspaceId: user.workspaceId },
-      select: { id: true, name: true },
-    });
+    const access = await getSourceForUser(user, sourceId);
+    // A source the caller can neither see nor manage looks missing.
+    if (!access || (!access.canRead && !access.canManage)) return errorResponse("Source not found", 404);
+    if (!access.canManage) return errorResponse("Only the person who connected this source or a source admin can disconnect it", 403);
 
-    if (!source) {
-      return errorResponse("Source not found", 404);
-    }
+    // Documents, chunks, sync runs and project links cascade with the source row. Memories
+    // extracted from its documents would only lose their link (and with it their visibility
+    // rule), so they go too.
+    await prisma.$transaction([
+      prisma.orgMemory.deleteMany({ where: { workspaceId: user.workspaceId, sourceDocument: { sourceId: access.source.id } } }),
+      prisma.source.delete({ where: { id: access.source.id } }),
+    ]);
 
-    // 1. Delete source from database (triggers cascade delete on documents/chunks)
-    await prisma.source.delete({
-      where: { id: sourceId },
-    });
-
-    // 2. Double-check clean up of any direct vectors on Supabase pgvector
-    await supabaseAdmin
-      .from("document_chunks")
-      .delete()
-      .eq("source_id", sourceId);
-
-    console.log(`[DELETE /api/sources/${sourceId}] Disconnected and cleared "${source.name}".`);
     return successResponse({ message: "Source disconnected successfully", sourceId });
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
+    if (error instanceof Error && (error.message === "Unauthorized" || error.message === "User not found")) return errorResponse("Unauthorized", 401);
     console.error(`[DELETE /api/sources/${sourceId}] Error:`, error);
     return errorResponse("Failed to delete source", 500);
   }
