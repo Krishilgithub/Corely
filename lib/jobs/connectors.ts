@@ -27,6 +27,7 @@ const loaders: Record<string, () => Promise<ConnectorSync>> = {
   github: async () => (await import("@/modules/sources/connectors/github")).syncGitHub,
   slack: async () => (await import("@/modules/sources/connectors/slack")).syncSlack,
   linear: async () => (await import("@/modules/sources/connectors/linear")).syncLinear,
+  google_calendar: async () => (await import("@/modules/sources/connectors/google-calendar")).syncGoogleCalendar,
 };
 
 /** Source types the scheduler and the sync route can sync (uploads have nothing to sync). */

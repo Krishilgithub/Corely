@@ -1,4 +1,4 @@
-import { Bot, Building2, FileClock, Key, Shield, Users, type LucideIcon } from "lucide-react";
+import { Bot, Building2, CreditCard, Database, FileClock, Fingerprint, Key, Shield, Users, type LucideIcon } from "lucide-react";
 import type { ListTone } from "@/components/ui/list-group";
 
 export interface SettingsTab {
@@ -15,7 +15,10 @@ export const SETTINGS_TABS: SettingsTab[] = [
   { slug: "workspace", label: "Workspace", icon: Building2, group: "Workspace", tone: "blue" },
   { slug: "members", label: "Members", icon: Users, group: "Workspace", tone: "green" },
   { slug: "ai", label: "AI", icon: Bot, group: "Workspace", tone: "violet" },
+  { slug: "billing", label: "Billing", icon: CreditCard, group: "Workspace", tone: "green" },
+  { slug: "data", label: "Data & privacy", icon: Database, group: "Workspace", tone: "teal" },
   { slug: "security", label: "Security", icon: Shield, group: "Security & access", tone: "slate" },
+  { slug: "sso", label: "Single sign-on", icon: Fingerprint, group: "Security & access", tone: "blue" },
   { slug: "api-keys", label: "API keys", icon: Key, group: "Security & access", tone: "amber" },
   { slug: "audit-logs", label: "Audit log", icon: FileClock, group: "Security & access", tone: "teal" },
 ];
@@ -29,7 +32,6 @@ export const DEFAULT_SETTINGS_TAB = "workspace";
 export const LEGACY_SETTINGS_TABS: Record<string, string> = {
   general: "/dashboard/profile",
   notifications: "/dashboard/notifications",
-  billing: "/dashboard/settings/workspace",
   advanced: "/dashboard/settings/workspace",
   sources: "/dashboard/sources",
 };

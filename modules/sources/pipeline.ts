@@ -54,6 +54,30 @@ export interface UpsertDocumentInput {
   /** Last modified time in the source tool (CON-13). */
   sourceUpdatedAt?: Date | null;
   metadata?: Record<string, unknown>;
+  /**
+   * Who may see this document in the source tool (CON-02). Omit to leave the stored access as is.
+   * Applied on every upsert, even when the content is unchanged (sharing can change on its own).
+   */
+  access?: DocumentAccessInput;
+}
+
+/** A principal allowed to see a document in the source tool. Emails and domains are lower-cased. */
+export interface AccessPrincipal {
+  type: "email" | "domain" | "external_user" | "external_group" | "anyone_in_workspace";
+  /** Email, domain, provider user/group id, or "*" for anyone_in_workspace. */
+  id: string;
+  /** Provider for external_user / external_group ids, e.g. "slack", "github", "google". */
+  provider?: string;
+}
+
+export interface DocumentAccessInput {
+  /**
+   * source: follow the source's visibility (default, e.g. a public Slack channel or a workspace-wide wiki).
+   * restricted: only the listed principals (and the source owner) may see it.
+   * public: anyone who can see the source (e.g. "anyone with the link" in Drive).
+   */
+  mode: "source" | "restricted" | "public";
+  principals?: AccessPrincipal[];
 }
 
 export interface UpsertDocumentResult {
@@ -166,6 +190,36 @@ export async function finishSyncRun(runId: string, input: FinishSyncRunInput): P
 
 // ── Documents ────────────────────────────────────────────────────────────────
 
+type Db = Prisma.TransactionClient | typeof prisma;
+
+function normalizePrincipal(p: AccessPrincipal): { principalType: string; principalId: string; provider: string } {
+  const lower = p.type === "email" || p.type === "domain";
+  return {
+    principalType: p.type,
+    principalId: lower ? p.id.trim().toLowerCase() : p.id.trim(),
+    provider: p.provider ?? "",
+  };
+}
+
+/** Replace a document's mirrored access list. No-op when `access` is undefined. */
+export async function applyDocumentAccess(db: Db, documentId: string, access: DocumentAccessInput | undefined): Promise<void> {
+  if (!access) return;
+  const rows = new Map<string, { principalType: string; principalId: string; provider: string }>();
+  for (const p of access.mode === "restricted" ? access.principals ?? [] : []) {
+    if (!p.id?.trim()) continue;
+    const row = normalizePrincipal(p);
+    rows.set(`${row.principalType}\u0000${row.principalId}`, row);
+  }
+  await db.document.update({ where: { id: documentId }, data: { aclMode: access.mode } });
+  await db.documentAccess.deleteMany({ where: { documentId } });
+  if (rows.size > 0) {
+    await db.documentAccess.createMany({
+      data: [...rows.values()].map(r => ({ documentId, ...r })),
+      skipDuplicates: true,
+    });
+  }
+}
+
 const runStartCache = new Map<string, Date>();
 
 async function runStart(runId: string): Promise<Date> {
@@ -250,7 +304,10 @@ export async function upsertDocument(input: UpsertDocumentInput): Promise<Upsert
 
   // Unchanged and fully indexed: only record that this run saw it (and refresh cheap fields).
   if (existing && existing.contentHash === hash && existing.indexStatus === "indexed") {
-    await prisma.document.update({ where: { id: existing.id }, data: descriptive });
+    await prisma.$transaction(async tx => {
+      await tx.document.update({ where: { id: existing.id }, data: descriptive });
+      await applyDocumentAccess(tx, existing.id, input.access);
+    });
     await bumpRun(input.runId, { itemsSeen: 1 });
     return { documentId: existing.id, status: "unchanged" };
   }
@@ -282,6 +339,7 @@ export async function upsertDocument(input: UpsertDocumentInput): Promise<Upsert
       update: { ...descriptive, indexStatus: "failed", indexError: message },
       select: { id: true },
     });
+    await applyDocumentAccess(prisma, doc.id, input.access);
     await bumpRun(input.runId, { itemsSeen: 1, itemsFailed: 1 });
     return { documentId: doc.id, status: "failed", error: message };
   }
@@ -328,6 +386,7 @@ export async function upsertDocument(input: UpsertDocumentInput): Promise<Upsert
             (workspace_id, document_id, source_id, content, chunk_index, token_count, metadata, embedding, source_updated_at, embedding_model)
           VALUES ${Prisma.join(rows)}`;
       }
+      await applyDocumentAccess(tx, doc.id, input.access);
       return doc.id;
     },
     { timeout: 60_000, maxWait: 15_000 }

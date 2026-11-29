@@ -6,6 +6,9 @@ import AiTab from "./AiTab";
 import SecurityTab from "./SecurityTab";
 import ApiKeysTab from "./ApiKeysTab";
 import AuditLogTab from "./AuditLogTab";
+import SsoTab from "./SsoTab";
+import BillingTab from "./BillingTab";
+import DataPrivacyTab from "./DataPrivacyTab";
 
 /** Renders the settings tab for the current URL. Each tab loads its own data. */
 export default function SettingsMain({ currentTabSlug }: { currentTabSlug: string }) {
@@ -20,6 +23,12 @@ export default function SettingsMain({ currentTabSlug }: { currentTabSlug: strin
       return <ApiKeysTab />;
     case "audit-logs":
       return <AuditLogTab />;
+    case "sso":
+      return <SsoTab />;
+    case "billing":
+      return <BillingTab />;
+    case "data":
+      return <DataPrivacyTab />;
     default:
       return <WorkspaceTab />;
   }

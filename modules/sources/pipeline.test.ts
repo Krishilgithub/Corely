@@ -223,3 +223,41 @@ describeDb("ingestion pipeline (Postgres, embeddings mocked)", () => {
     }
   });
 });
+
+// ── Wave 2 groundwork: mirrored access (CON-02) ───────────────────────────────
+import { describeDb as describeAccessDb } from "@/lib/test-utils";
+import { applyDocumentAccess } from "./pipeline";
+import { prisma as accessPrisma } from "@/lib/db";
+import { it as accessIt, expect as accessExpect } from "vitest";
+
+describeAccessDb("applyDocumentAccess", () => {
+  accessIt("replaces the access list and stores the mode, lower-casing emails and domains", async () => {
+    const ws = await accessPrisma.workspace.create({ data: { name: "acl-ws", slug: `acl-${Date.now()}-${Math.random().toString(36).slice(2)}` } });
+    const user = await accessPrisma.user.create({ data: { workspaceId: ws.id, email: `acl-${Date.now()}-${Math.random().toString(36).slice(2)}@example.test` } });
+    const src = await accessPrisma.source.create({ data: { workspaceId: ws.id, userId: user.id, type: "google_drive", name: "Drive" } });
+    const doc = await accessPrisma.document.create({ data: { workspaceId: ws.id, sourceId: src.id, externalId: "f1", title: "Plan" } });
+    try {
+      await applyDocumentAccess(accessPrisma, doc.id, {
+        mode: "restricted",
+        principals: [
+          { type: "email", id: "Priya@Acme.com" },
+          { type: "email", id: "priya@acme.com" },
+          { type: "domain", id: "ACME.com" },
+          { type: "external_group", id: "C123", provider: "slack" },
+        ],
+      });
+      const rows = await accessPrisma.documentAccess.findMany({ where: { documentId: doc.id }, orderBy: { principalType: "asc" } });
+      accessExpect(rows.map(r => `${r.principalType}:${r.principalId}`)).toEqual(["domain:acme.com", "email:priya@acme.com", "external_group:C123"]);
+      accessExpect((await accessPrisma.document.findUnique({ where: { id: doc.id } }))?.aclMode).toBe("restricted");
+
+      await applyDocumentAccess(accessPrisma, doc.id, { mode: "public" });
+      accessExpect(await accessPrisma.documentAccess.count({ where: { documentId: doc.id } })).toBe(0);
+      accessExpect((await accessPrisma.document.findUnique({ where: { id: doc.id } }))?.aclMode).toBe("public");
+
+      await applyDocumentAccess(accessPrisma, doc.id, undefined); // no-op
+      accessExpect((await accessPrisma.document.findUnique({ where: { id: doc.id } }))?.aclMode).toBe("public");
+    } finally {
+      await accessPrisma.workspace.delete({ where: { id: ws.id } });
+    }
+  });
+});

@@ -1,4 +1,9 @@
 import { registerJobHandler } from "./registry";
+import { register as registerGoogleJobs } from "./register/google";
+import { register as registerSlackNotionJobs } from "./register/slack-notion";
+import { register as registerGitHubLinearJobs } from "./register/github-linear";
+import { register as registerComplianceJobs } from "./register/compliance";
+import { register as registerBillingJobs } from "./register/billing";
 import { handleSourceSync, handleProjectsRefresh, SOURCE_SYNC_JOB, PROJECTS_REFRESH_JOB, type SourceSyncPayload } from "./source-sync";
 import { schedulerTick, cleanupJobs, SCHEDULER_TICK_JOB, JOBS_CLEANUP_JOB } from "./scheduler";
 
@@ -20,4 +25,10 @@ export function registerBuiltInJobHandlers(): void {
   registerJobHandler(JOBS_CLEANUP_JOB, async () => {
     await cleanupJobs();
   });
+  // Per-area handlers (each area owns its file in ./register/).
+  registerGoogleJobs();
+  registerSlackNotionJobs();
+  registerGitHubLinearJobs();
+  registerComplianceJobs();
+  registerBillingJobs();
 }

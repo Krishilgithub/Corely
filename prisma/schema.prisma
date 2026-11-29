@@ -38,6 +38,20 @@ model Workspace {
   syncRuns           SyncRun[]
   llmUsage           LlmUsage[]
 
+  // Wave 2: lifecycle, billing and identity
+  deletionRequestedAt  DateTime?        @map("deletion_requested_at")
+  deletionScheduledFor DateTime?        @map("deletion_scheduled_for")
+  stripeCustomerId     String?          @unique @map("stripe_customer_id")
+  stripeSubscriptionId String?          @unique @map("stripe_subscription_id")
+  planStatus           String           @default("active") @map("plan_status") // active | trialing | past_due | canceled
+  currentPeriodEnd     DateTime?        @map("current_period_end")
+  seatLimit            Int?             @map("seat_limit")
+  memberships          Membership[]
+  ssoConnections       SsoConnection[]
+  verifiedDomains      VerifiedDomain[]
+  scimTokens           ScimToken[]
+  dataExports          DataExport[]
+
   @@map("workspaces")
 }
 
@@ -49,8 +63,9 @@ model WorkspaceRole {
   permissions Json     @default("[]") // Array of permission strings
   createdAt   DateTime @default(now()) @map("created_at")
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  users     User[]
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  users       User[]
+  memberships Membership[]
 
   @@map("workspace_roles")
 }
@@ -87,6 +102,16 @@ model User {
   chatSessions      ChatSession[]
   notificationReads NotificationRead[]
   llmUsage          LlmUsage[]
+
+  // Wave 2: enterprise identity
+  externalId         String?            @map("external_id") // SCIM / IdP subject
+  mfaSecretEnc       String?            @map("mfa_secret_enc") // TOTP secret, encrypted with lib/crypto
+  mfaEnabledAt       DateTime?          @map("mfa_enabled_at")
+  mfaRecoveryCodes   Json               @default("[]") @map("mfa_recovery_codes") // sha256 hashes, single use
+  deactivatedAt      DateTime?          @map("deactivated_at")
+  memberships        Membership[]
+  externalIdentities ExternalIdentity[]
+  dataExports        DataExport[]
 
   @@map("users")
 }
@@ -148,6 +173,10 @@ model Document {
   indexStatus     String    @default("pending") @map("index_status") // pending | indexed | failed
   indexError      String?   @map("index_error")
 
+  // Wave 2: permissions mirrored from the source tool (CON-02)
+  aclMode String           @default("source") @map("acl_mode") // source = follow the source's visibility | restricted = only principals in DocumentAccess | public = anyone who can see the source
+  access  DocumentAccess[]
+
   @@unique([sourceId, externalId])
   @@map("documents")
 }
@@ -184,18 +213,18 @@ model ChatMessage {
 }
 
 model DocumentChunk {
-  id          String                 @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  workspaceId String                 @map("workspace_id") @db.Uuid
-  documentId  String                 @map("document_id") @db.Uuid
-  sourceId    String                 @map("source_id") @db.Uuid
+  id          String                       @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId String                       @map("workspace_id") @db.Uuid
+  documentId  String                       @map("document_id") @db.Uuid
+  sourceId    String                       @map("source_id") @db.Uuid
   content     String
-  chunkIndex  Int                    @map("chunk_index")
-  tokenCount  Int?                   @map("token_count")
-  metadata    Json                   @default("{}")
-  createdAt   DateTime               @default(now()) @map("created_at")
+  chunkIndex  Int                          @map("chunk_index")
+  tokenCount  Int?                         @map("token_count")
+  metadata    Json                         @default("{}")
+  createdAt   DateTime                     @default(now()) @map("created_at")
   embedding   Unsupported("vector(1536)")? // HNSW index lives in prisma/sql/010_jobs.sql (a btree index can't hold 1536-dim vectors)
-  document    Document               @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  workspace   Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  document    Document                     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  workspace   Workspace                    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   // Wave 1: chunk-level freshness and embedding provenance
   sourceUpdatedAt DateTime? @map("source_updated_at") // e.g. a Slack message's own timestamp
@@ -328,6 +357,13 @@ model ApiKey {
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
+  // Wave 2: scoped keys for the public API
+  keyPrefix   String?   @map("key_prefix") // first characters shown in the UI, e.g. "ck_live_3f9a"
+  scopes      Json      @default("[]") // e.g. ["ask", "search", "documents:read"]
+  createdById String?   @map("created_by_id") @db.Uuid
+  expiresAt   DateTime? @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
+
   @@map("api_keys")
 }
 
@@ -377,9 +413,10 @@ model Team {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  users     User[]
-  projects  Project[]
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  users      User[]
+  projects   Project[]
+  externalId String?   @map("external_id") // SCIM group id
 
   @@map("teams")
 }
@@ -593,4 +630,125 @@ model LlmUsage {
 
   @@index([workspaceId, createdAt])
   @@map("llm_usage")
+}
+
+// ════════════════ Wave 2 models ════════════════
+
+/// A user's membership of a workspace (ENT-31). Session.workspaceId selects the active one;
+/// User.workspaceId stays as the user's home workspace for compatibility.
+model Membership {
+  id          String         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  userId      String         @map("user_id") @db.Uuid
+  workspaceId String         @map("workspace_id") @db.Uuid
+  roleId      String?        @map("role_id") @db.Uuid
+  status      String         @default("active") // active | invited | deactivated
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  role        WorkspaceRole? @relation(fields: [roleId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+  @@map("memberships")
+}
+
+/// SSO configuration for a workspace (ENT-07): OIDC (Okta, Entra ID, Google Workspace…) or SAML 2.0.
+model SsoConnection {
+  id              String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId     String    @map("workspace_id") @db.Uuid
+  type            String // oidc | saml
+  name            String
+  enabled         Boolean   @default(false)
+  enforce         Boolean   @default(false) // block password sign-in for the workspace's verified domains
+  jitProvisioning Boolean   @default(true) @map("jit_provisioning")
+  defaultRoleId   String?   @map("default_role_id") @db.Uuid
+  // OIDC
+  issuer          String?
+  clientId        String?   @map("client_id")
+  clientSecretEnc String?   @map("client_secret_enc")
+  // SAML
+  samlEntityId    String?   @map("saml_entity_id")
+  samlSsoUrl      String?   @map("saml_sso_url")
+  samlCertificate String?   @map("saml_certificate")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("sso_connections")
+}
+
+/// Email domains a workspace has proven it owns (DNS TXT), used for SSO routing and enforcement.
+model VerifiedDomain {
+  id                String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId       String    @map("workspace_id") @db.Uuid
+  domain            String    @unique
+  verificationToken String    @map("verification_token")
+  verifiedAt        DateTime? @map("verified_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("verified_domains")
+}
+
+/// Bearer tokens for the SCIM 2.0 provisioning API (only the sha256 is stored).
+model ScimToken {
+  id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  name        String
+  tokenHash   String    @unique @map("token_hash")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  lastUsedAt  DateTime? @map("last_used_at")
+  revokedAt   DateTime? @map("revoked_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("scim_tokens")
+}
+
+/// A Corely user's account in a connected tool (email/handle/id), used to match source permissions (CON-02).
+model ExternalIdentity {
+  id         String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  provider   String // google | slack | github | notion | linear | microsoft | atlassian | …
+  externalId String   @map("external_id")
+  email      String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, externalId])
+  @@index([userId])
+  @@map("external_identities")
+}
+
+/// Who may see a document according to the source tool (CON-02). Used when Document.aclMode = "restricted".
+model DocumentAccess {
+  documentId    String   @map("document_id") @db.Uuid
+  principalType String   @map("principal_type") // email | domain | external_user | external_group | anyone_in_workspace
+  principalId   String   @map("principal_id") // lower-cased email, domain, provider user/group id, or "*"
+  provider      String   @default("")
+  createdAt     DateTime @default(now()) @map("created_at")
+  document      Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, principalType, principalId])
+  @@index([principalType, principalId])
+  @@map("document_access")
+}
+
+/// A data export requested by a user or admin (ENT-18).
+model DataExport {
+  id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  userId      String?   @map("user_id") @db.Uuid
+  scope       String // user | workspace
+  status      String    @default("queued") // queued | running | ready | failed | expired
+  storagePath String?   @map("storage_path")
+  sizeBytes   Int?      @map("size_bytes")
+  error       String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  expiresAt   DateTime? @map("expires_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("data_exports")
 }
