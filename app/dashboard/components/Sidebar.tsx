@@ -49,7 +49,7 @@ const NAV: NavItem[] = [
     icon: Building2,
     children: [
       { label: "Teams", href: "/dashboard/teams" },
-      { label: "Workflows", href: "/dashboard/workflows" },
+      { label: "Automations", href: "/dashboard/workflows" },
     ],
   },
   { kind: "divider" },

@@ -35,7 +35,7 @@ const PAGES: Entry[] = [
   { id: "page-insights", label: "Insights", href: "/dashboard/insights", icon: Lightbulb, keywords: "analytics knowledge" },
   { id: "page-sources", label: "Sources", href: "/dashboard/sources", icon: Link2, keywords: "integrations connectors notion drive gmail github slack linear" },
   { id: "page-teams", label: "Teams", href: "/dashboard/teams", icon: Users, keywords: "people groups workspace" },
-  { id: "page-workflows", label: "Workflows", href: "/dashboard/workflows", icon: Workflow, keywords: "automation workspace" },
+  { id: "page-workflows", label: "Automations", href: "/dashboard/workflows", icon: Workflow, keywords: "workflows automation preview" },
   { id: "page-notifications", label: "Notifications", href: "/dashboard/notifications", icon: Bell, keywords: "alerts inbox updates" },
   { id: "page-settings", label: "Settings", href: "/dashboard/settings", icon: Settings, keywords: "preferences workspace configuration" },
   { id: "page-profile", label: "Profile", href: "/dashboard/profile", icon: User, keywords: "account me password" },

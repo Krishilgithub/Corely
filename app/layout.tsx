@@ -24,13 +24,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Corely — Enterprise Intelligence Layer",
+  title: "Corely — Answers from your company's tools",
   description:
-    "Corely transforms fragmented company knowledge into a unified intelligence layer that understands context, remembers what matters, and acts across your organization.",
+    "Corely connects Notion, Google Drive, Gmail, GitHub, Slack and Linear, and answers questions about your company with citations you can check.",
   keywords: ["enterprise AI", "knowledge management", "organizational intelligence", "company brain"],
   openGraph: {
-    title: "Corely — Enterprise Intelligence Layer",
-    description: "Your Company Has Data. Now Give It Intelligence.",
+    title: "Corely — Answers from your company's tools",
+    description: "Ask questions across Notion, Drive, Gmail, GitHub, Slack and Linear. Every answer cites its sources.",
     type: "website",
   },
   icons: {
