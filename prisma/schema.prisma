@@ -193,7 +193,7 @@ model DocumentChunk {
   tokenCount  Int?                   @map("token_count")
   metadata    Json                   @default("{}")
   createdAt   DateTime               @default(now()) @map("created_at")
-  embedding   Unsupported("vector")?
+  embedding   Unsupported("vector(1536)")? // HNSW index lives in prisma/sql/010_jobs.sql (a btree index can't hold 1536-dim vectors)
   document    Document               @relation(fields: [documentId], references: [id], onDelete: Cascade)
   workspace   Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
@@ -201,7 +201,6 @@ model DocumentChunk {
   sourceUpdatedAt DateTime? @map("source_updated_at") // e.g. a Slack message's own timestamp
   embeddingModel  String?   @map("embedding_model")
 
-  @@index([embedding], map: "idx_chunks_embedding")
   @@map("document_chunks")
 }
 

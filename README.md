@@ -58,9 +58,7 @@ cp .env.example .env.local      # then fill in DATABASE_URL, JWT_SECRET, ENCRYPT
 
 # 3. Install, create the schema, add the SQL Prisma cannot express
 npm ci
-npx prisma db push
-for f in prisma/sql/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"; done
-npx tsx scripts/init-pgvector.ts   # HNSW index + match_chunks()
+npm run db:sync                   # schema + prisma/sql/*.sql (never `prisma db push`: it drops SQL-managed indexes)
 
 # 4. Run
 npm run dev                       # http://localhost:3000
@@ -118,9 +116,9 @@ every push and pull request.
 ## Deploy (Vercel + Supabase)
 
 1. **Supabase:** create a project, enable the `vector` and `pg_trgm` extensions, then apply the schema
-   from your machine: `DATABASE_URL=<direct connection string> npx prisma db push`, every file in
-   `prisma/sql/` (re-run `001_hardening.sql` last: it enables RLS on every table and revokes the public
-   API roles), and `scripts/init-pgvector.ts`.
+   from your machine: `DATABASE_URL=<direct connection string> npm run db:sync`. It applies the schema
+   diff without dropping SQL-managed indexes, then every idempotent file in `prisma/sql/` in order
+   (RLS, search indexes, HNSW vector index). Apply `011_pg_cron.sql` by hand once its secrets are set.
 2. **Vercel:** import the repo, set every production variable from `.env.example` (use Supabase's pooled
    connection string for `DATABASE_URL`), set `NEXT_PUBLIC_APP_URL` to the production domain and
    register `<NEXT_PUBLIC_APP_URL>/api/sources/<provider>/callback` as the redirect URI in each OAuth app.

@@ -58,6 +58,8 @@ async function main() {
     )
     RETURNS TABLE (id UUID, content TEXT, document_id UUID, source_id UUID, metadata JSONB, similarity FLOAT)
     LANGUAGE sql STABLE
+    -- Pinned search_path (Supabase lint 0011); prisma/sql/001_hardening.sql does the same.
+    SET search_path = public, extensions, pg_temp
     AS $$
       SELECT dc.id, dc.content, dc.document_id, dc.source_id, dc.metadata,
              1 - (dc.embedding <=> query_embedding) AS similarity
@@ -68,6 +70,13 @@ async function main() {
        ORDER BY dc.embedding <=> query_embedding
        LIMIT match_count;
     $$;`);
+  // Only the server (service role / Prisma) may call it, never the public API roles.
+  await prisma.$executeRawUnsafe(`
+    DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        EXECUTE 'REVOKE ALL ON FUNCTION match_chunks(vector, uuid, double precision, integer) FROM anon, authenticated, public';
+      END IF;
+    END $$;`);
   console.log("[pgvector] match_chunks() ready");
 
   await prisma.$disconnect();
