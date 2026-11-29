@@ -12,6 +12,7 @@ import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
 import { Toaster } from "sonner";
 import { CommandPalette } from "./components/CommandPalette";
+import { ConfirmProvider } from "@/components/ui/confirm";
 
 export const metadata = {
   title: "Dashboard — Corely",
@@ -24,7 +25,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <>
+    <ConfirmProvider>
       <div className="db-layout">
         <Sidebar />
         <Topbar />
@@ -44,6 +45,6 @@ export default function DashboardLayout({
         />
         <CommandPalette />
       </div>
-    </>
+    </ConfirmProvider>
   );
 }
