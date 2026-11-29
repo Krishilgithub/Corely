@@ -3,14 +3,21 @@
 import StatsCards from "./components/StatsCards";
 import ActivityFeedPanel from "./components/ActivityFeedPanel";
 import InsightsPanel from "./components/InsightsPanel";
-import AutonomousActions from "./components/AutonomousActions";
-import { Calendar, ChevronDown, ArrowRight, Check, Database, MessageSquare, Users } from "lucide-react";
-import { useState } from "react";
-import Link from "next/link";
+import AskCorelyBox from "./components/home/AskCorelyBox";
+import GettingStarted from "./components/home/GettingStarted";
+import RecentQuestionsPanel from "./components/home/RecentQuestionsPanel";
+import SourcesPanel from "./components/home/SourcesPanel";
+import { Calendar, ChevronDown, Check } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { PageHeader } from "@/components/ui/page-header";
+import { ErrorState } from "@/components/ui/feedback";
+// Type-only import: dashboard-data.ts is server code (it imports Prisma).
 import type { DashboardData } from "./dashboard-data";
+
+// Same list as DATE_RANGES in dashboard-data.ts.
+const DATE_RANGES = ["Today", "This Week", "This Month", "All Time"] as const;
 
 function getTimeGreeting(): string {
   const hour = new Date().getHours();
@@ -20,203 +27,166 @@ function getTimeGreeting(): string {
   return "Good night";
 }
 
-// ── Onboarding Progress Strip ──────────────────────────────────────────────────
-// Every "done" flag comes from real workspace data (see dashboard-data.ts).
-function OnboardingStrip({
-  sourcesConnected,
-  hasAskedQuestion,
-  hasInvitedTeam,
-}: {
-  sourcesConnected: number;
-  hasAskedQuestion: boolean;
-  hasInvitedTeam: boolean;
-}) {
-  const steps = [
-    {
-      number: 1,
-      icon: Database,
-      label: "Connect a data source",
-      desc: "Link Notion, Google Drive, Slack, or GitHub",
-      done: sourcesConnected >= 1,
-      href: "/dashboard/sources",
-    },
-    {
-      number: 2,
-      icon: MessageSquare,
-      label: "Ask your first question",
-      desc: "Let Corely search across all your knowledge",
-      done: hasAskedQuestion,
-      href: "/dashboard/ask-corely",
-    },
-    {
-      number: 3,
-      icon: Users,
-      label: "Invite your team",
-      desc: "Collaborate with teammates on shared memory",
-      done: hasInvitedTeam,
-      href: "/dashboard/settings/members",
-    },
-  ];
+// Greeting depends on the viewer's clock, so render it after mount to avoid a
+// server/client mismatch.
+function useGreeting() {
+  const [greeting, setGreeting] = useState("Welcome");
+  useEffect(() => setGreeting(getTimeGreeting()), []);
+  return greeting;
+}
 
-  const completedCount = steps.filter((s) => s.done).length;
-  const progressPct = (completedCount / steps.length) * 100;
-  // The first step that is not done yet is the "current" step (orange highlight).
-  const currentNumber = steps.find((s) => !s.done)?.number;
+// Date range menu in the page header. It filters the two tiles that say so.
+function DateRangeMenu({ dateRange }: { dateRange: string }) {
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const router = useRouter();
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Close on outside click or Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   return (
-    <div className="db-onboard">
-      {/* Header row */}
-      <div className="db-onboard-head">
-        <div className="db-onboard-heading">
-          <span className="type-heading">Get started with Corely</span>
-          <span className="type-caption">{completedCount} of {steps.length} steps complete</span>
-        </div>
-        <div className="db-onboard-progress">
-          <div className="db-onboard-bar">
-            <div className="db-onboard-fill" style={{ width: `${progressPct}%` }} />
-          </div>
-          <span className="db-onboard-pct">{Math.round(progressPct)}%</span>
-        </div>
-      </div>
-
-      {/* Steps */}
-      <div className="db-onboard-steps">
-        {steps.map((step) => {
-          const Icon = step.icon;
-          return (
-            <Link
-              key={step.number}
-              href={step.href}
-              className="db-onboard-step"
-              data-done={step.done ? "true" : "false"}
-              data-current={step.number === currentNumber ? "true" : "false"}
-            >
-              <span className="db-row-icon" aria-hidden="true">
-                {step.done ? <Check strokeWidth={2.5} /> : <Icon />}
-              </span>
-              <span className="db-onboard-step-text">
-                <span className="db-onboard-step-title">{step.label}</span>
-                <span className="type-caption">{step.desc}</span>
-              </span>
-            </Link>
-          );
-        })}
-      </div>
+    <div className="db-popover-anchor" ref={ref}>
+      <button
+        type="button"
+        className="db-date-btn ui-btn ui-btn--secondary"
+        aria-label={`Date range: ${dateRange}. Filters the documents indexed and questions asked tiles.`}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-busy={pending}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Calendar aria-hidden="true" />
+        <span>{dateRange}</span>
+        <ChevronDown aria-hidden="true" />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="menu"
+            aria-label="Date range"
+            className="db-date-menu ui-popover"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.15, ease: "easeOut" }}
+          >
+            {DATE_RANGES.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="menuitemradio"
+                aria-checked={dateRange === option}
+                className="ui-menu-item db-date-option"
+                data-active={dateRange === option ? "true" : "false"}
+                onClick={() => {
+                  setOpen(false);
+                  startTransition(() => router.push(`/dashboard?dateRange=${encodeURIComponent(option)}`));
+                }}
+              >
+                {option}
+                {dateRange === option && <Check className="db-date-check" aria-hidden="true" />}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
 // ── Dashboard Client ──────────────────────────────────────────────────────────
-export default function DashboardClient({ initialData, dateRange }: { initialData: DashboardData; dateRange: string }) {
-  const [showDatePicker, setShowDatePicker] = useState(false);
+export default function DashboardClient({
+  initialData,
+  dateRange,
+  userName,
+}: {
+  // Null when the server couldn't load the data; we then show an error with a retry.
+  initialData: DashboardData | null;
+  dateRange: string;
+  userName: string | null;
+}) {
   const router = useRouter();
+  const [retrying, startRetry] = useTransition();
+  const greeting = useGreeting();
+  const firstName = (initialData?.user.name || userName || "").split(" ")[0] || "there";
 
-  if (initialData?.stats?.sourcesConnected === 0) {
+  if (!initialData) {
     return (
-      <main className="db-content db-welcome">
-        <div className="db-welcome-inner">
-          <span className="ui-icon-well ui-icon-well--lg ui-icon-well--accent" aria-hidden="true">
-            <Database />
-          </span>
-          <h1 className="type-title">
-            Welcome to Corely, {initialData?.user?.name?.split(" ")[0] || "there"}
-          </h1>
-          <p className="type-subtitle db-welcome-text">
-            Your institutional memory starts here. Connect your first data source and Corely will automatically build your organization&apos;s knowledge graph.
-          </p>
-          <div className="db-welcome-steps">
-            {[
-              { step: "1", title: "Connect data", desc: "Link Notion, Slack, or GitHub" },
-              { step: "2", title: "Auto-sync", desc: "We build your knowledge graph" },
-              { step: "3", title: "Ask anything", desc: "Query your institutional memory" },
-            ].map((s) => (
-              <div key={s.step} className="db-welcome-step">
-                <span className="db-step-num">{s.step}</span>
-                <span className="db-onboard-step-title">{s.title}</span>
-                <span className="type-caption">{s.desc}</span>
-              </div>
-            ))}
-          </div>
-          <Link href="/dashboard/sources" style={{ textDecoration: "none" }}>
-            <button className="ui-btn ui-btn--primary ui-btn--lg">
-              Connect first source <ArrowRight />
-            </button>
-          </Link>
-        </div>
+      <main className="db-content">
+        <PageHeader title={<>{greeting}, {firstName}</>} />
+        <ErrorState
+          title="We couldn't load your home page"
+          message={retrying ? "Trying again..." : "Something went wrong while counting your documents, sources and questions. Check your connection and try again."}
+          onRetry={() => startRetry(() => router.refresh())}
+        />
+      </main>
+    );
+  }
+
+  const { stats, onboarding } = initialData;
+  const noSources = stats.sourcesConnected === 0;
+  const syncStep = onboarding.find((s) => s.id === "sync");
+  const connectStep = onboarding.find((s) => s.id === "connect");
+
+  const askBox = (
+    <AskCorelyBox
+      suggestions={initialData.suggestedQuestions}
+      sourcesConnected={stats.sourcesConnected}
+      hasIndexedContent={Boolean(syncStep?.done)}
+      canConnectSources={Boolean(connectStep?.allowed)}
+    />
+  );
+
+  // First run: nothing is connected, so lead with the checklist and keep the rest out of the way.
+  if (noSources) {
+    return (
+      <main className="db-content">
+        <PageHeader
+          title={<>Welcome to Corely, {firstName}</>}
+          subtitle="Connect the tools your team already uses, sync them, and ask questions across all of them."
+        />
+        <GettingStarted steps={onboarding} collapsible={false} />
+        {askBox}
+        {initialData.activity.length > 0 && <ActivityFeedPanel data={initialData.activity} />}
       </main>
     );
   }
 
   return (
     <main className="db-content">
-      {/* ── Page header: greeting on the left, date range on the right ── */}
       <PageHeader
-        title={<>{getTimeGreeting()}, {initialData?.user?.name?.split(" ")[0] || "there"}</>}
-        subtitle={<>Here&apos;s what is happening across your organization.</>}
-        actions={
-          <div className="db-popover-anchor">
-            <button
-              className="db-date-btn ui-btn ui-btn--secondary"
-              aria-label="Select date range"
-              title="Filters the Chats Started and Documents Indexed tiles"
-              aria-expanded={showDatePicker}
-              onClick={() => setShowDatePicker(!showDatePicker)}
-            >
-              <Calendar />
-              <span>{dateRange}</span>
-              <ChevronDown />
-            </button>
-            <AnimatePresence>
-              {showDatePicker && (
-                <motion.div
-                  className="db-date-menu ui-popover"
-                  initial={{ opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.15, ease: "easeOut" }}
-                >
-                  {["Today", "This Week", "This Month", "All Time"].map((option) => (
-                    <button
-                      key={option}
-                      className="ui-menu-item db-date-option"
-                      data-active={dateRange === option ? "true" : "false"}
-                      onClick={() => { setShowDatePicker(false); router.push(`/dashboard?dateRange=${encodeURIComponent(option)}`); }}
-                    >
-                      {option}
-                      {dateRange === option && <Check className="db-date-check" aria-hidden="true" />}
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        }
+        title={<>{greeting}, {firstName}</>}
+        subtitle="Ask a question, check your sources, and see what changed across your workspace."
+        actions={<DateRangeMenu dateRange={dateRange} />}
       />
 
-      {/* ── Onboarding Strip (shown when < 3 sources) ── */}
-      {initialData.stats.sourcesConnected < 3 && (
-        <OnboardingStrip
-          sourcesConnected={initialData.stats.sourcesConnected}
-          hasAskedQuestion={initialData.onboarding.hasAskedQuestion}
-          hasInvitedTeam={initialData.onboarding.hasInvitedTeam}
-        />
-      )}
+      {askBox}
 
-      {/* ── Stats Cards ── */}
-      <StatsCards data={initialData?.stats} dateWindow={initialData.dateWindow} />
+      <GettingStarted steps={onboarding} />
 
-      {/* ── Main Grid ── */}
-      <div className="db-main-grid">
-        <ActivityFeedPanel data={initialData?.activity} />
-        <InsightsPanel
-          data={initialData?.insights}
-          systemHealth={initialData?.systemHealth}
-          lastSyncedAt={initialData?.lastSyncedAt}
-        />
+      <StatsCards data={stats} dateWindow={initialData.dateWindow} />
+
+      <div className="db-main-grid db-home-grid">
+        {initialData.insights && <InsightsPanel data={initialData.insights} total={initialData.insightsTotal} />}
+        <ActivityFeedPanel data={initialData.activity} />
+        <RecentQuestionsPanel data={initialData.recentQuestions} />
+        {initialData.sources && <SourcesPanel data={initialData.sources} />}
       </div>
-
-      {/* ── Recent actions (real syncs and chats) ── */}
-      <AutonomousActions data={initialData?.actions} />
     </main>
   );
 }

@@ -41,27 +41,40 @@ export function DataTable<TData, TValue>({
           {table.getHeaderGroups().map((headerGroup) => (
             <tr key={headerGroup.id} className="dt-header-row">
               {headerGroup.headers.map((header) => {
+                const canSort = header.column.getCanSort();
+                const sorted = header.column.getIsSorted();
+                const label = header.isPlaceholder
+                  ? null
+                  : flexRender(header.column.columnDef.header, header.getContext());
+                const icon =
+                  sorted === "asc" ? (
+                    <ChevronUp size={14} className="dt-sort-icon" aria-hidden="true" />
+                  ) : sorted === "desc" ? (
+                    <ChevronDown size={14} className="dt-sort-icon" aria-hidden="true" />
+                  ) : null;
                 return (
                   <th
                     key={header.id}
                     className="dt-header-cell"
                     colSpan={header.colSpan}
-                    onClick={header.column.getToggleSortingHandler()}
-                    style={{
-                      cursor: header.column.getCanSort() ? "pointer" : "default",
-                      width: header.getSize(),
-                    }}
+                    scope="col"
+                    // Screen readers announce the current sort on the column header.
+                    aria-sort={canSort ? (sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none") : undefined}
+                    style={{ width: header.getSize() }}
                   >
-                    {header.isPlaceholder ? null : (
+                    {header.isPlaceholder ? null : canSort ? (
+                      <button
+                        type="button"
+                        className="dt-header-content dt-sort-btn"
+                        onClick={header.column.getToggleSortingHandler()}
+                      >
+                        {label}
+                        {icon}
+                      </button>
+                    ) : (
                       <div className="dt-header-content">
-                        {flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
-                        {{
-                          asc: <ChevronUp size={14} className="dt-sort-icon" aria-hidden="true" />,
-                          desc: <ChevronDown size={14} className="dt-sort-icon" aria-hidden="true" />,
-                        }[header.column.getIsSorted() as string] ?? null}
+                        {label}
+                        {icon}
                       </div>
                     )}
                   </th>

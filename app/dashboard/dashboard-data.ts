@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
-import { generateDynamicInsights } from "@/lib/insights-generator";
+import { generateDynamicInsights, type Insight } from "@/lib/insights-generator";
+import { hasPermission, Permissions } from "@/lib/rbac";
 
 // Server-only helper. It builds everything the dashboard home shows from real
 // database rows. Both app/dashboard/page.tsx and GET /api/dashboard use it.
@@ -29,33 +30,74 @@ export interface ActivityItem {
   href: string;
 }
 
-// The insight fields the home panel reads (lib/insights-generator.ts builds them).
-export interface HomeInsight {
-  id: string;
-  iconType: string;
-  priority: string;
+// The signal fields the home panel reads (lib/insights-generator.ts builds them).
+export type HomeInsight = Insight;
+
+// One step of the getting-started checklist. "done" always comes from real rows.
+export interface OnboardingStep {
+  id: "connect" | "sync" | "ask" | "project" | "invite";
   title: string;
-  description: string;
-  source: string;
-  createdAt: string | null;
+  desc: string;
+  done: boolean;
   href: string;
+  // False when the user's role can't do this step; the UI then says who can.
+  allowed: boolean;
+}
+
+// A question someone in the workspace asked, newest first.
+export interface RecentQuestion {
+  id: string;
+  text: string;
+  chatTitle: string;
+  sessionId: string;
+  createdAt: string;
+}
+
+// One connected source as Home lists it.
+export interface HomeSource {
+  id: string;
+  name: string;
+  type: string;
+  status: string;
+  lastSyncedAt: string | null;
+  itemsIndexed: number;
 }
 
 // Where a notification without its own link should take the user.
 function notificationHref(link: string | null, iconType: string): string {
   if (link && link.startsWith("/")) return link;
-  if (iconType === "UserPlus") return "/dashboard/settings/members";
+  if (iconType === "UserPlus") return "/dashboard/teams";
   if (iconType === "Database" || iconType === "AlertTriangle") return "/dashboard/sources";
-  return "/dashboard/settings/notifications";
+  return "/dashboard/notifications";
 }
 
-// One card in the "Recent actions" panel.
-export interface RecentAction {
-  id: string;
-  description: string;
-  source: string;
-  iconType: string;
-  createdAt: string;
+// Suggested questions for the Ask box, picked from the tools that are really connected.
+const QUESTIONS_BY_SOURCE: Record<string, string> = {
+  github: "What changed in our GitHub repositories this week?",
+  slack: "What decisions were made in Slack recently?",
+  notion: "Summarize our most recent Notion pages",
+  google_drive: "Find the latest planning document in Google Drive",
+  gmail: "Summarize the important emails from this week",
+  linear: "Which Linear issues are still open for the current cycle?",
+};
+const GENERIC_QUESTIONS = [
+  "What are the main projects we're working on?",
+  "What decisions were made in the last two weeks?",
+  "Who owns our onboarding process?",
+];
+
+function suggestedQuestions(types: string[]): string[] {
+  const picked: string[] = [];
+  for (const t of types) {
+    const q = QUESTIONS_BY_SOURCE[t];
+    if (q && !picked.includes(q)) picked.push(q);
+    if (picked.length === 3) break;
+  }
+  for (const q of GENERIC_QUESTIONS) {
+    if (picked.length >= 4) break;
+    picked.push(q);
+  }
+  return picked.slice(0, 4);
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -75,32 +117,47 @@ export async function getDashboardData(opts: {
   userId: string;
   userName: string | null;
   workspaceId: string;
+  // The user's role permissions (WorkspaceRole.permissions). Decides which panels load.
+  permissions: unknown;
   dateRange: DateRange;
 }) {
-  const { userId, userName, workspaceId, dateRange } = opts;
+  const { userId, userName, workspaceId, permissions, dateRange } = opts;
   const gteDate = rangeStart(dateRange);
   const weekAgo = new Date(Date.now() - 7 * DAY_MS);
   const monthAgo = new Date(Date.now() - 30 * DAY_MS);
+
+  const can = {
+    readSources: hasPermission(permissions, Permissions.SOURCES_READ),
+    manageSources: hasPermission(permissions, Permissions.SOURCES_WRITE),
+    readInsights: hasPermission(permissions, Permissions.INSIGHTS_READ),
+    manageProjects: hasPermission(permissions, Permissions.PROJECTS_MANAGE),
+    invite: hasPermission(permissions, Permissions.TEAMS_MANAGE),
+  };
 
   const [
     totalDocuments,
     docsInRange,
     chatsInRange,
-    totalChats,
+    questionsInRange,
+    totalQuestions,
     usersCount,
+    projectsCount,
     sources,
     notifications,
     docsBySource,
     newMembers,
-    recentChats,
+    recentQuestionRows,
   ] = await Promise.all([
     prisma.document.count({ where: { workspaceId } }),
     prisma.document.count({ where: { workspaceId, indexedAt: { gte: gteDate } } }),
     prisma.chatSession.count({ where: { workspaceId, createdAt: { gte: gteDate } } }),
-    prisma.chatSession.count({ where: { workspaceId } }),
+    prisma.chatMessage.count({ where: { session: { workspaceId }, sender: "user", createdAt: { gte: gteDate } } }),
+    prisma.chatMessage.count({ where: { session: { workspaceId }, sender: "user" } }),
     prisma.user.count({ where: { workspaceId } }),
+    prisma.project.count({ where: { workspaceId } }),
     prisma.source.findMany({
       where: { workspaceId },
+      orderBy: { createdAt: "asc" },
       select: { id: true, name: true, type: true, status: true, lastSyncedAt: true, itemsIndexed: true },
     }),
     // Only workspace-wide notices and the ones meant for this user.
@@ -122,23 +179,18 @@ export async function getDashboardData(opts: {
       take: 3,
       select: { id: true, name: true, email: true, createdAt: true },
     }),
-    prisma.chatSession.findMany({
-      where: { workspaceId },
-      orderBy: { updatedAt: "desc" },
-      take: 2,
-      select: { id: true, title: true, updatedAt: true },
+    // Chats are shared across the workspace (the Ask sidebar lists them all too).
+    prisma.chatMessage.findMany({
+      where: { session: { workspaceId }, sender: "user" },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { id: true, text: true, createdAt: true, sessionId: true, session: { select: { title: true } } },
     }),
   ]);
 
   // Connectors write lowercase ("error"), so compare without case.
   const errorSources = sources.filter((s) => (s.status || "").toLowerCase() === "error").length;
-  const systemHealth = errorSources > 0 ? "Degraded" : "Operational";
-
-  // Newest real sync time across all sources, or null if nothing has synced.
-  const lastSyncedAt = sources.reduce<Date | null>(
-    (latest, s) => (s.lastSyncedAt && (!latest || s.lastSyncedAt > latest) ? s.lastSyncedAt : latest),
-    null
-  );
+  const hasFinishedSync = sources.some((s) => s.lastSyncedAt) || totalDocuments > 0;
 
   // ── Activity feed: real events only ──
   const sourceById = new Map(sources.map((s) => [s.id, s]));
@@ -177,44 +229,77 @@ export async function getDashboardData(opts: {
       desc: "Joined this workspace",
       time: m.createdAt.toISOString(),
       iconType: "UserPlus",
-      href: "/dashboard/settings/members",
+      href: "/dashboard/teams",
     });
   }
 
   activity.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
 
-  // ── Recent actions: real syncs and chats ──
-  const actions: RecentAction[] = [];
+  // ── Getting started: every flag from real rows ──
+  const onboarding: OnboardingStep[] = [
+    {
+      id: "connect",
+      title: "Connect your first source",
+      desc: "Notion, Google Drive, Gmail, GitHub, Slack or Linear.",
+      done: sources.length > 0,
+      href: "/dashboard/sources",
+      allowed: can.manageSources,
+    },
+    {
+      id: "sync",
+      title: "Finish a first sync",
+      desc: "Open Sources and press Sync now. Syncs run when you start them.",
+      done: hasFinishedSync,
+      href: "/dashboard/sources",
+      allowed: can.manageSources,
+    },
+    {
+      id: "ask",
+      title: "Ask your first question",
+      desc: "Corely answers from your synced documents and cites them.",
+      done: totalQuestions > 0,
+      href: "/dashboard/ask-corely",
+      allowed: true,
+    },
+    {
+      id: "project",
+      title: "Create a project",
+      desc: "Group the documents and memory for one piece of work.",
+      done: projectsCount > 0,
+      href: "/dashboard/projects",
+      allowed: can.manageProjects,
+    },
+    {
+      id: "invite",
+      title: "Invite a teammate",
+      desc: "Let others ask questions across the same sources.",
+      done: usersCount > 1,
+      href: "/dashboard/teams?invite=1",
+      allowed: can.invite,
+    },
+  ];
 
-  const recentlySynced = sources
-    .filter((s) => s.lastSyncedAt)
-    .sort((a, b) => b.lastSyncedAt!.getTime() - a.lastSyncedAt!.getTime())
-    .slice(0, 2);
-  for (const s of recentlySynced) {
-    actions.push({
-      id: `sync-${s.id}`,
-      // itemsIndexed is the running total for the source, not the size of the last sync.
-      description: `Synced ${s.name} (${s.itemsIndexed} items indexed in total)`,
-      source: s.name,
-      iconType: "RefreshCw",
-      createdAt: s.lastSyncedAt!.toISOString(),
-    });
-  }
+  const recentQuestions: RecentQuestion[] = recentQuestionRows.map((m) => ({
+    id: m.id,
+    text: m.text.length > 160 ? `${m.text.slice(0, 157)}...` : m.text,
+    chatTitle: m.session.title,
+    sessionId: m.sessionId,
+    createdAt: m.createdAt.toISOString(),
+  }));
 
-  for (const chat of recentChats) {
-    if (chat.title === "New Conversation") continue;
-    actions.push({
-      id: `chat-${chat.id}`,
-      description: `Chat: "${chat.title.slice(0, 50)}"`,
-      source: "Corely AI",
-      iconType: "MessageSquare",
-      createdAt: chat.updatedAt.toISOString(),
-    });
-  }
+  const homeSources: HomeSource[] | null = can.readSources
+    ? sources.map((s) => ({
+        id: s.id,
+        name: s.name,
+        type: s.type,
+        status: (s.status || "idle").toLowerCase(),
+        lastSyncedAt: s.lastSyncedAt ? s.lastSyncedAt.toISOString() : null,
+        itemsIndexed: s.itemsIndexed,
+      }))
+    : null;
 
-  actions.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-  const allInsights = await generateDynamicInsights(workspaceId);
+  // Signals need insights:read, the same permission GET /api/insights checks.
+  const allInsights = can.readInsights ? await generateDynamicInsights(workspaceId) : null;
 
   return {
     user: { name: userName || "User" },
@@ -225,17 +310,17 @@ export async function getDashboardData(opts: {
       documentsInRange: docsInRange,
       sourcesConnected: sources.length,
       sourcesWithErrors: errorSources,
-      recentChats: chatsInRange,
+      // Questions = messages people sent to Corely. Chats = chat sessions started.
+      questionsInRange,
+      chatsInRange,
     },
-    onboarding: {
-      hasAskedQuestion: totalChats > 0,
-      hasInvitedTeam: usersCount > 1,
-    },
-    systemHealth,
-    lastSyncedAt: lastSyncedAt ? lastSyncedAt.toISOString() : null,
-    insights: allInsights.slice(0, 4) as HomeInsight[],
+    onboarding,
+    suggestedQuestions: suggestedQuestions(sources.map((s) => s.type)),
+    sources: homeSources,
+    recentQuestions,
+    insights: allInsights ? allInsights.slice(0, 4) : null,
+    insightsTotal: allInsights ? allInsights.length : 0,
     activity: activity.slice(0, 6),
-    actions: actions.slice(0, 4),
   };
 }
 

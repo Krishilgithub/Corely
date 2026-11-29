@@ -1,301 +1,404 @@
 import { prisma } from "@/lib/db";
-import { subHours, subDays, formatDistanceToNow } from "date-fns";
+import { subDays, subHours, formatDistanceToNow } from "date-fns";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type InsightItem = Record<string, any>;
+// Workspace signals: plain rule-based health checks run on real rows each time
+// they are requested. There is no model, no scoring and no history here. Each
+// rule looks at sources, documents, chats or members and, when it matches,
+// returns one signal with a link to the page where the user can act on it.
 
-const CATEGORY_STYLES: Record<string, { catBg: string; catColor: string }> = {
-  Operational: { catBg: "#f5f3ff", catColor: "#8b5cf6" },
-  Activity:    { catBg: "#f0fdf4", catColor: "#16a34a" },
-  Product:     { catBg: "#eff6ff", catColor: "#3b82f6" },
-  People:      { catBg: "#fff7ed", catColor: "#ea580c" },
-  Risk:        { catBg: "#fef2f2", catColor: "#ef4444" },
-  Knowledge:   { catBg: "#ecfeff", catColor: "#0891b2" },
+export type InsightCategory = "Sources" | "Knowledge" | "Usage" | "People" | "Setup";
+export type InsightPriority = "Critical" | "High" | "Medium" | "Low";
+
+export const INSIGHT_CATEGORIES: InsightCategory[] = ["Sources", "Knowledge", "Usage", "People", "Setup"];
+export const INSIGHT_PRIORITIES: InsightPriority[] = ["Critical", "High", "Medium", "Low"];
+
+export interface Insight {
+  // Stable per rule (and per source when the rule is about one source).
+  id: string;
+  // Lucide icon name for the row.
+  iconType: string;
+  title: string;
+  description: string;
+  category: InsightCategory;
+  // Fixed per rule. Says how soon it is worth acting on, not a measured score.
+  priority: InsightPriority;
+  // What the signal is about: a connected source's name, or "Workspace".
+  source: string;
+  // Connector type ("notion", "github"…) when the signal is about one source, for its logo.
+  sourceType: string | null;
+  // Time of the real event behind the signal. Null when there is no single event.
+  createdAt: string | null;
+  // Page where the user can act on the signal, and the words for that link.
+  href: string;
+  actionLabel: string;
+}
+
+const CONNECTOR_NAMES: Record<string, string> = {
+  github: "GitHub",
+  slack: "Slack",
+  notion: "Notion",
+  google_drive: "Google Drive",
+  gmail: "Gmail",
+  linear: "Linear",
 };
 
-const PRIORITY_STYLES: Record<string, { priBg: string; priColor: string }> = {
-  Critical: { priBg: "#fef2f2", priColor: "#ef4444" },
-  High:     { priBg: "#fff3ee", priColor: "#ff6b00" },
-  Medium:   { priBg: "#fffbeb", priColor: "#d97706" },
-  Low:      { priBg: "#f0fdf4", priColor: "#16a34a" },
-};
-
-let insightIdCounter = 1;
-
-// Where each kind of insight takes the user when clicked. Keyed by the
-// insight's icon, which is fixed per rule below.
-const INSIGHT_LINKS: Record<string, string> = {
-  Database: "/dashboard/sources",      // no sources connected
-  AlertTriangle: "/dashboard/sources", // sync failure
-  Clock: "/dashboard/sources",         // stale source or stale knowledge
-  RefreshCw: "/dashboard/sources",     // sources syncing
-  CheckCircle2: "/dashboard/sources",  // all sources healthy
-  FileText: "/dashboard/sources",      // documents indexed today
-  Activity: "/dashboard/sources",      // nothing indexed today
-  TrendingUp: "/dashboard/sources",    // documents indexed this week
-  Zap: "/dashboard/sources",           // knowledge is fresh
-  Plug: "/dashboard/sources",          // key integrations missing
-  MessageSquare: "/dashboard/ask-corely",
-  Sparkles: "/dashboard/ask-corely",
-  ThumbsDown: "/dashboard/ask-corely",
-  Users: "/dashboard/teams",
-  UserPlus: "/dashboard/teams?invite=1",
-};
+const PRIORITY_RANK: Record<InsightPriority, number> = { Critical: 0, High: 1, Medium: 2, Low: 3 };
 
 // Newest date in a list, or null when the list has no dates.
 function latestDate(dates: (Date | null | undefined)[]): Date | null {
   return dates.reduce<Date | null>((latest, d) => (d && (!latest || d > latest) ? d : latest), null);
 }
 
-function buildInsight(
-  icon: string,
-  title: string,
-  desc: string,
-  category: keyof typeof CATEGORY_STYLES,
-  priority: "Low" | "Medium" | "High" | "Critical",
-  impact: "Low" | "Medium" | "High",
-  trend: "up" | "down" | "flat",
-  time: string,
-  source: string,
-  // When the real event behind this insight happened. Leave out when there is no single event.
-  occurredAt?: Date | null
-): InsightItem {
-  const { catBg, catColor } = CATEGORY_STYLES[category] ?? CATEGORY_STYLES.Product;
-  const { priBg, priColor } = PRIORITY_STYLES[priority] ?? PRIORITY_STYLES.Medium;
+function plural(n: number, one: string, many = `${one}s`) {
+  return `${n} ${n === 1 ? one : many}`;
+}
 
+function signal(fields: Omit<Insight, "createdAt" | "sourceType" | "source"> & {
+  source?: string;
+  sourceType?: string | null;
+  occurredAt?: Date | null;
+}): Insight {
+  const { occurredAt, ...rest } = fields;
   return {
-    id: `dyn-insight-${insightIdCounter++}`,
-    icon,
-    iconType: icon,
-    iconBg: catBg,
-    iconColor: catColor,
-    title,
-    description: desc,
-    desc,
-    category,
-    catBg,
-    catColor,
-    priority,
-    priBg,
-    priColor,
-    impact,
-    trend,
-    time,
-    source,
-    href: INSIGHT_LINKS[icon] ?? "/dashboard/insights",
-    // Null (not "now") when there is no real event time, so the UI can hide it.
+    ...rest,
+    source: fields.source ?? "Workspace",
+    sourceType: fields.sourceType ?? null,
     createdAt: occurredAt ? occurredAt.toISOString() : null,
   };
 }
 
-export async function generateDynamicInsights(workspaceId: string): Promise<InsightItem[]> {
-  insightIdCounter = 1;
-  const insights: InsightItem[] = [];
+function askSessionHref(sessionId?: string | null) {
+  return sessionId ? `/dashboard/ask-corely?session=${encodeURIComponent(sessionId)}` : "/dashboard/ask-corely";
+}
+
+export async function generateDynamicInsights(workspaceId: string): Promise<Insight[]> {
+  const insights: Insight[] = [];
 
   const now = new Date();
-  const twentyFourHoursAgo = subHours(now, 24);
-  const sevenDaysAgo = subDays(now, 7);
-  const oneDayAgo = subDays(now, 1);
+  const dayAgo = subHours(now, 24);
+  const weekAgo = subDays(now, 7);
+  const monthAgo = subDays(now, 30);
 
-  // ── 1. SOURCE SYNC HEALTH (Operational / Risk) ─────────────────────────────
-  const sources = await prisma.source.findMany({ where: { workspaceId } });
+  // ── 1. Source sync health ────────────────────────────────────────────────
+  const sources = await prisma.source.findMany({
+    where: { workspaceId },
+    select: {
+      id: true,
+      name: true,
+      type: true,
+      status: true,
+      errorMessage: true,
+      lastSyncedAt: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+
+  // Connectors write lowercase statuses, so compare without case.
+  const statusOf = (s: { status: string | null }) => (s.status || "").toLowerCase();
 
   if (sources.length === 0) {
-    insights.push(buildInsight(
-      "Database", "No data sources connected",
-      "Your knowledge base is currently empty. Connect Google Drive, Slack, or GitHub to start populating your company brain.",
-      "Product", "High", "High", "flat", "Just now", "System"
-    ));
+    insights.push(signal({
+      id: "setup-no-sources",
+      iconType: "Database",
+      title: "No sources connected",
+      description:
+        "Corely answers only from the tools you connect. Connect Notion, Google Drive, Gmail, GitHub, Slack or Linear to get started.",
+      category: "Setup",
+      priority: "High",
+      href: "/dashboard/sources",
+      actionLabel: "Connect a source",
+    }));
   } else {
-    const errorSources = sources.filter(s => s.status === "error");
-    const syncingSources = sources.filter(s => s.status === "syncing");
-    const staleSources = sources.filter(
-      s => s.lastSyncedAt && s.lastSyncedAt < oneDayAgo && s.status !== "error"
+    const errorSources = sources.filter((s) => statusOf(s) === "error");
+    const syncingSources = sources.filter((s) => statusOf(s) === "syncing");
+    const neverSynced = sources.filter(
+      (s) => !s.lastSyncedAt && statusOf(s) !== "error" && statusOf(s) !== "syncing"
     );
-    const healthySources = sources.filter(
-      s => s.status === "synced" && s.lastSyncedAt && s.lastSyncedAt >= oneDayAgo
+    const staleSources = sources.filter(
+      (s) => s.lastSyncedAt && s.lastSyncedAt < weekAgo && statusOf(s) !== "error" && statusOf(s) !== "syncing"
+    );
+    const freshSources = sources.filter(
+      (s) => s.lastSyncedAt && s.lastSyncedAt >= weekAgo && statusOf(s) !== "error"
     );
 
     for (const s of errorSources) {
-      insights.push(buildInsight(
-        "AlertTriangle", `Sync failure — ${s.name}`,
-        `${s.name} (${s.type}) is reporting sync errors. Error: ${s.errorMessage || "Unknown error"}. Reconnect to restore data flow.`,
-        "Risk", "Critical", "High", "down",
-        s.lastSyncedAt ? formatDistanceToNow(s.lastSyncedAt, { addSuffix: true }) : "Unknown",
-        s.name, s.lastSyncedAt
-      ));
+      insights.push(signal({
+        id: `source-error-${s.id}`,
+        iconType: "AlertTriangle",
+        title: `${s.name} sync failed`,
+        description: `${s.errorMessage ? `Last error: ${s.errorMessage}. ` : ""}Reconnect the source or run Sync now from Sources. Answers will miss anything new in ${s.name} until it syncs.`,
+        category: "Sources",
+        priority: "Critical",
+        source: s.name,
+        sourceType: s.type,
+        // updatedAt moves when the status flips to "error".
+        occurredAt: s.updatedAt,
+        href: "/dashboard/sources",
+        actionLabel: "Fix in Sources",
+      }));
+    }
+
+    for (const s of neverSynced) {
+      insights.push(signal({
+        id: `source-never-synced-${s.id}`,
+        iconType: "RefreshCw",
+        title: `${s.name} has never synced`,
+        description: "It is connected, but nothing from it is indexed yet. Open Sources and press Sync now.",
+        category: "Sources",
+        priority: "Medium",
+        source: s.name,
+        sourceType: s.type,
+        occurredAt: s.createdAt,
+        href: "/dashboard/sources",
+        actionLabel: "Sync in Sources",
+      }));
     }
 
     for (const s of staleSources) {
-      insights.push(buildInsight(
-        "Clock", `Stale data — ${s.name}`,
-        `${s.name} hasn't synced in ${formatDistanceToNow(s.lastSyncedAt!)}. Your AI may be missing recent context from this source.`,
-        "Risk", "Medium", "Medium", "down",
-        formatDistanceToNow(s.lastSyncedAt!, { addSuffix: true }), s.name, s.lastSyncedAt
-      ));
+      insights.push(signal({
+        id: `source-stale-${s.id}`,
+        iconType: "Clock",
+        title: `${s.name} last synced ${formatDistanceToNow(s.lastSyncedAt!, { addSuffix: true })}`,
+        description: `Syncs run only when someone starts them. Answers can miss anything added to ${s.name} since then. Press Sync now to catch up.`,
+        category: "Sources",
+        priority: "Medium",
+        source: s.name,
+        sourceType: s.type,
+        occurredAt: s.lastSyncedAt,
+        href: "/dashboard/sources",
+        actionLabel: "Sync in Sources",
+      }));
     }
 
     if (syncingSources.length > 0) {
-      insights.push(buildInsight(
-        "RefreshCw", `${syncingSources.length} source${syncingSources.length > 1 ? "s" : ""} currently syncing`,
-        `${syncingSources.map(s => s.name).join(", ")} ${syncingSources.length > 1 ? "are" : "is"} actively ingesting data into your knowledge base.`,
-        "Activity", "Low", "Low", "up", "Now", "System",
+      insights.push(signal({
+        id: "sources-syncing",
+        iconType: "RefreshCw",
+        title: `${plural(syncingSources.length, "source")} syncing now`,
+        description: `${syncingSources.map((s) => s.name).join(", ")} ${syncingSources.length > 1 ? "are" : "is"} pulling in documents. New content becomes searchable as it is indexed.`,
+        category: "Sources",
+        priority: "Low",
+        source: syncingSources.length === 1 ? syncingSources[0].name : undefined,
+        sourceType: syncingSources.length === 1 ? syncingSources[0].type : null,
         // updatedAt moves when the status flips to "syncing", so it is the closest real start time.
-        latestDate(syncingSources.map(s => s.updatedAt))
-      ));
+        occurredAt: latestDate(syncingSources.map((s) => s.updatedAt)),
+        href: "/dashboard/sources",
+        actionLabel: "View in Sources",
+      }));
     }
 
-    if (errorSources.length === 0 && staleSources.length === 0 && healthySources.length > 0) {
-      insights.push(buildInsight(
-        "CheckCircle2", `All ${healthySources.length} source${healthySources.length > 1 ? "s" : ""} healthy`,
-        `${healthySources.map(s => s.name).join(", ")} ${healthySources.length > 1 ? "are" : "is"} syncing regularly. Your knowledge base is up to date.`,
-        "Operational", "Low", "Low", "up", "Just now", "System",
-        latestDate(healthySources.map(s => s.lastSyncedAt))
-      ));
+    if (errorSources.length === 0 && staleSources.length === 0 && neverSynced.length === 0 && freshSources.length > 0) {
+      insights.push(signal({
+        id: "sources-healthy",
+        iconType: "CheckCircle2",
+        title: `All ${plural(freshSources.length, "source")} healthy`,
+        description: `${freshSources.map((s) => s.name).join(", ")} synced in the last 7 days with no errors.`,
+        category: "Sources",
+        priority: "Low",
+        occurredAt: latestDate(freshSources.map((s) => s.lastSyncedAt)),
+        href: "/dashboard/sources",
+        actionLabel: "View in Sources",
+      }));
     }
   }
 
-  // ── 2. KNOWLEDGE BASE GROWTH (Activity) ────────────────────────────────────
-  const [newDocsLast24h, newDocsLast7d, totalDocs, lastIndexed] = await Promise.all([
-    prisma.document.count({ where: { workspaceId, indexedAt: { gte: twentyFourHoursAgo } } }),
-    prisma.document.count({ where: { workspaceId, indexedAt: { gte: sevenDaysAgo } } }),
+  // ── 2. Knowledge base growth and freshness ──────────────────────────────
+  const [newDocsDay, newDocsWeek, totalDocs, lastIndexed] = await Promise.all([
+    prisma.document.count({ where: { workspaceId, indexedAt: { gte: dayAgo } } }),
+    prisma.document.count({ where: { workspaceId, indexedAt: { gte: weekAgo } } }),
     prisma.document.count({ where: { workspaceId } }),
     prisma.document.aggregate({ where: { workspaceId }, _max: { indexedAt: true } }),
   ]);
   const lastIndexedAt = lastIndexed._max.indexedAt;
 
-  if (newDocsLast24h > 0) {
-    insights.push(buildInsight(
-      "FileText", `${newDocsLast24h} new document${newDocsLast24h > 1 ? "s" : ""} indexed today`,
-      `${newDocsLast24h} document${newDocsLast24h > 1 ? "s were" : " was"} added to your knowledge base in the last 24 hours. Total: ${totalDocs} documents.`,
-      "Activity", "Low", "Low", "up", "24h window", "Global", lastIndexedAt
-    ));
-  } else if (sources.length > 0 && totalDocs > 0) {
-    insights.push(buildInsight(
-      "Activity", "No new knowledge indexed today",
-      `Knowledge base has been static for 24+ hours. ${totalDocs} total documents available. Trigger a manual sync or check source configurations.`,
-      "Activity", "Medium", "Medium", "flat", "24h window", "Global", lastIndexedAt
-    ));
+  if (newDocsDay > 0) {
+    insights.push(signal({
+      id: "docs-indexed-day",
+      iconType: "FileText",
+      title: `${plural(newDocsDay, "document")} indexed in the last 24 hours`,
+      description: `Your connected sources now hold ${plural(totalDocs, "indexed document")} that Corely can search.`,
+      category: "Knowledge",
+      priority: "Low",
+      occurredAt: lastIndexedAt,
+      href: "/dashboard/sources",
+      actionLabel: "View in Sources",
+    }));
   }
 
-  if (newDocsLast7d > newDocsLast24h && newDocsLast7d > 5) {
-    insights.push(buildInsight(
-      "TrendingUp", `${newDocsLast7d} documents indexed this week`,
-      `Strong knowledge growth this week. Your team is actively creating and syncing content — ${Math.round(newDocsLast7d / 7)} docs/day on average.`,
-      "Knowledge", "Low", "High", "up", "7-day window", "Global", lastIndexedAt
-    ));
+  if (newDocsWeek > newDocsDay && newDocsWeek > 5) {
+    insights.push(signal({
+      id: "docs-indexed-week",
+      iconType: "TrendingUp",
+      title: `${plural(newDocsWeek, "document")} indexed this week`,
+      description: `About ${Math.max(1, Math.round(newDocsWeek / 7))} a day over the last 7 days.`,
+      category: "Knowledge",
+      priority: "Low",
+      occurredAt: lastIndexedAt,
+      href: "/dashboard/sources",
+      actionLabel: "View in Sources",
+    }));
+  } else if (newDocsWeek === 0 && sources.length > 0 && totalDocs > 0) {
+    insights.push(signal({
+      id: "docs-none-week",
+      iconType: "Activity",
+      title: "No new documents this week",
+      description: `Nothing has been indexed in the last 7 days. Your ${plural(totalDocs, "document")} may be out of date. Run Sync now on your sources.`,
+      category: "Knowledge",
+      priority: "Medium",
+      occurredAt: lastIndexedAt,
+      href: "/dashboard/sources",
+      actionLabel: "Sync in Sources",
+    }));
   }
 
-  // ── 3. AI USAGE INTELLIGENCE (Activity / Operational) ──────────────────────
-  const [recentSessions, totalSessions, recentMessages, latestSession] = await Promise.all([
-    prisma.chatSession.count({ where: { workspaceId, createdAt: { gte: twentyFourHoursAgo } } }),
-    prisma.chatSession.count({ where: { workspaceId } }),
-    prisma.chatMessage.count({
-      where: {
-        session: { workspaceId },
-        sender: "user",
-        createdAt: { gte: sevenDaysAgo },
-      },
-    }),
-    prisma.chatSession.findFirst({
-      where: { workspaceId },
-      orderBy: { createdAt: "desc" },
-      select: { createdAt: true },
-    }),
-  ]);
-
-  if (recentSessions > 0) {
-    insights.push(buildInsight(
-      "MessageSquare", `${recentSessions} AI session${recentSessions > 1 ? "s" : ""} in the last 24h`,
-      `Your team asked Corely ${recentMessages} questions in the past week across ${totalSessions} total sessions. AI adoption is ${totalSessions > 10 ? "strong" : "growing"}.`,
-      "Activity", "Low", "Medium", "up", "24h window", "Corely AI", latestSession?.createdAt
-    ));
-  } else if (totalSessions === 0) {
-    insights.push(buildInsight(
-      "Sparkles", "Start using Corely AI",
-      "No AI sessions yet. Try asking Corely about your company knowledge — press Ctrl+K or click 'Ask Corely' in the sidebar.",
-      "Product", "High", "High", "flat", "Just now", "System"
-    ));
+  if (totalDocs > 0) {
+    const notRefreshed = await prisma.document.count({ where: { workspaceId, updatedAt: { lt: monthAgo } } });
+    const pct = Math.round((notRefreshed / totalDocs) * 100);
+    if (pct >= 40) {
+      insights.push(signal({
+        id: "docs-not-refreshed",
+        iconType: "Clock",
+        title: `${pct}% of documents not refreshed in 30+ days`,
+        description: `${notRefreshed} of ${totalDocs} indexed documents haven't been re-synced in over 30 days. Sync your sources so answers use current versions.`,
+        category: "Knowledge",
+        priority: pct >= 70 ? "High" : "Medium",
+        href: "/dashboard/sources",
+        actionLabel: "Sync in Sources",
+      }));
+    }
   }
 
-  // Check for negative feedback patterns
-  const negativeWhere = {
+  // ── 3. Questions and answers ────────────────────────────────────────────
+  const userMessagesWeek = { session: { workspaceId }, sender: "user", createdAt: { gte: weekAgo } };
+  const noMatchWeek = {
     session: { workspaceId },
     sender: "corely",
-    feedback: "negative",
-    createdAt: { gte: sevenDaysAgo },
+    // The Ask route saves an empty source list when no document matched the question.
+    sources: { equals: [] },
+    createdAt: { gte: weekAgo },
   };
-  const [negativeFeedback, latestNegative] = await Promise.all([
-    prisma.chatMessage.count({ where: negativeWhere }),
-    prisma.chatMessage.findFirst({ where: negativeWhere, orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
-  ]);
+  const negativeWeek = { session: { workspaceId }, sender: "corely", feedback: "negative", createdAt: { gte: weekAgo } };
 
-  if (negativeFeedback >= 3) {
-    insights.push(buildInsight(
-      "ThumbsDown", `${negativeFeedback} poor AI responses this week`,
-      "Multiple users marked AI responses as unhelpful. Consider connecting more data sources or running a manual sync to improve retrieval quality.",
-      "Risk", "High", "High", "down", "7-day window", "Corely AI", latestNegative?.createdAt
-    ));
+  const [questionsWeek, latestQuestion, totalQuestions, chatsWeek, noMatchCount, latestNoMatch, negativeCount, latestNegative] =
+    await Promise.all([
+      prisma.chatMessage.count({ where: userMessagesWeek }),
+      prisma.chatMessage.findFirst({ where: userMessagesWeek, orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
+      prisma.chatMessage.count({ where: { session: { workspaceId }, sender: "user" } }),
+      prisma.chatSession.count({ where: { workspaceId, createdAt: { gte: weekAgo } } }),
+      prisma.chatMessage.count({ where: noMatchWeek }),
+      prisma.chatMessage.findFirst({ where: noMatchWeek, orderBy: { createdAt: "desc" }, select: { createdAt: true, sessionId: true } }),
+      prisma.chatMessage.count({ where: negativeWeek }),
+      prisma.chatMessage.findFirst({ where: negativeWeek, orderBy: { createdAt: "desc" }, select: { createdAt: true, sessionId: true } }),
+    ]);
+
+  if (noMatchCount > 0) {
+    insights.push(signal({
+      id: "questions-no-match",
+      iconType: "SearchX",
+      title: `${plural(noMatchCount, "question")} found no matching documents this week`,
+      description:
+        "Corely couldn't find anything in your connected sources to answer these. Connect or sync the tool that holds this knowledge, then ask again.",
+      category: "Usage",
+      priority: noMatchCount >= 3 ? "High" : "Medium",
+      occurredAt: latestNoMatch?.createdAt,
+      href: askSessionHref(latestNoMatch?.sessionId),
+      actionLabel: "Open the latest one",
+    }));
   }
 
-  // ── 4. TEAM & PEOPLE (People) ───────────────────────────────────────────────
+  if (negativeCount > 0) {
+    insights.push(signal({
+      id: "answers-unhelpful",
+      iconType: "ThumbsDown",
+      title: `${plural(negativeCount, "answer")} marked unhelpful this week`,
+      description:
+        "People gave these answers a thumbs down. Open the latest one to see the question and the sources it used.",
+      category: "Usage",
+      priority: negativeCount >= 3 ? "High" : "Medium",
+      occurredAt: latestNegative?.createdAt,
+      href: askSessionHref(latestNegative?.sessionId),
+      actionLabel: "Open the latest one",
+    }));
+  }
+
+  if (questionsWeek > 0) {
+    insights.push(signal({
+      id: "questions-week",
+      iconType: "MessageSquare",
+      title: `${plural(questionsWeek, "question")} asked this week`,
+      description: `Across ${plural(chatsWeek, "new chat")} in the last 7 days. ${plural(totalQuestions, "question")} asked in total.`,
+      category: "Usage",
+      priority: "Low",
+      occurredAt: latestQuestion?.createdAt,
+      href: "/dashboard/ask-corely",
+      actionLabel: "Open Ask Corely",
+    }));
+  } else if (totalQuestions === 0 && sources.length > 0) {
+    insights.push(signal({
+      id: "questions-none",
+      iconType: "MessageSquare",
+      title: "No questions asked yet",
+      description: "Ask about a project, a decision or a document. Corely answers from your connected sources and cites them.",
+      category: "Usage",
+      priority: "Medium",
+      href: "/dashboard/ask-corely",
+      actionLabel: "Ask a question",
+    }));
+  }
+
+  // ── 4. Members and teams ────────────────────────────────────────────────
   const [teamsCount, usersCount] = await Promise.all([
     prisma.team.count({ where: { workspaceId } }),
     prisma.user.count({ where: { workspaceId } }),
   ]);
 
-  if (teamsCount === 0 && usersCount > 1) {
-    insights.push(buildInsight(
-      "Users", "Workspace lacks team organization",
-      `You have ${usersCount} users but no teams. Creating teams enables granular knowledge access control and role-specific AI views.`,
-      "People", "Medium", "Low", "flat", "Just now", "System"
-    ));
-  } else if (usersCount === 1) {
-    insights.push(buildInsight(
-      "UserPlus", "Invite your team to Corely",
-      "Corely multiplies its value with more users. Invite your colleagues to build a shared institutional memory together.",
-      "People", "High", "High", "flat", "Just now", "System"
-    ));
+  if (usersCount === 1) {
+    insights.push(signal({
+      id: "people-solo",
+      iconType: "UserPlus",
+      title: "You're the only member",
+      description: "Invite teammates so they can ask questions across the same connected sources.",
+      category: "People",
+      priority: "Medium",
+      href: "/dashboard/teams?invite=1",
+      actionLabel: "Invite teammates",
+    }));
+  } else if (teamsCount === 0 && usersCount > 1) {
+    insights.push(signal({
+      id: "people-no-teams",
+      iconType: "Users",
+      title: "No teams yet",
+      description: `This workspace has ${usersCount} members but no teams. Create teams to group people by function.`,
+      category: "People",
+      priority: "Low",
+      href: "/dashboard/teams",
+      actionLabel: "Create a team",
+    }));
   }
 
-  // ── 5. KNOWLEDGE STALENESS SCORE (Knowledge / Risk) ────────────────────────
-  if (totalDocs > 0) {
-    const staleDocCount = await prisma.document.count({
-      where: {
-        workspaceId,
-        updatedAt: { lt: subDays(now, 30) },
-      },
-    });
-
-    const stalePercent = Math.round((staleDocCount / totalDocs) * 100);
-    if (stalePercent >= 40) {
-      insights.push(buildInsight(
-        "Clock", `${stalePercent}% of knowledge is 30+ days old`,
-        `${staleDocCount} of ${totalDocs} indexed documents haven't been updated in over 30 days. Consider running fresh syncs to improve AI response accuracy.`,
-        "Risk", stalePercent >= 70 ? "High" : "Medium", "Medium", "down",
-        "30-day window", "Global"
-      ));
-    } else if (stalePercent < 15 && totalDocs >= 10) {
-      insights.push(buildInsight(
-        "Zap", "Knowledge base is highly fresh",
-        `Only ${stalePercent}% of your ${totalDocs} documents are older than 30 days. Your AI has access to very current organizational context.`,
-        "Knowledge", "Low", "High", "up", "30-day window", "Global"
-      ));
+  // ── 5. Connector coverage ───────────────────────────────────────────────
+  if (sources.length > 0) {
+    const connected = new Set(sources.map((s) => s.type));
+    const missing = ["github", "slack", "notion", "google_drive"].filter((t) => !connected.has(t));
+    if (missing.length >= 3) {
+      insights.push(signal({
+        id: "setup-coverage",
+        iconType: "Plug",
+        title: `${missing.length} common tools not connected`,
+        description: `Not connected yet: ${missing.map((t) => CONNECTOR_NAMES[t] || t).join(", ")}. Corely can only answer from the tools you connect.`,
+        category: "Setup",
+        priority: "Low",
+        href: "/dashboard/sources",
+        actionLabel: "Connect in Sources",
+      }));
     }
   }
 
-  // ── 6. CONNECTOR COVERAGE GAP (Product) ────────────────────────────────────
-  const connectedTypes = new Set(sources.map(s => s.type));
-  const TIER1_CONNECTORS = ["github", "slack", "notion", "google_drive"];
-  const missingTier1 = TIER1_CONNECTORS.filter(t => !connectedTypes.has(t));
-
-  if (missingTier1.length >= 3 && sources.length > 0) {
-    insights.push(buildInsight(
-      "Plug", `${missingTier1.length} key integrations not connected`,
-      `You're missing: ${missingTier1.join(", ")}. Each integration significantly expands your AI's knowledge coverage. Connect them in Sources.`,
-      "Product", "Medium", "High", "flat", "Just now", "System"
-    ));
-  }
-
-  return insights;
+  // Most urgent first, then newest event first.
+  return insights.sort((a, b) => {
+    const byPriority = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+    if (byPriority !== 0) return byPriority;
+    return (b.createdAt ? Date.parse(b.createdAt) : 0) - (a.createdAt ? Date.parse(a.createdAt) : 0);
+  });
 }

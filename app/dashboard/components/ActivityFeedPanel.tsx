@@ -32,25 +32,26 @@ export default function ActivityFeedPanel({ data }: { data?: ActivityItem[] }) {
   const items = data || [];
 
   return (
-    <div className="db-panel">
+    <section className="db-panel" aria-labelledby="db-activity-title">
       {/* Header */}
       <div className="db-panel-header">
-        <span className="db-panel-title type-heading">
-          <Activity />
-          Activity feed
-        </span>
+        <h2 id="db-activity-title" className="db-panel-title type-heading">
+          <Activity aria-hidden="true" />
+          Recent activity
+        </h2>
       </div>
 
       {/* Feed Body: one row per event, split by hairline dividers */}
       <div className="db-panel-body db-panel-body--flush">
         {items.length === 0 ? (
-          <div className="db-panel-empty">No recent activity yet.</div>
+          <div className="db-panel-empty">No activity yet. Syncs, new members and notices show up here.</div>
         ) : (
-          <div className="db-feed-list">
+          <ul className="db-feed-list">
             {items.map((activity) => {
               const Icon = activity.iconType ? iconMap[activity.iconType] || Bell : Bell;
               return (
-                <Link key={activity.id} href={activity.href} className="db-feed-row db-row-link">
+                <li key={activity.id}>
+                <Link href={activity.href} className="db-feed-row db-row-link">
                   {activity.source ? (
                     <SourceLogo type={activity.source} size={18} tileSize={32} />
                   ) : (
@@ -58,19 +59,20 @@ export default function ActivityFeedPanel({ data }: { data?: ActivityItem[] }) {
                       <Icon strokeWidth={2} />
                     </span>
                   )}
-                  <div className="db-feed-main">
-                    <div className="db-feed-top">
+                  <span className="db-feed-main">
+                    <span className="db-feed-top">
                       <span className="db-feed-title">{activity.title}</span>
                       <span className="db-feed-time type-caption">{formatTimeAgo(activity.time)}</span>
-                    </div>
-                    <div className="db-feed-desc">{activity.desc}</div>
-                  </div>
+                    </span>
+                    <span className="db-feed-desc">{activity.desc}</span>
+                  </span>
                 </Link>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </div>
-    </div>
+    </section>
   );
 }
