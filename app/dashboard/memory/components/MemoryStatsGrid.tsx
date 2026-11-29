@@ -1,43 +1,18 @@
 "use client";
 
-import { Brain, Sparkles, CalendarPlus, ShieldAlert } from "lucide-react";
+import { Brain, CheckCircle2, CalendarPlus, FileSearch } from "lucide-react";
 import { KpiTile } from "@/components/ui/kpi-tile";
 import { MemoryStats } from "../types";
-import "../memory.css";
 
-interface MemoryStatsGridProps {
-  stats: MemoryStats;
-}
-
-export function MemoryStatsGrid({ stats }: MemoryStatsGridProps) {
+/** Real counts across the whole workspace memory, whatever the current filter. */
+export function MemoryStatsGrid({ stats, loading }: { stats: MemoryStats | null; loading: boolean }) {
+  const show = (n: number | undefined) => (loading || n === undefined ? "–" : n.toLocaleString());
   return (
     <div className="mem-stats-grid">
-      {/* Card 1 */}
-      <KpiTile
-        className="mem-kpi--key"
-        icon={<Brain />}
-        value={stats.totalMemories.toLocaleString()}
-        label="Memory items"
-      />
-      {/* Card 2 */}
-      <KpiTile
-        icon={<Sparkles />}
-        value={stats.totalDecisions.toLocaleString()}
-        label="Decisions captured"
-      />
-      {/* Card 3 */}
-      {/* Real count from createdAt, not a setting guess */}
-      <KpiTile
-        icon={<CalendarPlus />}
-        value={stats.addedThisMonth.toLocaleString()}
-        label="Added this month"
-      />
-      {/* Card 4 */}
-      <KpiTile
-        icon={<ShieldAlert />}
-        value={stats.totalActiveKnowledgeSets.toLocaleString()}
-        label="Active knowledge sets"
-      />
+      <KpiTile tone="accent" icon={<Brain />} value={show(stats?.total)} label="Memory items" />
+      <KpiTile icon={<CheckCircle2 />} value={show(stats?.byCategory.decision ?? (stats ? 0 : undefined))} label="Decisions captured" />
+      <KpiTile icon={<CalendarPlus />} value={show(stats?.addedThisMonth)} label="Added this month" />
+      <KpiTile icon={<FileSearch />} value={show(stats?.extracted)} label="Extracted from project documents" />
     </div>
   );
 }

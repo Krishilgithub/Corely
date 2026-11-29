@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { X, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
+import { apiFetch, errorMessage } from "@/lib/client-api";
 import { TagInput } from "@/components/ui/tag-input";
 import { Select } from "@/components/ui/select";
 import { PHASES, STATUS_LABEL, type ProjectOptions, type ProjectStatus, type ProjectSummary } from "../types";
@@ -21,6 +22,8 @@ export default function ProjectFormModal({ open, project, onClose, onSaved }: Pr
   const [options, setOptions] = useState<ProjectOptions | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [optionsError, setOptionsError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: "",
     key: "",
@@ -38,6 +41,8 @@ export default function ProjectFormModal({ open, project, onClose, onSaved }: Pr
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setNameError(null);
+    setOptionsError(null);
     setForm({
       name: project?.name ?? "",
       key: project?.key ?? "",
@@ -50,25 +55,13 @@ export default function ProjectFormModal({ open, project, onClose, onSaved }: Pr
       startDate: toDateInput(project?.startDate),
       targetDate: toDateInput(project?.targetDate),
     });
-    fetch("/api/projects/options")
-      .then(r => r.json())
+    apiFetch<ProjectOptions>("/api/projects/options")
       .then(d => {
-        if (!d.success) return;
-        setOptions(d.data);
-        if (!project) setForm(f => ({ ...f, ownerId: f.ownerId || d.data.currentUserId }));
+        setOptions(d);
+        if (!project) setForm(f => ({ ...f, ownerId: f.ownerId || d.currentUserId }));
       })
-      .catch(() => {});
+      .catch(err => setOptionsError(errorMessage(err, "Couldn't load people and teams.")));
   }, [open, project]);
-
-  useEffect(() => {
-    if (!open) return;
-    // A dropdown menu that handles Escape itself marks the event, so the modal stays open.
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open || typeof document === "undefined") return null;
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm(f => ({ ...f, [k]: e.target.value }));
@@ -77,13 +70,20 @@ export default function ProjectFormModal({ open, project, onClose, onSaved }: Pr
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.name.trim()) {
+      setNameError("Give the project a name.");
+      return;
+    }
+    if (form.startDate && form.targetDate && form.targetDate < form.startDate) {
+      setError("The target date is before the start date. Pick a later target date.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(editing ? `/api/projects/${project!.id}` : "/api/projects", {
+      const saved = await apiFetch<{ id: string }>(editing ? `/api/projects/${project!.id}` : "/api/projects", {
         method: editing ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        json: {
           ...form,
           aliases: form.aliases,
           phase: form.phase || null,
@@ -91,52 +91,59 @@ export default function ProjectFormModal({ open, project, onClose, onSaved }: Pr
           teamId: form.teamId || null,
           startDate: form.startDate || null,
           targetDate: form.targetDate || null,
-        }),
+        },
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || "Could not save the project");
-      onSaved(data.data);
+      onSaved(saved);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the project");
+      setError(errorMessage(err, "Couldn't save the project. Try again."));
     } finally {
       setSaving(false);
     }
   };
 
-  return createPortal(
-    <div className="pj-overlay" onMouseDown={onClose}>
-      <form
-        className="pj-modal ui-popover"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="pj-form-title"
-        onMouseDown={e => e.stopPropagation()}
-        onSubmit={submit}
-      >
-        <div className="pj-modal__head">
-          <div>
-            <div className="pj-modal__title" id="pj-form-title">{editing ? "Edit project" : "New project"}</div>
-            <p className="type-subtitle" style={{ marginTop: 2 }}>
-              {editing ? "Update the details Corely uses to group this project's knowledge." : "Corely gathers memory for this project from the sources you link to it."}
-            </p>
-          </div>
-          <button type="button" className="ui-icon-btn ui-icon-btn--sm" onClick={onClose} aria-label="Close">
-            <X size={16} />
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      dismissible={!saving}
+      size="lg"
+      title={editing ? "Edit project" : "New project"}
+      description={editing ? "Update the details Corely uses to group this project's knowledge." : "Corely gathers memory for this project from the sources you link to it."}
+      footer={
+        <>
+          <button type="button" className="ui-btn ui-btn--secondary" onClick={onClose} disabled={saving}>Cancel</button>
+          <button type="submit" form="pj-form" className="ui-btn ui-btn--primary" disabled={saving}>
+            {saving && <Loader2 className="animate-spin" />}
+            {editing ? "Save changes" : "Create project"}
           </button>
-        </div>
-
-        <div className="pj-modal__body">
+        </>
+      }
+    >
+      <form id="pj-form" onSubmit={submit} noValidate>
+        <div className="pj-form-body">
           {error && <div className="pj-error" role="alert">{error}</div>}
+          {optionsError && <div className="pj-error" role="alert">{optionsError} You can still save; set the owner and team later.</div>}
 
           <div className="pj-row">
             <div className="pj-field">
               <label htmlFor="pj-name">Name</label>
-              <input id="pj-name" className="ui-input" value={form.name} onChange={set("name")} placeholder="Atlas mobile app" required maxLength={120} autoFocus />
+              <input
+                id="pj-name"
+                className={`ui-input${nameError ? " pj-input-error" : ""}`}
+                value={form.name}
+                onChange={e => { set("name")(e); if (nameError) setNameError(null); }}
+                placeholder="Atlas mobile app"
+                required
+                maxLength={120}
+                aria-invalid={!!nameError}
+                aria-describedby={nameError ? "pj-name-error" : undefined}
+              />
+              {nameError && <span id="pj-name-error" className="pj-field-error">{nameError}</span>}
             </div>
             <div className="pj-field">
               <label htmlFor="pj-key">Key</label>
-              <input id="pj-key" className="ui-input" value={form.key} onChange={set("key")} placeholder="ATL" maxLength={10} style={{ textTransform: "uppercase" }} />
-              <span className="pj-hint">Short code used in tickets and docs.</span>
+              <input id="pj-key" className="ui-input pj-key-input" value={form.key} onChange={set("key")} placeholder="ATL" maxLength={10} aria-describedby="pj-key-hint" />
+              <span id="pj-key-hint" className="pj-hint">Short code used in tickets and docs.</span>
             </div>
           </div>
 
@@ -206,16 +213,7 @@ export default function ProjectFormModal({ open, project, onClose, onSaved }: Pr
             </div>
           </div>
         </div>
-
-        <div className="pj-modal__foot">
-          <button type="button" className="ui-btn ui-btn--secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" className="ui-btn ui-btn--primary" disabled={saving || !form.name.trim()}>
-            {saving && <Loader2 className="animate-spin" />}
-            {editing ? "Save changes" : "Create project"}
-          </button>
-        </div>
       </form>
-    </div>,
-    document.body
+    </Dialog>
   );
 }

@@ -10,20 +10,13 @@
   gap: 24px;
   width: 100%;
 
-  /* Chart slices: the biggest source in the brand orange, the rest in zinc greys. */
+  /* Chart slices: the biggest origin in the brand orange, the rest in theme greys
+     (text tokens, so light and dark mode both keep contrast). */
   --mem-chart-1: var(--accent-fill);
-  --mem-chart-2: #3F3F46;
-  --mem-chart-3: #A1A1AA;
-  --mem-chart-4: #71717A;
-  --mem-chart-5: #D4D4D8;
-}
-
-/* Lighter greys in dark mode so every slice stands out from the surface. */
-.dark .mem-container {
-  --mem-chart-2: #D4D4D8;
-  --mem-chart-3: #71717A;
-  --mem-chart-4: #A1A1AA;
-  --mem-chart-5: #52525B;
+  --mem-chart-2: var(--text-primary);
+  --mem-chart-3: var(--text-tertiary);
+  --mem-chart-4: var(--text-secondary);
+  --mem-chart-5: var(--border-strong);
 }
 
 /* ── KPI row ─────────────────────────────────────────────────── */
@@ -32,12 +25,6 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   width: 100%;
-}
-
-/* The one key KPI gets the orange icon well (KpiTile has no accent tone, so it is set here). */
-.mem-kpi--key .ui-icon-well {
-  background: var(--well-accent);
-  box-shadow: 0 0 0 1px var(--accent-border), inset 0 1px 0 0 rgba(255, 255, 255, 0.25);
 }
 
 /* ── Two-column layout ───────────────────────────────────────── */
@@ -102,12 +89,47 @@
   background: transparent;
 }
 
-.mem-table-row {
-  cursor: pointer;
+.mem-data-table .mem-table-group-header th {
+  padding: 8px 20px;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.01em;
+  font-weight: 600;
+  text-align: left;
+  text-transform: none;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--surface-secondary) 55%, var(--surface));
 }
 
-.mem-table-row-old {
-  opacity: 0.85;
+.mem-data-table--busy tbody {
+  opacity: 0.6;
+  transition: opacity 150ms ease-out;
+}
+
+/* The whole title cell is one button that opens the memory. */
+.mem-row-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.mem-row-open:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+
+.mem-row-open:hover .mem-row-title {
+  color: var(--accent-text);
 }
 
 .mem-data-table td {
@@ -118,13 +140,6 @@
 .mem-data-table .mem-td-title {
   max-width: 0;
   width: 100%;
-}
-
-.mem-title-cell {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
 }
 
 .mem-row-icon {
@@ -170,28 +185,62 @@
   white-space: nowrap;
 }
 
-/* Source logo tile next to the source name */
-.mem-source-badge {
+/* Where a memory came from: a source logo or the author's avatar, then a name. */
+.mem-origin {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.mem-source-name {
+.mem-origin__text {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
   color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mem-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  object-fit: cover;
+  background: var(--surface-secondary);
+  border: 1px solid var(--hairline);
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 600;
+  user-select: none;
 }
 
 .mem-data-table .mem-td-actions {
   padding-left: 8px;
   padding-right: 16px;
   text-align: right;
-  opacity: 0;
-  transition: opacity 150ms ease-out;
+  white-space: nowrap;
 }
 
-.mem-table-row:hover .mem-td-actions,
-.mem-table-row:focus-within .mem-td-actions {
-  opacity: 1;
+.mem-data-table .mem-td-actions .ui-icon-btn + .ui-icon-btn {
+  margin-left: 4px;
+}
+
+/* Row actions fade in on hover or focus where hovering is possible; touch screens always see them. */
+@media (hover: hover) {
+  .mem-data-table .mem-td-actions .ui-icon-btn {
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+  }
+  .mem-table-row:hover .mem-td-actions .ui-icon-btn,
+  .mem-table-row:focus-within .mem-td-actions .ui-icon-btn {
+    opacity: 1;
+  }
 }
 
 .mem-card-action-btn.ui-icon-btn:hover {
@@ -225,6 +274,11 @@
   gap: 8px;
 }
 
+.mem-skel-icon { width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; }
+.mem-skel-line { width: 80%; height: 12px; border-radius: 6px; }
+.mem-skel-line--title { width: 40%; height: 14px; }
+.mem-skel-pill { width: 80px; height: 22px; border-radius: 9999px; flex-shrink: 0; }
+
 .mem-empty-actions {
   display: flex;
   align-items: center;
@@ -233,10 +287,8 @@
   flex-wrap: wrap;
 }
 
-/* Load more footer */
-.mem-load-more-container {
-  display: flex;
-  justify-content: center;
+/* Pagination footer */
+.mem-pagination {
   padding: 12px 20px;
   border-top: 1px solid var(--hairline);
 }
@@ -431,114 +483,7 @@
   text-transform: capitalize;
 }
 
-/* Recent snapshots */
-.mem-snapshot-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.mem-snapshot-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--divider);
-}
-
-.mem-snapshot-item:first-child {
-  padding-top: 0;
-}
-
-.mem-snapshot-item:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.mem-snapshot-item-left {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 0;
-}
-
-.mem-snapshot-icon-wrapper {
-  color: var(--icon-secondary);
-  padding-top: 2px;
-  flex-shrink: 0;
-  display: flex;
-}
-
-.mem-snapshot-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.mem-snapshot-title {
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mem-snapshot-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.mem-snapshot-delete-btn.ui-icon-btn {
-  opacity: 0;
-  transition: opacity 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
-}
-
-.mem-snapshot-item:hover .mem-snapshot-delete-btn,
-.mem-snapshot-item:focus-within .mem-snapshot-delete-btn {
-  opacity: 1;
-}
-
-.mem-snapshot-delete-btn.ui-icon-btn:hover {
-  color: var(--error);
-  background: var(--error-soft);
-  border-color: color-mix(in srgb, var(--error) 20%, transparent);
-}
-
-/* ── Modals (add memory, memory detail) ──────────────────────── */
-.mem-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: var(--overlay);
-}
-
-.ui-popover.mem-modal-card {
-  width: min(480px, calc(100vw - 32px));
-  max-width: 100%;
-  max-height: 85vh;
-  box-shadow: var(--shadow-popover);
-  overflow-y: auto;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.mem-modal-header {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
+/* ── Dialogs (add/edit memory, memory detail) ───────────────── */
 .mem-form {
   display: flex;
   flex-direction: column;
@@ -576,30 +521,66 @@ textarea.ui-input.mem-form-textarea {
   color: var(--error);
 }
 
-.mem-modal-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  /* Footer sticks to the bottom of the card while the body scrolls. */
-  position: sticky;
-  bottom: -24px;
-  margin: 0 -24px -24px;
-  padding: 12px 24px 24px;
-  background: var(--surface);
-  border-top: 1px solid var(--hairline);
+.mem-form-optional {
+  font-weight: 500;
+  color: var(--text-tertiary);
 }
 
 /* Memory detail */
-.mem-detail-meta {
+.mem-detail {
   display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mem-detail-meta {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.mem-detail-source {
-  text-transform: capitalize;
+.mem-detail-facts {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px 12px;
+  margin: 0;
+  align-items: center;
+}
+
+.mem-detail-facts dt {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+.mem-detail-facts dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.mem-detail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.mem-detail-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Delete sits on the far left of the dialog footer, away from the main action. */
+.mem-detail-delete {
+  margin-right: auto;
 }
 
 .mem-detail-content {
@@ -612,10 +593,6 @@ textarea.ui-input.mem-form-textarea {
   color: var(--text-primary);
   white-space: pre-wrap;
   word-break: break-word;
-}
-
-.mem-detail-link {
-  margin-top: 12px;
 }
 
 .mem-badge-list {
@@ -640,5 +617,26 @@ textarea.ui-input.mem-form-textarea {
 @media (max-width: 640px) {
   .mem-stats-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Phones: keep the memory and its actions; category, origin and time are in the detail view. */
+  .mem-data-table {
+    min-width: 0;
+  }
+  .mem-data-table .mem-col-category,
+  .mem-data-table .mem-col-source,
+  .mem-data-table .mem-col-time {
+    display: none;
+  }
+  .mem-data-table .mem-table-group-header th,
+  .mem-data-table td {
+    padding-left: 16px;
+  }
+  .mem-detail-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .mem-detail-facts dd {
+    margin-bottom: 8px;
   }
 }

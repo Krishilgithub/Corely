@@ -1,246 +1,212 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { CheckCircle2 } from "lucide-react";
-import WorkflowsMain, { ownerInitials } from "./WorkflowsMain";
-import WorkflowsRightSidebar, { WorkflowTemplate } from "./WorkflowsRightSidebar";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { ErrorState } from "@/components/ui/feedback";
+import { useConfirm } from "@/components/ui/confirm";
+import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useAuth } from "../../../lib/auth-context";
+import WorkflowsMain from "./WorkflowsMain";
+import WorkflowsRightSidebar, { type WorkflowTemplate } from "./WorkflowsRightSidebar";
+import { WorkflowFormDialog, type PersonOption } from "./WorkflowFormDialog";
+import type { ActivityItem, WorkflowDraft, WorkflowItem } from "./types";
 import "../workflows.css";
 
-// ── Types and Interfaces ────────────────────────────────────────────────────
-export interface WorkflowItem {
-  id: string;
-  icon: string;
-  iconBg: string;
-  iconCol: string;
-  title: string;
-  desc: string;
-  triggerType: "Schedule" | "Event" | "Condition";
-  triggerIcon: string;
-  triggerDesc: string;
-  lastRun: string;
-  lastRunTime: string;
-  executions: number;
-  status: "Active" | "Draft" | "Inactive";
-  owner: string;
-  ownerBg: string;
-  ownerName: string;
-}
+const BLANK: WorkflowDraft = {
+  title: "",
+  desc: "",
+  icon: "GitBranch",
+  triggerType: "Schedule",
+  triggerDesc: "",
+  status: "Draft",
+};
 
-export interface ActivityItem {
-  id: string;
-  workflowId: string;
-  workflowTitle: string;
-  // "recorded" = a manual run was recorded. No actions were executed.
-  status: "success" | "running" | "failed" | "recorded";
-  timestamp: string; // ISO date string
-}
-
-
+type Member = { id: string; name: string | null; email: string };
 
 export default function WorkflowsLayout() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  // Workflows reuse the project permissions (see WorkflowPermissions in lib/rbac.ts).
+  const canManage = hasPermission("projects:manage");
+  const confirm = useConfirm();
+
   const [workflows, setWorkflows] = useState<WorkflowItem[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityItem[]>([]);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [form, setForm] = useState<{ open: boolean; mode: "create" | "edit"; initial: WorkflowDraft; id: string | null }>({
+    open: false,
+    mode: "create",
+    initial: BLANK,
+    id: null,
+  });
 
-  // ── Fetch Data on Mount ─────────────────────────────────────────────────
-  const fetchWorkflows = async () => {
+  const fetchWorkflows = useCallback(async () => {
+    setLoadError(null);
     try {
-      const res = await fetch("/api/workflows");
-      if (res.ok) {
-        const json = await res.json();
-        const data = json.data || json;
-        setWorkflows(data.workflows || []);
-        setActivityLogs(data.activities || []);
-      }
-    } catch (e) {
-      console.error("Failed to fetch workflows:", e);
+      const data = await apiFetch<{ workflows: WorkflowItem[]; activities: ActivityItem[] }>("/api/workflows");
+      setWorkflows(data.workflows ?? []);
+      setActivityLogs(data.activities ?? []);
+    } catch (err) {
+      setLoadError(errorMessage(err, "Couldn't load workflows."));
     } finally {
       setIsLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchWorkflows();
   }, []);
 
-  const triggerToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  };
+  useEffect(() => { fetchWorkflows(); }, [fetchWorkflows]);
 
-  // ── Operations & Actions ───────────────────────────────────────────────────
-  const handleAddWorkflow = async (newWf: Omit<WorkflowItem, "id" | "executions" | "lastRun" | "lastRunTime">) => {
-    try {
-      const res = await fetch("/api/workflows", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newWf)
-      });
-      if (res.ok) {
-        const json = await res.json();
-        const data = json.data || json;
-        setWorkflows((prev) => [data.workflow, ...prev]);
-        triggerToast(`Successfully created workflow: "${newWf.title}"`);
-      }
-    } catch (err) {
-      console.error("Failed to create workflow:", err);
-    }
-  };
+  // People in the workspace, for the owner picker. Only needed by people who can edit.
+  useEffect(() => {
+    if (!canManage) return;
+    apiFetch<{ members: Member[] }>("/api/projects/options")
+      .then((d) => setMembers(d.members ?? []))
+      .catch(() => setMembers([]));
+  }, [canManage]);
 
-  const handleEditWorkflow = async (editedWf: WorkflowItem) => {
-    try {
-      const res = await fetch(`/api/workflows/${editedWf.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editedWf)
-      });
-      if (res.ok) {
-        setWorkflows((prev) => prev.map((w) => (w.id === editedWf.id ? editedWf : w)));
-        triggerToast(`Updated workflow settings: "${editedWf.title}"`);
-      }
-    } catch (err) {
-      console.error("Failed to update workflow:", err);
-    }
-  };
-
-  const handleToggleStatus = async (id: string) => {
-    const wf = workflows.find((w) => w.id === id);
-    if (!wf) return;
-    const newStatus: WorkflowItem["status"] = wf.status === "Active" ? "Inactive" : "Active";
-    
-    try {
-      const res = await fetch(`/api/workflows/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus })
-      });
-      if (res.ok) {
-        setWorkflows((prev) => prev.map((w) => (w.id === id ? { ...w, status: newStatus } : w)));
-        triggerToast(`Status changed to ${newStatus}`);
-      }
-    } catch (err) {
-      console.error("Failed to toggle status:", err);
-    }
-  };
-
-  const handleDeleteWorkflow = async (id: string) => {
-    try {
-      const res = await fetch(`/api/workflows/${id}`, { method: "DELETE" });
-      if (res.ok) {
-        const title = workflows.find((w) => w.id === id)?.title || "Workflow";
-        setWorkflows((prev) => prev.filter((w) => w.id !== id));
-        setActivityLogs((prev) => prev.filter((log) => log.workflowId !== id));
-        triggerToast(`Deleted workflow: "${title}"`);
-      }
-    } catch (err) {
-      console.error("Failed to delete workflow:", err);
-    }
-  };
-
-  const handleRunWorkflow = async (id: string) => {
-    try {
-      const res = await fetch(`/api/workflows/${id}/run`, { method: "POST" });
-      if (res.ok) {
-        const json = await res.json();
-        const data = json.data || json;
-        let wfTitle = "";
-        
-        setWorkflows((prev) => prev.map((wf) => {
-          if (wf.id === id) {
-            wfTitle = wf.title;
-            const now = new Date();
-            return {
-              ...wf,
-              executions: wf.executions + 1,
-              lastRun: now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-              lastRunTime: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-            };
-          }
-          return wf;
-        }));
-
-        if (data.activity) {
-          setActivityLogs((prev) => [data.activity, ...prev]);
-        }
-
-        triggerToast(`Run recorded for "${wfTitle}". Actions are not executed yet.`);
-      }
-    } catch (err) {
-      console.error("Failed to run workflow:", err);
-    }
-  };
-
-  // A template becomes a Draft owned by the signed-in user, with the template's own trigger.
-  const handleUseTemplate = async (tpl: WorkflowTemplate) => {
-    await handleAddWorkflow({
-      icon: tpl.icon,
-      iconBg: tpl.bg,
-      iconCol: tpl.col,
-      title: tpl.title,
-      desc: tpl.desc,
-      triggerType: tpl.triggerType,
-      triggerIcon: tpl.triggerType === "Schedule" ? "Clock" : "Zap",
-      triggerDesc: tpl.triggerDesc,
-      status: "Draft",
-      owner: ownerInitials(user?.name),
-      ownerBg: "#0ea5e9",
-      ownerName: user?.name || "User"
+  const people = useMemo<PersonOption[]>(() => {
+    const list: Member[] = members.length > 0 ? members : user?.id ? [{ id: user.id, name: user.name ?? null, email: user.email ?? "" }] : [];
+    return list.map((p) => {
+      const name = p.name || p.email || "Unknown";
+      return { value: p.id, name, label: `${name}${p.id === user?.id ? " (you)" : ""}` };
     });
+  }, [members, user]);
+
+  const retry = () => {
+    setIsLoading(true);
+    fetchWorkflows();
   };
+
+  const openCreate = (initial: WorkflowDraft = BLANK) => setForm({ open: true, mode: "create", initial, id: null });
+
+  const openEdit = (wf: WorkflowItem) =>
+    setForm({
+      open: true,
+      mode: "edit",
+      id: wf.id,
+      initial: {
+        title: wf.title,
+        desc: wf.desc,
+        icon: wf.icon,
+        triggerType: wf.triggerType,
+        triggerDesc: wf.triggerDesc,
+        status: wf.status,
+        owner: wf.owner,
+        ownerName: wf.ownerName,
+      },
+    });
+
+  const applyTemplate = (tpl: WorkflowTemplate) =>
+    openCreate({ ...BLANK, title: tpl.title, desc: tpl.desc, icon: tpl.icon, triggerType: tpl.triggerType, triggerDesc: tpl.triggerDesc });
+
+  const submitForm = async (draft: WorkflowDraft): Promise<boolean> => {
+    try {
+      if (form.mode === "create") {
+        const { workflow } = await apiFetch<{ workflow: WorkflowItem }>("/api/workflows", { method: "POST", json: draft });
+        setWorkflows((prev) => [workflow, ...prev]);
+        toast.success(`Saved "${workflow.title}"`, { description: "It's a definition only. Nothing will run." });
+      } else if (form.id) {
+        const { workflow } = await apiFetch<{ workflow: WorkflowItem | null }>(`/api/workflows/${form.id}`, { method: "PATCH", json: draft });
+        if (workflow) setWorkflows((prev) => prev.map((w) => (w.id === workflow.id ? workflow : w)));
+        else fetchWorkflows();
+        toast.success(`Updated "${draft.title}"`);
+      }
+      return true;
+    } catch (err) {
+      toast.error(form.mode === "create" ? "Couldn't save the workflow" : "Couldn't update the workflow", { description: errorMessage(err) });
+      return false;
+    }
+  };
+
+  const handleDelete = async (wf: WorkflowItem) => {
+    const ok = await confirm({
+      title: `Delete "${wf.title}"?`,
+      description: "The definition and its run log are removed for everyone in your workspace. This can't be undone.",
+      confirmLabel: "Delete workflow",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setBusyId(wf.id);
+    try {
+      await apiFetch(`/api/workflows/${wf.id}`, { method: "DELETE" });
+      setWorkflows((prev) => prev.filter((w) => w.id !== wf.id));
+      setActivityLogs((prev) => prev.filter((log) => log.workflowId !== wf.id));
+      toast.success(`Deleted "${wf.title}"`);
+    } catch (err) {
+      toast.error("Couldn't delete the workflow", { description: errorMessage(err) });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  // Records that someone carried the workflow out by hand. Corely runs nothing.
+  const handleLogRun = async (wf: WorkflowItem) => {
+    const ok = await confirm({
+      title: `Log a manual run of "${wf.title}"?`,
+      description: "Use this when someone carried the workflow out by hand. It adds an entry to the run log. Corely doesn't run anything.",
+      confirmLabel: "Log run",
+    });
+    if (!ok) return;
+    setBusyId(wf.id);
+    try {
+      const data = await apiFetch<{ activity: ActivityItem; workflow: WorkflowItem | null }>(`/api/workflows/${wf.id}/run`, { method: "POST" });
+      if (data.workflow) setWorkflows((prev) => prev.map((w) => (w.id === wf.id ? data.workflow! : w)));
+      if (data.activity) setActivityLogs((prev) => [data.activity, ...prev].slice(0, 20));
+      toast.success("Manual run logged", { description: wf.title });
+    } catch (err) {
+      toast.error("Couldn't log the run", { description: errorMessage(err) });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="wf-loading" aria-label="Loading workflows">
+        <div className="wf-loading__col">
+          <div className="ui-skeleton wf-skel-header" />
+          <div className="ui-skeleton wf-skel-notice" />
+          <div className="ui-skeleton wf-skel-table" />
+        </div>
+        <div className="wf-loading__col">
+          <div className="ui-skeleton wf-skel-side" />
+          <div className="ui-skeleton wf-skel-side wf-skel-side--tall" />
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="ui-card">
+        <ErrorState title="Couldn't load workflows" message={loadError} onRetry={retry} />
+      </div>
+    );
+  }
 
   return (
     <div className="wf-page-grid">
-      {isLoading ? (
-        <div className="wf-loading" style={{ gridColumn: "1 / -1" }}>
-          <div className="wf-loading__col">
-            <div className="ui-skeleton" style={{ height: 100, borderRadius: 16 }} />
-            <div className="ui-skeleton" style={{ height: 100, borderRadius: 16 }} />
-            <div className="ui-skeleton" style={{ height: 100, borderRadius: 16 }} />
-            <div className="ui-skeleton" style={{ height: 100, borderRadius: 16 }} />
-          </div>
-          <div className="wf-loading__col">
-            <div className="ui-skeleton" style={{ height: 200, borderRadius: 16 }} />
-            <div className="ui-skeleton" style={{ height: 300, borderRadius: 16 }} />
-          </div>
-        </div>
-      ) : (
-        <>
-          <WorkflowsMain
-            workflows={workflows}
-            onRun={handleRunWorkflow}
-            onToggleStatus={handleToggleStatus}
-            onDelete={handleDeleteWorkflow}
-            onAdd={handleAddWorkflow}
-            onEdit={handleEditWorkflow}
-          />
-          <WorkflowsRightSidebar
-            activityLogs={activityLogs}
-            onUseTemplate={handleUseTemplate}
-          />
-        </>
-      )}
+      <WorkflowsMain
+        workflows={workflows}
+        canManage={canManage}
+        busyId={busyId}
+        onNew={() => openCreate()}
+        onEdit={openEdit}
+        onLogRun={handleLogRun}
+        onDelete={handleDelete}
+      />
+      <WorkflowsRightSidebar activityLogs={activityLogs} canManage={canManage} onUseTemplate={applyTemplate} />
 
-      {/* Floating System Toasts */}
-      <AnimatePresence>
-        {toastMessage && (
-          <div className="wf-toast-container">
-            <motion.div
-              className="wf-toast"
-              initial={{ y: 16, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 16, opacity: 0 }}
-              transition={{ duration: 0.2, ease: "easeOut" }}
-            >
-              <CheckCircle2 size={16} />
-              <span>{toastMessage}</span>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <WorkflowFormDialog
+        open={form.open}
+        mode={form.mode}
+        initial={form.initial}
+        people={people}
+        defaultOwnerId={user?.id ?? ""}
+        onClose={() => setForm((f) => ({ ...f, open: false }))}
+        onSubmit={submitForm}
+      />
     </div>
   );
 }

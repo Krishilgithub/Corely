@@ -19,9 +19,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       return errorResponse("Workflow not found", 404);
     }
 
-    // There is no workflow execution engine yet. "Record a run" only records that a
-    // manual run was asked for: it bumps the run count and adds a log entry.
-    // No trigger or action is executed.
+    // There is no workflow execution engine yet. "Log a manual run" only records that a
+    // person carried the workflow out by hand: it bumps the count and adds a log entry
+    // with status "recorded". No trigger or action is executed.
     const now = new Date();
     const lastRunStr = now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     const lastRunTimeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -49,7 +49,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       },
     });
 
-    return successResponse({ activity });
+    const updated = await prisma.workflow.findFirst({ where: { id, workspaceId: user.workspaceId } });
+    return successResponse({ activity, workflow: updated });
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);
     if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);

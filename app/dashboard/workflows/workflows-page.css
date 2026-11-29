@@ -1,7 +1,7 @@
-/* Workflows page styles (wf-*).
-   Split out of app/dashboard/dashboard.css. Imported from app/dashboard/layout.tsx
-   before dashboard-responsive.css, which still collapses .wf-page-grid and
-   .wf-kpi-grid on small screens. Colours are tokens only, so dark mode follows. */
+/* Workflows ("Automations, preview") page styles (wf-*).
+   Imported from app/dashboard/layout.tsx before dashboard-responsive.css, which
+   still collapses .wf-page-grid and .wf-kpi-grid on small screens.
+   Colours are tokens only, so dark mode follows. */
 
 /* ── Page layout: main column + right sidebar ─────────────── */
 .wf-page-grid {
@@ -23,7 +23,11 @@
 }
 .wf-loading__col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 
-/* ── Beta notice: neutral info card ───────────────────────── */
+.wf-min0 { min-width: 0; }
+.wf-title { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wf-title .ui-badge { font-size: 12px; }
+
+/* ── "Not running yet" notice: neutral info card ──────────── */
 .wf-notice {
   display: flex;
   align-items: flex-start;
@@ -34,20 +38,15 @@
   border: 1px solid var(--hairline);
 }
 .wf-notice > svg { color: var(--icon-secondary); flex-shrink: 0; margin-top: 2px; }
-.wf-notice__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 4px;
-}
 .wf-notice__title {
   font-size: 14px;
   line-height: 20px;
   font-weight: 600;
   color: var(--text-primary);
+  margin-bottom: 4px;
 }
 .wf-notice__text {
+  margin: 0;
   font-size: 14px;
   line-height: 20px;
   color: var(--text-secondary);
@@ -59,17 +58,6 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
-.wf-kpi-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.wf-kpi-delta {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  color: var(--success);
-}
-.wf-kpi-delta svg { flex-shrink: 0; }
 
 /* ── Table card: toolbar, optional filter drawer, then list ── */
 .wf-table-card {
@@ -85,7 +73,12 @@
   border-bottom: 1px solid var(--hairline);
 }
 
-/* Table cells (the table itself uses .ui-table) */
+/* Table (the table itself uses .ui-table; the card already has the border) */
+.wf-table-card .wf-table-wrap { border: none; border-radius: 0; }
+.wf-table .wf-col-main { min-width: 240px; }
+.wf-table .wf-col-actions { text-align: right; white-space: nowrap; width: 1%; }
+.wf-owner { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.wf-cell-mobile { display: none; }
 .wf-table-card .ui-table th:first-child,
 .wf-table-card .ui-table td:first-child { padding-left: 16px; }
 .wf-table-card .ui-table td { vertical-align: middle; }
@@ -160,76 +153,6 @@
   color: var(--text-secondary);
   user-select: none;
 }
-.wf-empty-row td { padding: 0 !important; }
-
-/* ── Bottom banner ────────────────────────────────────────── */
-.wf-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  flex-wrap: wrap;
-  padding: 24px;
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  border-radius: 16px;
-}
-.wf-banner > div:first-child { min-width: 0; flex: 1 1 240px; }
-.wf-banner-desc { margin: 4px 0 12px; }
-.wf-banner-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-  color: var(--accent-text);
-  text-decoration: none;
-}
-.wf-banner-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-.wf-banner-flow {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.wf-flow-step {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  min-width: 72px;
-  text-align: center;
-}
-.wf-flow-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--surface-secondary);
-  border: 1px solid var(--hairline);
-  color: var(--icon-primary);
-}
-.wf-flow-title {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.wf-flow-desc {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  color: var(--text-tertiary);
-}
-.wf-flow-arrow {
-  display: flex;
-  align-items: center;
-  height: 40px;
-  color: var(--icon-disabled);
-}
 
 /* ── Right sidebar ────────────────────────────────────────── */
 .wf-sidebar {
@@ -248,19 +171,10 @@
   padding: 16px 20px;
   border-bottom: 1px solid var(--hairline);
 }
-.wf-side-link {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color 150ms ease-out;
-}
-.wf-side-link:hover { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+.wf-side-title { margin: 0 0 2px; }
 
 /* Activity: divider-separated list */
-.wf-activity-list { display: flex; flex-direction: column; }
+.wf-activity-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .wf-activity-item {
   display: flex;
   align-items: flex-start;
@@ -269,12 +183,12 @@
   border-top: 1px solid var(--divider);
 }
 .wf-activity-item:first-child { border-top: none; }
-.wf-activity-icon {
+.wf-activity-meta {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
   flex-shrink: 0;
-  margin-top: 2px;
 }
 .wf-activity-content {
   flex: 1;
@@ -299,10 +213,12 @@
   font-weight: 500;
   color: var(--text-tertiary);
   white-space: nowrap;
-  flex-shrink: 0;
-  margin-top: 2px;
 }
 .wf-activity-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   padding: 24px 20px;
   text-align: center;
   font-size: 12px;
@@ -312,13 +228,15 @@
 }
 
 /* Templates: neutral cards */
-.wf-template-intro { padding: 16px 20px 0; }
 .wf-template-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 20px 20px;
+  margin: 0;
+  padding: 16px 20px 20px;
+  list-style: none;
 }
+.wf-template-tools { display: flex; gap: 4px; margin-top: 6px; }
 .wf-template-item {
   display: flex;
   align-items: center;
@@ -333,7 +251,7 @@
 .wf-template-item:hover { border-color: var(--border-strong); }
 .wf-template-left {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   min-width: 0;
 }
@@ -358,6 +276,13 @@
 }
 @media (max-width: 640px) {
   .wf-sidebar { grid-template-columns: minmax(0, 1fr); }
-  .wf-flow-arrow { display: none; }
-  .wf-banner { padding: 20px; }
+  .wf-template-item { flex-wrap: wrap; }
+
+  /* Phones: workflow, then actions. Trigger and status move under the name. */
+  .wf-table .wf-col-trigger,
+  .wf-table .wf-col-status,
+  .wf-table .wf-col-owner,
+  .wf-table .wf-col-log { display: none; }
+  .wf-table .wf-col-main { min-width: 0; }
+  .wf-cell-mobile { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 }

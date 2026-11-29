@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
+import { toast } from "sonner";
+import { ErrorState } from "@/components/ui/feedback";
+import { apiFetch, errorMessage } from "@/lib/client-api";
 import { FolderKanban, Plus, Search, LayoutGrid, List, FileText, Brain, Inbox, Pencil } from "lucide-react";
 import { useAuth } from "../../lib/auth-context";
 import { PageHeader } from "@/components/ui/page-header";
@@ -43,13 +46,11 @@ export default function ProjectsPage() {
 
   const load = useCallback(async () => {
     setError(null);
+    setLoading(true);
     try {
-      const res = await fetch("/api/projects");
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || "Could not load projects");
-      setProjects(data.data);
+      setProjects(await apiFetch<ProjectSummary[]>("/api/projects"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load projects");
+      setError(errorMessage(err, "Couldn't load projects."));
     } finally {
       setLoading(false);
     }
@@ -125,11 +126,13 @@ export default function ProjectsPage() {
         }
       />
 
-      {error && <div className="pj-error" role="alert">{error}</div>}
-
-      {loading ? (
+      {error ? (
+        <div className="ui-card">
+          <ErrorState title="Couldn't load projects" message={error} onRetry={load} />
+        </div>
+      ) : loading ? (
         <div className="pj-stack">
-          {[0, 1, 2].map(i => <div key={i} className="ui-skeleton" style={{ height: 64 }} />)}
+          {[0, 1, 2].map(i => <div key={i} className="ui-skeleton pj-skel-row" />)}
         </div>
       ) : projects.length === 0 ? (
         <div className="ui-card">
@@ -149,24 +152,24 @@ export default function ProjectsPage() {
           <table className="ui-table pj-table">
             <thead>
               <tr>
-                <th>Project</th>
-                <th>Status</th>
-                <th>Owner</th>
-                <th>Sources</th>
-                <th className="pj-num">Documents</th>
-                <th className="pj-num">Memories</th>
-                <th>Last activity</th>
-                <th aria-label="Actions" />
+                <th scope="col">Project</th>
+                <th scope="col">Status</th>
+                <th scope="col">Owner</th>
+                <th scope="col">Sources</th>
+                <th scope="col" className="pj-num">Documents</th>
+                <th scope="col" className="pj-num">Memories</th>
+                <th scope="col">Last activity</th>
+                <th scope="col" className="pj-actions"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
               {visible.map(p => (
-                <tr key={p.id} data-href={`/dashboard/projects/${p.id}`} onClick={() => router.push(`/dashboard/projects/${p.id}`)}>
+                <tr key={p.id}>
                   <td>
                     <div className="pj-ident">
                       <span className="pj-tile">{projectInitials(p)}</span>
                       <div>
-                        <Link href={`/dashboard/projects/${p.id}`} className="pj-name" onClick={e => e.stopPropagation()}>{p.name}</Link>
+                        <Link href={`/dashboard/projects/${p.id}`} className="pj-name pj-row-link">{p.name}</Link>
                         <span className="pj-sub">{[p.key, p.team?.name].filter(Boolean).join(" · ") || "No team"}</span>
                       </div>
                     </div>
@@ -191,7 +194,7 @@ export default function ProjectsPage() {
                         type="button"
                         className="ui-icon-btn ui-icon-btn--sm"
                         aria-label={`Edit ${p.name}`}
-                        onClick={e => { e.stopPropagation(); setModal({ open: true, project: p }); }}
+                        onClick={() => setModal({ open: true, project: p })}
                       >
                         <Pencil size={14} />
                       </button>
@@ -235,6 +238,7 @@ export default function ProjectsPage() {
         onSaved={saved => {
           const wasNew = !modal.project;
           setModal({ open: false, project: null });
+          toast.success(wasNew ? "Project created" : "Project updated");
           if (wasNew) router.push(`/dashboard/projects/${saved.id}`);
           else load();
         }}

@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { format, formatDistanceToNow } from "date-fns";
 import {
-  ArrowLeft, Pencil, Trash2, LayoutDashboard, Link2, User, Users, Calendar, FileText, Brain, Inbox, Loader2, Archive, MessageSquare, CheckCircle2,
+  ArrowLeft, Pencil, Trash2, LayoutDashboard, Link2, User, Users, Calendar, FileText, Brain, Inbox, Loader2, Archive, ArchiveRestore, MessageSquare, CheckCircle2,
 } from "lucide-react";
+import { toast } from "sonner";
+import { useConfirm } from "@/components/ui/confirm";
+import { ErrorState } from "@/components/ui/feedback";
+import { ApiError, apiFetch, errorMessage } from "@/lib/client-api";
 import { useAuth } from "../../../lib/auth-context";
 import { KpiTile } from "@/components/ui/kpi-tile";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -31,26 +35,33 @@ export default function ProjectDetailPage() {
   const router = useRouter();
   const { hasPermission } = useAuth();
   const canManage = hasPermission("projects:manage");
+  const confirm = useConfirm();
 
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; notFound: boolean } | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
   const [editing, setEditing] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"archive" | "delete" | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
+  // After the first successful load, a failed refresh keeps the page and shows a toast.
+  const loaded = useRef(false);
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/projects/${id}`);
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || "Could not load the project");
-      setProject(data.data);
+      setProject(await apiFetch<ProjectDetail>(`/api/projects/${id}`));
+      loaded.current = true;
       setRefreshKey(k => k + 1);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load the project");
+      if (loaded.current && !(err instanceof ApiError && err.status === 404)) {
+        toast.error("Couldn't refresh this project", { description: errorMessage(err) });
+        return;
+      }
+      setError({
+        message: errorMessage(err, "Couldn't load this project."),
+        notFound: err instanceof ApiError && err.status === 404,
+      });
     } finally {
       setLoading(false);
     }
@@ -58,31 +69,60 @@ export default function ProjectDetailPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const archive = async () => {
-    if (!project) return;
-    setBusy(true);
-    await fetch(`/api/projects/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: project.status === "archived" ? "active" : "archived" }),
-    });
-    setBusy(false);
+  const retry = () => {
+    setLoading(true);
     load();
   };
 
+  const archive = async () => {
+    if (!project) return;
+    const restoring = project.status === "archived";
+    if (!restoring) {
+      const ok = await confirm({
+        title: `Archive ${project.name}?`,
+        description: "The project moves to Archived and drops out of the active list. Its sources, documents and memory are kept, and you can restore it at any time.",
+        confirmLabel: "Archive project",
+      });
+      if (!ok) return;
+    }
+    setBusy("archive");
+    try {
+      await apiFetch(`/api/projects/${id}`, { method: "PATCH", json: { status: restoring ? "active" : "archived" } });
+      toast.success(restoring ? "Project restored" : "Project archived");
+      load();
+    } catch (err) {
+      toast.error(restoring ? "Couldn't restore the project" : "Couldn't archive the project", { description: errorMessage(err) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const remove = async () => {
-    setBusy(true);
-    const res = await fetch(`/api/projects/${id}`, { method: "DELETE" });
-    setBusy(false);
-    if (res.ok) router.push("/dashboard/projects");
+    if (!project) return;
+    const ok = await confirm({
+      title: `Delete ${project.name}?`,
+      description: "This removes the project, its source links and its project memories. Your documents stay in Corely. This can't be undone.",
+      confirmLabel: "Delete project",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setBusy("delete");
+    try {
+      await apiFetch(`/api/projects/${id}`, { method: "DELETE" });
+      toast.success(`Deleted ${project.name}`);
+      router.push("/dashboard/projects");
+    } catch (err) {
+      toast.error("Couldn't delete the project", { description: errorMessage(err) });
+      setBusy(null);
+    }
   };
 
   if (loading) {
     return (
       <div className="db-content">
-        <div className="ui-skeleton" style={{ height: 32, width: 140 }} />
-        <div className="ui-skeleton" style={{ height: 64 }} />
-        <div className="pj-kpis">{[0, 1, 2, 3].map(i => <div key={i} className="ui-skeleton" style={{ height: 140 }} />)}</div>
+        <div className="ui-skeleton pj-skel-back" />
+        <div className="ui-skeleton pj-skel-row" />
+        <div className="pj-kpis">{[0, 1, 2, 3].map(i => <div key={i} className="ui-skeleton pj-skel-kpi" />)}</div>
       </div>
     );
   }
@@ -92,7 +132,11 @@ export default function ProjectDetailPage() {
       <div className="db-content">
         <Link href="/dashboard/projects" className="ui-btn ui-btn--ghost pj-back"><ArrowLeft /> Back to projects</Link>
         <div className="ui-card">
-          <EmptyState icon={<Inbox />} title="Project not found" description={error ?? "It may have been deleted, or you may not have access."} />
+          {error && !error.notFound ? (
+            <ErrorState title="Couldn't load this project" message={error.message} onRetry={retry} />
+          ) : (
+            <EmptyState icon={<Inbox />} title="Project not found" description="It may have been deleted, or you may not have access to it." />
+          )}
         </div>
       </div>
     );
@@ -107,7 +151,7 @@ export default function ProjectDetailPage() {
       <div className="pj-detail-head">
         <div className="pj-detail-ident">
           <span className="pj-tile pj-tile--lg pj-tile--accent">{projectInitials(project)}</span>
-          <div style={{ minWidth: 0 }}>
+          <div className="pj-detail-text">
             <h1 className="type-title">{project.name}</h1>
             <div className="pj-meta">
               <StatusBadge tone={STATUS_TONE[project.status]} dot>{STATUS_LABEL[project.status]}</StatusBadge>
@@ -120,35 +164,19 @@ export default function ProjectDetailPage() {
         </div>
         {canManage && (
           <div className="ui-page-header__actions">
-            <button type="button" className="ui-btn ui-btn--secondary" onClick={archive} disabled={busy}>
-              <Archive /> {project.status === "archived" ? "Restore" : "Archive"}
+            <button type="button" className="ui-btn ui-btn--secondary" onClick={archive} disabled={busy !== null}>
+              {busy === "archive" ? <Loader2 className="animate-spin" /> : project.status === "archived" ? <ArchiveRestore /> : <Archive />}
+              {project.status === "archived" ? "Restore" : "Archive"}
             </button>
-            <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setEditing(true)}>
+            <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setEditing(true)} disabled={busy !== null}>
               <Pencil /> Edit
             </button>
-            <button type="button" className="ui-btn ui-btn--destructive" onClick={() => setConfirmDelete(true)} aria-label="Delete project">
-              <Trash2 />
+            <button type="button" className="ui-btn ui-btn--destructive" onClick={remove} disabled={busy !== null} aria-label="Delete project">
+              {busy === "delete" ? <Loader2 className="animate-spin" /> : <Trash2 />}
             </button>
           </div>
         )}
       </div>
-
-      {confirmDelete && (
-        <div className="ui-card" role="alert" style={{ borderColor: "color-mix(in srgb, var(--error) 35%, transparent)" }}>
-          <div className="pj-list-row" style={{ flexWrap: "wrap" }}>
-            <div>
-              <div className="type-body" style={{ fontWeight: 600 }}>Delete {project.name}?</div>
-              <div className="type-caption">This removes the project, its source links and its project memories. Your documents stay in Corely.</div>
-            </div>
-            <div className="ui-page-header__actions">
-              <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setConfirmDelete(false)}>Cancel</button>
-              <button type="button" className="ui-btn ui-btn--destructive" onClick={remove} disabled={busy}>
-                {busy && <Loader2 className="animate-spin" />} Delete project
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <AnimatedTabs<Tab>
         label="Project sections"
@@ -187,7 +215,7 @@ export default function ProjectDetailPage() {
           <div className="pj-insight-row">
             <div className="ui-card pj-gauge-card">
               <div className="ui-card-header"><span className="type-heading">Memory coverage</span></div>
-              <div className="ui-card-body" style={{ display: "flex", justifyContent: "center" }}>
+              <div className="ui-card-body pj-gauge-body">
                 <Gauge
                   value={project.counts.documents ? Math.round(((project.counts.documents - (project.counts.unread ?? 0)) / project.counts.documents) * 100) : 0}
                   caption={project.counts.documents
@@ -245,7 +273,7 @@ export default function ProjectDetailPage() {
         open={editing}
         project={project}
         onClose={() => setEditing(false)}
-        onSaved={() => { setEditing(false); load(); }}
+        onSaved={() => { setEditing(false); toast.success("Project updated"); load(); }}
       />
     </div>
   );

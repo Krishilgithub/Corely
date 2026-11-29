@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { ArrowLeft, Check, ChevronRight, Loader2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Check, ChevronRight, Loader2 } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
+import { ErrorState } from "@/components/ui/feedback";
+import { apiFetch, errorMessage } from "@/lib/client-api";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SourceLogo } from "@/components/ui/source-logo";
@@ -31,6 +33,7 @@ type Props = {
 
 export default function LinkSourcesModal({ open, projectId, existing, onClose, onLinked }: Props) {
   const [sources, setSources] = useState<Source[] | null>(null);
+  const [sourcesError, setSourcesError] = useState<string | null>(null);
   const [source, setSource] = useState<Source | null>(null);
   const [scopes, setScopes] = useState<Scope[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -38,28 +41,30 @@ export default function LinkSourcesModal({ open, projectId, existing, onClose, o
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    setSource(null); setScopes(null); setSelected(new Set()); setQuery(""); setError(null);
-    fetch("/api/sources").then(r => r.json()).then(d => setSources(d.data?.sources ?? [])).catch(() => setSources([]));
-  }, [open]);
+  const loadSources = useCallback(async () => {
+    setSources(null);
+    setSourcesError(null);
+    try {
+      const d = await apiFetch<{ sources?: Source[] }>("/api/sources");
+      setSources(d.sources ?? []);
+    } catch (err) {
+      setSourcesError(errorMessage(err, "Couldn't load your connected sources."));
+    }
+  }, []);
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    setSource(null); setScopes(null); setSelected(new Set()); setQuery(""); setError(null);
+    loadSources();
+  }, [open, loadSources]);
 
   const pickSource = async (s: Source) => {
     setSource(s); setScopes(null); setSelected(new Set()); setQuery(""); setError(null);
     try {
-      const res = await fetch(`/api/sources/${s.id}/scopes`);
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || "Could not load this source");
-      setScopes(data.data.scopes);
+      const data = await apiFetch<{ scopes: Scope[] }>(`/api/sources/${s.id}/scopes`);
+      setScopes(data.scopes);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load this source");
+      setError(errorMessage(err, "Couldn't load what's in this source."));
       setScopes([]);
     }
   };
@@ -74,8 +79,6 @@ export default function LinkSourcesModal({ open, projectId, existing, onClose, o
     return (scopes ?? []).filter(s => !q || s.name.toLowerCase().includes(q));
   }, [scopes, query]);
 
-  if (!open || typeof document === "undefined") return null;
-
   const keyOf = (s: Scope) => `${s.type}:${s.id}`;
   const toggle = (s: Scope) =>
     setSelected(prev => {
@@ -89,41 +92,45 @@ export default function LinkSourcesModal({ open, projectId, existing, onClose, o
     setSaving(true); setError(null);
     try {
       const picked = scopes.filter(s => selected.has(keyOf(s))).map(s => ({ type: s.type, id: s.id, name: s.name }));
-      const res = await fetch(`/api/projects/${projectId}/links`, {
+      const data = await apiFetch<{ tags: { linked: number } }>(`/api/projects/${projectId}/links`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sourceId: source.id, scopes: picked }),
+        json: { sourceId: source.id, scopes: picked },
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || "Could not link these items");
-      const t = data.data.tags;
+      const t = data.tags;
       onLinked(`Linked ${picked.length} item${picked.length === 1 ? "" : "s"}. ${t.linked} document${t.linked === 1 ? "" : "s"} now belong to this project.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not link these items");
+      setError(errorMessage(err, "Couldn't link these items. Try again."));
     } finally {
       setSaving(false);
     }
   };
 
-  return createPortal(
-    <div className="pj-overlay" onMouseDown={onClose}>
-      <div className="pj-modal ui-popover" role="dialog" aria-modal="true" aria-labelledby="pj-link-title" onMouseDown={e => e.stopPropagation()}>
-        <div className="pj-modal__head">
-          <div style={{ minWidth: 0 }}>
-            <div className="pj-modal__title" id="pj-link-title">{source ? `Link from ${source.name}` : "Link sources"}</div>
-            <p className="type-subtitle" style={{ marginTop: 2 }}>
-              {source ? "Pick what belongs to this project. Everything inside it joins the project's memory." : "Choose a connected source."}
-            </p>
-          </div>
-          <button type="button" className="ui-icon-btn ui-icon-btn--sm" onClick={onClose} aria-label="Close"><X size={16} /></button>
-        </div>
-
-        <div className="pj-modal__body">
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      dismissible={!saving}
+      size="lg"
+      title={source ? `Link from ${source.name}` : "Link sources"}
+      description={source ? "Pick what belongs to this project. Everything inside it joins the project's memory." : "Choose a connected source."}
+      footer={
+        <>
+          <button type="button" className="ui-btn ui-btn--secondary" onClick={onClose} disabled={saving}>Cancel</button>
+          <button type="button" className="ui-btn ui-btn--primary" disabled={!source || selected.size === 0 || saving} onClick={save}>
+            {saving && <Loader2 className="animate-spin" />}
+            {selected.size > 0 ? `Link ${selected.size} ${selected.size === 1 ? "item" : "items"}` : "Link items"}
+          </button>
+        </>
+      }
+    >
+        <div className="pj-form-body">
           {error && <div className="pj-error" role="alert">{error}</div>}
 
           {!source && (
-            sources === null ? (
-              <div className="pj-stack">{[0, 1, 2].map(i => <div key={i} className="ui-skeleton" style={{ height: 56 }} />)}</div>
+            sourcesError ? (
+              <ErrorState compact title="Couldn't load sources" message={sourcesError} onRetry={loadSources} />
+            ) : sources === null ? (
+              <div className="pj-stack">{[0, 1, 2].map(i => <div key={i} className="ui-skeleton pj-skel-pick" />)}</div>
             ) : sources.length === 0 ? (
               <EmptyState compact title="No sources connected" description="Connect Slack, Notion, Drive or another tool on the Sources page first." />
             ) : (
@@ -137,7 +144,7 @@ export default function LinkSourcesModal({ open, projectId, existing, onClose, o
                         <span className="pj-sub">{SOURCE_LABEL[s.type] ?? s.type}</span>
                       </span>
                     </span>
-                    <ChevronRight size={16} style={{ color: "var(--icon-secondary)" }} />
+                    <ChevronRight size={16} className="pj-pick-chevron" aria-hidden="true" />
                   </button>
                 ))}
               </div>
@@ -156,7 +163,7 @@ export default function LinkSourcesModal({ open, projectId, existing, onClose, o
               />
 
               {scopes === null ? (
-                <div className="pj-stack">{[0, 1, 2, 3].map(i => <div key={i} className="ui-skeleton" style={{ height: 48 }} />)}</div>
+                <div className="pj-stack">{[0, 1, 2, 3].map(i => <div key={i} className="ui-skeleton pj-skel-scope" />)}</div>
               ) : visibleScopes.length === 0 ? (
                 <EmptyState compact title="Nothing to link yet" description="Sync this source first. Channels, folders and repos show up here once their documents are indexed." />
               ) : (
@@ -191,16 +198,6 @@ export default function LinkSourcesModal({ open, projectId, existing, onClose, o
             </>
           )}
         </div>
-
-        <div className="pj-modal__foot">
-          <button type="button" className="ui-btn ui-btn--secondary" onClick={onClose}>Cancel</button>
-          <button type="button" className="ui-btn ui-btn--primary" disabled={!source || selected.size === 0 || saving} onClick={save}>
-            {saving && <Loader2 className="animate-spin" />}
-            Link {selected.size > 0 ? selected.size : ""} {selected.size === 1 ? "item" : "items"}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body
+    </Dialog>
   );
 }

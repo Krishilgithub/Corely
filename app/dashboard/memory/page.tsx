@@ -1,654 +1,406 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, Fragment } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  Search,
-  Plus,
-  ChevronDown,
-  Trash2,
-  FileText,
-  MessageSquare,
-  Zap,
-  Users,
-  CheckCircle2,
-  AlertTriangle,
-  Flag,
-  HelpCircle,
-  Info,
-  Database,
-  Download,
-  FilterX,
-} from "lucide-react";
+import { format, isToday, isYesterday } from "date-fns";
+import { Brain, Download, FilterX, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { SourceLogo } from "@/components/ui/source-logo";
+import { ErrorState, Pagination } from "@/components/ui/feedback";
+import { useConfirm } from "@/components/ui/confirm";
+import { apiFetch, errorMessage } from "@/lib/client-api";
+import { useAuth } from "../../lib/auth-context";
 import { MemoryStatsGrid } from "./components/MemoryStatsGrid";
 import { MemoryRightSidebar } from "./components/MemoryRightSidebar";
-import { AddMemoryModal } from "./components/AddMemoryModal";
-import { TimelineItem, SnapshotItem } from "./types";
+import { MemoryFormDialog } from "./components/MemoryFormDialog";
+import { MemoryDetailDialog } from "./components/MemoryDetailDialog";
+import { MemoryOrigin } from "./components/MemoryOrigin";
+import { CATEGORY_ORDER, categoryMeta } from "./components/categories";
+import type { MemoryItem, MemoryListResponse, SourceChartData } from "./types";
 import "./memory.css";
 
+const PAGE_SIZE = 25;
+const EXPORT_PAGE = 100;
+// Categories that always get a tab, even with no entries yet.
+const BASE_TABS = ["decision", "discussion", "knowledge", "insight"];
+
+function dayLabel(iso: string) {
+  const d = new Date(iso);
+  if (isToday(d)) return `Today · ${format(d, "d MMM yyyy")}`;
+  if (isYesterday(d)) return `Yesterday · ${format(d, "d MMM yyyy")}`;
+  return format(d, "EEEE, d MMM yyyy");
+}
+
+function csvCell(value: string) {
+  return `"${value.replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
+}
+
 export default function MemoryPage() {
-  const [timelineItems, setTimelineItems] = useState<TimelineItem[]>([]);
-  const [snapshots, setSnapshots] = useState<SnapshotItem[]>([]);
-  const [activeTab, setActiveTab] = useState<string>("timeline");
-  const [searchQuery, setSearchQuery] = useState<string>("");
-  const [showAddModal, setShowAddModal] = useState<boolean>(false);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [visibleCount, setVisibleCount] = useState<number>(10);
-  const [selectedMemory, setSelectedMemory] = useState<TimelineItem | null>(null);
+  const { hasPermission } = useAuth();
+  const canWrite = hasPermission("memory:write");
+  const confirm = useConfirm();
 
-  // ── Filter Bar states ──────────────────────────────────────────────────────
-  const [selectedSource, setSelectedSource] = useState<string>("all");
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [data, setData] = useState<MemoryListResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // ── Form State for New Memory ──────────────────────────────────────────────
-  const [newTitle, setNewTitle] = useState("");
-  const [newContent, setNewContent] = useState("");
-  const [newCategory, setNewCategory] = useState<TimelineItem["category"]>("decision");
-  const [newBadge, setNewBadge] = useState("");
-  const [newSource, setNewSource] = useState("Added manually");
-  const [formErrors, setFormErrors] = useState<{ title?: string; content?: string }>({});
+  const [page, setPage] = useState(1);
+  const [category, setCategory] = useState("all");
+  const [source, setSource] = useState("all");
+  const [searchInput, setSearchInput] = useState("");
+  const [query, setQuery] = useState("");
 
-  // ── Hydration from Database ────────────────────────────────────────────────
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<MemoryItem | null>(null);
+  const [selected, setSelected] = useState<MemoryItem | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  // Search waits for a pause in typing before it asks the server.
   useEffect(() => {
-    const fetchMemories = async () => {
-      try {
-        const res = await fetch("/api/memory");
-        if (res.ok) {
-          const json = await res.json();
-          const data = json.data || json;
-          if (data.memories) {
-            interface ApiMemory {
-              id: string;
-              createdAt: string;
-              category: TimelineItem["category"];
-              title: string;
-              content: string;
-              badges: string[];
-              sourceName: string;
-              avatarUrl: string | null;
-              url?: string | null;
-              isSyncedDocument?: boolean;
-            }
-            const mappedList: TimelineItem[] = data.memories.map((item: ApiMemory) => {
-              const dateObj = new Date(item.createdAt);
-              const timeStr = dateObj.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-              const dateStr = dateObj.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-              
-              const today = new Date();
-              const yesterday = new Date(today);
-              yesterday.setDate(yesterday.getDate() - 1);
-              
-              let prefix = "";
-              if (dateObj.toDateString() === today.toDateString()) {
-                prefix = "Today • ";
-              } else if (dateObj.toDateString() === yesterday.toDateString()) {
-                prefix = "Yesterday • ";
-              }
+    const t = setTimeout(() => setQuery(searchInput.trim()), 250);
+    return () => clearTimeout(t);
+  }, [searchInput]);
 
-              return {
-                id: item.id,
-                time: timeStr,
-                category: item.category,
-                title: item.title,
-                content: item.content,
-                badges: Array.isArray(item.badges) ? item.badges : [],
-                sourceName: item.sourceName,
-                avatarUrl: item.avatarUrl || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80",
-                date: `${prefix}${dateStr}`,
-                url: item.url,
-                createdAt: item.createdAt,
-                isSyncedDocument: item.isSyncedDocument === true,
-              };
-            });
-            setTimelineItems(mappedList);
-          }
-        }
-      } catch (e) {
-        console.error("Failed to fetch memories:", e);
-      }
+  // Any filter change starts again from the first page.
+  useEffect(() => { setPage(1); }, [category, source, query]);
 
-      try {
-        const snapRes = await fetch("/api/memory/snapshots");
-        if (snapRes.ok) {
-          const snapData = await snapRes.json();
-          if (snapData.data?.snapshots) {
-            const mappedSnapshots = snapData.data.snapshots.map((item: { id: string; title: string; createdAt: string }, index: number) => {
-              const dateObj = new Date(item.createdAt);
-              const timeStr = dateObj.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-              const dateStr = dateObj.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-              return {
-                id: item.id,
-                title: item.title,
-                date: `${dateStr} • ${timeStr}`,
-                isLatest: index === 0
-              };
-            });
-            setSnapshots(mappedSnapshots);
-          }
-        }
-      } catch (e) {
-        console.error("Failed to fetch snapshots:", e);
-      }
+  const buildParams = useCallback(
+    (limit: number, offset: number) => {
+      const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+      if (category !== "all") params.set("category", category);
+      if (source !== "all") params.set("source", source);
+      if (query) params.set("q", query);
+      return params;
+    },
+    [category, source, query]
+  );
 
-      setIsLoading(false);
-    };
-    fetchMemories();
-  }, []);
-
-  // ── Filters & Category Mapper ──────────────────────────────────────────────
-  // Each category gets a neutral icon and a short label for its badge.
-  const getCategoryDetails = (category: TimelineItem["category"]) => {
-    switch (category) {
-      case "decision":
-        return { icon: <CheckCircle2 size={16} />, label: "Decision" };
-      case "discussion":
-        return { icon: <MessageSquare size={16} />, label: "Discussion" };
-      case "document":
-        return { icon: <FileText size={16} />, label: "Document" };
-      case "insight":
-        return { icon: <Zap size={16} />, label: "Insight" };
-      case "knowledge":
-        return { icon: <Users size={16} />, label: "Knowledge" };
-      // Project memory types
-      case "risk":
-        return { icon: <AlertTriangle size={16} />, label: "Risk" };
-      case "milestone":
-        return { icon: <Flag size={16} />, label: "Milestone" };
-      case "question":
-        return { icon: <HelpCircle size={16} />, label: "Question" };
-      case "fact":
-        return { icon: <Info size={16} />, label: "Fact" };
-      // Never crash on a category added later
-      default:
-        return { icon: <Info size={16} />, label: String(category || "Memory").replace(/^\w/, c => c.toUpperCase()) };
+  // Only the newest request may update the list, so a slow earlier one can't overwrite it.
+  const requestId = useRef(0);
+  const load = useCallback(async () => {
+    const id = ++requestId.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await apiFetch<MemoryListResponse>(`/api/memory?${buildParams(PAGE_SIZE, (page - 1) * PAGE_SIZE)}`);
+      if (id === requestId.current) setData(res);
+    } catch (err) {
+      if (id === requestId.current) setError(errorMessage(err, "Couldn't load your workspace memory."));
+    } finally {
+      if (id === requestId.current) setLoading(false);
     }
-  };
+  }, [buildParams, page]);
 
-  // ── Sync Active Tab and Category Dropdown ──────────────────────────────────
-  const handleTabChange = (tab: string) => {
-    setActiveTab(tab);
-    const tabCategoryMap: Record<string, string> = {
-      timeline: "all",
-      decisions: "decision",
-      discussions: "discussion",
-      documents: "document",
-      "knowledge sets": "knowledge",
-      insights: "insight",
-    };
-    setSelectedCategory(tabCategoryMap[tab] || "all");
-  };
+  useEffect(() => { load(); }, [load]);
 
-  const handleCategoryChange = (category: string) => {
-    setSelectedCategory(category);
-    const categoryTabMap: Record<string, string> = {
-      all: "timeline",
-      decision: "decisions",
-      discussion: "discussions",
-      document: "documents",
-      knowledge: "knowledge sets",
-      insight: "insights",
-    };
-    setActiveTab(categoryTabMap[category] || "timeline");
-  };
+  const stats = data?.stats ?? null;
+  const items = useMemo(() => data?.memories ?? [], [data]);
+  const total = data?.total ?? 0;
 
-  // ── Dynamic Source Filter ──────────────────────────────────────────────────
-  const uniqueSources = useMemo(() => {
-    const sources = new Set<string>();
-    timelineItems.forEach(item => {
-      if (item.sourceName) sources.add(item.sourceName);
-    });
-    return Array.from(sources).sort();
-  }, [timelineItems]);
-
-  // ── Filtered Items Logic ───────────────────────────────────────────────────
-  const filteredItems = useMemo(() => {
-    return timelineItems.filter((item) => {
-      // 1. Tab / Category filter
-      if (activeTab !== "timeline") {
-        const tabCategoryMap: Record<string, string> = {
-          decisions: "decision",
-          discussions: "discussion",
-          documents: "document",
-          "knowledge sets": "knowledge",
-          insights: "insight",
-        };
-        if (item.category !== tabCategoryMap[activeTab]) return false;
-      }
-
-      // 2. Source filter
-      if (selectedSource !== "all") {
-        if (item.sourceName.toLowerCase() !== selectedSource.toLowerCase()) return false;
-      }
-
-      // 3. Search filter
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        return (
-          item.title.toLowerCase().includes(query) ||
-          item.content.toLowerCase().includes(query) ||
-          item.sourceName.toLowerCase().includes(query) ||
-          item.badges.some((b) => b.toLowerCase().includes(query))
-        );
-      }
-
-      return true;
-    });
-  }, [timelineItems, activeTab, selectedSource, searchQuery]);
-
-  // Group filtered items by date (with limit)
-  const groupedItems = useMemo(() => {
-    const groups: Record<string, TimelineItem[]> = {};
-    const itemsToShow = filteredItems.slice(0, visibleCount);
-    for (const item of itemsToShow) {
-      if (!groups[item.date]) {
-        groups[item.date] = [];
-      }
-      groups[item.date].push(item);
+  // Rows on this page, grouped by the day they were saved.
+  const groups = useMemo(() => {
+    const map = new Map<string, MemoryItem[]>();
+    for (const item of items) {
+      const key = dayLabel(item.createdAt);
+      map.set(key, [...(map.get(key) ?? []), item]);
     }
-    return groups;
-  }, [filteredItems, visibleCount]);
+    return Array.from(map.entries());
+  }, [items]);
 
-  // ── Dynamic Stats Calculation ──────────────────────────────────────────────
-  const stats = useMemo(() => {
-    const totalMemories = timelineItems.length;
-    const totalDecisions = timelineItems.filter(item => item.category === "decision").length;
-    const totalDiscussions = timelineItems.filter(item => item.category === "discussion").length;
-    const totalDocuments = timelineItems.filter(item => item.category === "document").length;
-    const totalKnowledge = timelineItems.filter(item => item.category === "knowledge").length;
-    const totalInsight = timelineItems.filter(item => item.category === "insight").length;
-    const totalActiveKnowledgeSets = totalKnowledge;
+  const tabs = useMemo(() => {
+    const values = CATEGORY_ORDER.filter((c) => BASE_TABS.includes(c) || (stats?.byCategory[c] ?? 0) > 0);
+    return [
+      { value: "all", label: "All", count: stats?.total ?? 0 },
+      ...values.map((c) => ({ value: c, label: categoryMeta(c).plural, count: stats?.byCategory[c] ?? 0 })),
+    ];
+  }, [stats]);
 
-    // Real count: entries created since the 1st of the current month.
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-    const addedThisMonth = timelineItems.filter(item => new Date(item.createdAt).getTime() >= monthStart).length;
+  const sourceOptions = useMemo(
+    () => (stats?.bySource ?? []).map((s) => ({ value: s.name, label: `${s.name} (${s.count})` })),
+    [stats]
+  );
 
-    return {
-      totalMemories,
-      totalDecisions,
-      totalDiscussions,
-      totalDocuments,
-      totalKnowledge,
-      totalInsight,
-      totalActiveKnowledgeSets,
-      addedThisMonth,
-    };
-  }, [timelineItems]);
-
-  // ── Source Chart Data ──────────────────────────────────────────────────────
-  const sourceChartData = useMemo(() => {
-    const counts: Record<string, number> = {};
-    timelineItems.forEach(item => {
-      const name = item.sourceName || "Unknown";
-      counts[name] = (counts[name] || 0) + 1;
-    });
-
-    const total = timelineItems.length;
-    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-    
-    let cumulativePercent = 0;
-
-    const circ = 251.327; // 2 * pi * 40
-
-    // Slices use the grayscale chart palette (defined in memory.css), in order.
-    return sorted.map(([name, count], index) => {
-      const percent = total > 0 ? count / total : 0;
-      const dash = percent * circ;
-      const gap = circ - dash;
-      
-      const offset = cumulativePercent * circ;
-      cumulativePercent += percent;
-
-      return {
-        name,
-        count,
-        color: `var(--mem-chart-${(index % 5) + 1})`,
-        dash: `${dash} ${gap}`,
-        offset: -offset
+  // Donut: the four biggest origins, the rest grouped as "Other".
+  const sourceChartData = useMemo<SourceChartData[]>(() => {
+    const list = stats?.bySource ?? [];
+    const top = list.slice(0, 4);
+    const rest = list.slice(4).reduce((n, s) => n + s.count, 0);
+    const slices = rest > 0 ? [...top, { name: "Other", count: rest }] : top;
+    const sum = slices.reduce((n, s) => n + s.count, 0);
+    const circ = 2 * Math.PI * 40;
+    let cumulative = 0;
+    return slices.map((s, i) => {
+      const pct = sum > 0 ? s.count / sum : 0;
+      const slice = {
+        name: s.name,
+        count: s.count,
+        color: `var(--mem-chart-${(i % 5) + 1})`,
+        dash: `${pct * circ} ${circ - pct * circ}`,
+        offset: -cumulative * circ,
       };
+      cumulative += pct;
+      return slice;
     });
-  }, [timelineItems]);
+  }, [stats]);
 
-  // ── Form Handlers ──────────────────────────────────────────────────────────
-  const handleAddMemorySubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const errors: { title?: string; content?: string } = {};
-    if (!newTitle.trim()) errors.title = "Title is required";
-    if (!newContent.trim()) errors.content = "Content is required";
-    
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      return;
-    }
-    
-    setFormErrors({});
+  const filtersActive = category !== "all" || source !== "all" || query !== "";
+  const clearFilters = () => {
+    setCategory("all");
+    setSource("all");
+    setSearchInput("");
+    setQuery("");
+  };
 
+  const openAdd = () => {
+    setEditing(null);
+    setFormOpen(true);
+  };
+
+  const openEdit = (item: MemoryItem) => {
+    setSelected(null);
+    setEditing(item);
+    setFormOpen(true);
+  };
+
+  const handleDelete = async (item: MemoryItem) => {
+    setSelected(null);
+    const ok = await confirm({
+      title: "Delete this memory?",
+      description: `"${item.title}" is removed for everyone in your workspace, and Corely stops using it in answers. This can't be undone.`,
+      confirmLabel: "Delete memory",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setDeletingId(item.id);
     try {
-      const payload = {
-        category: newCategory,
-        title: newTitle.trim(),
-        content: newContent.trim(),
-        badges: newBadge.trim() ? [newBadge.trim()] : ["Custom"],
-        sourceName: newSource,
-      };
-
-      const res = await fetch("/api/memory", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (res.ok) {
-        const json = await res.json();
-        const data = json.data || json;
-        if (data.memory) {
-          const item = data.memory;
-          const dateObj = new Date(item.createdAt);
-          const timeStr = dateObj.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-          const dateStr = dateObj.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-          const prefix = "Today • ";
-          
-          const newItem: TimelineItem = {
-            id: item.id,
-            time: timeStr,
-            category: item.category,
-            title: item.title,
-            content: item.content,
-            badges: item.badges,
-            sourceName: item.sourceName,
-            avatarUrl: item.avatarUrl || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80",
-            date: `${prefix}${dateStr}`,
-            createdAt: item.createdAt,
-          };
-
-          setTimelineItems((prev) => [newItem, ...prev]);
-        }
-      } else {
-        // Keep the modal open so the user does not lose what they typed.
-        toast.error("Could not save this memory. Please try again.");
-        return;
-      }
+      await apiFetch(`/api/memory?id=${encodeURIComponent(item.id)}`, { method: "DELETE" });
+      toast.success("Memory deleted");
+      // Step back a page when the last row of a page goes.
+      if (items.length === 1 && page > 1) setPage(page - 1);
+      else load();
     } catch (err) {
-      console.error("Failed to add memory", err);
-      toast.error("Could not save this memory. Please try again.");
-      return;
+      toast.error("Couldn't delete this memory", { description: errorMessage(err) });
+    } finally {
+      setDeletingId(null);
     }
-
-    toast.success("Saved to memory");
-
-    // Reset Form
-    setNewTitle("");
-    setNewContent("");
-    setNewBadge("");
-    setNewCategory("decision");
-    setNewSource("Added manually");
-    setFormErrors({});
-    setShowAddModal(false);
   };
 
-  const handleDeleteItem = async (id: string) => {
+  // Exports everything that matches the current filters, a page at a time.
+  const handleExportCSV = async () => {
+    setExporting(true);
     try {
-      const res = await fetch(`/api/memory?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-      if (!res.ok) {
-        toast.error("Could not delete this entry.");
-        return;
+      const rows: MemoryItem[] = [];
+      for (let offset = 0; ; offset += EXPORT_PAGE) {
+        const res = await apiFetch<MemoryListResponse>(`/api/memory?${buildParams(EXPORT_PAGE, offset)}`);
+        rows.push(...res.memories);
+        if (res.memories.length < EXPORT_PAGE || rows.length >= res.total) break;
       }
-      // Only remove the row once the server confirms the delete.
-      setTimelineItems((prev) => prev.filter((item) => item.id !== id));
+      const header = ["ID", "Title", "Category", "From", "Project", "Document", "Saved at", "Tags", "Details"];
+      const lines = rows.map((m) =>
+        [
+          m.id,
+          csvCell(m.title),
+          m.category,
+          csvCell(m.sourceName),
+          csvCell(m.project?.name ?? ""),
+          csvCell(m.sourceDocument?.title ?? ""),
+          new Date(m.createdAt).toISOString(),
+          csvCell(m.badges.join("; ")),
+          csvCell(m.content),
+        ].join(",")
+      );
+      const blob = new Blob([[header.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "corely-memory.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${rows.length.toLocaleString()} ${rows.length === 1 ? "memory" : "memories"}`);
     } catch (err) {
-      console.error("Failed to delete memory", err);
-      toast.error("Could not delete this entry.");
+      toast.error("Couldn't export memory", { description: errorMessage(err) });
+    } finally {
+      setExporting(false);
     }
   };
 
-  const handleDeleteSnapshot = async (id: string) => {
-    try {
-      const res = await fetch(`/api/memory/snapshots?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-      if (!res.ok) {
-        toast.error("Could not delete this snapshot.");
-        return;
-      }
-      setSnapshots((prev) => prev.filter((snap) => snap.id !== id));
-    } catch (err) {
-      console.error("Failed to delete snapshot", err);
-      toast.error("Could not delete this snapshot.");
-    }
-  };
-
-  const handleExportCSV = () => {
-    const headers = ["ID", "Title", "Category", "Source", "Date", "Time", "Content"];
-    const rows = timelineItems.map(item => [
-      item.id,
-      `"${item.title.replace(/"/g, '""')}"`,
-      item.category,
-      item.sourceName,
-      `"${item.date}"`,
-      item.time,
-      `"${item.content.replace(/"/g, '""').replace(/\n/g, ' ')}"`
-    ]);
-    const csvContent = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", "corely_memory_export.csv");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
+  const firstLoad = loading && !data;
 
   return (
     <main className="db-content">
       <div className="mem-container">
-
-        {/* ── 1. Page Header ── */}
         <PageHeader
           title="Memory"
-          subtitle="Corely's persistent memory of your organization's knowledge, decisions, and context."
+          subtitle="Decisions, facts and notes your organization saved, and what Corely extracted from project documents."
           actions={
             <>
-              <button type="button" className="ui-btn ui-btn--secondary" onClick={handleExportCSV}>
-                <Download />
+              <button
+                type="button"
+                className="ui-btn ui-btn--secondary"
+                onClick={handleExportCSV}
+                disabled={exporting || !data || total === 0}
+              >
+                {exporting ? <Loader2 className="animate-spin" /> : <Download />}
                 <span>Export CSV</span>
               </button>
-              <button type="button" className="ui-btn ui-btn--primary" onClick={() => setShowAddModal(true)}>
-                <Plus />
-                <span>Add to Memory</span>
-              </button>
+              {canWrite && (
+                <button type="button" className="ui-btn ui-btn--primary" onClick={openAdd}>
+                  <Plus />
+                  <span>Add to memory</span>
+                </button>
+              )}
             </>
           }
         />
 
-        {/* ── 2. Summary Stats Cards ── */}
-        <MemoryStatsGrid stats={stats} />
+        <MemoryStatsGrid stats={stats} loading={firstLoad} />
 
-        {/* ── 3. Main Dashboard Grid ── */}
         <div className="mem-main-grid">
-
-          {/* ── Left Column: Timeline and Tabs ── */}
           <div className="mem-left-column">
-
-            {/* Tabs: pick one view. Each shows how many entries it holds. */}
             <SegmentedControl
-              label="Memory view"
+              label="Memory category"
               className="mem-tabs-list"
-              segments={[
-                { value: "timeline", label: "Timeline", count: stats.totalMemories },
-                { value: "decisions", label: "Decisions", count: stats.totalDecisions },
-                { value: "discussions", label: "Discussions", count: stats.totalDiscussions },
-                { value: "documents", label: "Documents", count: stats.totalDocuments },
-                { value: "knowledge sets", label: "Knowledge sets", count: stats.totalKnowledge },
-                { value: "insights", label: "Insights", count: stats.totalInsight },
-              ]}
-              value={activeTab}
-              onChange={handleTabChange}
+              segments={tabs}
+              value={category}
+              onChange={setCategory}
             />
 
-            {/* Search + filter chips */}
             <FilterToolbar
-              search={{ value: searchQuery, onChange: setSearchQuery, placeholder: "Search Memory" }}
+              search={{ value: searchInput, onChange: setSearchInput, placeholder: "Search memory" }}
               filters={[
                 {
                   id: "source",
-                  label: "Source",
-                  options: uniqueSources.map(source => ({
-                    value: source,
-                    label: source,
-                    icon: <SourceLogo type={source} size={14} tile={false} />,
-                  })),
-                  value: selectedSource,
-                  onChange: setSelectedSource,
-                  emptyValue: "all",
-                },
-                {
-                  id: "category",
-                  label: "Category",
-                  options: [
-                    { value: "decision", label: "Decision Captured" },
-                    { value: "discussion", label: "Discussion Summary" },
-                    { value: "document", label: "Document Added" },
-                    { value: "insight", label: "Insight Generated" },
-                    { value: "knowledge", label: "Knowledge Update" },
-                  ].map(o => ({ ...o, icon: getCategoryDetails(o.value as TimelineItem["category"]).icon })),
-                  value: selectedCategory,
-                  onChange: handleCategoryChange,
+                  label: "From",
+                  options: sourceOptions,
+                  value: source,
+                  onChange: setSource,
                   emptyValue: "all",
                 },
               ]}
             />
 
-            {/* Timeline: one hairline table card with a header and an optional footer */}
-            <div className="ui-table-wrap mem-timeline-list">
+            <section className="ui-table-wrap mem-timeline-list" aria-labelledby="mem-list-title" aria-busy={loading}>
               <div className="mem-table-card-header">
-                <h2 className="type-heading">Memory timeline</h2>
-                <p className="type-caption">A chronological view of important moments and changes.</p>
+                <h2 id="mem-list-title" className="type-heading">Memory timeline</h2>
+                <p className="type-caption">Newest first. Select an entry to read it in full.</p>
               </div>
 
-              {isLoading ? (
-                <div className="mem-skeleton-list">
-                  {Array.from({ length: 4 }).map((_, i) => (
+              {error && !firstLoad ? (
+                <ErrorState
+                  title="Couldn't load memory"
+                  message={error}
+                  onRetry={load}
+                />
+              ) : firstLoad ? (
+                <div className="mem-skeleton-list" aria-label="Loading memory">
+                  {Array.from({ length: 5 }).map((_, i) => (
                     <div key={i} className="mem-skeleton-row">
-                      <div className="ui-skeleton" style={{ width: 32, height: 32, borderRadius: 8, flexShrink: 0 }} />
+                      <div className="ui-skeleton mem-skel-icon" />
                       <div className="mem-skeleton-lines">
-                        <div className="ui-skeleton" style={{ width: "40%", height: 14, borderRadius: 6 }} />
-                        <div className="ui-skeleton" style={{ width: "80%", height: 12, borderRadius: 6 }} />
+                        <div className="ui-skeleton mem-skel-line mem-skel-line--title" />
+                        <div className="ui-skeleton mem-skel-line" />
                       </div>
-                      <div className="ui-skeleton" style={{ width: 80, height: 22, borderRadius: 9999 }} />
-                      <div className="ui-skeleton" style={{ width: 56, height: 12, borderRadius: 6 }} />
+                      <div className="ui-skeleton mem-skel-pill" />
                     </div>
                   ))}
                 </div>
-              ) : Object.keys(groupedItems).length === 0 ? (
-                <EmptyState
-                  icon={timelineItems.length === 0 ? <Database /> : <Search />}
-                  title={timelineItems.length === 0 ? "Your Memory is empty" : "No entries match your filters"}
-                  description={
-                    timelineItems.length === 0
-                      ? "Corely builds your institutional memory automatically by syncing with your tools."
-                      : "Try adjusting your search query, or clear your filters to see all memory entries."
-                  }
-                  action={
-                    timelineItems.length === 0 ? (
-                      <div className="mem-empty-actions">
-                        <Link href="/dashboard/sources" style={{ textDecoration: "none" }}>
-                          <button type="button" className="ui-btn ui-btn--primary">
-                            Connect data sources
-                          </button>
-                        </Link>
-                        <button
-                          type="button"
-                          className="ui-btn ui-btn--secondary"
-                          onClick={() => setShowAddModal(true)}
-                        >
-                          Add manual entry
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        className="ui-btn ui-btn--secondary"
-                        onClick={() => {
-                          setSearchQuery("");
-                          setSelectedSource("all");
-                          handleCategoryChange("all");
-                        }}
-                      >
-                        <FilterX />
-                        Clear all filters
+              ) : items.length === 0 ? (
+                filtersActive ? (
+                  <EmptyState
+                    icon={<Search />}
+                    title="No memory matches"
+                    description="Try another search, category or origin."
+                    action={
+                      <button type="button" className="ui-btn ui-btn--secondary" onClick={clearFilters}>
+                        <FilterX /> Clear filters
                       </button>
-                    )
-                  }
-                />
+                    }
+                  />
+                ) : (
+                  <EmptyState
+                    icon={<Brain />}
+                    title="No memory saved yet"
+                    description="Save decisions and facts your team should remember, or link sources to a project so Corely can pull out its decisions, risks and milestones."
+                    action={
+                      <div className="mem-empty-actions">
+                        {canWrite && (
+                          <button type="button" className="ui-btn ui-btn--primary" onClick={openAdd}>
+                            <Plus /> Add to memory
+                          </button>
+                        )}
+                        <Link href="/dashboard/projects" className="ui-btn ui-btn--secondary">
+                          Go to projects
+                        </Link>
+                      </div>
+                    }
+                  />
+                )
               ) : (
-                <table className="ui-table mem-data-table">
+                <table className={`ui-table mem-data-table${loading ? " mem-data-table--busy" : ""}`}>
                   <thead>
                     <tr>
-                      <th>Title &amp; snippet</th>
-                      <th style={{ width: 140 }}>Category</th>
-                      <th style={{ width: 160 }}>Source</th>
-                      <th style={{ width: 96 }}>Time</th>
-                      <th style={{ width: 56 }} aria-label="Actions"></th>
+                      <th scope="col">Memory</th>
+                      <th scope="col" className="mem-col-category">Category</th>
+                      <th scope="col" className="mem-col-source">From</th>
+                      <th scope="col" className="mem-col-time">Time</th>
+                      {canWrite && <th scope="col" className="mem-col-actions"><span className="sr-only">Actions</span></th>}
                     </tr>
                   </thead>
                   <tbody>
-                    {Object.keys(groupedItems).map((date) => (
-                      <Fragment key={date}>
+                    {groups.map(([day, list]) => (
+                      <Fragment key={day}>
                         <tr className="mem-table-group-header">
-                          <td colSpan={5}>{date}</td>
+                          <th scope="rowgroup" colSpan={canWrite ? 5 : 4}>{day}</th>
                         </tr>
-                        {groupedItems[date].map((item) => {
-                          const cfg = getCategoryDetails(item.category);
-                          const isOld = !item.date.includes("Today") && !item.date.includes("Yesterday");
+                        {list.map((item) => {
+                          const meta = categoryMeta(item.category);
                           return (
-                            <tr
-                              key={item.id}
-                              className={`mem-table-row ${isOld ? "mem-table-row-old" : ""}`}
-                              onClick={() => setSelectedMemory(item)}
-                            >
+                            <tr key={item.id} className="mem-table-row">
                               <td className="mem-td-title">
-                                <div className="mem-title-cell">
-                                  <span className="mem-row-icon">{cfg.icon}</span>
-                                  <div className="mem-title-text">
+                                <button type="button" className="mem-row-open" onClick={() => setSelected(item)}>
+                                  <span className="mem-row-icon" aria-hidden="true">{meta.icon}</span>
+                                  <span className="mem-title-text">
                                     <span className="mem-row-title">{item.title}</span>
                                     <span className="type-caption mem-table-content-preview">{item.content}</span>
-                                  </div>
-                                </div>
-                              </td>
-                              <td className="mem-td-category">
-                                <span className="ui-badge ui-badge--neutral">{cfg.label}</span>
-                              </td>
-                              <td className="mem-td-source">
-                                <div className="mem-source-badge">
-                                  <SourceLogo type={item.sourceName} size={14} tileSize={24} />
-                                  <span className="type-caption mem-source-name">{item.sourceName}</span>
-                                </div>
-                              </td>
-                              <td className="mem-td-date">
-                                <span className="type-caption">{item.time}</span>
-                              </td>
-                              <td className="mem-td-actions">
-                                {/* Synced documents are removed from Sources, so they have no delete here. */}
-                                {!item.isSyncedDocument && (
-                                <button
-                                  type="button"
-                                  className="ui-icon-btn ui-icon-btn--sm mem-card-action-btn"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleDeleteItem(item.id);
-                                  }}
-                                  title="Delete entry"
-                                >
-                                  <Trash2 size={16} />
+                                  </span>
                                 </button>
-                                )}
                               </td>
+                              <td className="mem-td-category mem-col-category">
+                                <span className="ui-badge ui-badge--neutral">{meta.label}</span>
+                              </td>
+                              <td className="mem-td-source mem-col-source">
+                                <MemoryOrigin item={item} />
+                              </td>
+                              <td className="mem-td-date mem-col-time">
+                                <span className="type-caption">{format(new Date(item.createdAt), "HH:mm")}</span>
+                              </td>
+                              {canWrite && (
+                                <td className="mem-td-actions mem-col-actions">
+                                  <button
+                                    type="button"
+                                    className="ui-icon-btn ui-icon-btn--sm"
+                                    onClick={() => openEdit(item)}
+                                    aria-label={`Edit memory: ${item.title}`}
+                                  >
+                                    <Pencil size={14} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="ui-icon-btn ui-icon-btn--sm mem-card-action-btn"
+                                    onClick={() => handleDelete(item)}
+                                    disabled={deletingId === item.id}
+                                    aria-label={`Delete memory: ${item.title}`}
+                                  >
+                                    {deletingId === item.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                                  </button>
+                                </td>
+                              )}
                             </tr>
                           );
                         })}
@@ -658,111 +410,34 @@ export default function MemoryPage() {
                 </table>
               )}
 
-              {/* Load More Button */}
-              {visibleCount < filteredItems.length && (
-                <div className="mem-load-more-container">
-                  <button
-                    type="button"
-                    className="ui-btn ui-btn--ghost ui-btn--sm"
-                    onClick={() => setVisibleCount(v => v + 10)}
-                  >
-                    <span>Load more</span>
-                    <ChevronDown />
-                  </button>
-                </div>
+              {!error && total > 0 && (
+                <Pagination className="mem-pagination" page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
               )}
-            </div>
-
+            </section>
           </div>
 
-          {/* ── Right Column: Sidebar Panels ── */}
-          <MemoryRightSidebar
-            stats={stats}
-            sourceChartData={sourceChartData}
-            snapshots={snapshots}
-            handleDeleteSnapshot={handleDeleteSnapshot}
-          />
-
+          <MemoryRightSidebar stats={stats} sourceChartData={sourceChartData} />
         </div>
-
       </div>
 
-      {/* ── 4. Interactive "+ Add to Memory" Modal form ── */}
-      <AnimatePresence>
-        {showAddModal && (
-          <AddMemoryModal
-            newCategory={newCategory}
-            setNewCategory={setNewCategory}
-            newTitle={newTitle}
-            setNewTitle={setNewTitle}
-            newContent={newContent}
-            setNewContent={setNewContent}
-            newBadge={newBadge}
-            setNewBadge={setNewBadge}
-            newSource={newSource}
-            setNewSource={setNewSource}
-            formErrors={formErrors}
-            setFormErrors={setFormErrors}
-            handleAddMemorySubmit={handleAddMemorySubmit}
-            setShowAddModal={setShowAddModal}
-          />
-        )}
-      </AnimatePresence>
+      <MemoryFormDialog
+        open={formOpen}
+        memory={editing}
+        onClose={() => setFormOpen(false)}
+        onSaved={() => {
+          setFormOpen(false);
+          setEditing(null);
+          load();
+        }}
+      />
 
-      <AnimatePresence>
-        {selectedMemory && (
-          <div className="mem-modal-overlay" onClick={() => setSelectedMemory(null)}>
-            <motion.div
-              className="ui-popover mem-modal-card"
-              onClick={(e) => e.stopPropagation()}
-              initial={{ scale: 0.98, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.98, opacity: 0 }}
-              transition={{ duration: 0.15, ease: "easeOut" }}
-            >
-              <div className="mem-modal-header">
-                <h2 className="type-heading">{selectedMemory.title}</h2>
-                <div className="type-caption mem-detail-meta">
-                  <span>{selectedMemory.date} at {selectedMemory.time}</span>
-                  <span aria-hidden="true">•</span>
-                  <span className="mem-detail-source">{selectedMemory.sourceName}</span>
-                </div>
-              </div>
-
-              <div className="mem-detail-content">
-                {selectedMemory.content}
-                {selectedMemory.url && (
-                  <div className="mem-detail-link">
-                    <a
-                      href={selectedMemory.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ui-btn ui-btn--secondary ui-btn--sm"
-                    >
-                      <FileText /> Open Document
-                    </a>
-                  </div>
-                )}
-              </div>
-
-              {selectedMemory.badges.length > 0 && (
-                <div className="mem-badge-list">
-                  {selectedMemory.badges.map((b) => (
-                    <span key={b} className="ui-badge ui-badge--neutral mem-badge">{b}</span>
-                  ))}
-                </div>
-              )}
-
-              <div className="mem-modal-actions">
-                <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setSelectedMemory(null)}>
-                  Close
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
+      <MemoryDetailDialog
+        memory={selected}
+        canWrite={canWrite}
+        onClose={() => setSelected(null)}
+        onEdit={openEdit}
+        onDelete={handleDelete}
+      />
     </main>
   );
 }
