@@ -2,10 +2,10 @@
 
 import { useAuth } from "../../lib/auth-context";
 
-import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useState, useEffect, useRef, type ComponentType } from "react";
+import { usePathname } from "next/navigation";
+import { useState, useEffect, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { apiFetch } from "@/lib/client-api";
 import {
   Home,
   MessageSquare,
@@ -15,11 +15,10 @@ import {
   Building2,
   Settings,
   ChevronDown,
-  ChevronsUpDown,
+  ChevronRight,
   PanelLeftClose,
   X,
   LogOut,
-  User,
 } from "lucide-react";
 import CorelyLogo from "@/components/icons/corely-logo";
 
@@ -63,6 +62,23 @@ function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** Up/Down/Home/End move focus between the visible links and toggles in the nav. */
+function handleNavKeys(e: ReactKeyboardEvent<HTMLElement>) {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+  const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("a[href], button")).filter(
+    el => el.offsetParent !== null
+  );
+  if (items.length === 0) return;
+  const i = items.indexOf(document.activeElement as HTMLElement);
+  if (i === -1) return;
+  e.preventDefault();
+  const next =
+    e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+  items[next].focus();
+}
+
+type Usage = { plan: string; docsIndexed: number; chatsThisMonth: number };
+
 function closeMobileSidebar() {
   if (typeof document !== "undefined") {
     document.body.classList.remove("mobile-sidebar-open");
@@ -100,17 +116,11 @@ function BranchConnector({ count, activeIndex }: { count: number; activeIndex: n
 }
 
 export default function Sidebar() {
-  const pathname = usePathname();
-  const router = useRouter();
-  const { user } = useAuth();
-  const [showUserMenu, setShowUserMenu] = useState(false);
+  const pathname = usePathname() ?? "";
+  const { user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [usage, setUsage] = useState({
-    plan: "Free",
-    docsIndexed: 0,
-    chatsThisMonth: 0,
-  });
+  // Null until loaded; the plan card stays hidden rather than showing made-up zeros.
+  const [usage, setUsage] = useState<Usage | null>(null);
 
   // Groups start open.
   const [open, setOpen] = useState<Record<string, boolean>>({
@@ -128,14 +138,11 @@ export default function Sidebar() {
   }, [pathname]);
 
   useEffect(() => {
-    fetch("/api/usage")
-      .then(res => res.json())
+    apiFetch<Usage>("/api/usage")
       .then(data => {
-        if (data.data) {
-          setUsage(data.data);
-        }
+        if (data && typeof data.docsIndexed === "number") setUsage(data);
       })
-      .catch(err => console.error("Failed to fetch usage:", err));
+      .catch(() => setUsage(null));
   }, []);
 
   // The boot script in app/layout.tsx sets data-sidebar before paint; read it back.
@@ -151,32 +158,16 @@ export default function Sidebar() {
     try { localStorage.setItem("corely-sidebar", next ? "collapsed" : "expanded"); } catch {}
   };
 
-  // Close the user menu on an outside click.
-  useEffect(() => {
-    if (!showUserMenu) return;
-    const onDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setShowUserMenu(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [showUserMenu]);
-
-  const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
-  };
-
-  const planLabel = (usage.plan || "Free").replace(/^\w/, c => c.toUpperCase());
+  const planLabel = (usage?.plan || "Free").replace(/^\w/, c => c.toUpperCase());
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : "U";
 
   return (
     <>
-      <aside className="db-sidebar" aria-label="Sidebar">
+      <aside id="db-sidebar" className="db-sidebar" aria-label="Sidebar">
         <div className="db-sidebar-inner">
           {/* Header: logo, wordmark, collapse */}
           <div className="db-sidebar-header">
-            <Link href="/" className="db-logo-link">
+            <Link href="/" className="db-logo-link" aria-label="Corely">
               <span className="db-logo-tile">
                 <CorelyLogo size={18} />
               </span>
@@ -202,7 +193,7 @@ export default function Sidebar() {
           </div>
 
           {/* Navigation */}
-          <nav className="db-nav" aria-label="Dashboard navigation">
+          <nav className="db-nav" aria-label="Dashboard navigation" onKeyDown={handleNavKeys}>
             {NAV.map((item, idx) => {
               if (item.kind === "divider") {
                 return <hr key={`divider-${idx}`} className="db-nav-divider" />;
@@ -221,7 +212,7 @@ export default function Sidebar() {
                     title={item.label}
                     onClick={closeMobileSidebar}
                   >
-                    <Icon strokeWidth={2} />
+                    <Icon strokeWidth={2} aria-hidden="true" />
                     <span className="db-nav-item-label">{item.label}</span>
                   </Link>
                 );
@@ -239,10 +230,12 @@ export default function Sidebar() {
                   <Link
                     href={item.children[0].href}
                     className={`db-nav-item db-nav-group-rail${groupActive ? " active" : ""}`}
-                    title={item.label}
+                    title={`${item.label}: ${item.children[0].label}`}
+                    aria-label={`${item.label}: ${item.children[0].label}`}
+                    aria-current={activeIndex === 0 ? "page" : undefined}
                     onClick={closeMobileSidebar}
                   >
-                    <Icon strokeWidth={2} />
+                    <Icon strokeWidth={2} aria-hidden="true" />
                   </Link>
                   <button
                     type="button"
@@ -251,9 +244,9 @@ export default function Sidebar() {
                     aria-expanded={isOpen}
                     aria-controls={panelId}
                   >
-                    <Icon strokeWidth={2} />
+                    <Icon strokeWidth={2} aria-hidden="true" />
                     <span className="db-nav-item-label">{item.label}</span>
-                    <ChevronDown className="db-nav-chevron" data-open={isOpen ? "true" : "false"} />
+                    <ChevronDown className="db-nav-chevron" data-open={isOpen ? "true" : "false"} aria-hidden="true" />
                   </button>
 
                   {isOpen && (
@@ -282,78 +275,47 @@ export default function Sidebar() {
 
           {/* Footer: plan, log out, account */}
           <div className="db-sidebar-footer">
-            <div className="db-plan-card">
-              {/* Plain counts only: no plan limits are enforced yet */}
-              <div className="db-plan-head">
-                <span className="db-plan-tag">{planLabel} plan</span>
+            {usage && (
+              <div className="db-plan-card">
+                {/* Plain counts only: no plan limits are enforced yet */}
+                <div className="db-plan-head">
+                  <span className="db-plan-tag">{planLabel} plan</span>
+                </div>
+                <div className="db-plan-row">
+                  <span>Documents</span>
+                  <span><strong>{usage.docsIndexed.toLocaleString()}</strong></span>
+                </div>
+                <div className="db-plan-row">
+                  <span>Chats this month</span>
+                  <span><strong>{usage.chatsThisMonth.toLocaleString()}</strong></span>
+                </div>
               </div>
-              <div className="db-plan-row">
-                <span>Documents</span>
-                <span><strong>{usage.docsIndexed.toLocaleString()}</strong></span>
-              </div>
-              <div className="db-plan-row">
-                <span>Chats this month</span>
-                <span><strong>{usage.chatsThisMonth.toLocaleString()}</strong></span>
-              </div>
-            </div>
+            )}
 
-            <button type="button" className="db-logout-row" onClick={logout} title="Log out">
-              <LogOut strokeWidth={2} />
+            <button type="button" className="db-logout-row" onClick={() => { closeMobileSidebar(); logout(); }} title="Log out">
+              <LogOut strokeWidth={2} aria-hidden="true" />
               <span className="db-nav-item-label">Log out</span>
             </button>
 
-            <div ref={menuRef} className="db-user-wrap">
-              <button
-                type="button"
+            {/* The account menu lives in the Topbar; this row opens the profile. */}
+            <div className="db-user-wrap">
+              <Link
+                href="/dashboard/profile"
                 className="db-user-row"
-                onClick={() => setShowUserMenu(v => !v)}
-                aria-haspopup="menu"
-                aria-expanded={showUserMenu}
-                title={user?.name || "Account"}
+                aria-current={isActivePath(pathname, "/dashboard/profile") ? "page" : undefined}
+                aria-label={`Your profile: ${user?.name || "User"}, ${user?.roleName || "Member"}`}
+                title="Your profile"
+                onClick={closeMobileSidebar}
               >
                 <span className="db-user-info">
-                  <span className="db-user-avatar">{initial}</span>
-                  <span className="db-user-text" style={{ minWidth: 0 }}>
-                    <span className="db-user-name" style={{ display: "block" }}>{user?.name || "User"}</span>
-                    <span className="db-user-role" style={{ display: "block" }}>{user?.roleName || "Member"}</span>
+                  <span className="db-user-avatar" aria-hidden="true">{initial}</span>
+                  <span className="db-user-text db-user-text--stack">
+                    <span className="db-user-name">{user?.name || "User"}</span>
+                    <span className="db-user-role">{user?.roleName || "Member"}</span>
                   </span>
                 </span>
-                <ChevronsUpDown className="db-user-chevron" size={16} style={{ color: "var(--icon-secondary)", flexShrink: 0 }} />
-              </button>
-
-              <AnimatePresence>
-                {showUserMenu && (
-                  <motion.div
-                    className="db-user-menu ui-popover"
-                    role="menu"
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 6 }}
-                    transition={{ duration: 0.15, ease: "easeOut" }}
-                  >
-                    <div className="db-user-menu-head">
-                      <span className="type-body" style={{ fontWeight: 600, display: "block" }}>{user?.name || "User"}</span>
-                      <span className="type-caption" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis" }}>{user?.email}</span>
-                    </div>
-                    <Link
-                      href="/dashboard/profile"
-                      className="ui-menu-item"
-                      role="menuitem"
-                      onClick={() => { setShowUserMenu(false); closeMobileSidebar(); }}
-                    >
-                      <User /> Profile
-                    </Link>
-                    <Link
-                      href="/dashboard/settings"
-                      className="ui-menu-item"
-                      role="menuitem"
-                      onClick={() => { setShowUserMenu(false); closeMobileSidebar(); }}
-                    >
-                      <Settings /> Settings
-                    </Link>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                <ChevronRight className="db-user-chevron" size={16} aria-hidden="true" />
+              </Link>
             </div>
           </div>
         </div>

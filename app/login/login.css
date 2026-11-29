@@ -175,6 +175,9 @@
   }
 }
 
+/* Buttons that are links (reset-password success / missing token) */
+a.auth-btn { text-decoration: none; }
+
 /* Used while the reset-password form is loading */
 .auth-card--loading {
   align-items: center;
@@ -467,41 +470,6 @@
   color: var(--success);
 }
 
-/* ── Signup: plan facts strip ────────────────────────────── */
-.auth-perks {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  background: var(--surface-secondary);
-  overflow: hidden;
-}
-.auth-perk {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 12px 8px;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.auth-perk + .auth-perk {
-  border-left: 1px solid var(--hairline);
-}
-.auth-perk__stat {
-  font-size: 16px;
-  line-height: 22px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-}
-.auth-perk__desc {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  color: var(--text-tertiary);
-}
-
 /* ── Signup: password strength meter ─────────────────────── */
 .auth-strength {
   display: flex;
@@ -567,9 +535,6 @@
   .auth-page {
     padding-left: 16px;
     padding-right: 16px;
-  }
-  .auth-perk {
-    padding: 10px 4px;
   }
 }
 

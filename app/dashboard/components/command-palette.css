@@ -1,71 +1,99 @@
-.cmdk-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--overlay);
-  backdrop-filter: blur(4px);
-  z-index: 9999;
-  display: flex;
+/* Command palette (Cmd/Ctrl+K). Built on the shared <Dialog>; this file only
+   reshapes that dialog into a palette and styles the cmdk list. */
+
+/* Sit near the top of the screen like a search box, not in the middle. */
+.ui-dialog__backdrop:has(> .cmdk-palette) {
   align-items: flex-start;
-  justify-content: center;
-  padding: 15vh 16px 0;
-  animation: cmdk-overlay-in 150ms ease-out;
+  padding-top: max(16px, 12vh);
 }
 
-@keyframes cmdk-overlay-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.cmdk-dialog {
-  width: 100%;
+.ui-dialog.cmdk-palette {
   max-width: 640px;
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  border-radius: 16px;
-  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.08), 0 4px 6px -4px rgb(0 0 0 / 0.06);
   overflow: hidden;
-  animation: cmdk-dialog-in 150ms ease-out;
 }
 
-@keyframes cmdk-dialog-in {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
+.cmdk-palette .ui-dialog__header {
+  align-items: center;
+  padding: 10px 12px 0 20px;
+}
+.cmdk-palette .ui-dialog__title {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.cmdk-palette .ui-dialog__body {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.cmdk-root {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cmdk-input-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 20px 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+.cmdk-input-icon {
+  flex-shrink: 0;
+  color: var(--icon-secondary);
 }
 
 .cmdk-input {
-  width: 100%;
-  padding: 16px 20px;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
   font-size: 16px;
   line-height: 24px;
-  font-family: var(--font-sans-stack);
+  font-family: inherit;
   font-weight: 500;
   color: var(--text-primary);
   background: transparent;
   border: none;
-  border-bottom: 1px solid var(--hairline);
   outline: none;
   box-shadow: none !important;
 }
-
 .cmdk-input::placeholder {
   color: var(--text-disabled);
 }
 
+.cmdk-status {
+  padding: 0 20px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-tertiary);
+}
+.cmdk-status:not(:empty) {
+  padding-top: 8px;
+}
+
 .cmdk-list {
-  max-height: 350px;
+  max-height: min(420px, calc(100dvh - 40vh));
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
 }
 
-.cmdk-empty {
-  padding: 32px;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-tertiary);
+.cmdk-note {
+  padding: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-secondary);
 }
 
-[cmdk-group-heading] {
+.cmdk-palette [cmdk-group-heading] {
   padding: 10px 12px 6px;
   font-size: 12px;
   line-height: 16px;
@@ -75,7 +103,7 @@
   letter-spacing: 0.02em;
 }
 
-[cmdk-item] {
+.cmdk-palette [cmdk-item] {
   padding: 10px 12px;
   display: flex;
   align-items: center;
@@ -87,18 +115,115 @@
   border-radius: 8px;
   cursor: pointer;
   transition: background-color 150ms ease-out;
+  scroll-margin: 6px;
 }
-
-[cmdk-item][data-selected="true"],
-[cmdk-item]:hover {
+.cmdk-palette [cmdk-item][data-selected="true"] {
+  background: var(--surface-hover);
+  box-shadow: inset 2px 0 0 var(--accent-fill);
+}
+.cmdk-palette [cmdk-item]:hover {
   background: var(--surface-hover);
 }
 
-[cmdk-item] svg {
+.cmdk-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-secondary);
   color: var(--icon-secondary);
 }
-
-[cmdk-item][data-selected="true"] svg,
-[cmdk-item]:hover svg {
+.cmdk-palette [cmdk-item][data-selected="true"] .cmdk-item-icon {
+  background: var(--surface);
   color: var(--icon-primary);
+}
+
+.cmdk-item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cmdk-item-label strong { font-weight: 600; }
+
+.cmdk-palette [cmdk-item].cmdk-item--error { color: var(--error); }
+.cmdk-palette [cmdk-item].cmdk-item--error .cmdk-item-label { white-space: normal; }
+.cmdk-palette [cmdk-item].cmdk-item--error .cmdk-item-icon { color: var(--error); }
+
+.cmdk-palette [cmdk-item].cmdk-item--result { align-items: flex-start; }
+
+.cmdk-result {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cmdk-result-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.cmdk-result-title {
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cmdk-result-source {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+}
+.cmdk-result-snippet {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.cmdk-result-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-tertiary);
+}
+
+.cmdk-footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 10px 20px;
+  border-top: 1px solid var(--hairline);
+  background: var(--surface-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-tertiary);
+}
+.cmdk-footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 640px) {
+  .ui-dialog__backdrop:has(> .cmdk-palette) { padding-top: 16px; }
+  .cmdk-list { max-height: calc(100dvh - 200px); }
+  .cmdk-footer { display: none; }
 }

@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../lib/auth-context";
+import { errorMessage } from "@/lib/client-api";
 import { Loader2, ArrowLeft, ArrowRight, Eye, EyeOff, AlertCircle, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import CorelyLogo from "@/components/icons/corely-logo";
@@ -32,23 +33,30 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [tosAccepted, setTosAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { register, isLoading } = useAuth();
+  const { register } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const strength = useMemo(() => getPasswordStrength(password), [password]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !name.trim() || !company.trim() || !password.trim()) return;
-    if (!tosAccepted) { setError("Please accept the Terms of Service to continue."); return; }
-    if (password.length < 8) { setError("Password must be at least 8 characters."); return; }
+    if (!name.trim() || !company.trim() || !email.trim() || !password) {
+      setError("Fill in your name, company, work email and a password.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Enter a valid work email, like jane@acme.com.");
+      return;
+    }
+    if (password.length < 8) { setError("Use a password with at least 8 characters."); return; }
+    if (!tosAccepted) { setError("Accept the Terms of Service and Privacy Policy to continue."); return; }
 
     setError(null);
     setIsSubmitting(true);
     try {
-      await register(name, company, email, password);
-    } catch {
-      setError("Something went wrong. Please try again.");
+      await register(name.trim(), company.trim(), email, password);
+    } catch (err) {
+      setError(errorMessage(err, "We couldn't create your workspace. Try again."));
     } finally {
       setIsSubmitting(false);
     }
@@ -71,24 +79,10 @@ export default function SignupPage() {
 
         <div className="auth-heading">
           <h1 className="auth-title">Create your workspace</h1>
-          <p className="auth-subtitle">Join teams that never lose institutional knowledge</p>
+          <p className="auth-subtitle">Connect your tools and get answers with sources, in one place.</p>
         </div>
 
         <div className="auth-card">
-          {/* Value Reminder */}
-          <div className="auth-perks">
-            {[
-              { stat: "14-day", desc: "Free trial" },
-              { stat: "∞", desc: "Documents" },
-              { stat: "SOC 2", desc: "Compliant" },
-            ].map((item) => (
-              <div key={item.stat} className="auth-perk">
-                <div className="auth-perk__stat">{item.stat}</div>
-                <div className="auth-perk__desc">{item.desc}</div>
-              </div>
-            ))}
-          </div>
-
           {/* Error Banner */}
           <AnimatePresence>
             {error && (
@@ -98,8 +92,10 @@ export default function SignupPage() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.15 }}
                 className="auth-banner auth-banner--error"
+                role="alert"
+                id="signup-error"
               >
-                <span className="auth-banner__icon">
+                <span className="auth-banner__icon" aria-hidden="true">
                   <AlertCircle size={14} />
                 </span>
                 <span className="auth-banner__text">{error}</span>
@@ -107,16 +103,16 @@ export default function SignupPage() {
             )}
           </AnimatePresence>
 
-          <form className="auth-form" onSubmit={handleSubmit}>
+          <form className="auth-form" onSubmit={handleSubmit} noValidate aria-describedby={error ? "signup-error" : undefined}>
             {/* Name + Company side by side */}
             <div className="auth-grid-2">
               <div className="auth-field">
                 <label htmlFor="name" className="auth-label">Full Name</label>
-                <input id="name" type="text" className="auth-input" placeholder="Jane Doe" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" />
+                <input id="name" type="text" className="auth-input" placeholder="Jane Doe" value={name} onChange={(e) => { setName(e.target.value); setError(null); }} required autoComplete="name" />
               </div>
               <div className="auth-field">
                 <label htmlFor="company" className="auth-label">Company</label>
-                <input id="company" type="text" className="auth-input" placeholder="Acme Corp" value={company} onChange={(e) => setCompany(e.target.value)} required autoComplete="organization" />
+                <input id="company" type="text" className="auth-input" placeholder="Acme Corp" value={company} onChange={(e) => { setCompany(e.target.value); setError(null); }} required autoComplete="organization" />
               </div>
             </div>
 
@@ -139,14 +135,14 @@ export default function SignupPage() {
                   minLength={8}
                   autoComplete="new-password"
                 />
-                <button type="button" className="auth-eye-btn" onClick={() => setShowPassword(!showPassword)} aria-label="Toggle password visibility">
+                <button type="button" className="auth-eye-btn" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}>
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
 
               {/* Password strength bar */}
               {password.length > 0 && (
-                <div className="auth-strength">
+                <div className="auth-strength" aria-live="polite">
                   <div className="auth-strength__bars">
                     {[1, 2, 3, 4].map((level) => (
                       <div
@@ -184,7 +180,7 @@ export default function SignupPage() {
             <button
               type="submit"
               className="auth-btn"
-              disabled={isSubmitting || isLoading || !tosAccepted}
+              disabled={isSubmitting}
             >
               {isSubmitting ? (
                 <>
@@ -193,7 +189,7 @@ export default function SignupPage() {
                 </>
               ) : (
                 <>
-                  <span>Start 14-day free trial</span>
+                  <span>Create workspace</span>
                   <ArrowRight size={16} className="auth-btn__arrow" />
                 </>
               )}

@@ -2,6 +2,98 @@
    Split out of app/dashboard/dashboard.css. Imported from app/dashboard/layout.tsx
    in the original order, so the cascade is unchanged. */
 
+/* ── SKIP LINK: first Tab stop on every dashboard page ────── */
+.db-skip-link {
+  position: fixed; top: 8px; left: 8px; z-index: 1001;
+  padding: 8px 12px; border-radius: 8px;
+  background: var(--surface); color: var(--text-primary); border: 1px solid var(--hairline);
+  font-size: 14px; font-weight: 600; text-decoration: none;
+  transform: translateY(-200%);
+}
+.db-skip-link:focus { transform: none; }
+#db-main:focus { outline: none; }
+
+/* ── SIDEBAR FOOTER: profile row ──────────────────────────── */
+a.db-user-row { text-decoration: none; color: inherit; }
+.db-user-row[aria-current="page"] { background: var(--surface-hover); }
+.db-user-text--stack { display: flex; flex-direction: column; min-width: 0; }
+.db-user-chevron { color: var(--icon-secondary); flex-shrink: 0; }
+
+/* ── TOPBAR: search trigger, popovers, notifications ─────── */
+.db-ws-label { cursor: default; }
+.db-ws-label:hover { background: var(--surface); border-color: var(--hairline); }
+.db-search-bar { color: inherit; text-align: left; }
+.db-search-bar:focus-visible { border-color: var(--accent-border); }
+.db-topbar-right > .db-search-icon-btn { display: none; }
+a.db-sync-pill { text-decoration: none; }
+a.db-sync-pill:hover { border-color: var(--border-strong); color: var(--text-primary); }
+
+.db-notif-popover {
+  width: min(380px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  max-height: min(520px, calc(100dvh - var(--db-topbar-h) - 24px));
+}
+.db-notif-popover .db-popover-head { flex-shrink: 0; min-height: 52px; padding: 10px 12px 10px 16px; }
+.db-notif-scroll { overflow-y: auto; min-height: 0; flex: 1; overscroll-behavior: contain; }
+.db-notif-list { list-style: none; margin: 0; padding: 0; }
+.db-notif-list > li { border-bottom: 1px solid var(--divider); }
+.db-notif-list > li:last-child { border-bottom: none; }
+.db-notif-list .db-notif-row {
+  width: 100%;
+  align-items: flex-start;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  color: var(--text-primary);
+}
+.db-notif-list .db-notif-row[data-unread="true"] { background: var(--accent-wash); }
+.db-notif-list .db-notif-row:hover { background: var(--surface-hover); }
+.db-notif-list .db-notif-row:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.db-notif-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.db-notif-title { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text-primary); overflow-wrap: anywhere; }
+.db-notif-row[data-unread="true"] .db-notif-title { font-weight: 700; }
+.db-notif-message {
+  font-size: 12px; line-height: 16px; color: var(--text-secondary);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.db-notif-time { margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--text-tertiary); }
+.db-notif-unread { width: 6px; height: 6px; border-radius: 9999px; background: var(--accent-fill); align-self: center; flex-shrink: 0; }
+.db-notif-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 40px 24px; text-align: center;
+}
+.db-notif-empty-icon { color: var(--icon-disabled); }
+.db-notif-foot { flex-shrink: 0; padding: 8px; border-top: 1px solid var(--hairline); }
+
+.db-account-popover { width: min(240px, calc(100vw - 32px)); }
+.db-account-head { padding: 16px; border-bottom: 1px solid var(--hairline); min-width: 0; }
+.db-account-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.db-account-email { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-account-role { margin-top: 10px; }
+.db-account-group { padding: 6px; }
+.db-account-group--divided { border-top: 1px solid var(--hairline); }
+.ui-menu-item:focus-visible { background: var(--surface-hover); }
+
+/* ── HELP DIALOG (inside the shared <Dialog>) ─────────────── */
+.db-help-sections { display: flex; flex-direction: column; gap: 20px; }
+.db-help-sections .db-help-section-title { margin: 0; }
+.db-help-sections .db-help-list { margin: 0; }
+.db-help-sections .db-help-keys { margin: 0; }
+.db-help-sections .db-help-resource { flex-direction: row; align-items: center; gap: 12px; }
+.db-help-resource-text { display: block; }
+.db-help-sections .db-help-resource-title { display: block; }
+.db-help-version { margin-right: auto; }
+
+/* ── ROUTE STATES: error boundary, not found, loading ──────── */
+.db-route-state { align-items: center; justify-content: center; min-height: min(500px, 70vh); }
+.db-route-state__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.db-route-state__ref { font-family: var(--font-mono, ui-monospace, monospace); }
+.db-route-skeleton-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 640px) { .db-route-skeleton-tiles { grid-template-columns: 1fr; } }
+
 /* ── RESPONSIVE ───────────────────────────────────────────── */
 @media (max-width: 1280px) {
   .db-main-grid { grid-template-columns: 1fr 1fr; }
@@ -56,6 +148,9 @@
   .db-search-bar {
     display: none;
   }
+  .db-topbar-right > .db-search-icon-btn {
+    display: inline-flex;
+  }
   .db-hamburger-btn {
     display: inline-flex;
     align-items: center;
@@ -78,7 +173,17 @@
 }
 
 @media (max-width: 640px) {
-  .db-topbar-right > .ui-icon-btn:first-of-type { display: none; }
+  .db-topbar-right > .db-help-btn { display: none; }
+  /* Popovers span the screen under the topbar so they never run off the edge. */
+  .db-topbar .db-notif-popover,
+  .db-topbar .db-account-popover {
+    position: fixed;
+    top: calc(var(--db-topbar-h) + 4px);
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+  .db-topbar .db-account-popover { left: auto; width: min(280px, calc(100vw - 32px)); }
   .db-stats-grid { grid-template-columns: 1fr; }
   .db-actions-grid { grid-template-columns: 1fr; }
   .wf-kpi-grid { grid-template-columns: 1fr; }

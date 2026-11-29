@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../lib/auth-context";
+import { apiFetch, errorMessage } from "@/lib/client-api";
 import { Loader2, ArrowLeft, ArrowRight, Eye, EyeOff, CheckCircle, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import CorelyLogo from "@/components/icons/corely-logo";
@@ -17,6 +18,8 @@ const viewMotion = {
   transition: { duration: 0.2, ease: "easeOut" as const },
 };
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const bannerMotion = {
   initial: { opacity: 0, y: -4 },
   animate: { opacity: 1, y: 0 },
@@ -28,22 +31,28 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { login, isLoading } = useAuth();
+  const { login } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [resetSent, setResetSent] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !password.trim()) return;
+    if (!email.trim() || !password) {
+      setError("Enter your email and password.");
+      return;
+    }
+    if (!EMAIL_RE.test(email.trim())) {
+      setError("Enter a valid email address, like you@company.com.");
+      return;
+    }
     setError(null);
     setIsSubmitting(true);
     try {
       await login(email, password);
-    } catch {
-      setError("Invalid email or password. Please try again.");
+    } catch (err) {
+      setError(errorMessage(err, "Sign-in failed. Try again."));
     } finally {
       setIsSubmitting(false);
     }
@@ -51,18 +60,21 @@ export default function LoginPage() {
 
   const handleResetSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
+    if (!email.trim()) {
+      setError("Enter the email you sign in with.");
+      return;
+    }
+    if (!EMAIL_RE.test(email.trim())) {
+      setError("Enter a valid email address, like you@company.com.");
+      return;
+    }
     setError(null);
     setIsSubmitting(true);
     try {
-      await fetch("/api/auth/forgot-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
+      await apiFetch("/api/auth/forgot-password", { method: "POST", json: { email: email.trim() } });
       setResetSent(true);
-    } catch {
-      setError("Failed to send reset email. Please try again.");
+    } catch (err) {
+      setError(errorMessage(err, "We couldn't send the reset email. Try again in a moment."));
     } finally {
       setIsSubmitting(false);
     }
@@ -94,8 +106,8 @@ export default function LoginPage() {
               {/* Error Banner */}
               <AnimatePresence>
                 {error && (
-                  <motion.div {...bannerMotion} className="auth-banner auth-banner--error">
-                    <span className="auth-banner__icon">
+                  <motion.div {...bannerMotion} className="auth-banner auth-banner--error" role="alert" id="login-error">
+                    <span className="auth-banner__icon" aria-hidden="true">
                       <AlertCircle size={14} />
                     </span>
                     <span className="auth-banner__text">{error}</span>
@@ -103,7 +115,7 @@ export default function LoginPage() {
                 )}
               </AnimatePresence>
 
-              <form className="auth-form" onSubmit={handleSubmit}>
+              <form className="auth-form" onSubmit={handleSubmit} noValidate aria-describedby={error ? "login-error" : undefined}>
                 <div className="auth-field">
                   <label htmlFor="email" className="auth-label">Work Email</label>
                   <input
@@ -115,13 +127,14 @@ export default function LoginPage() {
                     onChange={(e) => { setEmail(e.target.value); setError(null); }}
                     required
                     autoComplete="email"
+                    aria-invalid={error ? true : undefined}
                   />
                 </div>
 
                 <div className="auth-field">
                   <div className="auth-label-row">
                     <label htmlFor="password" className="auth-label">Password</label>
-                    <button type="button" className="auth-link-btn" onClick={() => setIsForgotPassword(true)}>
+                    <button type="button" className="auth-link-btn" onClick={() => { setError(null); setIsForgotPassword(true); }}>
                       Forgot password?
                     </button>
                   </div>
@@ -135,6 +148,7 @@ export default function LoginPage() {
                       onChange={(e) => { setPassword(e.target.value); setError(null); }}
                       required
                       autoComplete="current-password"
+                      aria-invalid={error ? true : undefined}
                     />
                     <button
                       type="button"
@@ -147,20 +161,10 @@ export default function LoginPage() {
                   </div>
                 </div>
 
-                <label className="auth-check">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="auth-checkbox"
-                  />
-                  <span>Remember me for 30 days</span>
-                </label>
-
                 <button
                   type="submit"
                   className="auth-btn"
-                  disabled={isSubmitting || isLoading}
+                  disabled={isSubmitting}
                 >
                   {isSubmitting ? (
                     <>
@@ -183,34 +187,34 @@ export default function LoginPage() {
           </motion.div>
         ) : (
           <motion.div key="forgot" className="auth-shell" {...viewMotion}>
-            <div className="auth-brand" onClick={() => { setIsForgotPassword(false); setResetSent(false); }}>
+            <Link href="/" className="auth-brand">
               <span className="auth-logo-tile">
                 <CorelyLogo size={32} />
               </span>
               <span className="auth-wordmark">Corely</span>
-            </div>
+            </Link>
 
             <div className="auth-heading">
               <h1 className="auth-title">Reset password</h1>
               <p className="auth-subtitle">
                 {resetSent
-                  ? "Check your inbox for a reset link."
+                  ? "If an account uses this email, a reset link is on its way. It expires in 1 hour."
                   : "Enter your work email and we'll send you a reset link."}
               </p>
             </div>
 
             {resetSent ? (
               <div className="auth-card">
-                <div className="auth-banner auth-banner--success">
-                  <span className="auth-banner__icon">
+                <div className="auth-banner auth-banner--success" role="status">
+                  <span className="auth-banner__icon" aria-hidden="true">
                     <CheckCircle size={14} />
                   </span>
-                  <span className="auth-banner__text">Reset link sent to <strong>{email}</strong></span>
+                  <span className="auth-banner__text">Check <strong>{email}</strong> for the link. Don&apos;t see it? Look in spam.</span>
                 </div>
                 <button
                   type="button"
                   className="auth-btn auth-btn--back"
-                  onClick={() => { setIsForgotPassword(false); setResetSent(false); }}
+                  onClick={() => { setIsForgotPassword(false); setResetSent(false); setError(null); }}
                 >
                   <ArrowLeft size={16} className="auth-btn__arrow" />
                   <span>Back to sign in</span>
@@ -221,15 +225,15 @@ export default function LoginPage() {
                 <div className="auth-card">
                   <AnimatePresence>
                     {error && (
-                      <motion.div {...bannerMotion} className="auth-banner auth-banner--error">
-                        <span className="auth-banner__icon">
+                      <motion.div {...bannerMotion} className="auth-banner auth-banner--error" role="alert">
+                        <span className="auth-banner__icon" aria-hidden="true">
                           <AlertCircle size={14} />
                         </span>
                         <span className="auth-banner__text">{error}</span>
                       </motion.div>
                     )}
                   </AnimatePresence>
-                  <form className="auth-form" onSubmit={handleResetSubmit}>
+                  <form className="auth-form" onSubmit={handleResetSubmit} noValidate>
                     <div className="auth-field">
                       <label htmlFor="reset-email" className="auth-label">Work Email</label>
                       <input
@@ -238,13 +242,17 @@ export default function LoginPage() {
                         className="auth-input"
                         placeholder="you@company.com"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => { setEmail(e.target.value); setError(null); }}
                         required
+                        autoComplete="email"
                       />
                     </div>
                     <button type="submit" className="auth-btn" disabled={isSubmitting}>
                       {isSubmitting ? (
-                        <Loader2 size={16} className="auth-spinner" />
+                        <>
+                          <Loader2 size={16} className="auth-spinner" />
+                          <span>Sending…</span>
+                        </>
                       ) : (
                         <>
                           <span>Send reset link</span>
@@ -256,7 +264,7 @@ export default function LoginPage() {
                 </div>
                 <p className="auth-footer">
                   Remember your password?{" "}
-                  <button type="button" className="auth-footer-btn" onClick={() => setIsForgotPassword(false)}>Sign in</button>
+                  <button type="button" className="auth-footer-btn" onClick={() => { setIsForgotPassword(false); setError(null); }}>Sign in</button>
                 </p>
               </>
             )}

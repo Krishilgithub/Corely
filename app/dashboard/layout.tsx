@@ -27,9 +27,10 @@ export default function DashboardLayout({
   return (
     <ConfirmProvider>
       <div className="db-layout">
+        <a href="#db-main" className="db-skip-link">Skip to content</a>
         <Sidebar />
         <Topbar />
-        <main className="db-page-wrapper">
+        <main id="db-main" className="db-page-wrapper" tabIndex={-1}>
           {/* Every page sits inside one bordered page card on the canvas. */}
           <div className="db-page-shell">{children}</div>
         </main>

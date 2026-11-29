@@ -1,52 +1,86 @@
-import { NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth-server";
+import { successResponse, errorResponse } from "@/lib/api-response";
 
-export async function GET() {
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 50;
+
+function isUnauthorized(error: unknown) {
+  return error instanceof Error && error.message === "Unauthorized";
+}
+
+function intParam(value: string | null, fallback: number, min: number, max: number) {
+  const n = value === null ? NaN : Number.parseInt(value, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+/**
+ * GET /api/notifications?limit=20&offset=0&unread=true
+ *
+ * Lists the caller's notifications in their workspace: ones addressed to them
+ * plus workspace broadcasts (userId null). Newest first.
+ */
+export async function GET(request: NextRequest) {
   try {
     const { user, workspace } = await auth();
+    const params = request.nextUrl.searchParams;
+    const limit = intParam(params.get("limit"), DEFAULT_LIMIT, 1, MAX_LIMIT);
+    const offset = intParam(params.get("offset"), 0, 0, 100_000);
+    const unreadOnly = params.get("unread") === "true";
 
-    // Fetch notifications for the workspace that are either broadcast (userId null) or specifically for this user
-    const notifications = await prisma.notification.findMany({
-      where: {
-        workspaceId: workspace.id,
-        OR: [
-          { userId: user.id },
-          { userId: null }
-        ]
-      },
-      orderBy: { createdAt: "desc" },
-      take: 20, // Max 20 recent notifications
+    const visible = {
+      workspaceId: workspace.id,
+      OR: [{ userId: user.id }, { userId: null }],
+    };
+    const where = unreadOnly ? { ...visible, isRead: false } : visible;
+
+    const [notifications, total, unreadCount] = await Promise.all([
+      prisma.notification.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        take: limit,
+        skip: offset,
+        select: { id: true, title: true, message: true, iconType: true, isRead: true, link: true, createdAt: true },
+      }),
+      prisma.notification.count({ where }),
+      prisma.notification.count({ where: { ...visible, isRead: false } }),
+    ]);
+
+    return successResponse({
+      notifications,
+      total,
+      unreadCount,
+      limit,
+      offset,
+      hasMore: offset + notifications.length < total,
     });
-
-    return NextResponse.json({ notifications });
   } catch (error) {
+    if (isUnauthorized(error)) return errorResponse("Unauthorized", 401);
     console.error("[Notifications API Error]:", error);
-    const msg = error instanceof Error ? error.message : "Failed to fetch notifications";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return errorResponse("Couldn't load notifications. Try again in a moment.", 500);
   }
 }
 
+/** PATCH /api/notifications — mark every notification the caller can see as read. */
 export async function PATCH() {
   try {
     const { user, workspace } = await auth();
 
-    // Mark all as read for this user
-    await prisma.notification.updateMany({
+    const result = await prisma.notification.updateMany({
       where: {
         workspaceId: workspace.id,
-        OR: [
-          { userId: user.id },
-          { userId: null }
-        ],
-        isRead: false
+        OR: [{ userId: user.id }, { userId: null }],
+        isRead: false,
       },
-      data: { isRead: true }
+      data: { isRead: true },
     });
 
-    return NextResponse.json({ success: true });
+    return successResponse({ updated: result.count });
   } catch (error) {
-    const msg = error instanceof Error ? error.message : "Failed to update notifications";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    if (isUnauthorized(error)) return errorResponse("Unauthorized", 401);
+    console.error("[Notifications API Error]:", error);
+    return errorResponse("Couldn't mark notifications as read. Try again in a moment.", 500);
   }
 }

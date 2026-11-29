@@ -25,10 +25,45 @@ interface AuthContextType {
   workspaceId: string | null;
   workspace: Workspace | null;
   isLoading: boolean;
-  login: (email: string, password?: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
   register: (name: string, company: string, email: string, password: string) => Promise<void>;
   logout: () => void;
   hasPermission: (permission: string) => boolean;
+}
+
+/** Thrown by login/register with a message that is safe to show on the page. */
+export class AuthError extends Error {
+  status: number;
+  constructor(message: string, status = 0) {
+    super(message);
+    this.name = "AuthError";
+    this.status = status;
+  }
+}
+
+async function postJson(url: string, body: unknown): Promise<{ ok: boolean; status: number; data?: unknown; error?: string }> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { ok: false, status: 0 };
+  }
+  let json: { data?: unknown; error?: unknown } | null = null;
+  try {
+    json = await res.json();
+  } catch {
+    json = null;
+  }
+  return {
+    ok: res.ok && !!json?.data,
+    status: res.ok ? (json?.data ? res.status : 500) : res.status,
+    data: json?.data,
+    error: typeof json?.error === "string" ? json.error : undefined,
+  };
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -69,68 +104,67 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user, isLoading, pathname, router]);
 
-  const login = async (email: string, password?: string) => {
-    setIsLoading(true);
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password: password || "password123" }),
-      });
-
-      if (!res.ok) {
-        throw new Error("Login failed");
-      }
-
-      const { data } = await res.json();
-      setUser(data.user);
-      setWorkspaceId(data.workspace?.id || null);
-      setWorkspace(data.workspace || null);
-      
-      router.push("/dashboard");
-    } catch (err: unknown) {
-      console.error(err);
-      alert("Failed to login: " + (err instanceof Error ? err.message : String(err)));
-    } finally {
-      setIsLoading(false);
-    }
+  const applySession = (data: { user: User; workspace?: Workspace | null }) => {
+    setUser(data.user);
+    setWorkspaceId(data.workspace?.id || null);
+    setWorkspace(data.workspace || null);
   };
 
-  const register = async (name: string, company: string, email: string, password: string) => {
-    setIsLoading(true);
-    try {
-      const res = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, company, email, password }),
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.error || "Registration failed");
-      }
-
-      const { data } = await res.json();
-      setUser(data.user);
-      setWorkspaceId(data.workspace?.id || null);
-      setWorkspace(data.workspace || null);
-      
-      router.push("/dashboard");
-    } catch (err: unknown) {
-      console.error(err);
-      alert("Failed to register: " + (err instanceof Error ? err.message : String(err)));
-      throw err;
-    } finally {
-      setIsLoading(false);
+  /**
+   * Signs in. Throws an AuthError with a message the page can show inline;
+   * never alerts. The password is required: there is no default.
+   */
+  const login = async (email: string, password: string) => {
+    if (!email.trim() || !password) {
+      throw new AuthError("Enter your email and password.");
     }
+    const res = await postJson("/api/auth/login", { email: email.trim(), password });
+    if (!res.ok) {
+      throw new AuthError(
+        res.status === 401 || res.status === 400
+          ? "That email and password don't match. Check them and try again."
+          : res.status === 429
+            ? res.error || "Too many sign-in attempts. Wait 15 minutes and try again."
+            : res.status === 0
+              ? "Couldn't reach Corely. Check your connection and try again."
+              : "Sign-in isn't working right now. Try again in a moment.",
+        res.status
+      );
+    }
+    applySession(res.data as { user: User; workspace?: Workspace | null });
+    router.push("/dashboard");
+  };
+
+  /** Creates the account and workspace. Throws an AuthError with an inline-ready message. */
+  const register = async (name: string, company: string, email: string, password: string) => {
+    const res = await postJson("/api/auth/register", { name, company, email: email.trim(), password });
+    if (!res.ok) {
+      throw new AuthError(
+        res.status === 409
+          ? "An account with this email already exists. Sign in instead, or reset your password."
+          : res.status === 400
+            ? "Check the form: every field is required and the password needs at least 8 characters."
+            : res.status === 0
+              ? "Couldn't reach Corely. Check your connection and try again."
+              : "We couldn't create your workspace right now. Try again in a moment.",
+        res.status
+      );
+    }
+    applySession(res.data as { user: User; workspace?: Workspace | null });
+    router.push("/dashboard");
   };
 
   const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Clear the local session either way; the cookie expires on its own.
+    }
     setUser(null);
     setWorkspaceId(null);
     setWorkspace(null);
     router.push("/login");
+    router.refresh();
   };
 
   const hasPermission = (permission: string) => {
