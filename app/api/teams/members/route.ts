@@ -9,6 +9,7 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { createNotification } from "@/lib/notifications";
 import { legacyRoleFor, writeAuditLog } from "@/app/api/workspace/members/helpers";
+import { appUrl } from "@/lib/app-url";
 
 const onboardSchema = z.object({
   email: z.string().email(),
@@ -71,7 +72,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Same base URL rule as the password-reset email.
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://corely-khaki.vercel.app";
+    const baseUrl = appUrl();
     const html = `
       <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto; border: 1px solid #e4e4e7; border-radius: 8px;">
         <h2 style="color: #d9480f;">Welcome to Corely</h2>

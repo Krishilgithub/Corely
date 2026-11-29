@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { sendPasswordResetEmail } from "@/lib/email";
 import crypto from "crypto";
+import { appUrl } from "@/lib/app-url";
 
 export async function POST(req: Request) {
   try {
@@ -35,7 +36,7 @@ export async function POST(req: Request) {
     });
 
     // Create reset link
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://corely-khaki.vercel.app";
+    const baseUrl = appUrl();
     const resetLink = `${baseUrl}/reset-password?token=${token}`;
 
     // Send email
