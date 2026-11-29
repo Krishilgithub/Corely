@@ -24,13 +24,13 @@ export async function GET(request: NextRequest) {
   if (error) {
     console.warn("[OAuth Callback] User denied access:", error);
     return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=access_denied`
+      `${origin}/dashboard/sources?error=access_denied&provider=google_drive`
     );
   }
 
   if (!code || !stateRaw) {
     return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=missing_params`
+      `${origin}/dashboard/sources?error=missing_params&provider=google_drive`
     );
   }
 
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
     // (Optional: We could store the nonce in Redis before redirect and verify here)
   } catch {
     return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=invalid_state`
+      `${origin}/dashboard/sources?error=invalid_state&provider=google_drive`
     );
   }
 
@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error("[OAuth Callback] Token exchange failed:", error);
     return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=token_exchange_failed`
+      `${origin}/dashboard/sources?error=token_exchange_failed&provider=google_drive`
     );
   }
 
@@ -72,7 +72,7 @@ export async function GET(request: NextRequest) {
     // Revoke and re-auth: https://myaccount.google.com/permissions
     console.error("[OAuth Callback] No refresh token received.");
     return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=no_refresh_token`
+      `${origin}/dashboard/sources?error=no_refresh_token&provider=google_drive`
     );
   }
 
@@ -101,7 +101,7 @@ export async function GET(request: NextRequest) {
 
   if (!userExists || userExists.workspaceId !== workspaceId) {
     return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=user_not_found`
+      `${origin}/dashboard/sources?error=user_not_found&provider=google_drive`
     );
   }
 

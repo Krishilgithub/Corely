@@ -24,11 +24,11 @@ export async function GET(request: NextRequest) {
   // ── User denied access ────────────────────────────────────────
   if (error) {
     console.warn("[GitHub Callback] User denied access:", error);
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=access_denied`);
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=access_denied&provider=github`);
   }
 
   if (!code || !stateRaw) {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=missing_params`);
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=missing_params&provider=github`);
   }
 
   // ── Parse state ───────────────────────────────────────────────
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
     userId = payload.userId as string;
   } catch (err) {
     console.error("[GitHub Callback] State decryption failed", err);
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=invalid_state`);
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=invalid_state&provider=github`);
   }
 
   // ── Exchange code for access token ────────────────────────────
@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
   const redirectUri = `${origin}/api/sources/github/callback`;
 
   if (!clientId || !clientSecret) {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=github_not_configured`);
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=not_configured&provider=github`);
   }
 
   let accessToken = "";
@@ -82,12 +82,12 @@ export async function GET(request: NextRequest) {
     accessToken = tokenData.access_token;
   } catch (error) {
     console.error("[GitHub Callback] Token exchange failed:", error);
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=token_exchange_failed`);
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=token_exchange_failed&provider=github`);
   }
 
   if (!accessToken) {
     console.error("[GitHub Callback] No access token received.");
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=no_access_token`);
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=token_exchange_failed&provider=github`);
   }
 
   // ── Get GitHub user info for display name ─────────────────────
@@ -115,7 +115,7 @@ export async function GET(request: NextRequest) {
   });
 
   if (!userExists || userExists.workspaceId !== workspaceId) {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=user_not_found`);
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=user_not_found&provider=github`);
   }
 
   // ── Save source with encrypted access token ───────────────────

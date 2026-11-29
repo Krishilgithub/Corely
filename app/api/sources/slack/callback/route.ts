@@ -13,28 +13,28 @@ export async function GET(request: NextRequest) {
     const stateParam = searchParams.get("state");
 
     if (!stateParam) {
-      return NextResponse.redirect(`${dashboardUrl}?error=missing_state`);
+      return NextResponse.redirect(`${dashboardUrl}?error=missing_params&provider=slack`);
     }
 
     const token = Buffer.from(stateParam, "base64url").toString("utf-8");
     const payload = await decrypt(token);
 
     if (!payload || !payload.workspaceId || !payload.userId) {
-      return NextResponse.redirect(`${dashboardUrl}?error=invalid_state`);
+      return NextResponse.redirect(`${dashboardUrl}?error=invalid_state&provider=slack`);
     }
 
     const { workspaceId, userId } = payload as { workspaceId: string; userId: string };
 
     const code = searchParams.get("code");
     if (!code) {
-      return NextResponse.redirect(`${dashboardUrl}?error=missing_code`);
+      return NextResponse.redirect(`${dashboardUrl}?error=missing_params&provider=slack`);
     }
 
     const clientId = process.env.SLACK_CLIENT_ID;
     const clientSecret = process.env.SLACK_CLIENT_SECRET;
     if (!clientId || !clientSecret) {
       console.error("[Slack Callback] Missing SLACK_CLIENT_ID or SLACK_CLIENT_SECRET");
-      return NextResponse.redirect(`${dashboardUrl}?error=server_configuration`);
+      return NextResponse.redirect(`${dashboardUrl}?error=not_configured&provider=slack`);
     }
 
     // Exchange code for access token
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
     const tokenData = await tokenRes.json();
     if (!tokenData.ok) {
       console.error("[Slack Callback] Token exchange failed:", tokenData);
-      return NextResponse.redirect(`${dashboardUrl}?error=slack_auth_failed`);
+      return NextResponse.redirect(`${dashboardUrl}?error=token_exchange_failed&provider=slack`);
     }
 
     const { access_token, team } = tokenData;
@@ -95,9 +95,9 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    return NextResponse.redirect(`${dashboardUrl}?success=slack_connected`);
+    return NextResponse.redirect(`${dashboardUrl}?connected=slack`);
   } catch (err) {
     console.error("[Slack Callback Error]", err);
-    return NextResponse.redirect(`${dashboardUrl}?error=slack_auth_failed`);
+    return NextResponse.redirect(`${dashboardUrl}?error=connect_failed&provider=slack`);
   }
 }
