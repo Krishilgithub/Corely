@@ -98,6 +98,16 @@ const STEPS: Array<[string, string]> = [
   ["org_memories project index",
    `CREATE INDEX IF NOT EXISTS org_memories_project_id_occurred_at_idx ON org_memories (project_id, occurred_at)`],
 
+  // New tables are closed to Supabase's public API like every other table
+  // (no policies: only the service role and the table owner can read them).
+  // See prisma/sql/001_hardening.sql.
+  ["projects row level security",
+   `ALTER TABLE projects ENABLE ROW LEVEL SECURITY`],
+  ["project_source_links row level security",
+   `ALTER TABLE project_source_links ENABLE ROW LEVEL SECURITY`],
+  ["document_projects row level security",
+   `ALTER TABLE document_projects ENABLE ROW LEVEL SECURITY`],
+
   // Existing roles get the two new project permissions, so current users can use Projects.
   ["project permissions on existing roles",
    `UPDATE workspace_roles

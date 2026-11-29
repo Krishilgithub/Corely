@@ -1,0 +1,125 @@
+# Continuous integration for Corely: lint, typecheck, tests (with Postgres + pgvector),
+# production build, dependency audit and secret scan on every push and pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  checks:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: corely_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/corely_test
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/corely_test
+      PGPASSWORD: postgres
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Prepare test database
+        run: |
+          psql -h localhost -U postgres -d corely_test -v ON_ERROR_STOP=1 \
+            -c 'CREATE EXTENSION IF NOT EXISTS vector' \
+            -c 'CREATE EXTENSION IF NOT EXISTS pg_trgm' \
+            -c 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp"'
+          npx prisma db push --accept-data-loss
+          # Extra SQL Prisma cannot express (indexes, functions, RLS). Idempotent, applied in order.
+          # Files marked "NOT APPLIED AUTOMATICALLY" (e.g. Supabase-only pg_cron setup) are skipped.
+          for f in $(ls prisma/sql/*.sql 2>/dev/null | sort); do
+            if head -n 5 "$f" | grep -q "NOT APPLIED AUTOMATICALLY"; then echo "Skipping $f"; continue; fi
+            echo "Applying $f"
+            psql -h localhost -U postgres -d corely_test -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+          # Hardening again last, so tables/functions created by later files get RLS and a pinned search_path.
+          psql -h localhost -U postgres -d corely_test -v ON_ERROR_STOP=1 -q -f prisma/sql/001_hardening.sql
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit and DB tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          # Dummy values: the build must not need real secrets.
+          NODE_ENV: production
+          NEXT_PUBLIC_APP_URL: https://corely.example.test
+          JWT_SECRET: ci-build-only-not-a-real-secret-0123456789abcdef
+          ENCRYPTION_KEYS: ci:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          NEXT_PUBLIC_SUPABASE_URL: https://ci-dummy.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-dummy-anon-key
+          SUPABASE_SERVICE_ROLE_KEY: ci-dummy-service-role-key
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # Report-only until the existing advisories are triaged; flip to blocking afterwards.
+      - name: npm audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # Scans the files in this commit. History is not scanned here: a token that was
+      # committed earlier must be rotated, not just deleted (see learning/13-platform-hardening.md).
+      - name: gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 \
+            dir /repo --no-banner --redact --exit-code 1
