@@ -215,33 +215,131 @@
 .ac-md tr:last-child td { border-bottom: none; }
 .ac-md td + td, .ac-md th + th { border-left: 1px solid var(--hairline); }
 
-/* Inline citation number, like [2], that jumps to its source card */
-.ac-md a.ac-cite {
+/* Inline citation chip: source logo + title; hover, focus or tap shows a preview */
+.ac-cite-wrap { display: inline; }
+.ac-cite {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 180px;
+  height: 20px;
+  padding: 0 6px;
+  margin: 0 1px 0 2px;
+  border-radius: 9999px;
+  background: var(--surface-secondary);
+  border: 1px solid var(--hairline);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 500;
+  vertical-align: 1px;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+}
+.ac-cite:hover,
+.ac-cite[aria-expanded="true"] {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+.ac-cite .ui-source-logo--bare { display: inline-flex; flex-shrink: 0; }
+.ac-cite-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ac-cite-num {
+  flex-shrink: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-tertiary);
+}
+.ac-cite-missing { color: var(--text-tertiary); font-size: 12px; }
+
+/* Citation preview card (fixed, so the scrolling thread never clips it) */
+.ac-preview {
+  position: fixed;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-popover);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--text-primary);
+  text-align: left;
+  white-space: normal;
+  cursor: auto;
+}
+.ac-preview > span, .ac-preview > a { display: flex; }
+.ac-preview-head { align-items: flex-start; gap: 8px; }
+.ac-preview-head .ui-source-logo--bare { display: inline-flex; margin-top: 2px; flex-shrink: 0; }
+.ac-preview-title {
+  display: block;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ac-preview-num {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 18px;
   height: 18px;
+  margin-right: 6px;
   padding: 0 4px;
-  margin-left: 2px;
-  border-radius: 9999px;
+  border-radius: 6px;
   background: var(--surface-secondary);
   border: 1px solid var(--hairline);
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1;
+  font-size: 11px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-decoration: none;
+  color: var(--text-secondary);
   vertical-align: 1px;
-  cursor: pointer;
-  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
 }
-.ac-md a.ac-cite:hover {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
-  color: var(--text-primary);
+.ac-preview-meta {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-tertiary);
 }
+.ac-preview-updated { font-size: 12px; line-height: 16px; color: var(--text-tertiary); }
+.ac-preview-snippet {
+  padding-left: 10px;
+  border-left: 2px solid var(--border-strong);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.ac-preview-snippet--none { font-style: italic; color: var(--text-tertiary); }
+.ac-preview-open {
+  align-self: flex-start;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+.ac-preview-open:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+/* An image in the answer is never loaded; this note stands in for it */
+.ac-md-img-note { color: var(--text-tertiary); font-style: italic; }
+
+/* Stopped / failed answers */
+.ac-stopped-note { margin-top: 8px; }
+.ac-answer-error { margin-top: 8px; }
 
 /* "Thinking" steps shown while the answer streams in */
 .ac-thinking {
@@ -293,6 +391,12 @@
   gap: 8px;
 }
 .ac-thinking-lines .ui-skeleton { height: 12px; border-radius: 6px; }
+.ac-skel-90 { width: 90%; }
+.ac-skel-85 { width: 85%; }
+.ac-skel-75 { width: 75%; }
+.ac-skel-70 { width: 70%; }
+.ac-skel-50 { width: 50%; }
+.ac-skel-30 { width: 30%; }
 
 /* Sources under an answer */
 .ac-r-source-wrap {
@@ -316,7 +420,12 @@
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 8px;
 }
+.ac-source-wrap { display: block; min-width: 0; }
 .ac-r-source-badge {
+  width: 100%;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -329,7 +438,8 @@
   text-decoration: none;
   transition: border-color 150ms ease-out, box-shadow 200ms ease-out;
 }
-.ac-r-source-badge:hover { border-color: var(--border-strong); }
+.ac-r-source-badge:hover,
+.ac-r-source-badge[aria-expanded="true"] { border-color: var(--border-strong); }
 .ac-source-num {
   min-width: 22px;
   height: 22px;
@@ -381,14 +491,6 @@
   color: var(--text-tertiary);
 }
 .ac-source-type svg { flex-shrink: 0; color: var(--icon-secondary); }
-.ac-source-ext {
-  flex-shrink: 0;
-  margin-top: 3px;
-  color: var(--icon-secondary);
-  transition: color 150ms ease-out;
-}
-.ac-r-source-badge:hover .ac-source-ext { color: var(--icon-primary); }
-
 /* Actions under an answer: copy, share, save, export, feedback */
 .ac-response-footer {
   margin-top: 12px;
@@ -596,6 +698,32 @@
 }
 .ac-tool-btn[aria-pressed="true"]:hover { background: var(--accent-soft); border-color: var(--accent-text); color: var(--accent-text); }
 
+.ac-scope-btn {
+  height: 32px;
+  padding: 0 10px;
+  gap: 6px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.ac-scope-btn.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+.ac-chip .ui-source-logo--bare { display: inline-flex; }
+.ac-hidden-input { display: none; }
+.ac-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .ac-submit-btn {
   width: 36px;
   height: 36px;
@@ -608,28 +736,6 @@
   color: var(--text-disabled);
   box-shadow: none;
 }
-
-/* ── TOAST ────────────────────────────────────────────────── */
-.ac-toast {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 9999;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: calc(100vw - 48px);
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--surface) 95%, transparent);
-  border: 1px solid var(--hairline);
-  box-shadow: var(--shadow-popover);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.ac-toast svg { flex-shrink: 0; color: var(--icon-secondary); }
 
 /* ── RIGHT SIDEBAR ────────────────────────────────────────── */
 .ac-side {
@@ -720,26 +826,33 @@
   padding: 24px 20px;
   text-align: center;
 }
+.ac-convo-ul { list-style: none; margin: 0; padding: 0; }
 .ac-convo-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px 10px 20px;
+  padding-right: 12px;
   border-bottom: 1px solid var(--divider);
-  cursor: pointer;
   transition: background-color 150ms ease-out;
 }
-.ac-convo-item:hover { background: var(--surface-hover); }
-.ac-convo-item.active { background: var(--accent-soft); }
-.ac-convo-item.active .ac-convo-time { color: var(--accent-text); }
-.ac-convo-text {
+.ac-convo-open {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding: 10px 0 10px 20px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
 }
+.ac-convo-open:focus-visible { outline: 2px solid var(--accent-border); outline-offset: -2px; border-radius: 6px; }
+.ac-convo-item:hover { background: var(--surface-hover); }
+.ac-convo-item.active { background: var(--accent-soft); }
+.ac-convo-item.active .ac-convo-time { color: var(--accent-text); }
 .ac-convo-title {
   display: block;
   font-size: 14px;
@@ -782,6 +895,71 @@
   box-shadow: none;
 }
 .ac-row-btn:hover { background: var(--surface); border-color: var(--hairline); }
+.ac-convo-skeletons { display: flex; flex-direction: column; }
+.ac-convo-skel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--divider);
+}
+.ac-convo-skel .ui-skeleton { height: 12px; border-radius: 6px; }
+.ac-card-pad { padding: 12px 16px; }
+.ac-convo-list .ui-load-more { padding: 12px 16px; }
+
+/* Rename dialog */
+.ac-rename-form { display: flex; flex-direction: column; gap: 6px; }
+.ac-field-error { font-size: 13px; line-height: 18px; color: var(--error); }
+
+/* Source filter dialog */
+.ac-scope-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.ac-scope-skel { height: 52px; border-radius: 10px; }
+.ac-scope-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+.ac-scope-item:hover { border-color: var(--border-strong); }
+.ac-scope-item:has(.ac-scope-check:checked) { border-color: var(--accent-border); background: var(--accent-soft); }
+.ac-scope-check {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--accent-fill);
+}
+.ac-scope-text { display: flex; flex-direction: column; min-width: 0; }
+.ac-scope-name {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Small screens: the sidebar opens in a drawer (a dialog) */
+.ac-side.ac-side--drawer {
+  overflow: visible;
+  gap: 12px;
+}
+.ac-side--drawer .ac-convo-card { flex: none; min-height: 0; }
+.ac-side--drawer .ac-convo-list { max-height: 50vh; }
+
 .ac-row-btn--danger:hover {
   background: var(--error-soft);
   border-color: transparent;
@@ -831,26 +1009,16 @@
   }
   .ac-page .ac-page-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto;
+    grid-template-rows: auto auto auto;
     grid-template-areas:
       "header"
       "thread"
-      "composer"
-      "side";
+      "composer";
   }
   .ac-page .ac-thread {
     height: 60vh;
     min-height: 360px;
   }
-  .ac-page .ac-side {
-    margin-top: 8px;
-    overflow: visible;
-  }
-  .ac-page .ac-convo-card {
-    flex: none;
-    min-height: 0;
-  }
-  .ac-page .ac-convo-list { max-height: 320px; }
 }
 
 @media (max-width: 640px) {
@@ -864,6 +1032,8 @@
   .ac-convo-actions { opacity: 1; }
   .ac-header .ui-page-header__actions { width: 100%; }
   .ac-header .ui-page-header__actions .ui-btn { flex: 1; }
+  .ac-cite-title { display: none; }
+  .ac-scope-btn { padding: 0 8px; height: 40px; }
   .ac-user-bubble { max-width: 88%; }
   .ac-source-grid { grid-template-columns: minmax(0, 1fr); }
 }

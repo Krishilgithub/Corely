@@ -1,20 +1,14 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
-import { useAuth } from "../../../lib/auth-context";
-import {
-  Users,
-  Folder,
-  Database,
-  Search,
-  Sparkles,
-  Trash2,
-  Download,
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
+import { Users, Folder, Database, Search, Sparkles, Trash2, Download, Pencil } from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
-
-
+import { Dialog } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/confirm";
+import { ErrorState, LoadMore } from "@/components/ui/feedback";
+import { apiFetch, errorMessage } from "@/lib/client-api";
 
 interface ChatSessionInfo {
   id: string;
@@ -23,99 +17,199 @@ interface ChatSessionInfo {
   updatedAt: string;
 }
 
+interface SessionsPage {
+  sessions: ChatSessionInfo[];
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
+interface ContextStats {
+  people: number;
+  sources: number;
+  sessions: number;
+  memories: number;
+}
+
+const PAGE_SIZE = 30;
+const MAX_PAGE_SIZE = 100;
+
 interface AskRightSidebarProps {
   activeSessionId: string | null;
   setActiveSessionId: (id: string | null) => void;
+  /** Bumped by the chat when the list should refresh (new conversation, new answer). */
   refreshTrigger: number;
-  setSharedPrompt: (prompt: string | null) => void;
+  /** "drawer" when shown inside the small-screen drawer. */
+  variant?: "panel" | "drawer";
 }
 
 export default function AskRightSidebar({
   activeSessionId,
   setActiveSessionId,
   refreshTrigger,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  setSharedPrompt,
+  variant = "panel",
 }: AskRightSidebarProps) {
-  const { workspaceId } = useAuth();
+  const confirm = useConfirm();
+
+  // ── Context counts ──────────────────────────────────────────────────────────
+  const [stats, setStats] = useState<ContextStats | null>(null);
+  const [statsError, setStatsError] = useState(false);
+
+  // ── Conversation list ───────────────────────────────────────────────────────
   const [sessions, setSessions] = useState<ChatSessionInfo[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [stats, setStats] = useState<{ people: number; sources: number; sessions: number; memories: number } | null>(null);
-  const [sessionSearch, setSessionSearch] = useState("");
+  const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [serverQuery, setServerQuery] = useState("");
+  const loadedCount = useRef(0);
+  const requestId = useRef(0);
 
-  // Filter sessions by search query
-  const filteredSessions = useMemo(() => {
-    if (!sessionSearch.trim()) return sessions;
-    return sessions.filter((s) =>
-      s.title.toLowerCase().includes(sessionSearch.toLowerCase())
-    );
-  }, [sessions, sessionSearch]);
+  // ── Rename dialog ───────────────────────────────────────────────────────────
+  const [renaming, setRenaming] = useState<ChatSessionInfo | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renameSaving, setRenameSaving] = useState(false);
+  const [renameError, setRenameError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!workspaceId) return;
-    const fetchStats = async () => {
-      try {
-        const res = await fetch("/api/context-stats");
-        if (res.ok) {
-          const data = await res.json();
-          setStats(data);
-        }
-      } catch (err) {
-        console.error("Error fetching stats:", err);
-      }
-    };
-    fetchStats();
-  }, [workspaceId, refreshTrigger]);
+    loadedCount.current = sessions.length;
+  }, [sessions.length]);
 
-  // ── Fetch session history list ──────────────────────────────────────────────
-  useEffect(() => {
-    const fetchSessions = async () => {
-      setLoading(true);
-      try {
-        if (!workspaceId) return;
-        const response = await fetch(`/api/chats?workspaceId=${workspaceId}`);
-        if (!response.ok) {
-          throw new Error("Failed to load chat sessions");
-        }
-        const responseData = await response.json();
-        setSessions(responseData.data?.sessions || []);
-      } catch (err) {
-        console.error("Error fetching sessions:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    void fetchSessions();
-  }, [refreshTrigger, workspaceId]);
-
-  // ── Delete a conversation session ────────────────────────────────────────────
-  const handleDeleteSession = async (sessionId: string) => {
-    if (!confirm("Are you sure you want to delete this conversation?")) return;
-
+  const loadStats = useCallback(async () => {
     try {
-      const response = await fetch(`/api/chats/${sessionId}`, {
-        method: "DELETE",
-      });
+      setStats(await apiFetch<ContextStats>("/api/context-stats"));
+      setStatsError(false);
+    } catch {
+      setStatsError(true);
+    }
+  }, []);
 
-      if (!response.ok) {
-        throw new Error("Failed to delete conversation");
-      }
+  useEffect(() => {
+    void loadStats();
+  }, [loadStats, refreshTrigger]);
 
-      if (activeSessionId === sessionId) {
-        setActiveSessionId(null);
-      }
+  // Search: filter what is loaded at once, then ask the server for every match.
+  useEffect(() => {
+    const t = setTimeout(() => setServerQuery(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
 
-      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+  /** Loads the first page again, keeping as many rows as are already shown. */
+  const loadFirstPage = useCallback(async (q: string, keepCount: boolean) => {
+    const id = ++requestId.current;
+    setLoading(true);
+    setListError(null);
+    const limit = keepCount ? Math.min(MAX_PAGE_SIZE, Math.max(PAGE_SIZE, loadedCount.current)) : PAGE_SIZE;
+    try {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (q) params.set("q", q);
+      const page = await apiFetch<SessionsPage>(`/api/chats?${params}`);
+      if (id !== requestId.current) return;
+      setSessions(page.sessions ?? []);
+      setHasMore(!!page.hasMore);
+      setNextCursor(page.nextCursor ?? null);
     } catch (err) {
-      console.error("Error deleting session:", err);
+      if (id !== requestId.current) return;
+      setListError(errorMessage(err, "Couldn't load your conversations."));
+    } finally {
+      if (id === requestId.current) setLoading(false);
+    }
+  }, []);
+
+  // A new search starts from the top; a refresh keeps the rows already loaded.
+  const lastQuery = useRef<string | null>(null);
+  useEffect(() => {
+    const queryChanged = lastQuery.current !== serverQuery;
+    lastQuery.current = serverQuery;
+    void loadFirstPage(serverQuery, !queryChanged);
+  }, [serverQuery, refreshTrigger, loadFirstPage]);
+
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    const id = requestId.current;
+    setLoadingMore(true);
+    try {
+      const params = new URLSearchParams({ limit: String(PAGE_SIZE), cursor: nextCursor });
+      if (serverQuery) params.set("q", serverQuery);
+      const page = await apiFetch<SessionsPage>(`/api/chats?${params}`);
+      if (id !== requestId.current) return;
+      setSessions((prev) => {
+        const seen = new Set(prev.map((s) => s.id));
+        return [...prev, ...(page.sessions ?? []).filter((s) => !seen.has(s.id))];
+      });
+      setHasMore(!!page.hasMore);
+      setNextCursor(page.nextCursor ?? null);
+    } catch (err) {
+      toast.error(`Couldn't load more conversations. ${errorMessage(err)}`);
+    } finally {
+      setLoadingMore(false);
     }
   };
 
+  const visibleSessions = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return sessions;
+    return sessions.filter((s) => s.title.toLowerCase().includes(q));
+  }, [sessions, search]);
+
+  // ── Delete ──────────────────────────────────────────────────────────────────
+  const handleDelete = async (session: ChatSessionInfo) => {
+    const ok = await confirm({
+      title: "Delete this conversation?",
+      description: `"${session.title}" and all its messages will be deleted for everyone in your workspace. This can't be undone.`,
+      confirmLabel: "Delete conversation",
+      tone: "danger",
+    });
+    if (!ok) return;
+    try {
+      await apiFetch(`/api/chats/${session.id}`, { method: "DELETE" });
+      setSessions((prev) => prev.filter((s) => s.id !== session.id));
+      if (activeSessionId === session.id) setActiveSessionId(null);
+      toast.success("Conversation deleted.");
+      void loadStats();
+    } catch (err) {
+      toast.error(`Couldn't delete the conversation. ${errorMessage(err)}`);
+    }
+  };
+
+  // ── Rename ──────────────────────────────────────────────────────────────────
+  const openRename = (session: ChatSessionInfo) => {
+    setRenaming(session);
+    setRenameValue(session.title);
+    setRenameError(null);
+  };
+
+  const saveRename = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!renaming) return;
+    const title = renameValue.trim();
+    if (!title) {
+      setRenameError("Enter a name for the conversation.");
+      return;
+    }
+    setRenameSaving(true);
+    try {
+      await apiFetch(`/api/chats/${renaming.id}`, { method: "PATCH", json: { title } });
+      setSessions((prev) => prev.map((s) => (s.id === renaming.id ? { ...s, title } : s)));
+      toast.success("Conversation renamed.");
+      setRenaming(null);
+    } catch (err) {
+      setRenameError(errorMessage(err, "Couldn't rename the conversation."));
+    } finally {
+      setRenameSaving(false);
+    }
+  };
+
+  const countLabel = hasMore ? `${sessions.length}+` : String(sessions.length);
+
   return (
-    // The "New conversation" button now sits in the page header (AskMain).
-    <aside className="ac-side" data-lenis-prevent>
-      {/* Context Card */}
+    <aside
+      className={`ac-side${variant === "drawer" ? " ac-side--drawer" : ""}`}
+      aria-label="Conversations and context"
+      data-lenis-prevent
+    >
+      {/* Context */}
       <section className="ui-card">
         <div className="ui-card-header">
           <div className="ac-card-heading">
@@ -125,122 +219,151 @@ export default function AskRightSidebar({
           <Link href="/dashboard/sources" className="ac-card-view-all">View all</Link>
         </div>
 
-        <div className="ac-card-rows">
-          <div className="ac-card-row">
-            <div className="ac-row-left">
-              <Users size={16} /> People
-            </div>
-            <span className="ui-badge">{stats?.people ?? "-"}</span>
+        {statsError && !stats ? (
+          <div className="ac-card-pad">
+            <ErrorState compact title="Couldn't load workspace counts" onRetry={() => void loadStats()} />
           </div>
-          <div className="ac-card-row">
-            <div className="ac-row-left">
-              <Folder size={16} /> Chat sessions
+        ) : (
+          <div className="ac-card-rows">
+            <div className="ac-card-row">
+              <div className="ac-row-left"><Users size={16} /> People</div>
+              <span className="ui-badge">{stats?.people ?? "–"}</span>
             </div>
-            <span className="ui-badge">{stats?.sessions ?? "-"}</span>
-          </div>
-          <div className="ac-card-row">
-            <div className="ac-row-left">
-              <Database size={16} /> Memories
+            <div className="ac-card-row">
+              <div className="ac-row-left"><Folder size={16} /> Chat sessions</div>
+              <span className="ui-badge">{stats?.sessions ?? "–"}</span>
             </div>
-            <span className="ui-badge">{stats?.memories ?? "-"}</span>
-          </div>
-          <div className="ac-card-row">
-            <div className="ac-row-left">
-              <Database size={16} /> Data sources
+            <div className="ac-card-row">
+              <div className="ac-row-left"><Database size={16} /> Memories</div>
+              <span className="ui-badge">{stats?.memories ?? "–"}</span>
             </div>
-            <StatusBadge tone={stats && stats.sources > 0 ? "success" : "neutral"} dot={!!stats && stats.sources > 0}>
-              {stats?.sources ?? "-"} connected
-            </StatusBadge>
+            <div className="ac-card-row">
+              <div className="ac-row-left"><Database size={16} /> Data sources</div>
+              <StatusBadge tone={stats && stats.sources > 0 ? "success" : "neutral"} dot={!!stats && stats.sources > 0}>
+                {stats?.sources ?? "–"} connected
+              </StatusBadge>
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
-      {/* Recent Conversations */}
-      <section className="ui-card ac-convo-card">
+      {/* Conversations */}
+      <section className="ui-card ac-convo-card" aria-labelledby="ac-convo-heading">
         <div className="ui-card-header">
-          <h2 className="type-heading">Recent conversations</h2>
-          {sessions.length > 0 && <span className="ui-badge">{sessions.length}</span>}
+          <h2 id="ac-convo-heading" className="type-heading">Recent conversations</h2>
+          {!loading && !listError && sessions.length > 0 && <span className="ui-badge">{countLabel}</span>}
         </div>
 
-        {/* Conversation search */}
         <div className="ac-convo-search">
-          <Search size={16} className="ac-convo-search-icon" />
+          <Search size={16} className="ac-convo-search-icon" aria-hidden="true" />
           <input
-            type="text"
+            type="search"
             className="ui-input"
             aria-label="Search conversations"
-            placeholder="Search conversations..."
-            value={sessionSearch}
-            onChange={(e) => setSessionSearch(e.target.value)}
+            placeholder="Search conversations…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
           />
         </div>
 
-        <div
-          className="ac-convo-list"
-          data-lenis-prevent
-          onWheel={(e) => e.stopPropagation()}
-        >
-          {loading && sessions.length === 0 && (
-            <p className="type-caption ac-convo-empty">Loading conversations...</p>
-          )}
-          {!loading && sessions.length === 0 && (
-            <p className="type-caption ac-convo-empty">No recent conversations.</p>
-          )}
-          {!loading && sessions.length > 0 && filteredSessions.length === 0 && (
-            <p className="type-caption ac-convo-empty">No conversations match your search.</p>
-          )}
-          {filteredSessions.map((session) => (
-            <div
-              key={session.id}
-              className={`ac-convo-item ${activeSessionId === session.id ? "active" : ""}`}
-              onClick={() => setActiveSessionId(session.id)}
-            >
-              <div className="ac-convo-text">
-                <span className="ac-convo-title">{session.title}</span>
-                <span className="ac-convo-time">
-                  {new Date(session.updatedAt).toLocaleDateString([], {
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </span>
-              </div>
-              <div className="ac-convo-actions">
-                {/* Export button */}
-                <button
-                  type="button"
-                  className="ui-icon-btn ui-icon-btn--sm ac-row-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const a = document.createElement("a");
-                    a.href = `/api/chats/${session.id}/export`;
-                    a.download = `corely-${session.title.slice(0, 20)}.md`;
-                    a.click();
-                  }}
-                  title="Export as Markdown"
-                  aria-label="Export as Markdown"
-                >
-                  <Download size={14} />
-                </button>
-                {/* Delete button */}
-                <button
-                  type="button"
-                  className="ui-icon-btn ui-icon-btn--sm ac-row-btn ac-row-btn--danger"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void handleDeleteSession(session.id);
-                  }}
-                  title="Delete conversation"
-                  aria-label="Delete conversation"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
+        <div className="ac-convo-list" data-lenis-prevent onWheel={(e) => e.stopPropagation()}>
+          {loading && sessions.length === 0 && !listError && (
+            <div className="ac-convo-skeletons" aria-busy="true" aria-label="Loading conversations">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="ac-convo-skel">
+                  <div className="ui-skeleton ac-skel-70" />
+                  <div className="ui-skeleton ac-skel-30" />
+                </div>
+              ))}
             </div>
-          ))}
+          )}
+
+          {listError && (
+            <div className="ac-card-pad">
+              <ErrorState
+                compact
+                title="Couldn't load your conversations"
+                message={listError}
+                onRetry={() => void loadFirstPage(serverQuery, false)}
+              />
+            </div>
+          )}
+
+          {!loading && !listError && sessions.length === 0 && (
+            <p className="type-caption ac-convo-empty">
+              {serverQuery ? "No conversations match your search." : "No conversations yet. Ask a question to start one."}
+            </p>
+          )}
+          {!listError && sessions.length > 0 && visibleSessions.length === 0 && (
+            <p className="type-caption ac-convo-empty">
+              {loading ? "Searching…" : "No conversations match your search."}
+            </p>
+          )}
+
+          {!listError && visibleSessions.length > 0 && (
+            <ul className="ac-convo-ul">
+              {visibleSessions.map((session) => {
+                const active = activeSessionId === session.id;
+                return (
+                  <li key={session.id} className={`ac-convo-item${active ? " active" : ""}`}>
+                    <button
+                      type="button"
+                      className="ac-convo-open"
+                      aria-current={active ? "true" : undefined}
+                      onClick={() => setActiveSessionId(session.id)}
+                    >
+                      <span className="ac-convo-title">{session.title}</span>
+                      <span className="ac-convo-time">
+                        {new Date(session.updatedAt).toLocaleDateString([], { month: "short", day: "numeric" })}
+                      </span>
+                    </button>
+                    <div className="ac-convo-actions">
+                      <button
+                        type="button"
+                        className="ui-icon-btn ui-icon-btn--sm ac-row-btn"
+                        onClick={() => openRename(session)}
+                        title="Rename conversation"
+                        aria-label={`Rename conversation: ${session.title}`}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <a
+                        className="ui-icon-btn ui-icon-btn--sm ac-row-btn"
+                        href={`/api/chats/${session.id}/export`}
+                        download={`corely-${session.title.slice(0, 20)}.md`}
+                        title="Export as Markdown"
+                        aria-label={`Export conversation as Markdown: ${session.title}`}
+                      >
+                        <Download size={14} />
+                      </a>
+                      <button
+                        type="button"
+                        className="ui-icon-btn ui-icon-btn--sm ac-row-btn ac-row-btn--danger"
+                        onClick={() => void handleDelete(session)}
+                        title="Delete conversation"
+                        aria-label={`Delete conversation: ${session.title}`}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {!listError && (
+            <LoadMore
+              hasMore={hasMore}
+              loading={loadingMore}
+              onLoadMore={() => void loadMore()}
+              label="Load older conversations"
+            />
+          )}
         </div>
       </section>
 
-      {/* CTA Card */}
+      {/* Call to action */}
       <section className="ui-card ac-cta-card">
         <div className="ac-cta-title">
           <span className="ac-cta-icon" aria-hidden="true">
@@ -253,6 +376,43 @@ export default function AskRightSidebar({
           Manage sources
         </Link>
       </section>
+
+      <Dialog
+        open={renaming !== null}
+        onClose={() => setRenaming(null)}
+        title="Rename conversation"
+        size="sm"
+        dismissible={!renameSaving}
+        footer={
+          <>
+            <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setRenaming(null)} disabled={renameSaving}>
+              Cancel
+            </button>
+            <button type="submit" form="ac-rename-form" className="ui-btn ui-btn--primary" disabled={renameSaving}>
+              {renameSaving ? "Saving…" : "Save name"}
+            </button>
+          </>
+        }
+      >
+        <form id="ac-rename-form" onSubmit={saveRename} className="ac-rename-form">
+          <label htmlFor="ac-rename-input" className="type-label">Name</label>
+          <input
+            id="ac-rename-input"
+            className="ui-input"
+            value={renameValue}
+            maxLength={120}
+            onChange={(e) => {
+              setRenameValue(e.target.value);
+              setRenameError(null);
+            }}
+            aria-invalid={renameError ? true : undefined}
+            aria-describedby={renameError ? "ac-rename-error" : undefined}
+          />
+          {renameError && (
+            <p id="ac-rename-error" className="ac-field-error" role="alert">{renameError}</p>
+          )}
+        </form>
+      </Dialog>
     </aside>
   );
 }

@@ -18,10 +18,10 @@ export async function POST(
 
   try {
     const { workspace } = await auth();
-    const body = await request.json();
-    const { feedback } = body as { feedback: "positive" | "negative" | null };
+    const body = (await request.json().catch(() => null)) as { feedback?: unknown } | null;
+    const feedback = body?.feedback;
 
-    // Validate feedback values
+    // Validate feedback values ("positive", "negative", or null to clear)
     if (feedback !== null && feedback !== "positive" && feedback !== "negative") {
       return NextResponse.json({ error: "Invalid feedback value" }, { status: 400 });
     }
@@ -47,6 +47,7 @@ export async function POST(
     const updatedMessage = await prisma.chatMessage.update({
       where: { id: messageId },
       data: { feedback },
+      select: { id: true, feedback: true },
     });
 
     return NextResponse.json(updatedMessage);
