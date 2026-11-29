@@ -22,7 +22,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
 import { TopBarActions } from "../components/mobile/TopBarActions";
-import { ActionSheet, MoreButton } from "../projects/components/ActionSheet";
+import { ActionSheet, MoreButton } from "@/app/dashboard/components/mobile/ActionSheet";
 import { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "../components/DataTable";
 import { PageHeader } from "@/components/ui/page-header";

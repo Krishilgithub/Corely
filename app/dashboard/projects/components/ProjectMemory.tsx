@@ -17,7 +17,7 @@ import { Select } from "@/components/ui/select";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { SOURCE_LABEL } from "../types";
 import { useIsCompact } from "@/lib/mobile";
-import { ChipRow } from "./ActionSheet";
+import { ChipRow } from "@/app/dashboard/components/mobile/ActionSheet";
 
 type MemoryType = "decision" | "risk" | "milestone" | "question" | "fact";
 type Memory = {

@@ -159,7 +159,7 @@
   transition: transform 200ms ease-out, background-color 150ms ease-out, color 150ms ease-out;
 }
 .db-collapse-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
-.db-drawer-close { display: none; }
+
 
 /* ── NAVIGATION ───────────────────────────────────────────── */
 .db-nav {
@@ -464,32 +464,6 @@ html[data-sidebar="collapsed"] .db-sidebar .db-user-menu { right: auto; width: 2
   .db-sidebar .db-user-row { justify-content: center; padding-left: 0; padding-right: 0; }
   .db-sidebar .db-nav { overflow: visible; }
   .db-sidebar .db-user-menu { right: auto; width: 240px; }
-}
-
-/* Phones: a full drawer with labels, whatever the saved state. */
-@media (max-width: 768px) {
-  :root, html[data-sidebar="collapsed"] { --db-sidebar-w: 280px; }
-  .db-sidebar { width: min(280px, 86vw); }
-  .db-collapse-btn { display: none; }
-  .db-drawer-close { display: inline-flex; }
-  html[data-sidebar="collapsed"] .db-sidebar .db-sidebar-header { flex-direction: row; justify-content: space-between; height: var(--db-topbar-h); min-height: 0; padding: 0 16px; }
-  html[data-sidebar="collapsed"] .db-sidebar .db-logo-text,
-  html[data-sidebar="collapsed"] .db-sidebar .db-nav-item-label,
-  html[data-sidebar="collapsed"] .db-sidebar .db-theme-row-text { display: inline; }
-  html[data-sidebar="collapsed"] .db-sidebar .db-nav-chevron { display: block; }
-  html[data-sidebar="collapsed"] .db-sidebar .db-nav-group-toggle,
-  html[data-sidebar="collapsed"] .db-sidebar .db-subnav,
-  html[data-sidebar="collapsed"] .db-sidebar .db-user-text { display: flex; }
-  html[data-sidebar="collapsed"] .db-sidebar .db-subnav { flex-direction: column; }
-  html[data-sidebar="collapsed"] .db-sidebar .db-user-text { flex-direction: column; }
-  html[data-sidebar="collapsed"] .db-sidebar .db-plan-card { display: block; }
-  html[data-sidebar="collapsed"] .db-sidebar .db-switch,
-  html[data-sidebar="collapsed"] .db-sidebar .db-user-chevron { display: block; }
-  html[data-sidebar="collapsed"] .db-sidebar .db-nav-group-rail { display: none; }
-  html[data-sidebar="collapsed"] .db-sidebar .db-nav-item,
-  html[data-sidebar="collapsed"] .db-sidebar .db-logout-row { justify-content: flex-start; padding-left: 12px; padding-right: 12px; }
-  html[data-sidebar="collapsed"] .db-sidebar .db-theme-row { justify-content: space-between; padding-left: 12px; padding-right: 12px; }
-  html[data-sidebar="collapsed"] .db-sidebar .db-user-row { justify-content: space-between; padding-left: 8px; padding-right: 8px; }
 }
 
 /* ── TOPBAR INTERNALS ─────────────────────────────────────── */

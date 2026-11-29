@@ -13,7 +13,7 @@ import { useConfirm } from "@/components/ui/confirm";
 import { apiFetch, ApiError, errorMessage } from "@/lib/client-api";
 import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
 import { TopBarActions } from "../../components/mobile/TopBarActions";
-import { ActionSheet, MoreButton } from "../../projects/components/ActionSheet";
+import { ActionSheet, MoreButton } from "@/app/dashboard/components/mobile/ActionSheet";
 import "../teams.css";
 
 interface TeamMember {

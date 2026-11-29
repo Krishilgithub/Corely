@@ -25,7 +25,7 @@ import ProjectSources from "../components/ProjectSources";
 import ProjectMemory from "../components/ProjectMemory";
 import ProjectAsk from "../components/ProjectAsk";
 import ProjectHighlights from "../components/ProjectHighlights";
-import { ActionSheet, MoreButton } from "../components/ActionSheet";
+import { ActionSheet, MoreButton } from "@/app/dashboard/components/mobile/ActionSheet";
 import { STATUS_LABEL, STATUS_TONE, PHASES, projectInitials, personName, type ProjectDetail } from "../types";
 import "../projects.css";
 

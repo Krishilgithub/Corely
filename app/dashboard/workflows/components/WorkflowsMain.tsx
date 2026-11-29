@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ClipboardCheck, FileEdit, GitBranch, Info, LayoutGrid, List, Loader2, MoreHorizontal, Pencil, Plus, Trash2, Users, Zap, FilterX } from "lucide-react";
 import { useIsCompact } from "@/lib/mobile";
-import { ActionSheet, ChipRow } from "../../projects/components/ActionSheet";
+import { ActionSheet, ChipRow } from "@/app/dashboard/components/mobile/ActionSheet";
 import { PageHeader } from "@/components/ui/page-header";
 import { KpiTile } from "@/components/ui/kpi-tile";
 import { StatusBadge } from "@/components/ui/status-badge";

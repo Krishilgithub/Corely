@@ -18,7 +18,7 @@ import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SourceLogo } from "@/components/ui/source-logo";
 import ProjectFormModal from "./components/ProjectFormModal";
-import { ChipRow } from "./components/ActionSheet";
+import { ChipRow } from "@/app/dashboard/components/mobile/ActionSheet";
 import { STATUS_LABEL, STATUS_TONE, projectInitials, personName, type ProjectStatus, type ProjectSummary } from "./types";
 import "./projects.css";
 
