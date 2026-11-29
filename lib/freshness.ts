@@ -29,3 +29,21 @@ export function calculateTemporalConfidence(
 
   return { score: Math.round(score), label };
 }
+
+/**
+ * The date freshness should be measured from (AI-13), most specific first:
+ *  1. the chunk's own time in its tool (a Slack message, an issue comment),
+ *  2. the document's last change in its tool,
+ *  3. when Corely last updated the document row,
+ *  4. when the chunk was indexed.
+ * A Slack channel stored as one document therefore no longer makes a months-old
+ * decision look "Fresh" just because someone posted in the channel today.
+ */
+export function freshnessReferenceDate(dates: {
+  chunkSourceUpdatedAt?: Date | null;
+  documentSourceUpdatedAt?: Date | null;
+  documentUpdatedAt?: Date | null;
+  createdAt: Date;
+}): Date {
+  return dates.chunkSourceUpdatedAt ?? dates.documentSourceUpdatedAt ?? dates.documentUpdatedAt ?? dates.createdAt;
+}
