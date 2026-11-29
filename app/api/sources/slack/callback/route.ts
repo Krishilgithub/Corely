@@ -73,10 +73,11 @@ export async function GET(request: NextRequest) {
         data: {
           accessToken: encryptedToken,
           name: team?.name || "Slack Workspace",
-          status: "synced",
-          lastSyncedAt: new Date(),
+          // Reconnecting restores access; it doesn't sync. Keep the last real sync time.
+          status: "idle",
           errorMessage: null,
-          config: { teamId: team?.id }
+          // Merge so a reconnect keeps settings such as who can see the source.
+          config: { ...((existing.config as Record<string, unknown>) ?? {}), teamId: team?.id },
         }
       });
     } else {
@@ -86,9 +87,9 @@ export async function GET(request: NextRequest) {
           userId,
           type: "slack",
           name: team?.name || "Slack Workspace",
-          status: "synced",
+          // Not synced yet: the Sources page shows "Never synced" and a Sync now button.
+          status: "idle",
           itemsIndexed: 0,
-          lastSyncedAt: new Date(),
           accessToken: encryptedToken,
           config: { teamId: team?.id }
         },

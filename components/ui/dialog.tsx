@@ -5,6 +5,10 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// Open dialogs, innermost last. Only the top one handles Escape and Tab, so a
+// confirm opened over another dialog closes on its own.
+const openStack: symbol[] = [];
+
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -51,6 +55,9 @@ export function Dialog({
 
   useEffect(() => {
     if (!open) return;
+    const token = Symbol("dialog");
+    openStack.push(token);
+    const isTop = () => openStack[openStack.length - 1] === token;
     const opener = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -63,12 +70,15 @@ export function Dialog({
       panel;
     requestAnimationFrame(() => first?.focus());
 
+    // Escape listens in the bubble phase, so a menu or select inside the dialog
+    // that handles Escape itself (and calls preventDefault) closes first.
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !isTop() || !dismissibleRef.current) return;
+      e.preventDefault();
+      onCloseRef.current();
+    };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && dismissibleRef.current) {
-        e.stopPropagation();
-        onCloseRef.current();
-        return;
-      }
+      if (!isTop()) return;
       if (e.key !== "Tab" || !panel) return;
       const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
         (el) => el.offsetParent !== null || el === document.activeElement
@@ -89,9 +99,13 @@ export function Dialog({
       }
     };
     document.addEventListener("keydown", onKey, true);
+    document.addEventListener("keydown", onEscape);
     return () => {
       document.removeEventListener("keydown", onKey, true);
-      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onEscape);
+      const i = openStack.indexOf(token);
+      if (i !== -1) openStack.splice(i, 1);
+      if (openStack.length === 0) document.body.style.overflow = prevOverflow;
       opener?.focus?.();
     };
     // Only re-run when the dialog opens or closes.

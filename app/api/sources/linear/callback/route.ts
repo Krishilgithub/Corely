@@ -89,8 +89,8 @@ export async function GET(request: NextRequest) {
         data: {
           accessToken: encryptedToken,
           name: orgName,
-          status: "synced",
-          lastSyncedAt: new Date(),
+          // Reconnecting restores access; it doesn't sync. Keep the last real sync time.
+          status: "idle",
           errorMessage: null,
         }
       });
@@ -101,9 +101,9 @@ export async function GET(request: NextRequest) {
           userId,
           type: "linear",
           name: orgName,
-          status: "synced",
+          // Not synced yet: the Sources page shows "Never synced" and a Sync now button.
+          status: "idle",
           itemsIndexed: 0,
-          lastSyncedAt: new Date(),
           accessToken: encryptedToken,
         },
       });
