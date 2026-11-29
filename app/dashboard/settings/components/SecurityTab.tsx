@@ -1,17 +1,60 @@
 "use client";
 
 import Link from "next/link";
-import { KeyRound, Mail } from "lucide-react";
-import { useIsCompact } from "@/lib/mobile";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { KeyRound, LogOut, Mail, Monitor, Smartphone, Tablet, type LucideIcon } from "lucide-react";
+import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
+import { apiFetch, errorMessage } from "@/lib/client-api";
 import { ListGroup, ListRow } from "@/components/ui/list-group";
-import { NotAvailableCard, SettingsSectionHead } from "./shared";
+import { ErrorState } from "@/components/ui/feedback";
+import { useConfirm } from "@/components/ui/confirm";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { formatDateTime, NotAvailableCard, SettingsSectionHead } from "./shared";
+
+interface DeviceSession {
+  id: string;
+  current: boolean;
+  label: string;
+  device: "phone" | "tablet" | "desktop" | "unknown";
+  ip: string | null;
+  createdAt: string;
+  lastSeenAt: string | null;
+}
+
+const DEVICE_ICON: Record<DeviceSession["device"], LucideIcon> = {
+  phone: Smartphone,
+  tablet: Tablet,
+  desktop: Monitor,
+  unknown: Monitor,
+};
+
+/** "Active now", "12 min ago", "3 hr ago", else a date. */
+function lastActive(s: DeviceSession): string {
+  if (s.current) return "Active now";
+  const at = new Date(s.lastSeenAt ?? s.createdAt).getTime();
+  if (Number.isNaN(at)) return "—";
+  const mins = Math.round((Date.now() - at) / 60000);
+  if (mins < 10) return "Active now";
+  if (mins < 60) return `Active ${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `Active ${hours} hr ago`;
+  return `Active ${formatDateTime(new Date(at))}`;
+}
+
+function details(s: DeviceSession): string {
+  return [lastActive(s), `signed in ${formatDateTime(s.createdAt)}`, s.ip && s.ip !== "unknown" ? `IP ${s.ip}` : null]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 export default function SecurityTab() {
   const compact = useIsCompact();
 
   return (
     <div className="settings-stack">
-      <SettingsSectionHead title="Security" description="How people sign in to this workspace." />
+      <SettingsSectionHead title="Security" description="How people sign in, and where you're signed in." />
 
       {compact ? (
         <ListGroup
@@ -30,6 +73,7 @@ export default function SecurityTab() {
                 <p className="settings-row-label">Email and password sign-in</p>
                 <p className="settings-row-desc">
                   Everyone signs in with their email address and password. Each person changes their own password on their profile.
+                  Changing or resetting a password signs out the other devices.
                 </p>
               </div>
             </div>
@@ -42,6 +86,8 @@ export default function SecurityTab() {
         </div>
       )}
 
+      <SignedInDevices />
+
       <NotAvailableCard
         items={[
           "Single sign-on (SAML or OIDC)",
@@ -49,6 +95,176 @@ export default function SecurityTab() {
           "Requiring two-factor authentication",
         ]}
       />
+    </div>
+  );
+}
+
+/** The signed-in person's own sessions, with "Sign out" per device and for all other devices. */
+function SignedInDevices() {
+  const compact = useIsCompact();
+  const confirm = useConfirm();
+  const router = useRouter();
+  const [sessions, setSessions] = useState<DeviceSession[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    setLoadError(null);
+    try {
+      const data = await apiFetch<{ sessions: DeviceSession[] }>("/api/sessions");
+      setSessions(data.sessions || []);
+    } catch (err) {
+      setLoadError(errorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+  useRefreshHandler(() => load(true));
+
+  const others = sessions.filter((s) => !s.current);
+
+  const signOut = async (s: DeviceSession) => {
+    const ok = await confirm({
+      title: s.current ? "Sign out of this device?" : `Sign out ${s.label}?`,
+      description: s.current
+        ? "You'll go back to the sign-in page."
+        : "That device is signed out right away and has to sign in again to use Corely.",
+      confirmLabel: "Sign out",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setBusyId(s.id);
+    try {
+      await apiFetch(`/api/sessions/${encodeURIComponent(s.id)}`, { method: "DELETE" });
+      if (s.current) {
+        router.push("/login");
+        router.refresh();
+        return;
+      }
+      setSessions((prev) => prev.filter((x) => x.id !== s.id));
+      toast.success(`Signed out ${s.label}`);
+    } catch (err) {
+      toast.error(errorMessage(err, "Couldn't sign that device out. Try again."));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const signOutOthers = async () => {
+    const ok = await confirm({
+      title: "Sign out all other devices?",
+      description: `${others.length} other device${others.length === 1 ? "" : "s"} will be signed out right away. This device stays signed in.`,
+      confirmLabel: "Sign out others",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setBusyId("others");
+    try {
+      const data = await apiFetch<{ revoked: number }>("/api/sessions/revoke-others", { method: "POST" });
+      setSessions((prev) => prev.filter((x) => x.current));
+      toast.success(`Signed out ${data.revoked} other device${data.revoked === 1 ? "" : "s"}`);
+    } catch (err) {
+      toast.error(errorMessage(err, "Couldn't sign the other devices out. Try again."));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  if (loading) {
+    return <div className="ui-skeleton" style={{ height: 140, borderRadius: 12 }} aria-busy="true" />;
+  }
+  if (loadError) {
+    return <ErrorState title="Couldn't load your signed-in devices" message={loadError} onRetry={() => load()} />;
+  }
+
+  if (compact) {
+    return (
+      <>
+        <ListGroup
+          title="Signed-in devices"
+          footer="Tap a device to sign it out. Sign-ins last 24 hours."
+        >
+          {sessions.map((s) => (
+            <ListRow
+              key={s.id}
+              icon={DEVICE_ICON[s.device]}
+              tone={s.current ? "green" : "slate"}
+              label={s.label}
+              hint={[lastActive(s), s.ip && s.ip !== "unknown" ? s.ip : null].filter(Boolean).join(" · ")}
+              value={s.current ? "This device" : busyId === s.id ? "Signing out…" : undefined}
+              onClick={s.current || busyId ? undefined : () => void signOut(s)}
+            />
+          ))}
+        </ListGroup>
+        {others.length > 0 && (
+          <ListGroup>
+            <ListRow
+              icon={LogOut}
+              tone="red"
+              destructive
+              chevron={false}
+              label={busyId === "others" ? "Signing out…" : "Sign out all other devices"}
+              onClick={busyId ? undefined : () => void signOutOthers()}
+            />
+          </ListGroup>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div className="ui-card settings-card">
+      <div className="ui-card-header">
+        <div className="settings-card-heading">
+          <p className="type-heading">Signed-in devices</p>
+          <p className="type-caption">
+            Where your account is signed in now. Sign out anything you don&apos;t recognise, then change your password.
+          </p>
+        </div>
+      </div>
+      {sessions.map((s) => {
+        const Icon = DEVICE_ICON[s.device];
+        return (
+          <div key={s.id} className="settings-row">
+            <div className="settings-row-left">
+              <div className="settings-row-icon" aria-hidden="true"><Icon size={16} /></div>
+              <div>
+                <p className="settings-row-label">
+                  {s.label}{" "}
+                  {s.current && <StatusBadge tone="success">This device</StatusBadge>}
+                </p>
+                <p className="settings-row-desc">{details(s)}</p>
+              </div>
+            </div>
+            <div className="settings-row-control">
+              <button
+                type="button"
+                className="ui-btn ui-btn--ghost ui-btn--sm settings-danger-ghost"
+                onClick={() => signOut(s)}
+                disabled={busyId !== null}
+              >
+                <LogOut size={16} aria-hidden="true" /> {busyId === s.id ? "Signing out…" : "Sign out"}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+      <div className="settings-card-footer">
+        <button
+          type="button"
+          className="ui-btn ui-btn--secondary"
+          onClick={signOutOthers}
+          disabled={others.length === 0 || busyId !== null}
+        >
+          {busyId === "others" ? "Signing out…" : "Sign out all other devices"}
+        </button>
+      </div>
     </div>
   );
 }

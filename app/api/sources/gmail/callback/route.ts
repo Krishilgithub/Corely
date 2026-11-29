@@ -2,36 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { google } from "googleapis";
 import { prisma } from "@/lib/db";
 import { encrypt } from "@/lib/crypto";
-import { decrypt } from "@/lib/auth-server";
+import { appUrl } from "@/lib/app-url";
+import { verifyOAuthCallback } from "@/lib/oauth-state";
 
 export const dynamic = "force-dynamic";
 
 
 export async function GET(request: NextRequest) {
-  const origin = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
-  const { searchParams } = request.nextUrl;
-  const code = searchParams.get("code");
-  const stateRaw = searchParams.get("state");
-  const error = searchParams.get("error");
-
-  if (error) {
-    console.warn("[Gmail Callback] User denied access:", error);
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=access_denied&provider=gmail`);
-  }
-
-  if (!code || !stateRaw) {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=missing_params&provider=gmail`);
-  }
-
-  let workspaceId: string;
-  let userId: string;
-  try {
-    const payload = await decrypt(stateRaw);
-    workspaceId = payload.workspaceId as string;
-    userId = payload.userId as string;
-  } catch {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=invalid_state&provider=gmail`);
-  }
+  const origin = appUrl();
+  // Checks the user, the state (single use, same user and workspace) and the code.
+  const verified = await verifyOAuthCallback(request.nextUrl.searchParams, "gmail");
+  if (!verified.ok) return verified.response;
+  const { code, workspaceId, userId } = verified;
 
   const clientId = process.env.GMAIL_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GMAIL_CLIENT_SECRET ?? process.env.GOOGLE_CLIENT_SECRET;
@@ -48,22 +30,13 @@ export async function GET(request: NextRequest) {
     const tokenResponse = await oauth2Client.getToken(code);
     tokens = tokenResponse.tokens;
   } catch (err) {
-    console.error("[Gmail Callback] Token exchange failed:", err);
+    console.error("[Gmail Callback] Token exchange failed:", (err as Error)?.message);
     return NextResponse.redirect(`${origin}/dashboard/sources?error=token_exchange_failed&provider=gmail`);
   }
 
   if (!tokens.refresh_token) {
     console.error("[Gmail Callback] No refresh token received.");
     return NextResponse.redirect(`${origin}/dashboard/sources?error=no_refresh_token&provider=gmail`);
-  }
-
-  const userExists = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { workspace: true },
-  });
-
-  if (!userExists || userExists.workspaceId !== workspaceId) {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=user_not_found&provider=gmail`);
   }
 
   oauth2Client.setCredentials(tokens);
@@ -76,7 +49,7 @@ export async function GET(request: NextRequest) {
     email = profile.data.emailAddress ?? email;
     historyId = profile.data.historyId ?? null;
   } catch (err) {
-    console.warn("[Gmail Callback] Could not fetch Gmail profile:", err);
+    console.warn("[Gmail Callback] Could not fetch Gmail profile:", (err as Error)?.message);
   }
 
   const source = await prisma.source.create({

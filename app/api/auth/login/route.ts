@@ -1,108 +1,84 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { encrypt } from "@/lib/auth-server";
 import { successResponse, errorResponse } from "@/lib/api-response";
-import { cookies } from "next/headers";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
+import { startSession } from "@/lib/session";
+import { checkRateLimit, clientIp, emailKey, rateLimit, resetRateLimit } from "@/lib/rate-limit";
+import {
+  LOGIN_WINDOW_SEC,
+  MAX_FAILS_PER_IP,
+  MAX_FAILS_PER_IP_EMAIL,
+  TOO_MANY_ATTEMPTS,
+  recordLoginFailure,
+} from "./throttle";
+
+export const dynamic = "force-dynamic";
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1, "Password is required"),
+  email: z.string().email().max(320),
+  password: z.string().min(1, "Password is required").max(1024),
 });
 
-// Simple in-memory rate limiter (in production, use Redis)
-const rateLimitMap = new Map<string, { count: number; timestamp: number }>();
-const RATE_LIMIT_MAX_ATTEMPTS = 5;
-const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+// A real bcrypt hash, compared against when there is no user (or no password)
+// so response time doesn't reveal whether the account exists.
+const DUMMY_HASH = bcrypt.hashSync("corely-timing-equalizer", 10);
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
     const result = loginSchema.safeParse(body);
-    
     if (!result.success) {
       return errorResponse("Invalid email or password format", 400);
     }
 
     const { email, password } = result.data;
-    
-    // Rate Limiting Logic
-    const identifier = email.toLowerCase();
-    const now = Date.now();
-    const record = rateLimitMap.get(identifier);
+    const ip = clientIp(request.headers);
+    const ipEmailKey = `login:fail:${ip}:${emailKey(email)}`;
+    const ipKey = `login:fail-ip:${ip}`;
 
-    if (record) {
-      if (now - record.timestamp < RATE_LIMIT_WINDOW_MS) {
-        if (record.count >= RATE_LIMIT_MAX_ATTEMPTS) {
-          return errorResponse("Too many login attempts. Please try again later.", 429);
-        }
-      } else {
-        rateLimitMap.delete(identifier);
-      }
+    // Only failures count, so people signing in normally are never limited.
+    const [perPair, perIp] = await Promise.all([
+      checkRateLimit({ key: ipEmailKey, limit: MAX_FAILS_PER_IP_EMAIL }),
+      checkRateLimit({ key: ipKey, limit: MAX_FAILS_PER_IP }),
+    ]);
+    if (!perPair.success || !perIp.success) {
+      return errorResponse(TOO_MANY_ATTEMPTS, 429);
     }
 
-    const incrementRateLimit = () => {
-      const current = rateLimitMap.get(identifier);
-      if (current) {
-        current.count += 1;
-        rateLimitMap.set(identifier, current);
-      } else {
-        rateLimitMap.set(identifier, { count: 1, timestamp: now });
-      }
-    };
-
-    const clearRateLimit = () => {
-      rateLimitMap.delete(identifier);
-    };
-
-    let user = await prisma.user.findUnique({
+    const user = await prisma.user.findUnique({
       where: { email },
       include: { workspace: true, workspaceRole: true },
     });
 
-    if (!user) {
-      incrementRateLimit();
+    const now = new Date();
+    if (user?.lockedUntil && user.lockedUntil > now) {
+      // Same answer as the IP limit, so a lock doesn't confirm the account exists.
+      return errorResponse(TOO_MANY_ATTEMPTS, 429);
+    }
+
+    // Accounts without a password (never set, or created by an identity provider)
+    // can't sign in with one: they must use "Forgot password" or their IdP.
+    const passwordOk = await bcrypt.compare(password, user?.passwordHash || DUMMY_HASH);
+    if (!user || !user.passwordHash || !passwordOk) {
+      await Promise.all([
+        rateLimit({ key: ipEmailKey, limit: MAX_FAILS_PER_IP_EMAIL, windowSec: LOGIN_WINDOW_SEC }),
+        rateLimit({ key: ipKey, limit: MAX_FAILS_PER_IP, windowSec: LOGIN_WINDOW_SEC }),
+        user ? recordLoginFailure(user.id) : Promise.resolve(),
+      ]);
       return errorResponse("Invalid credentials", 401);
     }
 
-    // MVP Legacy Migration Logic: 
-    // If a user exists but doesn't have a passwordHash yet, we seamlessly assign the 
-    // provided password as their new hashed password to allow them in.
-    if (!user.passwordHash) {
-      const hashedPassword = await bcrypt.hash(password, 10);
-      user = await prisma.user.update({
-        where: { email },
-        data: { passwordHash: hashedPassword },
-        include: { workspace: true, workspaceRole: true },
-      });
-    } else {
-      // Verify standard password
-      const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
-      if (!isPasswordValid) {
-        incrementRateLimit();
-        return errorResponse("Invalid credentials", 401);
-      }
+    if (user.status === "deactivated") {
+      return errorResponse("This account has been deactivated. Ask a workspace admin to restore it.", 403);
     }
 
-    clearRateLimit(); // Login successful, clear attempts
-
-    // Generate JWT
-    const token = await encrypt({ 
-      userId: user.id,
-      email: user.email,
-      workspaceId: user.workspaceId 
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now },
     });
-
-    // Set HTTP-only cookie
-    const cookieStore = await cookies();
-    cookieStore.set("corely_session", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24, // 24 hours
-      path: "/",
-    });
+    await resetRateLimit(ipEmailKey);
+    await startSession(user, request.headers);
 
     return successResponse({
       user: {
@@ -117,7 +93,7 @@ export async function POST(request: NextRequest) {
       workspace: user.workspace,
     });
   } catch (error) {
-    console.error("Login error:", error);
+    console.error("Login error:", (error as Error)?.message);
     return errorResponse("Internal server error", 500);
   }
 }

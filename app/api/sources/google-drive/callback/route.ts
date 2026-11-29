@@ -8,48 +8,24 @@ import { NextResponse , NextRequest} from 'next/server';
 import { google } from "googleapis";
 import { prisma } from "@/lib/db";
 import { encrypt } from "@/lib/crypto";
-import { decrypt } from "@/lib/auth-server";
+import { appUrl } from "@/lib/app-url";
+import { verifyOAuthCallback } from "@/lib/oauth-state";
 
 export const dynamic = "force-dynamic";
 
 
 export async function GET(request: NextRequest) {
-  const origin = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
-  const { searchParams } = request.nextUrl;
-  const code = searchParams.get("code");
-  const stateRaw = searchParams.get("state");
-  const error = searchParams.get("error");
-
-  // ── User denied access ────────────────────────────────────────
-  if (error) {
-    console.warn("[OAuth Callback] User denied access:", error);
-    return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=access_denied&provider=google_drive`
-    );
-  }
-
-  if (!code || !stateRaw) {
-    return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=missing_params&provider=google_drive`
-    );
-  }
-
-  // ── Parse state ───────────────────────────────────────────────
-  let workspaceId: string;
-  let userId: string;
-  try {
-    const payload = await decrypt(stateRaw);
-    workspaceId = payload.workspaceId as string;
-    userId = payload.userId as string;
-    // (Optional: We could store the nonce in Redis before redirect and verify here)
-  } catch {
-    return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=invalid_state&provider=google_drive`
-    );
-  }
+  const origin = appUrl();
+  // ── Check the user, the state (single use, same user and workspace) and the code ──
+  const verified = await verifyOAuthCallback(request.nextUrl.searchParams, "google_drive");
+  if (!verified.ok) return verified.response;
+  const { code, workspaceId, userId } = verified;
 
   // ── Exchange code for tokens ──────────────────────────────────
   const redirectUri = `${origin}/api/sources/google-drive/callback`;
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+    return NextResponse.redirect(`${origin}/dashboard/sources?error=not_configured&provider=google_drive`);
+  }
   const oauth2Client = new google.auth.OAuth2(
     process.env.GOOGLE_CLIENT_ID,
     process.env.GOOGLE_CLIENT_SECRET,
@@ -61,7 +37,7 @@ export async function GET(request: NextRequest) {
     const tokenResponse = await oauth2Client.getToken(code);
     tokens = tokenResponse.tokens;
   } catch (error) {
-    console.error("[OAuth Callback] Token exchange failed:", error);
+    console.error("[OAuth Callback] Token exchange failed:", (error as Error)?.message);
     return NextResponse.redirect(
       `${origin}/dashboard/sources?error=token_exchange_failed&provider=google_drive`
     );
@@ -90,19 +66,7 @@ export async function GET(request: NextRequest) {
     driveName = `${user?.displayName ?? "My"}'s Drive`;
     driveEmail = user?.emailAddress ?? "";
   } catch (err) {
-    console.warn("[OAuth Callback] Could not fetch Drive info:", err);
-  }
-
-  // ── Verify workspace & user exist ─────────────────────────────
-  const userExists = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { workspace: true }
-  });
-
-  if (!userExists || userExists.workspaceId !== workspaceId) {
-    return NextResponse.redirect(
-      `${origin}/dashboard/sources?error=user_not_found&provider=google_drive`
-    );
+    console.warn("[OAuth Callback] Could not fetch Drive info:", (err as Error)?.message);
   }
 
   // ── Save source with encrypted tokens ────────────────────────

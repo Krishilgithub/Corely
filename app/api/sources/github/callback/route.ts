@@ -8,42 +8,17 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { prisma } from "@/lib/db";
 import { encrypt } from "@/lib/crypto";
-import { decrypt } from "@/lib/auth-server";
+import { appUrl } from "@/lib/app-url";
+import { verifyOAuthCallback } from "@/lib/oauth-state";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const protocol = request.headers.get("x-forwarded-proto") || (request.nextUrl.protocol === "http:" ? "http" : "https");
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || request.nextUrl.host;
-  const origin = process.env.NEXT_PUBLIC_APP_URL || `${protocol}://${host}`;
-  const { searchParams } = request.nextUrl;
-  const code = searchParams.get("code");
-  const stateRaw = searchParams.get("state");
-  const error = searchParams.get("error");
-
-  // ── User denied access ────────────────────────────────────────
-  if (error) {
-    console.warn("[GitHub Callback] User denied access:", error);
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=access_denied&provider=github`);
-  }
-
-  if (!code || !stateRaw) {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=missing_params&provider=github`);
-  }
-
-  // ── Parse state ───────────────────────────────────────────────
-  let workspaceId: string;
-  let userId: string;
-  try {
-    // We base64url encoded the JWT string in the connect route
-    const jwtString = Buffer.from(stateRaw, "base64url").toString("utf-8");
-    const payload = await decrypt(jwtString);
-    workspaceId = payload.workspaceId as string;
-    userId = payload.userId as string;
-  } catch (err) {
-    console.error("[GitHub Callback] State decryption failed", err);
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=invalid_state&provider=github`);
-  }
+  const origin = appUrl();
+  // ── Check the user, the state (single use, same user and workspace) and the code ──
+  const verified = await verifyOAuthCallback(request.nextUrl.searchParams, "github");
+  if (!verified.ok) return verified.response;
+  const { code, workspaceId, userId } = verified;
 
   // ── Exchange code for access token ────────────────────────────
   const clientId = process.env.GITHUB_CLIENT_ID!;
@@ -81,7 +56,7 @@ export async function GET(request: NextRequest) {
 
     accessToken = tokenData.access_token;
   } catch (error) {
-    console.error("[GitHub Callback] Token exchange failed:", error);
+    console.error("[GitHub Callback] Token exchange failed:", (error as Error)?.message);
     return NextResponse.redirect(`${origin}/dashboard/sources?error=token_exchange_failed&provider=github`);
   }
 
@@ -105,17 +80,7 @@ export async function GET(request: NextRequest) {
       login = userData.login || login;
     }
   } catch (err) {
-    console.warn("[GitHub Callback] Could not fetch GitHub profile:", err);
-  }
-
-  // ── Verify workspace & user exist ────────────────────────────
-  const userExists = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { workspace: true }
-  });
-
-  if (!userExists || userExists.workspaceId !== workspaceId) {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=user_not_found&provider=github`);
+    console.warn("[GitHub Callback] Could not fetch GitHub profile:", (err as Error)?.message);
   }
 
   // ── Save source with encrypted access token ───────────────────

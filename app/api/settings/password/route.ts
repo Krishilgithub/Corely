@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth-server";
+import { revokeAllSessions } from "@/lib/session";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -14,7 +15,7 @@ const passwordSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const { user } = await auth();
+    const { user, session } = await auth();
 
     const body = await req.json();
     const result = passwordSchema.safeParse(body);
@@ -43,8 +44,11 @@ export async function POST(req: NextRequest) {
 
     await prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash: hashedNewPassword },
+      data: { passwordHash: hashedNewPassword, passwordChangedAt: new Date() },
     });
+
+    // Sign out every other device; this one stays signed in (ENT-08).
+    await revokeAllSessions(user.id, { exceptSessionId: session?.id ?? null });
 
     // Write audit log (non-fatal)
     try {

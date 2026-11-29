@@ -1,34 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { decrypt } from "@/lib/auth-server";
+import { appUrl } from "@/lib/app-url";
+import { verifyOAuthCallback } from "@/lib/oauth-state";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const origin = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
+  const origin = appUrl();
   const dashboardUrl = `${origin}/dashboard/sources`;
 
   try {
-    const searchParams = request.nextUrl.searchParams;
-    const stateParam = searchParams.get("state");
-
-    if (!stateParam) {
-      return NextResponse.redirect(`${dashboardUrl}?error=missing_params&provider=slack`);
-    }
-
-    const token = Buffer.from(stateParam, "base64url").toString("utf-8");
-    const payload = await decrypt(token);
-
-    if (!payload || !payload.workspaceId || !payload.userId) {
-      return NextResponse.redirect(`${dashboardUrl}?error=invalid_state&provider=slack`);
-    }
-
-    const { workspaceId, userId } = payload as { workspaceId: string; userId: string };
-
-    const code = searchParams.get("code");
-    if (!code) {
-      return NextResponse.redirect(`${dashboardUrl}?error=missing_params&provider=slack`);
-    }
+    // Checks the user, the state (single use, same user and workspace) and the code.
+    const verified = await verifyOAuthCallback(request.nextUrl.searchParams, "slack");
+    if (!verified.ok) return verified.response;
+    const { code, workspaceId, userId } = verified;
 
     const clientId = process.env.SLACK_CLIENT_ID;
     const clientSecret = process.env.SLACK_CLIENT_SECRET;
@@ -53,15 +38,21 @@ export async function GET(request: NextRequest) {
 
     const tokenData = await tokenRes.json();
     if (!tokenData.ok) {
-      console.error("[Slack Callback] Token exchange failed:", tokenData);
+      console.error("[Slack Callback] Token exchange failed:", tokenData?.error);
       return NextResponse.redirect(`${dashboardUrl}?error=token_exchange_failed&provider=slack`);
     }
 
     const { access_token, team } = tokenData;
 
-    // Check if Slack source already exists to determine update vs create
+    // Reconnecting updates this user's own source for the same Slack team; it never
+    // overwrites a source someone else connected.
     const existing = await prisma.source.findFirst({
-      where: { workspaceId, type: "slack" }
+      where: {
+        workspaceId,
+        userId,
+        type: "slack",
+        ...(team?.id ? { config: { path: ["teamId"], equals: team.id } } : {}),
+      },
     });
 
     const { encrypt } = await import("@/lib/crypto");
@@ -98,7 +89,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.redirect(`${dashboardUrl}?connected=slack`);
   } catch (err) {
-    console.error("[Slack Callback Error]", err);
+    console.error("[Slack Callback Error]", (err as Error)?.message);
     return NextResponse.redirect(`${dashboardUrl}?error=connect_failed&provider=slack`);
   }
 }

@@ -1,44 +1,32 @@
-import { NextRequest, NextResponse } from "next/server";
-import { auth, encrypt } from "@/lib/auth-server";
+import { NextResponse } from "next/server";
+import { appUrl } from "@/lib/app-url";
+import { beginOAuthConnect, sourcesRedirect } from "@/lib/oauth-state";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest) {
+const PROVIDER = "notion";
+
+export async function GET() {
   try {
-    const { user, workspace } = await auth();
-
     const clientId = process.env.NOTION_CLIENT_ID;
-    const protocol = request.headers.get("x-forwarded-proto") || (request.nextUrl.protocol === "http:" ? "http" : "https");
-    const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || request.nextUrl.host;
-    const origin = process.env.NEXT_PUBLIC_APP_URL || `${protocol}://${host}`;
-    const redirectUri = `${origin}/api/sources/notion/callback`;
-
     if (!clientId) {
-      return NextResponse.json(
-        { error: "Notion OAuth not configured. Check NOTION_CLIENT_ID." },
-        { status: 500 }
-      );
+      console.error("[Notion Connect] NOTION_CLIENT_ID is not set");
+      return sourcesRedirect({ error: "not_configured", provider: PROVIDER });
     }
 
-    const nonce = Math.random().toString(36).substring(2);
-    const payload = await encrypt({
-      workspaceId: workspace.id,
-      userId: user.id,
-      nonce
-    });
-    
-    // Notion expects state to be a string, we can just pass the JWT string
-    const state = payload;
+    const begun = await beginOAuthConnect(PROVIDER);
+    if (!begun.ok) return begun.response;
 
     const authUrl = new URL("https://api.notion.com/v1/oauth/authorize");
     authUrl.searchParams.set("client_id", clientId);
     authUrl.searchParams.set("response_type", "code");
     authUrl.searchParams.set("owner", "user");
-    authUrl.searchParams.set("redirect_uri", redirectUri);
-    authUrl.searchParams.set("state", state);
+    authUrl.searchParams.set("redirect_uri", appUrl("/api/sources/notion/callback"));
+    authUrl.searchParams.set("state", begun.state);
 
     return NextResponse.redirect(authUrl.toString());
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (err) {
+    console.error("[Notion Connect Error]", (err as Error)?.message);
+    return sourcesRedirect({ error: "connect_failed", provider: PROVIDER });
   }
 }

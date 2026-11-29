@@ -1,8 +1,12 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { google } from "googleapis";
-import { auth, encrypt } from "@/lib/auth-server";
+import { appUrl } from "@/lib/app-url";
+import { beginOAuthConnect, sourcesRedirect } from "@/lib/oauth-state";
 
 export const dynamic = "force-dynamic";
+
+// The Sources page and the callback use "google_drive" as the provider key.
+const PROVIDER = "google_drive";
 
 const SCOPES = [
   "https://www.googleapis.com/auth/drive.readonly",
@@ -12,36 +16,31 @@ const SCOPES = [
   "https://www.googleapis.com/auth/userinfo.email",
 ];
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const { user, workspace } = await auth();
+    if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+      console.error("[Drive Connect] GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET are not set");
+      return sourcesRedirect({ error: "not_configured", provider: PROVIDER });
+    }
 
-    const origin = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
-    const redirectUri = `${origin}/api/sources/google-drive/callback`;
+    const begun = await beginOAuthConnect(PROVIDER);
+    if (!begun.ok) return begun.response;
 
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,
       process.env.GOOGLE_CLIENT_SECRET,
-      redirectUri
+      appUrl("/api/sources/google-drive/callback")
     );
-
-    // Use JWT encryption to create a secure, tamper-proof state with a CSRF nonce
-    const nonce = Math.random().toString(36).substring(2);
-    const secureState = await encrypt({
-      workspaceId: workspace.id,
-      userId: user.id,
-      nonce
-    });
-
     const authUrl = oauth2Client.generateAuthUrl({
-      access_type: "offline",  
-      prompt: "consent",       
+      access_type: "offline",
+      prompt: "consent",
       scope: SCOPES,
-      state: secureState,
+      state: begun.state,
     });
 
     return NextResponse.redirect(authUrl);
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (err) {
+    console.error("[Drive Connect Error]", (err as Error)?.message);
+    return sourcesRedirect({ error: "connect_failed", provider: PROVIDER });
   }
 }

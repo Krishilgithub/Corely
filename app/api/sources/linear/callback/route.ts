@@ -1,34 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { decrypt } from "@/lib/auth-server";
+import { appUrl } from "@/lib/app-url";
+import { verifyOAuthCallback } from "@/lib/oauth-state";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const origin = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
+  const origin = appUrl();
   const dashboardUrl = `${origin}/dashboard/sources`;
 
   try {
-    const searchParams = request.nextUrl.searchParams;
-    const stateParam = searchParams.get("state");
-
-    if (!stateParam) {
-      return NextResponse.redirect(`${dashboardUrl}?error=missing_params&provider=linear`);
-    }
-
-    const token = Buffer.from(stateParam, "base64url").toString("utf-8");
-    const payload = await decrypt(token);
-
-    if (!payload || !payload.workspaceId || !payload.userId) {
-      return NextResponse.redirect(`${dashboardUrl}?error=invalid_state&provider=linear`);
-    }
-
-    const { workspaceId, userId } = payload as { workspaceId: string; userId: string };
-
-    const code = searchParams.get("code");
-    if (!code) {
-      return NextResponse.redirect(`${dashboardUrl}?error=missing_params&provider=linear`);
-    }
+    // Checks the user, the state (single use, same user and workspace) and the code.
+    const verified = await verifyOAuthCallback(request.nextUrl.searchParams, "linear");
+    if (!verified.ok) return verified.response;
+    const { code, workspaceId, userId } = verified;
 
     const clientId = process.env.LINEAR_CLIENT_ID;
     const clientSecret = process.env.LINEAR_CLIENT_SECRET;
@@ -54,7 +39,7 @@ export async function GET(request: NextRequest) {
 
     const tokenData = await tokenRes.json();
     if (!tokenRes.ok || !tokenData.access_token) {
-      console.error("[Linear Callback] Token exchange failed:", tokenData);
+      console.error("[Linear Callback] Token exchange failed:", tokenData?.error);
       return NextResponse.redirect(`${dashboardUrl}?error=token_exchange_failed&provider=linear`);
     }
 
@@ -75,9 +60,10 @@ export async function GET(request: NextRequest) {
     const orgData = await orgRes.json();
     const orgName = orgData?.data?.organization?.name || "Linear Workspace";
 
-    // Check if Linear source already exists
+    // Reconnecting updates this user's own Linear source; it never overwrites a
+    // source someone else connected.
     const existing = await prisma.source.findFirst({
-      where: { workspaceId, type: "linear" }
+      where: { workspaceId, userId, type: "linear" }
     });
 
     const { encrypt } = await import("@/lib/crypto");
@@ -111,7 +97,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.redirect(`${dashboardUrl}?connected=linear`);
   } catch (err) {
-    console.error("[Linear Callback Error]", err);
+    console.error("[Linear Callback Error]", (err as Error)?.message);
     return NextResponse.redirect(`${dashboardUrl}?error=connect_failed&provider=linear`);
   }
 }
