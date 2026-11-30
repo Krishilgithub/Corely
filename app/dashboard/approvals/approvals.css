@@ -71,3 +71,7 @@
   .apv-reason, .apv-result-link, .apv-card > .wf-field-error { margin-left: 0; }
   .apv-card .apv-card__summary { font-size: 15px; line-height: 21px; }
 }
+@media (max-width: 1024px) {
+  /* Phones reach Automations from the menu; keep the header to the title and filter. */
+  .apv .ui-page-header__actions { display: none; }
+}

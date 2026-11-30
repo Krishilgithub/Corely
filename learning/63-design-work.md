@@ -29,8 +29,8 @@
   will be sent"; approve calls `/decide`, which runs the action).
 - Inbox-only approval styles are scoped under `.apv-card`, because Ask Corely's `ActionProposalCard` reuses
   `apv-card__title/summary/actions`.
-- Brand colours only via `--brand*`/`--accent-*` tokens; the teams pie greys and the notifications `#FFFFFF` /
-  `--ios-orange` were replaced with tokens.
+- Brand colours only via `--brand*`/`--accent-*` tokens; the teams pie greys and the notifications' raw white and
+  iOS warm-colour tile were replaced with tokens (`--brand-fg`, `--warning`).
 
 ## Gotchas
 
