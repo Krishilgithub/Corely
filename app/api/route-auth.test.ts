@@ -28,6 +28,8 @@ const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as 
 const GUARD_CALLS = new Set([
   // SCIM bearer token (lib/sso/scim.ts) and MFA-pending sessions (lib/auth-server.ts)
   "requireScimToken",
+  // Bot Framework JWT (OpenID JWKS, issuer, app-id audience, channel endorsement, serviceurl claim)
+  "verifyBotFrameworkRequest",
   "authAllowingMfaPending",
   // session
   "auth",

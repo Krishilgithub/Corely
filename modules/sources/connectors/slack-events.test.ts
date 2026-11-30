@@ -72,8 +72,8 @@ describe("dispatchSlackEvent", () => {
     });
     const result = await dispatchSlackEvent({ type: "event_callback", team_id: "T1", event: { type: "app_mention", channel: "C1", ts: "1.1" } });
     expect(seen).toEqual(["mention:app_mention"]);
-    // mention + broken + built-in indexing handler ("*")
-    expect(result).toEqual({ sources: 0, handlers: 3, failed: 1 });
+    // mention + broken + built-in indexing handler ("*") + the Slack bot's app_mention handler (lib/bots)
+    expect(result).toEqual({ sources: 0, handlers: 4, failed: 1 });
     clearSlackEventHandlers();
   });
 });

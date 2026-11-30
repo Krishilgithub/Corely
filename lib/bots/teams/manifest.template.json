@@ -1,0 +1,58 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.17/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.17",
+  "version": "1.0.0",
+  "id": "{{TEAMS_APP_ID}}",
+  "developer": {
+    "name": "Corely",
+    "websiteUrl": "{{APP_URL}}",
+    "privacyUrl": "{{APP_URL}}/privacy",
+    "termsOfUseUrl": "{{APP_URL}}/terms"
+  },
+  "name": {
+    "short": "Corely",
+    "full": "Corely - your company's memory"
+  },
+  "description": {
+    "short": "Ask Corely about your company's tools, with citations.",
+    "full": "Ask Corely questions in a 1:1 chat or @mention it in a channel. Answers come from the tools your company connected to Corely (Slack, Notion, Google Drive, GitHub, Linear...), use your own Corely access, and cite their sources. Channel answers only use content everyone in the Corely workspace can see."
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "accentColor": "#4F46E5",
+  "bots": [
+    {
+      "botId": "{{MICROSOFT_APP_ID}}",
+      "scopes": [
+        "personal",
+        "team",
+        "groupChat"
+      ],
+      "supportsFiles": false,
+      "isNotificationOnly": false,
+      "commandLists": [
+        {
+          "scopes": [
+            "personal",
+            "team",
+            "groupChat"
+          ],
+          "commands": [
+            {
+              "title": "help",
+              "description": "How to ask Corely a question"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "permissions": [
+    "identity"
+  ],
+  "validDomains": [
+    "{{APP_HOST}}"
+  ]
+}

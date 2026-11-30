@@ -135,8 +135,11 @@ let defaultsRegistered = false;
 
 async function ensureDefaultHandlers() {
   if (defaultsRegistered) return;
+  // Wave 3 (C8): Corely answering @mentions and DMs in Slack (lib/bots/slack/events.ts).
+  const { registerSlackBotEventHandlers } = await import("@/lib/bots/slack/events");
   defaultsRegistered = true;
   onSlackEvent("*", "corely.indexing", indexingHandler);
+  registerSlackBotEventHandlers();
 }
 
 export interface DispatchResult {
