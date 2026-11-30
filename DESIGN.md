@@ -301,14 +301,17 @@ Sources: [learning/coordination/design-brief.md](learning/coordination/design-br
 
 **Principles.** The look should say calm, precise, trustworthy and premium (Linear, Vercel and Attio level polish).
 
-- Deep orange `#D9480F` is the one brand colour.
+- One brand: deep violet `#6D28D9` (primary) with sky `#0EA5E9` (secondary, used sparingly for gradients, glows
+  and the second chart series; never text on its own). Never hard-code a brand hex anywhere; see "Changing the brand colours" below.
 - Visual effects are kept for a few moments.
 - Data stays honest: no fake numbers and no motion on data that is still loading.
 - Visual changes keep behaviour, data, API calls and permissions identical.
 - No new npm packages. Patterns from React Bits, UIBrik and UIArc are re-implemented in `components/ui/fx` with
   framer-motion or CSS. Nothing is copied wholesale.
 
-**Tokens.** Components use tokens and never raw hex.
+**Tokens.** Components use tokens and never raw hex. Neutral tokens live in [app/globals.css](app/globals.css); brand
+tokens are generated into [app/theme.css](app/theme.css) and mapped onto the older names (`--accent-*`, `--primary`,
+`--focus-ring`, `--logo-*`, `--glow-*`) by globals.css. Values below are for the current brand.
 
 | Token | Light | Dark |
 |---|---|---|
@@ -316,10 +319,10 @@ Sources: [learning/coordination/design-brief.md](learning/coordination/design-br
 | `--surface` | `#FFFFFF` | `#131316` |
 | `--hairline` | `#E7E7EA` | `#232329` |
 | `--text-secondary` / `--text-tertiary` | `#525252` / `#737373` | `#C9C9D1` / `#A1A1AA` |
-| `--accent-fill` | `#D9480F` | `#E8590C` |
-| `--accent-text` (orange text) | `#B5390B` (5.9:1 on white) | `#F7A872` |
-| `--accent-soft` (selected tint) | `#FCEFE8` | orange at 14% |
-| `--focus-ring` | `#D9480F` | `#F06A22` |
+| `--accent-fill` → `--brand` | `#6D28D9` | `#7E42F0` |
+| `--accent-text` → `--brand-text` (brand-coloured text, ≥ 4.5:1 on canvas) | `#6D28D9` | `#C4B7FF` |
+| `--accent-soft` → `--brand-soft` (selected tint) | `#F7F5FF` | violet at 16% |
+| `--focus-ring` → `--brand-ring` | `#6D28D9` | `#8C56FF` |
 
 Also in the token file:
 
@@ -331,6 +334,26 @@ Also in the token file:
 
 Older names (`--db-*`, `--accent-*`, `ui-*`) still work. Tailwind mirrors the tokens as `shadow-elev-*`,
 `rounded-card` and `rounded-hero`, `bg-surface-raised` and `bg-surface-sunken`, and `text-section` and `text-meta`.
+
+**Changing the brand colours.** The brand lives in exactly one file, [brand.config.ts](brand.config.ts)
+(`primary`, `secondary`).
+
+1. Edit it, or run `npm run theme -- --primary "#hex" --secondary "#hex"` (plain `npm run theme` regenerates from the
+   file; `--no-icons` skips the images). The script is [scripts/theme.ts](scripts/theme.ts).
+2. It rewrites [app/theme.css](app/theme.css) through [lib/theme/build-theme.ts](lib/theme/build-theme.ts):
+   - OKLCH shade scales `--brand-50…950` and `--brand-alt-50…950` ([lib/theme/color.ts](lib/theme/color.ts));
+   - light (`:root`) and dark (`.dark`) tokens: `--brand`, `--brand-hover`, `--brand-fg` (white or near-black,
+     whichever reads better on the fill), `--brand-text` (darkened or lightened until it passes 4.5:1 on the surface
+     and the canvas), `--brand-soft`, `--brand-wash`, `--brand-border`, `--brand-ring`, `--brand-hsl` (for
+     Tailwind/shadcn `hsl(var(--primary))`), `--brand-logo-a/b`, and the same set for `--brand-alt`.
+3. It redraws the logo mark and app icons (`public/logo.png`, `public/icon-192.png`, `public/icon-512.png`,
+   `public/icon-maskable.png`, `app/icon.png`) with the preinstalled Playwright Chromium. Without Chromium the CSS is
+   still written.
+4. [lib/theme/theme.test.ts](lib/theme/theme.test.ts) fails if `app/theme.css` is out of date with brand.config.ts, so
+   commit the regenerated files together.
+5. Places that can't read CSS variables (email HTML in [lib/email.ts](lib/email.ts) and the invite emails, the web app
+   [manifest](app/manifest.ts), the server-rendered WhatsApp connect page) import plain values from
+   [lib/theme/brand-tokens.ts](lib/theme/brand-tokens.ts) (`brandLight`, `brandDark`), built with the same maths.
 
 **Type scale** (Geist). Numbers use `.tabular`.
 
@@ -365,7 +388,7 @@ Older names (`--db-*`, `--accent-*`, `ui-*`) still work. Tailwind mirrors the to
 
 - **Sidebar** ([Sidebar.tsx](app/dashboard/components/Sidebar.tsx)):
   - Grouped sections with small uppercase labels and 36 px items.
-  - The active item gets the soft orange tint, an orange icon and a 2-3 px left indicator. The tint glides between
+  - The active item gets the soft brand tint (`--accent-soft`), a brand-coloured icon and a 2-3 px left indicator. The tint glides between
     items through a framer-motion `layoutId`.
   - The workspace switcher card is at the top. Settings is pinned at the bottom, above the plan card and the user row.
   - The sidebar collapses to an icon rail.
@@ -393,7 +416,7 @@ with each card one step lighter. Check 1440×900 and 390×844 in both themes.
 **Phone shell** (1024 px and narrower). It lives in [app/dashboard/components/mobile/](app/dashboard/components/mobile) and
 uses lessons from the Vyapar app ([02](learning/02-mobile-from-vyapar.md)).
 
-- Phones get their own chrome: a frosted top bar, a floating capsule tab bar with an orange "+" Create sheet, pull to
+- Phones get their own chrome: a frosted top bar, a floating capsule tab bar with a brand-coloured "+" Create sheet, pull to
   refresh and a Menu page. The desktop layout is never squeezed onto a phone.
 - **Back closes pop-ups.** [lib/use-back-to-close.ts](lib/use-back-to-close.ts) pushes a history entry for each open
   sheet and handles `popstate` in the capture phase.
@@ -406,7 +429,7 @@ uses lessons from the Vyapar app ([02](learning/02-mobile-from-vyapar.md)).
 
 **Accessibility rules.**
 
-- Text contrast is at least 4.5:1. Orange text uses `--accent-text`.
+- Text contrast is at least 4.5:1. Brand-coloured text uses `--accent-text` (generated to pass 4.5:1 in both themes).
 - Focus rings are visible (`--focus-ring`).
 - Hit targets are at least 32 px on desktop and 44 px on phones.
 - Icon buttons have aria labels.

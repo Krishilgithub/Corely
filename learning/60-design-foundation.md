@@ -3,8 +3,9 @@
 ## What we built
 
 - **Tokens** ([app/globals.css](../app/globals.css)): an off-white canvas (`#F7F7F8`) so white cards lift, a near-black
-  layered dark theme (canvas `#0B0B0D` < sidebar < surface `#131316` < secondary < hover), readable dark orange text
-  (`--accent-text: #F7A872`). New: `--surface-raised`, `--surface-sunken`, `--hairline-soft`, `--topbar-bg`, a radius
+  layered dark theme (canvas `#0B0B0D` < sidebar < surface `#131316` < secondary < hover), readable brand text in dark
+  mode (`--accent-text` → `--brand-text`; the brand moved from orange to violet afterwards, see
+  [brand.config.ts](../brand.config.ts) and DESIGN.md "Changing the brand colours"). New: `--surface-raised`, `--surface-sunken`, `--hairline-soft`, `--topbar-bg`, a radius
   scale (`--radius-xs…2xl`, cards = `--radius-lg` 14px), a shadow scale (`--shadow-xs/sm/md/lg`, theme-aware), effect
   colours (`--spotlight`, `--glow-a/b/c`, `--aurora-1/2/3`, `--grid-dot/line`, `--gradient-brand`, `--skeleton-*`) and
   motion (`--ease-out`, `--dur-fast`, `--dur`). Every older name (`--db-*`, `--accent-*`, `ui-*`) still works.
