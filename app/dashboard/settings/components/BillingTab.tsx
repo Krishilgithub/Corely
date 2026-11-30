@@ -359,13 +359,13 @@ export default function BillingTab() {
                   {current && <span className="ui-badge ui-badge--accent">Current</span>}
                 </div>
                 <p className="text-[13px] leading-5 text-text-tertiary">{p.tagline}</p>
-                <p className="flex items-baseline gap-1">
+                <p className="flex flex-wrap items-baseline gap-x-1">
                   {price === null ? (
                     <span className="text-2xl font-semibold text-text-primary">Custom</span>
                   ) : (
                     <>
                       <span className="text-2xl font-semibold tabular-nums text-text-primary">${price}</span>
-                      {price > 0 && <span className="text-[12px] text-text-tertiary">/seat/mo{interval === "year" ? ", billed yearly" : ""}</span>}
+                      {price > 0 && <span className="whitespace-nowrap text-[12px] text-text-tertiary">/seat/mo{interval === "year" ? ", billed yearly" : ""}</span>}
                     </>
                   )}
                 </p>

@@ -362,7 +362,7 @@ a.pj-source-chip:hover { border-color: var(--border-strong); color: var(--text-p
 .pj-hero__header .ui-page-header__icon + .type-title { margin: 0; }
 .pj-hero__header .ui-page-header__desc { max-width: none; margin-top: 2px; }
 .pj-hero__header .ui-page-header__actions { align-self: flex-start; }
-.pj-hero__header .ui-page-header__below { margin: 0 -24px; padding: 0 16px; border-top: 1px solid var(--hairline-soft); }
+.pj-hero__header .ui-page-header__below { flex-basis: calc(100% + 48px); max-width: none; margin: 0 -24px; padding: 0 16px; border-top: 1px solid var(--hairline-soft); }
 .pj-hero .pj-tabs { border-bottom: 0; }
 .pj-hero .pj-tabs .ui-tabs__indicator { bottom: 0; }
 .pj-hero .pj-meta { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin-top: 2px; }

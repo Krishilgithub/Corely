@@ -16,8 +16,8 @@
 }
 /* Let the aurora fade out before the hero's bottom edge, so it never shows a hard line. */
 .hm-hero > .fx-aurora {
-  -webkit-mask-image: linear-gradient(to bottom, black 35%, transparent 92%);
-  mask-image: linear-gradient(to bottom, black 35%, transparent 92%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 95% at 65% 0%, black 25%, transparent 78%);
+  mask-image: radial-gradient(ellipse 85% 95% at 65% 0%, black 25%, transparent 78%);
 }
 .hm-hero-header.ui-page-header { margin: 0; }
 .hm-hero-header .type-title {
@@ -136,7 +136,7 @@
   align-items: center;
   gap: 8px;
   min-height: 32px;
-  padding: 0 12px 0 10px;
+  padding: 0 12px 0 6px;
   border-radius: 9999px;
   border: 1px solid var(--hairline);
   background: var(--surface);
@@ -157,8 +157,8 @@
 }
 .hm-ask-chip:active { transform: scale(0.98); }
 .hm-ask-chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.hm-ask-chip .ui-source-logo--bare { display: inline-flex; flex-shrink: 0; }
-.hm-ask-chip-icon { width: 14px; height: 14px; flex-shrink: 0; color: var(--accent-text); }
+.hm-ask-chip .ui-source-logo { flex-shrink: 0; }
+.hm-ask-chip-icon { width: 14px; height: 14px; margin: 0 3px; flex-shrink: 0; color: var(--accent-text); }
 .hm-ask-keys {
   display: inline-flex;
   align-items: center;

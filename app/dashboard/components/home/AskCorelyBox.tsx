@@ -103,7 +103,7 @@ export default function AskCorelyBox({
                     return (
                       <button key={s} type="button" className="hm-ask-chip" onClick={() => ask(s)}>
                         {source ? (
-                          <SourceLogo type={source} size={14} tile={false} />
+                          <SourceLogo type={source} size={12} tileSize={20} />
                         ) : (
                           <Sparkles className="hm-ask-chip-icon" aria-hidden="true" />
                         )}

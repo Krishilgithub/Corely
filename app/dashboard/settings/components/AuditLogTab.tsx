@@ -361,6 +361,22 @@ export default function AuditLogTab() {
       {verifyCard}
 
       <div className="ui-card settings-card">
+        <div className="ui-card-header">
+          <div className="settings-card-heading">
+            <h3 className="type-heading">Entries</h3>
+            <p className="type-caption tabular">
+              {loading ? "Loading…" : `${total.toLocaleString()} ${total === 1 ? "entry" : "entries"}${filtered ? " match these filters" : ""}`}
+            </p>
+          </div>
+          <div className="settings-toolbar">
+            <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={runVerify} disabled={verifying}>
+              <ShieldCheck size={15} aria-hidden="true" /> {verifying ? "Verifying…" : "Verify integrity"}
+            </button>
+            <a className="ui-btn ui-btn--secondary ui-btn--sm" href={exportHref} download aria-disabled={total === 0}>
+              <Download size={15} aria-hidden="true" /> Export CSV{filtered ? " (filtered)" : ""}
+            </a>
+          </div>
+        </div>
         <div className="settings-filterbar">
           <Select className="settings-select settings-select--filter" aria-label="Filter by action" value={action} onChange={(v) => { setAction(v); setPage(1); }} options={actionOptions} />
           <Select className="settings-select settings-select--filter" aria-label="Filter by actor" value={actor} onChange={(v) => { setActor(v); setPage(1); }} options={actorOptions} />
@@ -377,13 +393,6 @@ export default function AuditLogTab() {
               Clear
             </button>
           )}
-          <span className="settings-filterbar__spacer" />
-          <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={runVerify} disabled={verifying}>
-            <ShieldCheck size={15} aria-hidden="true" /> {verifying ? "Verifying…" : "Verify integrity"}
-          </button>
-          <a className="ui-btn ui-btn--secondary ui-btn--sm" href={exportHref} download aria-disabled={total === 0}>
-            <Download size={15} aria-hidden="true" /> Export CSV{filtered ? " (filtered)" : ""}
-          </a>
         </div>
 
         {error ? (
