@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { AlertTriangle, Check, CreditCard, ExternalLink, Info, Receipt } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Check, CreditCard, ExternalLink, Info, Receipt } from "lucide-react";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useRefreshHandler } from "@/lib/mobile";
 import { ErrorState } from "@/components/ui/feedback";
@@ -19,7 +19,8 @@ import {
   type PlanId,
   type PlanLimits,
 } from "@/lib/billing/plans";
-import { ReadOnlyNote, SettingsSectionHead, SettingsSkeleton, formatDate } from "./shared";
+import { useAuth } from "@/app/lib/auth-context";
+import { MANAGE_MEMBERS, ReadOnlyNote, SettingsSectionHead, SettingsSkeleton, formatDate } from "./shared";
 
 interface Meter {
   resource: string;
@@ -79,15 +80,41 @@ function formatValue(value: number, unit: Meter["unit"]): string {
   return value.toLocaleString("en-US");
 }
 
-function UsageMeter({ meter }: { meter: Meter }) {
+/**
+ * Where each meter's number is listed, for people who may open that page: members (seats), the
+ * source list (sources, documents and the text indexed from them), Ask Corely (questions, as on
+ * Home) and Settings → AI (this month's AI spend and budget).
+ */
+function meterHref(resource: string, can: (permission: string) => boolean): string | undefined {
+  switch (resource) {
+    case "seats":
+      return can(MANAGE_MEMBERS) ? "/dashboard/settings/members" : undefined;
+    case "sources":
+    case "storage":
+      return can("sources:read") ? "/dashboard/sources" : undefined;
+    case "documents":
+      // The list view has an "Indexed" column per source.
+      return can("sources:read") ? "/dashboard/sources?view=list" : undefined;
+    case "questions":
+      return "/dashboard/ask-corely";
+    case "aiSpend":
+      // Only sent to people who manage billing or settings, who also see the spend in Settings → AI.
+      return "/dashboard/settings/ai";
+    default:
+      return undefined;
+  }
+}
+
+function UsageMeter({ meter, href }: { meter: Meter; href?: string }) {
   const pct = meter.limit ? Math.min(100, (meter.used / meter.limit) * 100) : 0;
   const tone = !meter.limit ? "ok" : pct >= 100 ? "full" : pct >= 80 ? "near" : "ok";
   const limitText = meter.limit === null ? "Unlimited" : formatLimit(meter.limit, meter.unit === "count" ? undefined : meter.unit);
-  return (
-    <div className={`settings-meter settings-meter--${tone}`}>
+  const body = (
+    <>
       <div className="settings-meter__top">
         <span className="settings-meter__label">{meter.label}</span>
         {meter.limit !== null && <span className="settings-meter__pct tabular">{Math.round(pct)}%</span>}
+        {href && <ArrowUpRight className="settings-meter__go" aria-hidden="true" />}
       </div>
       <p className="settings-meter__value tabular">
         {formatValue(meter.used, meter.unit)} <span className="settings-meter__of">of {limitText}</span>
@@ -104,11 +131,20 @@ function UsageMeter({ meter }: { meter: Meter }) {
           <div className="settings-meter__fill" style={{ width: `${Math.max(pct, meter.used > 0 ? 2 : 0)}%` }} />
         </div>
       )}
-    </div>
+    </>
+  );
+  return href ? (
+    <Link href={href} className={`settings-meter settings-meter--${tone} settings-meter--link`}>
+      {body}
+    </Link>
+  ) : (
+    <div className={`settings-meter settings-meter--${tone}`}>{body}</div>
   );
 }
 
 export default function BillingTab() {
+  const { hasPermission, isLoading: authLoading } = useAuth();
+  const can = (permission: string) => !authLoading && hasPermission(permission);
   const [data, setData] = useState<BillingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -312,7 +348,7 @@ export default function BillingTab() {
         </div>
         <div className="settings-meter-grid">
           {data.meters.map((m) => (
-            <UsageMeter key={m.resource} meter={m} />
+            <UsageMeter key={m.resource} meter={m} href={meterHref(m.resource, can)} />
           ))}
         </div>
       </section>

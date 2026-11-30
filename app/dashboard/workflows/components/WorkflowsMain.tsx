@@ -14,10 +14,15 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/feedback";
+import { UrlParamSync, initialUrlParam } from "../../components/UrlParamSync";
 import { StepGlyph, WorkflowIcon, stepProvider } from "./icons";
 import { RUN_STATUS_LABEL, RUN_STATUS_TONE, TRIGGER_ICON, TRIGGER_LABEL, type RunStatus, type TriggerType, type WorkflowItem, type WorkflowPermissionsInfo } from "./types";
 
 type Tab = "all" | "on" | "off";
+// Address values (?state= ?trigger= ?lastRun=): the KPI tiles link to the list filtered by them.
+const TABS: Tab[] = ["all", "on", "off"];
+const TRIGGERS = ["all", ...Object.keys(TRIGGER_LABEL)];
+const LAST_RUN = ["", "failed"];
 
 interface WorkflowsMainProps {
   workflows: WorkflowItem[];
@@ -74,9 +79,11 @@ function FlowSummary({ wf }: { wf: WorkflowItem }) {
 }
 
 export default function WorkflowsMain({ workflows, permissions, busyId, onNew, onEdit, onRun, onHistory, onToggle, onDelete }: WorkflowsMainProps) {
-  const [tab, setTab] = useState<Tab>("all");
+  // Mounts once the workflows have loaded in the browser, so the first state can come from the address.
+  const [tab, setTab] = useState<Tab>(() => initialUrlParam("state", TABS, "all"));
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedTrigger, setSelectedTrigger] = useState("all");
+  const [selectedTrigger, setSelectedTrigger] = useState(() => initialUrlParam("trigger", TRIGGERS, "all"));
+  const [lastRun, setLastRun] = useState(() => initialUrlParam("lastRun", LAST_RUN, ""));
   const compact = useIsCompact();
   const [sheetFor, setSheetFor] = useState<WorkflowItem | null>(null);
 
@@ -98,16 +105,22 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
       if (tab === "on" && !wf.enabled) return false;
       if (tab === "off" && wf.enabled) return false;
       if (selectedTrigger !== "all" && wf.trigger.type !== selectedTrigger) return false;
+      if (lastRun === "failed" && wf.lastRunStatus !== "failed") return false;
       if (!q) return true;
       return [wf.title, wf.desc, wf.triggerSummary, wf.ownerName].some((v) => v?.toLowerCase().includes(q));
     });
-  }, [workflows, tab, selectedTrigger, searchQuery]);
+  }, [workflows, tab, selectedTrigger, lastRun, searchQuery]);
 
   const clearFilters = () => {
     setTab("all");
     setSearchQuery("");
     setSelectedTrigger("all");
+    setLastRun("");
   };
+
+  // "Finished runs": one workflow's Run history when only one has run, else the Recent runs card.
+  const ran = workflows.filter((w) => w.executions > 0);
+  const runsHref = ran.length === 1 ? `/dashboard/workflows?workflow=${encodeURIComponent(ran[0].id)}` : "#wf-recent-runs";
 
   const rowActions = (wf: WorkflowItem) => (
     <div className="wf-row-actions">
@@ -190,9 +203,9 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
       </div>
 
       <div className="wf-kpi-grid">
-        <StatTile icon={<GitBranch />} value={stats.total} label="Workflows" note={compact ? undefined : `${counts.off} turned off`} />
-        <StatTile icon={<Power />} well="neutral" value={stats.on} label="Turned on" note={compact ? undefined : "Run on their trigger"} />
-        <StatTile icon={<CheckCircle2 />} well="neutral" value={stats.runs} label="Finished runs" note={compact ? undefined : "All time, every workflow"} />
+        <StatTile icon={<GitBranch />} value={stats.total} label="Workflows" note={compact ? undefined : `${counts.off} turned off`} href="/dashboard/workflows" />
+        <StatTile icon={<Power />} well="neutral" value={stats.on} label="Turned on" note={compact ? undefined : "Run on their trigger"} href="/dashboard/workflows?state=on" />
+        <StatTile icon={<CheckCircle2 />} well="neutral" value={stats.runs} label="Finished runs" note={compact ? undefined : "All time, every workflow"} href={runsHref} />
         <StatTile
           icon={<Zap />}
           well={stats.failing > 0 ? "warning" : "neutral"}
@@ -200,8 +213,12 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
           label={compact ? "Failing" : "Last run failed"}
           note={compact ? undefined : stats.failing > 0 ? "Open Run history to see why" : "No failing workflows"}
           noteTone={stats.failing > 0 ? "error" : "neutral"}
+          href="/dashboard/workflows?lastRun=failed"
         />
       </div>
+      <UrlParamSync name="state" value={tab} onChange={setTab} values={TABS} defaultValue="all" />
+      <UrlParamSync name="trigger" value={selectedTrigger} onChange={setSelectedTrigger} values={TRIGGERS} defaultValue="all" />
+      <UrlParamSync name="lastRun" value={lastRun} onChange={setLastRun} values={LAST_RUN} defaultValue="" />
 
       {compact && (
         <ChipRow<Tab>
@@ -244,6 +261,14 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
               value: selectedTrigger,
               onChange: setSelectedTrigger,
               emptyValue: "all",
+            },
+            {
+              id: "lastRun",
+              label: "Last run",
+              options: [{ value: "failed", label: "Failed" }],
+              value: lastRun,
+              onChange: setLastRun,
+              emptyValue: "",
             },
           ]}
         />

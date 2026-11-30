@@ -333,3 +333,6 @@
 @media (min-width: 1025px) and (max-width: 1499px) {
   .wf-table .wf-col-main .wf-clamp { -webkit-line-clamp: 1; }
 }
+
+/* Targets of in-page KPI links (#wf-recent-runs): clear the sticky top bar when scrolled to. */
+.wf-anchor { scroll-margin-top: 88px; }

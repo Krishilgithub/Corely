@@ -923,6 +923,13 @@ label.settings-row { cursor: pointer; }
   background: var(--accent-fill);
   transition: width var(--dur, 200ms) var(--ease-out, ease-out);
 }
+/* A meter that links to where its number is listed: same tile, with an arrow and a hover tint. */
+.settings-meter--link { color: inherit; text-decoration: none; cursor: pointer; transition: background-color var(--dur-fast, 120ms) ease-out; }
+.settings-meter--link:hover { background: var(--surface-hover); }
+.settings-meter--link:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--focus-ring) 70%, transparent); }
+.settings-meter__go { width: 14px; height: 14px; flex-shrink: 0; color: var(--icon-disabled); transition: color var(--dur-fast, 120ms) ease-out; }
+.settings-meter--link:hover .settings-meter__go { color: var(--accent-text); }
+.settings-meter__top .settings-meter__label { flex: 1; min-width: 0; }
 .settings-meter--near .settings-meter__fill { background: var(--warning); }
 .settings-meter--near .settings-meter__pct { color: var(--warning); }
 .settings-meter--full .settings-meter__fill { background: var(--error); }

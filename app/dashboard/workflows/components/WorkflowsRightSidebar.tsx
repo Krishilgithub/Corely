@@ -104,7 +104,8 @@ export default function WorkflowsRightSidebar({
         </Link>
       )}
 
-      <section className="ui-card wf-sidebar-card" aria-labelledby="wf-log-title">
+      {/* #wf-recent-runs: the "Finished runs" tile links here. */}
+      <section id="wf-recent-runs" className="ui-card wf-sidebar-card wf-anchor" aria-labelledby="wf-log-title">
         <div className="wf-side-header">
           <div>
             <h2 id="wf-log-title" className="type-heading wf-side-title">Recent runs</h2>
