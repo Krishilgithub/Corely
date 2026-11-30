@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
   canManage: true,
   drive: null as unknown,
   githubFetch: null as null | typeof fetch,
+  calendar: null as unknown,
+  graphFetch: null as null | typeof fetch,
 }));
 
 vi.mock("@/lib/auth-server", () => ({
@@ -20,11 +22,22 @@ vi.mock("@/lib/source-access", () => ({
   getSourceForUser: vi.fn(async () => (state.source ? { source: state.source, canRead: true, canManage: state.canManage } : null)),
 }));
 vi.mock("@/lib/crypto", () => ({ decrypt: (s: string) => s, encrypt: (s: string) => s }));
-vi.mock("@/modules/sources/connectors/google-auth", () => ({
-  authorizedGoogleClient: vi.fn(async () => ({})),
-  GoogleReconnectError: class GoogleReconnectError extends Error {},
-}));
-vi.mock("googleapis", () => ({ google: { drive: () => state.drive } }));
+vi.mock("@/modules/sources/connectors/google-auth", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/modules/sources/connectors/google-auth")>();
+  return {
+    ...real,
+    authorizedGoogleClient: vi.fn(async () => ({})),
+    googleCall: (_product: string, fn: () => unknown) => fn(),
+  };
+});
+vi.mock("googleapis", () => ({ google: { drive: () => state.drive, calendar: () => state.calendar } }));
+vi.mock("@/modules/sources/connectors/microsoft-graph", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/modules/sources/connectors/microsoft-graph")>();
+  return {
+    ...real,
+    graphClientForSource: vi.fn(async () => new real.GraphClient({ getToken: async () => "t", fetch: state.graphFetch!, sleep: async () => undefined })),
+  };
+});
 vi.mock("@/modules/sources/connectors/github-client", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/modules/sources/connectors/github-client")>();
   return {
@@ -35,6 +48,8 @@ vi.mock("@/modules/sources/connectors/github-client", async (importOriginal) => 
 
 const { GET: listFolders } = await import("./folders/route");
 const { GET: listRepos } = await import("./github/repos/route");
+const { GET: listCalendars } = await import("./calendars/route");
+const { GET: listSites } = await import("./sites/route");
 
 const ctx = { params: Promise.resolve({ sourceId: "11111111-1111-4111-8111-111111111111" }) };
 const req = (url = "http://test/x") => new NextRequest(url);
@@ -122,5 +137,95 @@ describe("GitHub repository picker", () => {
   it("only for people who can manage the source", async () => {
     state.canManage = false;
     expect((await listRepos(req(), ctx)).status).toBe(403);
+  });
+});
+
+describe("Google calendars picker", () => {
+  beforeEach(() => {
+    state.source = { id: "s3", type: "google_calendar", refreshToken: "r", accessToken: "a" };
+    state.canManage = true;
+  });
+
+  it("lists every page of the calendar list, primary first as 'primary', without free/busy-only calendars", async () => {
+    const list = vi.fn(async (params: { pageToken?: string }) =>
+      params.pageToken
+        ? { data: { items: [{ id: "holidays@group.v.calendar.google.com", summary: "Holidays", accessRole: "reader" }] } }
+        : {
+            data: {
+              items: [
+                { id: "team@group.calendar.google.com", summary: "Team", accessRole: "writer" },
+                { id: "boss@acme.test", summary: "Boss", accessRole: "freeBusyReader" },
+                { id: "me@acme.test", summary: "me@acme.test", summaryOverride: "My calendar", primary: true, accessRole: "owner" },
+              ],
+              nextPageToken: "p2",
+            },
+          }
+    );
+    state.calendar = { calendarList: { list } };
+    const res = await listCalendars(req(), ctx);
+    expect(res.status).toBe(200);
+    const { data } = await res.json();
+    expect(data.calendars).toEqual([
+      { id: "primary", name: "My calendar", primary: true, accessRole: "owner" },
+      { id: "holidays@group.v.calendar.google.com", name: "Holidays", primary: false, accessRole: "reader" },
+      { id: "team@group.calendar.google.com", name: "Team", primary: false, accessRole: "writer" },
+    ]);
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses non-managers, other source types and missing sources", async () => {
+    state.canManage = false;
+    expect((await listCalendars(req(), ctx)).status).toBe(403);
+    state.canManage = true;
+    state.source = { id: "s1", type: "gmail", refreshToken: "r" };
+    expect((await listCalendars(req(), ctx)).status).toBe(400);
+    state.source = { id: "s3", type: "google_calendar", refreshToken: null };
+    expect((await listCalendars(req(), ctx)).status).toBe(409);
+    state.source = null;
+    expect((await listCalendars(req(), ctx)).status).toBe(404);
+  });
+});
+
+describe("SharePoint sites picker", () => {
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+  beforeEach(() => {
+    state.source = { id: "s4", type: "microsoft_onedrive", refreshToken: "r", accessToken: "a", config: {} };
+    state.canManage = true;
+  });
+
+  it("lists followed sites first, then search results, without personal OneDrive sites, and passes the query", async () => {
+    const urls: string[] = [];
+    state.graphFetch = vi.fn(async (url: string | URL | Request) => {
+      const u = String(url);
+      urls.push(u);
+      if (u.includes("/me/followedSites")) return json({ value: [{ id: "site-b", displayName: "Beta team", webUrl: "https://c.sharepoint.com/sites/beta" }] });
+      return json({
+        value: [
+          { id: "site-a", displayName: "Alpha", webUrl: "https://c.sharepoint.com/sites/alpha" },
+          { id: "site-b", displayName: "Beta team", webUrl: "https://c.sharepoint.com/sites/beta" },
+          { id: "me-od", displayName: "Ana", webUrl: "https://c-my.sharepoint.com/personal/ana", isPersonalSite: true },
+        ],
+      });
+    }) as unknown as typeof fetch;
+    const res = await listSites(req("http://test/x?q=team"), ctx);
+    expect(res.status).toBe(200);
+    const { data } = await res.json();
+    expect(data.sites).toEqual([
+      { id: "site-b", name: "Beta team", webUrl: "https://c.sharepoint.com/sites/beta", followed: true },
+      { id: "site-a", name: "Alpha", webUrl: "https://c.sharepoint.com/sites/alpha", followed: false },
+    ]);
+    expect(urls.some((u) => u.includes("/sites?search=team"))).toBe(true);
+  });
+
+  it("maps Microsoft refusals and refuses other source types", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    state.graphFetch = vi.fn(async () => json({ error: { code: "accessDenied" } }, 403)) as unknown as typeof fetch;
+    expect((await listSites(req(), ctx)).status).toBe(502);
+    state.source = { id: "s1", type: "microsoft_outlook", refreshToken: "r" };
+    expect((await listSites(req(), ctx)).status).toBe(400);
+    state.canManage = false;
+    state.source = { id: "s4", type: "microsoft_onedrive", refreshToken: "r" };
+    expect((await listSites(req(), ctx)).status).toBe(403);
   });
 });

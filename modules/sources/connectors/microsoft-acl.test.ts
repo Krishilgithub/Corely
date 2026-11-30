@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GraphClient } from "./microsoft-graph";
 import { createFetchRouter, json } from "./microsoft-test-harness";
 import { emailFromLoginName, GroupExpander, isEveryoneClaim, permissionsToAccess, type GraphPermission } from "./microsoft-acl";
@@ -74,5 +74,47 @@ describe("OneDrive/SharePoint permissions → principals", () => {
     const denied = await expander.expand(permissionsToAccess([{ grantedToV2: { group: { id: "grp-2" } } }], ctx));
     expect(denied.principals).toContainEqual({ type: "external_group", id: "grp-2", provider: "microsoft" });
     expect(expander.wasDenied).toBe(true);
+  });
+
+  it("with a store, writes each group's members once per run and leaves only the group principal on the document", async () => {
+    const r = createFetchRouter()
+      .on("GET", "/groups/grp-1/transitiveMembers", { value: [{ id: "m1", mail: "M1@contoso.com" }, { id: "m2" }] })
+      .on("GET", "/groups/grp-gone/transitiveMembers", () => json({ error: { code: "Request_ResourceNotFound" } }, 404))
+      .on("GET", "/groups/grp-2/transitiveMembers", () => json({ error: { code: "Authorization_RequestDenied" } }, 403));
+    const save = vi.fn(async () => {});
+    const expander = new GroupExpander(new GraphClient({ getToken: async () => "t", fetch: r.fetch, sleep: async () => undefined }), 5000, {
+      workspaceId: "ws-1",
+      save,
+    });
+    const mapped = permissionsToAccess([{ grantedToV2: { group: { id: "grp-1" } } }], ctx);
+    const access = await expander.expand(mapped);
+    await expander.expand(mapped); // second file shared with the same group: no second read or write
+    expect(access.principals).toContainEqual({ type: "external_group", id: "grp-1", provider: "microsoft" });
+    expect(access.principals).not.toContainEqual({ type: "external_user", id: "m1", provider: "microsoft" });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith("ws-1", "grp-1", [
+      { type: "external_user", id: "m1", provider: "microsoft" },
+      { type: "email", id: "m1@contoso.com" },
+      { type: "external_user", id: "m2", provider: "microsoft" },
+    ]);
+
+    // A deleted group has no members (its rows are cleared); an unreadable one is left alone.
+    await expander.expand(permissionsToAccess([{ grantedToV2: { group: { id: "grp-gone" } } }], ctx));
+    expect(save).toHaveBeenLastCalledWith("ws-1", "grp-gone", []);
+    await expander.expand(permissionsToAccess([{ grantedToV2: { group: { id: "grp-2" } } }], ctx));
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("falls back to listing members on the document when the store can't be written", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const r = createFetchRouter().on("GET", "/groups/grp-1/transitiveMembers", { value: [{ id: "m1" }] });
+    const expander = new GroupExpander(new GraphClient({ getToken: async () => "t", fetch: r.fetch, sleep: async () => undefined }), 5000, {
+      workspaceId: "ws-1",
+      save: async () => {
+        throw new Error("db down");
+      },
+    });
+    const access = await expander.expand(permissionsToAccess([{ grantedToV2: { group: { id: "grp-1" } } }], ctx));
+    expect(access.principals).toContainEqual({ type: "external_user", id: "m1", provider: "microsoft" });
   });
 });
