@@ -55,8 +55,18 @@ const nextConfig: NextConfig = {
   // Self-contained server bundle for the Docker image (Vercel ignores this).
   output: "standalone",
   poweredByHeader: false,
+  // Back/forward and repeat visits within these windows reuse the page the browser already has
+  // (each page still fetches its data on mount, so nothing shown is older than that fetch).
+  experimental: { staleTimes: { dynamic: 30, static: 300 } },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // Logos and app icons change only when the brand changes (npm run theme): let browsers keep them
+    // for a day and refresh in the background for a week. /_next/static is already immutable.
+    const longLived = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/logos/:file*", headers: longLived },
+      { source: "/:icon(icon-192.png|icon-512.png|icon-maskable.png|logo.png)", headers: longLived },
+    ];
   },
 };
 

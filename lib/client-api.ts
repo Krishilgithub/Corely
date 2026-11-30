@@ -9,6 +9,13 @@
  *   const { sources } = await apiFetch<{ sources: Source[] }>("/api/sources");
  *   await apiFetch(`/api/sources/${id}`, { method: "DELETE" });
  *   await apiFetch("/api/projects", { method: "POST", json: { name } });
+ *
+ * Caching (browser only): identical GET requests that are in flight at the same time share one network
+ * call, and a successful GET is reused for GET_REUSE_MS (2 s) — enough to collapse the duplicate reads a
+ * page makes while it mounts, short enough that every poller (3 s and slower) and refresh button still
+ * hits the server. Any other method (POST, PATCH, DELETE…) clears the cache, so a change is never shown
+ * stale. Pass `cache: "no-store"` to always go to the network; `invalidateApiCache()` clears it by hand.
+ * Callers get their own copy (structuredClone), so sorting or editing a result can't leak between them.
  */
 export class ApiError extends Error {
   status: number;
@@ -34,7 +41,46 @@ function messageFor(status: number): string {
   return "The request failed. Check your input and try again.";
 }
 
+const GET_REUSE_MS = 2000;
+const recent = new Map<string, { at: number; value: unknown }>();
+const inflight = new Map<string, Promise<unknown>>();
+
+/** Forget cached GET results (all of them, or those whose URL starts with `prefix`). */
+export function invalidateApiCache(prefix?: string): void {
+  for (const key of [...recent.keys()]) if (!prefix || key.startsWith(prefix)) recent.delete(key);
+}
+
+const copy = <T,>(value: T): T => (value === null || typeof value !== "object" ? value : structuredClone(value));
+
 export async function apiFetch<T = unknown>(url: string, init: ApiFetchInit = {}): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
+  const cacheable =
+    typeof window !== "undefined" && method === "GET" && init.json === undefined && init.body == null && init.cache !== "no-store" && init.cache !== "reload" && !init.signal;
+  if (method !== "GET" && method !== "HEAD") {
+    // A change: whatever was read before may now be out of date.
+    recent.clear();
+    inflight.clear();
+  }
+  if (!cacheable) return request<T>(url, init);
+
+  const hit = recent.get(url);
+  if (hit && Date.now() - hit.at < GET_REUSE_MS) return copy(hit.value as T);
+  const pending = inflight.get(url);
+  if (pending) return copy((await pending) as T);
+
+  const promise = request<T>(url, init);
+  inflight.set(url, promise);
+  try {
+    const value = await promise;
+    // Only keep it if no change happened while it was loading.
+    if (inflight.get(url) === promise) recent.set(url, { at: Date.now(), value });
+    return copy(value);
+  } finally {
+    if (inflight.get(url) === promise) inflight.delete(url);
+  }
+}
+
+async function request<T>(url: string, init: ApiFetchInit): Promise<T> {
   const { json, headers, ...rest } = init;
   let res: Response;
   try {

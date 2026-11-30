@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { invalidateApiCache } from "./client-api";
 
 /**
  * Phone and small-tablet layout ("compact"). Matches the CSS breakpoint where the dashboard
@@ -64,5 +65,7 @@ export function hasRefreshHandler() {
 
 /** Run every registered refresh handler and wait for all of them. */
 export async function refreshPage(): Promise<void> {
+  // Pull to refresh always reads fresh data.
+  invalidateApiCache();
   await Promise.allSettled([...handlers].map((h) => Promise.resolve().then(() => h.current())));
 }
