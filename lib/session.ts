@@ -163,18 +163,29 @@ async function loadSession(
   const claims = await verifySessionToken(token);
   if (!claims) return null;
 
+  // One round trip: the session, its user, and the user's membership of the session's workspace
+  // (plus how many memberships they have, for legacy users without any).
   const row = await prisma.session.findUnique({
     where: { id: claims.sid },
-    include: { user: { include: userInclude } },
+    include: {
+      user: {
+        include: {
+          ...userInclude,
+          memberships: { where: { workspaceId: claims.workspaceId }, include: { workspace: true, role: true } },
+          _count: { select: { memberships: true } },
+        },
+      },
+    },
   });
   if (!row) return null;
   const now = new Date();
   if (row.revokedAt || row.expiresAt <= now) return null;
   if (row.userId !== claims.userId || row.workspaceId !== claims.workspaceId) return null;
-  const { user: rawUser, ...session } = row;
-  if (!rawUser || rawUser.status === "deactivated") return null;
+  const { user: loaded, ...session } = row;
+  if (!loaded || loaded.status === "deactivated") return null;
+  const { memberships, _count, ...rawUser } = loaded;
 
-  const user = await userInWorkspace(rawUser, session.workspaceId);
+  const user = scopeToWorkspace(rawUser, session.workspaceId, memberships[0] ?? null, _count.memberships);
   if (!user) return null;
 
   let mfaPending: MfaPendingKind | null = null;
@@ -199,6 +210,21 @@ export async function userInWorkspace(user: SessionUser, workspaceId: string): P
     where: { userId_workspaceId: { userId: user.id, workspaceId } },
     include: { workspace: true, role: true },
   });
+  if (membership) return scopeToWorkspace(user, workspaceId, membership, 1);
+  if (user.workspaceId !== workspaceId) return null;
+  const anyMembership = await prisma.membership.count({ where: { userId: user.id } });
+  return scopeToWorkspace(user, workspaceId, null, anyMembership);
+}
+
+type MembershipWithRole = Prisma.MembershipGetPayload<{ include: { workspace: true; role: true } }>;
+
+/** userInWorkspace without the queries: `membership` is the user's row for `workspaceId` (or null). */
+function scopeToWorkspace(
+  user: SessionUser,
+  workspaceId: string,
+  membership: MembershipWithRole | null,
+  membershipCount: number
+): SessionUser | null {
   if (membership) {
     if (membership.status !== "active") return null;
     const sameAsHome = membership.workspaceId === user.workspaceId && membership.roleId === user.roleId;
@@ -212,8 +238,7 @@ export async function userInWorkspace(user: SessionUser, workspaceId: string): P
     };
   }
   if (user.workspaceId !== workspaceId) return null;
-  const anyMembership = await prisma.membership.count({ where: { userId: user.id } });
-  return anyMembership === 0 ? user : null;
+  return membershipCount === 0 ? user : null;
 }
 
 /**
