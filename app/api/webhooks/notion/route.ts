@@ -8,15 +8,20 @@
  * unset the logging flag. Every event after that is signed:
  * `X-Notion-Signature: sha256=HMAC_SHA256(verification_token, raw body)`.
  *
- * Events carry the Notion `workspace_id`; every Corely source connected to that Notion workspace
- * (Source.config.notionWorkspaceId) gets a deduped, slightly delayed `source.sync` (trigger "webhook").
+ * Events carry the Notion `workspace_id`. For every Corely source connected to that Notion workspace
+ * (Source.config.notionWorkspaceId) the event is mapped to targeted work (notion-webhooks.ts: re-read
+ * a page or a data source's recent rows, delete a page and what is below it), stored in
+ * Source.syncCursor.pending, and a deduped, slightly delayed `source.sync` (trigger "webhook") is
+ * queued; a deleted page's document is removed at once. Events with nothing to index are ignored.
  * https://developers.notion.com/reference/webhooks
  */
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-response";
-import { enqueueSourceSync } from "@/lib/jobs/source-sync";
 import { verifyNotionSignature } from "@/lib/webhooks/verify";
+import { queueHintedSync } from "@/lib/jobs/register/slack-notion";
+import { deleteDocuments } from "@/modules/sources/pipeline";
+import { notionEventToPending, type NotionWebhookEvent } from "@/modules/sources/connectors/notion-webhooks";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,11 +29,7 @@ export const runtime = "nodejs";
 const DEBOUNCE_MS = 30_000;
 const MAX_BODY_BYTES = 256 * 1024;
 
-interface NotionEvent {
-  id?: string;
-  type?: string;
-  workspace_id?: string;
-  entity?: { id?: string; type?: string };
+interface NotionEvent extends NotionWebhookEvent {
   verification_token?: string;
 }
 
@@ -62,16 +63,20 @@ export async function POST(request: NextRequest) {
 
     if (!body.workspace_id) return successResponse({ status: "ignored", reason: "no workspace_id" });
 
+    const work = notionEventToPending(body);
+    if (work.items.length === 0) return successResponse({ status: "ignored", reason: "event type not indexed" });
+
     const sources = await prisma.source.findMany({
       where: { type: "notion", config: { path: ["notionWorkspaceId"], equals: body.workspace_id } },
       select: { id: true, workspaceId: true },
     });
 
-    const runAt = new Date(Date.now() + DEBOUNCE_MS);
     const hint = { provider: "notion", eventId: body.id, eventType: body.type, entity: body.entity };
     let queued = 0;
     for (const source of sources) {
-      const job = await enqueueSourceSync(source, "webhook", { runAt, hint });
+      // A deleted page disappears from search right away; pages below it go in the queued run.
+      if (work.deleteNow.length > 0) await deleteDocuments({ sourceId: source.id, externalIds: work.deleteNow });
+      const { job } = await queueHintedSync(source, work.items, { debounceMs: DEBOUNCE_MS, hint });
       if (!job.deduped) queued++;
     }
     return successResponse({ status: "queued", sources: sources.length, queued });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { appUrl } from "@/lib/app-url";
 import { beginOAuthConnect, sourcesRedirect } from "@/lib/oauth-state";
+import { SLACK_BOT_SCOPES } from "@/modules/sources/connectors/slack-api";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export async function GET() {
 
     const authUrl = new URL("https://slack.com/oauth/v2/authorize");
     authUrl.searchParams.set("client_id", clientId);
-    authUrl.searchParams.set("scope", "channels:history,channels:read,users:read,groups:read");
+    authUrl.searchParams.set("scope", SLACK_BOT_SCOPES.join(","));
     authUrl.searchParams.set("redirect_uri", appUrl("/api/sources/slack/callback"));
     authUrl.searchParams.set("state", begun.state);
 
