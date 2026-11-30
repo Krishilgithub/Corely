@@ -478,7 +478,7 @@ export function SourceSettingsDialog({
           {tab === "access" && canManage && (
             <section className="src-learning" aria-labelledby="src-learning-title">
               <div className="src-learning__row">
-                <span className="ui-icon-well" aria-hidden="true">
+                <span className={`ui-icon-well ui-icon-well--sm ${paused ? "ui-icon-well--muted" : "ui-icon-well--accent"}`} aria-hidden="true">
                   <BrainCircuit />
                 </span>
                 <span className="src-learning__text">

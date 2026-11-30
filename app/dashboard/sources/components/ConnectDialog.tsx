@@ -110,16 +110,16 @@ export function ConnectDialog({
                     {c.alternateConnects?.length ? (
                       <div className="src-provider__extra">
                         {c.alternateConnects.map((alt) => (
-                          <a
-                            key={alt.href}
-                            href={alt.href}
-                            className="ui-btn ui-btn--ghost ui-btn--sm"
-                            title={alt.description}
-                            aria-label={`${alt.label}${alt.description ? ` (${alt.description})` : ""}: ${c.name}`}
-                          >
-                            {alt.label}
-                            {alt.description && <span className="src-provider__extra-note">{alt.description}</span>}
-                          </a>
+                          <span key={alt.href} className="src-provider__alt">
+                            <a
+                              href={alt.href}
+                              className="ui-btn ui-btn--ghost ui-btn--sm"
+                              aria-label={`${alt.label}${alt.description ? ` (${alt.description})` : ""}: ${c.name}`}
+                            >
+                              {alt.label}
+                            </a>
+                            {alt.description && <span className="type-caption">{alt.description}</span>}
+                          </span>
                         ))}
                       </div>
                     ) : null}

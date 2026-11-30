@@ -266,8 +266,7 @@
 }
 .src-provider__desc { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-tertiary); }
 .src-provider__extra { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 52px; }
-.src-provider__extra-note { color: var(--text-tertiary); font-weight: 400; margin-left: 4px; }
-.src-provider__extra-note::before { content: "· "; }
+.src-provider__alt { display: inline-flex; align-items: center; flex-wrap: wrap; column-gap: 6px; min-width: 0; }
 
 /* Planned integrations: plain, non-interactive list */
 .src-planned { padding-top: 16px; border-top: 1px solid var(--hairline); }
