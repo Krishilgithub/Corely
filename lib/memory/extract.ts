@@ -480,6 +480,10 @@ export async function extractMemoriesForDocuments(workspaceId: string, documentI
     // An admin turned learning off for this source or document: no model call, nothing changes.
     if (isExtractionOff(doc.source.config, doc.id)) {
       stats.skipped++;
+      // Mark it read for project backlogs, or a project's "Update memory" batch would keep picking it.
+      if (doc.projects.length) {
+        await prisma.documentProject.updateMany({ where: { documentId: doc.id, status: "confirmed" }, data: { extractedHash: contentHash(doc) } });
+      }
       continue;
     }
     stats.processed++;
