@@ -37,6 +37,7 @@ import { ListGroup, ListRow } from "@/components/ui/list-group";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useRefreshHandler } from "@/lib/mobile";
 import { TopBarActions } from "../components/mobile/TopBarActions";
+import { UrlParamSync } from "../components/UrlParamSync";
 import type { Insight } from "@/lib/insights-generator";
 import { SIGNAL_ICONS, priorityTone } from "../components/InsightsPanel";
 import { formatTimeAgo } from "../components/time-ago";
@@ -65,7 +66,14 @@ interface InsightsResponse {
 const CATEGORIES = ["Sources", "Knowledge", "Usage", "People", "Setup"] as const;
 const PRIORITIES = ["Critical", "High", "Medium", "Low"] as const;
 const ALL = "All";
+// Priority filter value for "Critical, high or medium" (what the "Need action" tile counts).
+const NEED_ACTION = "action";
 const PAGE_SIZE = 10;
+// Address values: ?view=health, and in that view ?category= ?priority= ?about= (the KPI tiles link to them).
+const VIEWS = ["content", "health"] as const;
+const CATEGORY_VALUES = [ALL, ...CATEGORIES];
+const PRIORITY_VALUES = [ALL, NEED_ACTION, ...PRIORITIES];
+const HEALTH = "/dashboard/insights?view=health";
 
 const CATEGORY_ICONS: Record<string, LucideIcon> = {
   Sources: Plug,
@@ -111,11 +119,8 @@ function csvCell(value: string) {
 
 export default function InsightsPage() {
   const { hasPermission } = useAuth();
+  // ?view=health opens the rule-based checks (links from Home's workspace signals); UrlParamSync below.
   const [view, setView] = useState<"content" | "health">("content");
-  // ?view=health opens the rule-based checks (links from Home's workspace signals).
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("view") === "health") setView("health");
-  }, []);
   const [data, setData] = useState<InsightsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -198,7 +203,7 @@ export default function InsightsPage() {
     const q = searchQuery.trim().toLowerCase();
     return insights.filter((item) => {
       if (category !== ALL && item.category !== category) return false;
-      if (selectedPriority !== ALL && item.priority !== selectedPriority) return false;
+      if (selectedPriority === NEED_ACTION ? item.priority === "Low" : selectedPriority !== ALL && item.priority !== selectedPriority) return false;
       if (selectedSource !== ALL && item.source !== selectedSource) return false;
       if (q && !item.title.toLowerCase().includes(q) && !item.description.toLowerCase().includes(q)) return false;
       return true;
@@ -329,6 +334,15 @@ export default function InsightsPage() {
         />
       </PageHeader>
 
+      <UrlParamSync name="view" value={view} onChange={setView} values={VIEWS} defaultValue="content" />
+      {view === "health" && (
+        <>
+          <UrlParamSync name="category" value={category} onChange={setCategory} values={CATEGORY_VALUES} defaultValue={ALL} />
+          <UrlParamSync name="priority" value={selectedPriority} onChange={setSelectedPriority} values={PRIORITY_VALUES} defaultValue={ALL} />
+          <UrlParamSync name="about" value={selectedSource} onChange={setSelectedSource} defaultValue={ALL} />
+        </>
+      )}
+
       {view === "content" ? (
         <ContentInsights canWrite={hasPermission("insights:write")} />
       ) : error && !data ? (
@@ -341,7 +355,7 @@ export default function InsightsPage() {
 
           {/* ── KPI tiles ── */}
           <div className="in-stats-grid" aria-busy={firstLoad}>
-            <StatTile well="accent" icon={<ListChecks />} value={stats.needAction} label="Need action" note="Critical, high or medium" loading={firstLoad} />
+            <StatTile well="accent" icon={<ListChecks />} value={stats.needAction} label="Need action" note="Critical, high or medium" loading={firstLoad} href={`${HEALTH}&priority=${NEED_ACTION}`} />
             <StatTile
               well="neutral"
               icon={<AlertOctagon />}
@@ -350,9 +364,10 @@ export default function InsightsPage() {
               note={stats.critical > 0 ? "Fix these first" : "None right now"}
               noteTone={stats.critical > 0 ? "error" : "success"}
               loading={firstLoad}
+              href={`${HEALTH}&priority=Critical`}
             />
-            <StatTile well="neutral" icon={<Plug />} value={stats.sourceIssues} label="Source issues" note="Sync and connection checks" loading={firstLoad} />
-            <StatTile well="neutral" icon={<Activity />} value={stats.total} label="All signals" note="From this run of the checks" loading={firstLoad} />
+            <StatTile well="neutral" icon={<Plug />} value={stats.sourceIssues} label="Source issues" note="Sync and connection checks" loading={firstLoad} href={`${HEALTH}&category=Sources&priority=${NEED_ACTION}`} />
+            <StatTile well="neutral" icon={<Activity />} value={stats.total} label="All signals" note="From this run of the checks" loading={firstLoad} href={HEALTH} />
           </div>
 
           {/* ── Category tabs + filters ── */}
@@ -376,7 +391,7 @@ export default function InsightsPage() {
                 {
                   id: "priority",
                   label: "Priority",
-                  options: PRIORITIES.map((v) => ({ value: v, label: v })),
+                  options: [{ value: NEED_ACTION, label: "Need action (critical, high or medium)" }, ...PRIORITIES.map((v) => ({ value: v, label: v }))],
                   value: selectedPriority,
                   onChange: setSelectedPriority,
                   emptyValue: ALL,

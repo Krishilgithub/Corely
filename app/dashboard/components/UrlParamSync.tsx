@@ -9,8 +9,8 @@ export type UrlParamSyncProps<T extends string> = {
   /** The page's own state for this filter or tab. */
   value: T;
   onChange: (value: T) => void;
-  /** Values the param may take; anything else in the address reads as `defaultValue`. */
-  values: readonly T[];
+  /** Values the param may take; anything else in the address reads as `defaultValue`. Omit to accept any. */
+  values?: readonly T[];
   /** What "no param" means. Never written to the address. */
   defaultValue: T;
 };
@@ -24,6 +24,8 @@ export type UrlParamSyncProps<T extends string> = {
  *   real change.
  * On first mount without the param, the page's own state wins (it is written to the address).
  * Renders nothing; it has its own Suspense boundary because useSearchParams needs one in Next 15.
+ * Mount it only while the filter it drives is on screen, and give filters of different views of one
+ * page different names (see the Memory page).
  */
 export function UrlParamSync<T extends string>(props: UrlParamSyncProps<T>) {
   return (
@@ -33,31 +35,44 @@ export function UrlParamSync<T extends string>(props: UrlParamSyncProps<T>) {
   );
 }
 
+function parse<T extends string>(raw: string | null, values: readonly T[] | undefined, defaultValue: T): T {
+  if (raw === null || raw === "") return defaultValue;
+  return !values || (values as readonly string[]).includes(raw) ? (raw as T) : defaultValue;
+}
+
 function Sync<T extends string>({ name, value, onChange, values, defaultValue }: UrlParamSyncProps<T>) {
   const search = useSearchParams();
-  const raw = search.get(name);
-  const fromUrl = raw !== null && (values as readonly string[]).includes(raw) ? (raw as T) : defaultValue;
+  const fromUrl = parse(search.get(name), values, defaultValue);
 
   const onChangeRef = useRef(onChange);
   useEffect(() => {
     onChangeRef.current = onChange;
   });
-  // The address value last applied, and one handed to onChange that the page hasn't rendered yet.
+  // The address value seen last time, and one handed to onChange that the page hasn't rendered yet.
   const seen = useRef<T | null>(null);
   const waiting = useRef<T | null>(null);
-  const hasParam = raw !== null;
 
-  // The address → state.
+  // The address → state: on mount, then whenever the address's value changes.
   useEffect(() => {
-    if (seen.current === fromUrl) return;
-    const first = seen.current === null;
-    seen.current = fromUrl;
-    if (first && !hasParam) return;
-    if (fromUrl !== value) {
-      waiting.current = fromUrl;
-      onChangeRef.current(fromUrl);
+    let next = fromUrl;
+    if (seen.current === null) {
+      seen.current = fromUrl;
+      // First mount: read the address itself, as useSearchParams lags a history.replaceState made
+      // just before (it updates in a transition).
+      const raw = new URLSearchParams(window.location.search).get(name);
+      if (raw === null) return;
+      next = parse(raw, values, defaultValue);
+    } else {
+      if (seen.current === fromUrl) return;
+      seen.current = fromUrl;
     }
-  }, [fromUrl, hasParam, value]);
+    if (next !== value) {
+      waiting.current = next;
+      onChangeRef.current(next);
+    }
+    // values is usually an inline array; its contents only matter on first mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromUrl, value, name, defaultValue]);
 
   // State → the address.
   useEffect(() => {
@@ -70,7 +85,9 @@ function Sync<T extends string>({ name, value, onChange, values, defaultValue }:
     if (url.searchParams.get(name) === want) return;
     if (want === null) url.searchParams.delete(name);
     else url.searchParams.set(name, want);
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    // null state: Next.js copies its own history state in and updates useSearchParams (passing its
+    // state back would make it skip that).
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }, [value, name, defaultValue]);
 
   return null;
@@ -81,8 +98,7 @@ function Sync<T extends string>({ name, value, onChange, values, defaultValue }:
  * mounts in the browser (a tab panel or view shown after data loads), so it starts filtered
  * instead of loading twice. Don't use it for state that is server-rendered: it would not hydrate.
  */
-export function initialUrlParam<T extends string>(name: string, values: readonly T[], defaultValue: T): T {
+export function initialUrlParam<T extends string>(name: string, values: readonly T[] | undefined, defaultValue: T): T {
   if (typeof window === "undefined") return defaultValue;
-  const raw = new URLSearchParams(window.location.search).get(name);
-  return raw !== null && (values as readonly string[]).includes(raw) ? (raw as T) : defaultValue;
+  return parse(new URLSearchParams(window.location.search).get(name), values, defaultValue);
 }

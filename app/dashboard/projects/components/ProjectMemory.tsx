@@ -18,6 +18,7 @@ import { SourceLogo } from "@/components/ui/source-logo";
 import { SOURCE_LABEL } from "../types";
 import { useIsCompact } from "@/lib/mobile";
 import { ChipRow } from "@/app/dashboard/components/mobile/ActionSheet";
+import { UrlParamSync, initialUrlParam } from "@/app/dashboard/components/UrlParamSync";
 
 type MemoryType = "decision" | "risk" | "commitment" | "milestone" | "question" | "fact";
 type Memory = {
@@ -48,8 +49,11 @@ type ExtractResult = { processed: number; created: number; remaining: number };
 
 type Props = { projectId: string; canManage: boolean; onChanged: () => void };
 
+const TYPE_VALUES: ("all" | MemoryType)[] = ["all", ...(Object.keys(MEMORY_META) as MemoryType[])];
+
 export default function ProjectMemory({ projectId, canManage, onChanged }: Props) {
-  const [type, setType] = useState<"all" | MemoryType>("all");
+  // ?type=decision (the "Decisions recorded" tile) opens that type. Mounts in the browser only.
+  const [type, setType] = useState<"all" | MemoryType>(() => initialUrlParam("type", TYPE_VALUES, "all"));
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<Memory[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -163,6 +167,7 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
 
   return (
     <div className="pj-stack">
+      <UrlParamSync<"all" | MemoryType> name="type" value={type} onChange={setType} values={TYPE_VALUES} defaultValue="all" />
       {pending > 0 && canManage && (
         <div className="ui-card pj-banner" role="status">
           <div className="pj-list-row pj-wrap">

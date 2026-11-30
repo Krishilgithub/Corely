@@ -377,3 +377,6 @@ a.pj-source-chip:hover { border-color: var(--border-strong); color: var(--text-p
   .pj-hero__header .ui-page-header__title-row .type-title { font-size: 26px; line-height: 32px; }
   .pj-tile--hero { width: 48px; height: 48px; border-radius: 13px; font-size: 14px; }
 }
+
+/* Targets of in-page KPI links (#pj-activity): clear the sticky top bar when scrolled to. */
+.pj-anchor { scroll-margin-top: 88px; }

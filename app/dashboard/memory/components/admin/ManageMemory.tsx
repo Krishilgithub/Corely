@@ -32,6 +32,7 @@ import { SourceLogo } from "@/components/ui/source-logo";
 import { useConfirm } from "@/components/ui/confirm";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
+import { UrlParamSync, initialUrlParam } from "../../../components/UrlParamSync";
 import { CategoryChip, categoryMeta } from "../categories";
 import { AdminMemoryDialog } from "./AdminMemoryDialog";
 import { ForgetDialog } from "./ForgetDialog";
@@ -45,6 +46,7 @@ const STATUS_LABEL: Record<string, string> = { active: "In force", superseded: "
 const STATUS_TONE: Record<string, string> = { active: "ui-badge--success", superseded: "ui-badge--warning", archived: "ui-badge--neutral" };
 
 const ADDED_OPTIONS = [
+  { value: "month", label: "This month" },
   { value: "7d", label: "Last 7 days" },
   { value: "30d", label: "Last 30 days" },
   { value: "90d", label: "Last 90 days" },
@@ -53,12 +55,21 @@ const ADDED_OPTIONS = [
 
 function addedRange(value: string): { from?: string; to?: string } {
   const now = Date.now();
+  if (value === "month") {
+    const d = new Date();
+    return { from: new Date(d.getFullYear(), d.getMonth(), 1).toISOString() };
+  }
   if (value === "7d") return { from: new Date(now - 7 * DAY).toISOString() };
   if (value === "30d") return { from: new Date(now - 30 * DAY).toISOString() };
   if (value === "90d") return { from: new Date(now - 90 * DAY).toISOString() };
   if (value === "older") return { to: new Date(now - 90 * DAY).toISOString() };
   return {};
 }
+
+/** Address values (?state=, ?origin=, ?added=) this view accepts; "" and "all" mean no filter. */
+const STATUS_VALUES = ["all", "active", "superseded", "archived"];
+const ORIGIN_VALUES = ["", "extracted", "manual"];
+const ADDED_VALUES = ["", ...ADDED_OPTIONS.map((o) => o.value)];
 
 function plural(n: number, one: string, many = `${one}s`) {
   return `${n.toLocaleString()} ${n === 1 ? one : many}`;
@@ -116,10 +127,12 @@ export function ManageMemory() {
   const [q, setQ] = useState("");
   const [sourceId, setSourceId] = useState("");
   const [category, setCategory] = useState("");
-  const [status, setStatus] = useState("all");
-  const [origin, setOrigin] = useState("");
+  // State, origin and added can come from the address (the Memory page's KPI tiles link here with
+  // ?view=manage&state=active&origin=extracted, …). This view only mounts in the browser.
+  const [status, setStatus] = useState(() => initialUrlParam("state", STATUS_VALUES, "all"));
+  const [origin, setOrigin] = useState(() => initialUrlParam("origin", ORIGIN_VALUES, ""));
   const [author, setAuthor] = useState("");
-  const [added, setAdded] = useState("");
+  const [added, setAdded] = useState(() => initialUrlParam("added", ADDED_VALUES, ""));
   const [confidence, setConfidence] = useState("");
   const [edited, setEdited] = useState("");
 
@@ -367,6 +380,10 @@ export function ManageMemory() {
 
   return (
     <div className="mm">
+      {/* "state", not "status": the timeline view uses ?status= with another default. */}
+      <UrlParamSync name="state" value={status} onChange={setStatus} values={STATUS_VALUES} defaultValue="all" />
+      <UrlParamSync name="origin" value={origin} onChange={setOrigin} values={ORIGIN_VALUES} defaultValue="" />
+      <UrlParamSync name="added" value={added} onChange={setAdded} values={ADDED_VALUES} defaultValue="" />
       <section className="mm-explainer" aria-labelledby="mm-explainer-title">
         <span className="ui-icon-well ui-icon-well--accent" aria-hidden="true"><Brain /></span>
         <div className="mm-explainer__text">

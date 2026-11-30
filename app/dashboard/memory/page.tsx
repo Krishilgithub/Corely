@@ -15,6 +15,7 @@ import { useConfirm } from "@/components/ui/confirm";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useRefreshHandler } from "@/lib/mobile";
 import { TopBarActions } from "../components/mobile/TopBarActions";
+import { UrlParamSync } from "../components/UrlParamSync";
 import { useAuth } from "../../lib/auth-context";
 import { MemoryStatsGrid } from "./components/MemoryStatsGrid";
 import { MemoryRightSidebar } from "./components/MemoryRightSidebar";
@@ -31,6 +32,12 @@ const PAGE_SIZE = 25;
 const EXPORT_PAGE = 100;
 // Categories that always get a tab, even with no entries yet.
 const BASE_TABS = ["decision", "discussion", "knowledge", "insight"];
+// Address values: ?view= (always), and the timeline's ?category= ?status= ?source= (Manage memory
+// uses its own names: ?state= ?origin= ?added=).
+const VIEWS = ["timeline", "manage"] as const;
+const CATEGORY_VALUES = ["all", ...CATEGORY_ORDER];
+const STATUS_VALUES = ["active", "superseded", "archived", "all"];
+const MANAGE_PARAMS = ["state", "origin", "added"];
 
 function dayLabel(iso: string) {
   const d = new Date(iso);
@@ -62,16 +69,16 @@ export default function MemoryPage() {
   const canWrite = hasPermission("memory:write");
   // Admins (memory:manage) get a second view: everything Corely remembers, with correction tools.
   const canManage = hasPermission("memory:manage");
+  // ?view=manage opens it (UrlParamSync below keeps the address and the tab in step).
   const [view, setView] = useState<"timeline" | "manage">("timeline");
-  useEffect(() => {
-    if (new URL(window.location.href).searchParams.get("view") === "manage") setView("manage");
-  }, []);
   const switchView = (next: "timeline" | "manage") => {
+    if (next === "timeline") {
+      // Manage memory's filters start fresh next time.
+      const url = new URL(window.location.href);
+      MANAGE_PARAMS.forEach((p) => url.searchParams.delete(p));
+      window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    }
     setView(next);
-    const url = new URL(window.location.href);
-    if (next === "manage") url.searchParams.set("view", "manage");
-    else url.searchParams.delete("view");
-    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   };
   const managing = canManage && view === "manage";
   const confirm = useConfirm();
@@ -382,7 +389,17 @@ export default function MemoryPage() {
           </button>
         </TopBarActions>
 
-        <MemoryStatsGrid stats={stats} loading={firstLoad} />
+        <MemoryStatsGrid
+          stats={stats}
+          loading={firstLoad}
+          links={{
+            total: "/dashboard/memory",
+            decisions: "/dashboard/memory?category=decision",
+            // Only Manage memory (memory:manage) filters by when a memory was added and where it came from.
+            addedThisMonth: canManage ? "/dashboard/memory?view=manage&state=active&added=month" : undefined,
+            extracted: canManage ? "/dashboard/memory?view=manage&state=active&origin=extracted" : undefined,
+          }}
+        />
 
         <div className="mem-main-grid">
           <div className="mem-left-column">
@@ -611,6 +628,15 @@ export default function MemoryPage() {
       <Suspense fallback={null}>
         <DeepLink params={["new"]} onOpen={onDeepLink} />
       </Suspense>
+      <UrlParamSync name="view" value={view} onChange={setView} values={VIEWS} defaultValue="timeline" />
+      {/* The timeline's filters, once we know which view this person gets. */}
+      {!authLoading && !managing && (
+        <>
+          <UrlParamSync name="category" value={category} onChange={setCategory} values={CATEGORY_VALUES} defaultValue="all" />
+          <UrlParamSync name="status" value={status} onChange={setStatus} values={STATUS_VALUES} defaultValue="active" />
+          <UrlParamSync name="source" value={source} onChange={setSource} defaultValue="all" />
+        </>
+      )}
 
       <MemoryDetailDialog
         memory={selected}

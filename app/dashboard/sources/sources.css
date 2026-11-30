@@ -460,6 +460,12 @@
 .src-legend-item { display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
 .src-legend-item strong { min-width: 16px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .src-legend-dot { width: 8px; height: 8px; border-radius: 9999px; flex-shrink: 0; }
+/* Each legend row links to the list filtered to that status. */
+.src-legend-link {
+  margin: -4px -8px; padding: 4px 8px; border-radius: 8px;
+  text-decoration: none; transition: background-color var(--dur-fast, 120ms) ease-out, color var(--dur-fast, 120ms) ease-out;
+}
+.src-legend-link:hover { background: var(--surface-hover); color: var(--text-primary); }
 
 /* Status ring: synced in the accent, failures in the error colour, the rest neutral tokens. */
 .src-rail {

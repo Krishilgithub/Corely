@@ -22,6 +22,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SourceLogo } from "@/components/ui/source-logo";
 import ProjectFormModal from "./components/ProjectFormModal";
 import { ChipRow } from "@/app/dashboard/components/mobile/ActionSheet";
+import { UrlParamSync } from "@/app/dashboard/components/UrlParamSync";
 import { PHASES, STATUS_LABEL, STATUS_TONE, projectInitials, projectTimeline, personName, type ProjectStatus, type ProjectSummary } from "./types";
 import "./projects.css";
 
@@ -33,6 +34,8 @@ const FILTERS: Array<{ value: "all" | ProjectStatus; label: string }> = [
   { value: "completed", label: "Completed" },
   { value: "archived", label: "Archived" },
 ];
+
+const FILTER_VALUES = FILTERS.map(f => f.value);
 
 const ago = (v: string | null) => (v ? formatDistanceToNow(new Date(v), { addSuffix: true }) : "No activity yet");
 
@@ -174,6 +177,13 @@ export default function ProjectsPage() {
     suggestions: projects.reduce((n, p) => n + p.counts.suggestions, 0),
   }), [projects]);
 
+  // Where each KPI tile leads: the list filtered by status, or, when only one project has what a
+  // tile counts, that project's tab listing it (the list shows no per-project suggestions).
+  const tileHref = (count: (p: ProjectSummary) => number, tab: string) => {
+    const withAny = projects.filter(p => count(p) > 0);
+    return withAny.length === 1 ? `/dashboard/projects/${withAny[0].id}?${tab}` : "/dashboard/projects";
+  };
+
   const openNew = () => setModal({ open: true, project: null });
   const openNewFromLink = useCallback(() => {
     if (canManage) setModal({ open: true, project: null });
@@ -185,6 +195,7 @@ export default function ProjectsPage() {
       <Suspense fallback={null}>
         <NewProjectParam ready={!authLoading} onNew={openNewFromLink} />
       </Suspense>
+      <UrlParamSync name="status" value={filter} onChange={setFilter} values={FILTER_VALUES} defaultValue="all" />
       <PageHeader
         title="Projects"
         subtitle="Every project in development, with the memory Corely has gathered for each one."
@@ -202,6 +213,7 @@ export default function ProjectsPage() {
           value={totals.active}
           loading={loading}
           note={compact ? undefined : `${projects.length.toLocaleString()} in total`}
+          href="/dashboard/projects?status=active"
         />
         <StatTile
           icon={<FileText />}
@@ -210,6 +222,7 @@ export default function ProjectsPage() {
           value={totals.documents}
           loading={loading}
           note={compact ? undefined : "From the sources each project links"}
+          href={tileHref(p => p.counts.documents, "tab=sources")}
         />
         <StatTile
           icon={<Brain />}
@@ -218,6 +231,7 @@ export default function ProjectsPage() {
           value={totals.memories}
           loading={loading}
           note={compact ? undefined : "Decisions, risks and milestones"}
+          href={tileHref(p => p.counts.memories, "tab=memory")}
         />
         <StatTile
           icon={<Inbox />}
@@ -227,6 +241,7 @@ export default function ProjectsPage() {
           loading={loading}
           note={compact ? undefined : totals.suggestions > 0 ? "Documents that may belong to a project" : "Nothing waiting"}
           noteTone={totals.suggestions > 0 ? "warning" : "neutral"}
+          href={tileHref(p => p.counts.suggestions, "tab=sources&docs=suggested")}
         />
       </div>
 

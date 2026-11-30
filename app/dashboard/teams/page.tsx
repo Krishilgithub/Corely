@@ -37,6 +37,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState, Pagination } from "@/components/ui/feedback";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { UrlParamSync } from "../components/UrlParamSync";
 import "./teams.css";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -85,6 +86,9 @@ const Skel = ({ w = "100%", h = 16, r = 6 }: { w?: number | string; h?: number |
 );
 
 const ITEMS_PER_PAGE = 8;
+// ?members=none lists the teams with no members (the "Teams with no members" tile links to it).
+type MembersFilter = "all" | "none";
+const MEMBERS_FILTERS: MembersFilter[] = ["all", "none"];
 
 export default function TeamsPage() {
   const { hasPermission, isLoading: authLoading } = useAuth();
@@ -100,6 +104,7 @@ export default function TeamsPage() {
   // Layout, search, pagination
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [searchQuery, setSearchQuery] = useState("");
+  const [membersFilter, setMembersFilter] = useState<MembersFilter>("all");
   const [currentPage, setCurrentPage] = useState(1);
 
   // Add team dialog
@@ -273,9 +278,17 @@ export default function TeamsPage() {
 
   const filteredTeams = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return teams;
-    return teams.filter((t) => t.name.toLowerCase().includes(q) || (t.focus || "").toLowerCase().includes(q));
-  }, [teams, searchQuery]);
+    return teams.filter(
+      (t) =>
+        (membersFilter === "all" || t.members === 0) &&
+        (!q || t.name.toLowerCase().includes(q) || (t.focus || "").toLowerCase().includes(q))
+    );
+  }, [teams, searchQuery, membersFilter]);
+
+  // A new filter starts from the first page.
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [membersFilter]);
 
   const paginatedTeams = filteredTeams.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
@@ -400,7 +413,11 @@ export default function TeamsPage() {
     if (filteredTeams.length === 0) {
       return (
         <div className="ui-card">
-          <EmptyState compact icon={<Users />} title="No teams match your search" description="Try a different name or focus." />
+          {membersFilter === "none" && !searchQuery.trim() ? (
+            <EmptyState compact icon={<Users />} title="Every team has members" description="No team is empty right now." />
+          ) : (
+            <EmptyState compact icon={<Users />} title="No teams match" description="Try a different name, focus or members filter." />
+          )}
         </div>
       );
     }
@@ -524,11 +541,22 @@ export default function TeamsPage() {
         </>
       )}
 
+      <UrlParamSync name="members" value={membersFilter} onChange={setMembersFilter} values={MEMBERS_FILTERS} defaultValue="all" />
+
       {/* ── Stat Cards ── */}
       {!loadError && (
         <div className="tm-stats-grid">
-          <StatTile icon={<Users />} value={teams.length} loading={loading} label="Teams" note="In this workspace" />
-          <StatTile icon={<UserPlus />} well="neutral" value={peopleInTeams} loading={loading} label="People in teams" note="Each person counted once" />
+          <StatTile icon={<Users />} value={teams.length} loading={loading} label="Teams" note="In this workspace" href="/dashboard/teams" />
+          {/* People are listed in Settings → Members, which only people who manage members can open. */}
+          <StatTile
+            icon={<UserPlus />}
+            well="neutral"
+            value={peopleInTeams}
+            loading={loading}
+            label="People in teams"
+            note="Each person counted once"
+            href={canManage ? "/dashboard/settings/members" : undefined}
+          />
           <StatTile
             icon={<UserX />}
             well={emptyTeams > 0 ? "warning" : "neutral"}
@@ -537,6 +565,7 @@ export default function TeamsPage() {
             label="Teams with no members"
             note={emptyTeams > 0 ? "Add people from the team's page" : "Every team has people"}
             noteTone={emptyTeams > 0 ? "warning" : "neutral"}
+            href="/dashboard/teams?members=none"
           />
         </div>
       )}
@@ -552,6 +581,16 @@ export default function TeamsPage() {
             },
             placeholder: "Search teams",
           }}
+          filters={[
+            {
+              id: "members",
+              label: "Members",
+              options: [{ value: "none", label: "No members" }],
+              value: membersFilter,
+              onChange: (v) => setMembersFilter(v === "none" ? "none" : "all"),
+              emptyValue: "all",
+            },
+          ]}
           actions={compact ? undefined : (
             <SegmentedControl
               label="View"
