@@ -21,6 +21,12 @@
   list with GET/POST tags.
 - **SSO**: a three-step setup strip (verify domain → identity provider → SCIM) whose states come from the loaded
   settings, protocol cards with icon tiles and a "Recommended" badge on OIDC.
+- **Security**: signed-in devices fold to 6 (current device first) with "Show N more"; "Sign out all other
+  devices" moved to the card header as a red outline button.
+- **Members**: Deactivate/Reactivate and Remove are icon buttons with tooltips and screen-reader names, so the row
+  no longer overflows the card.
+- **Workspace**: "Corely in Slack and Teams" uses a subsection head (hairline above, 16px title) instead of a second
+  tab header.
 - **Data & privacy**: the delete section is a real danger zone (red-tinted header, red outline buttons).
 - **Profile**: hero identity with a brand-gradient initials tile, "Your profile" eyebrow and the role badge.
 
