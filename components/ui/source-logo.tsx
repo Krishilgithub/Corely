@@ -149,7 +149,7 @@ export function SourceLogo({
     <Database size={size * 0.85} />
   );
 
-  if (!tile) return <span className={cn("ui-source-logo--bare", className)} role="img" aria-label={label}>{mark}</span>;
+  if (!tile) return <span className={cn("ui-source-logo--bare", className)} role="img" aria-label={label} data-source={key}>{mark}</span>;
   const box = tileSize ?? Math.round(size * 1.8);
   return (
     <span

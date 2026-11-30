@@ -2101,6 +2101,8 @@ html.vt-theme::view-transition-new(root) { animation: vt-reveal 520ms cubic-bezi
 }
 .dark .ui-source-logo { border-color: var(--border-strong); }
 .ui-source-logo--bare { display: inline-flex; align-items: center; color: var(--text-primary); }
+/* Black marks (Notion, Linear) would vanish on a dark surface without their tile. */
+.dark .ui-source-logo--bare:is([data-source="notion"], [data-source="linear"]) img { filter: invert(1); }
 
 /* ── Shared foundation: dialog, confirm, error state, switch, pagination ── */
 .ui-btn--danger-solid { background: var(--error); color: #FFFFFF; border-color: transparent; }
