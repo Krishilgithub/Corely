@@ -50,3 +50,21 @@ Audience: IT admins and team leads at large companies. The look should say "calm
 - Eye-catching moments, used sparingly: the Home "Ask Corely" hero (spotlight/glow border card, gradient
   headline), animated count-up on KPIs, a soft aurora/grid background on auth pages and the Home hero, shimmer
   skeletons, smooth tab indicator (framer-motion layoutId).
+
+## Foundation APIs (built by the foundation agent, see learning/60-design-foundation.md)
+
+- `PageHeader {title, description?|subtitle?, eyebrow?, breadcrumbs?: {label, href?}[], icon?, actions?, children?}` from
+  `@/components/ui/page-header` (`children` = full-width row below, e.g. tabs).
+- `StatTile {icon?, well?: "accent"|"neutral"|"success"|"warning"|"muted", label, value: number|ReactNode, format?, unit?,
+  note?, noteTone?: "neutral"|"success"|"warning"|"error"|"accent", href?, loading?}` from `@/components/ui/stat-tile`.
+- From `@/components/ui/fx`: `CountUp {value, format?, locale?, duration?, delay?, prefix?, suffix?}`,
+  `SpotlightCard {as?, size?, border?, card?}` (+ `trackSpotlight` for a link/button with class `fx-spotlight`),
+  `GlowBorder {radius?, width?, speed?, halo?, still?}` (one child, once per page), `AuroraBackground {variant?:
+  "aurora"|"grid"|"both", pattern?, intensity?, focus?}` (first child of a relative, overflow-hidden container),
+  `ShimmerSkeleton {width?, height?, radius?, lines?}`, `GradientText {as?, animate?}`, `AnimatedTabs`, `SegmentedControl`.
+- Classes: `.type-title`, `.type-section`, `.type-meta`, `.type-eyebrow`, `.type-display`, `.tabular`; Tailwind
+  `shadow-elev-*`, `rounded-card`, `rounded-hero`. Shell styles: app/dashboard/components/shell.css.
+- Shared files nobody edits in the page pass: app/globals.css, components/ui/**, app/dashboard/layout.tsx,
+  app/dashboard/components/{Sidebar,Topbar,WorkspaceSwitcher,StatsCards,Skeleton}.tsx, shell.css,
+  app/dashboard/dashboard.css, dashboard-responsive.css. Put new styles in your area's own CSS file. If you need a
+  change to a shared file, describe it in your report.
