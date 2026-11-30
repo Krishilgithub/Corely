@@ -1,6 +1,17 @@
 import { Bot, Building2, CreditCard, Database, FileClock, Fingerprint, Key, Shield, Users, type LucideIcon } from "lucide-react";
 import type { ListTone } from "@/components/ui/list-group";
 
+/** Section titles of the computer mini-nav, in order. */
+export const SETTINGS_SECTIONS = [
+  "Workspace",
+  "People & access",
+  "Security",
+  "Billing & usage",
+  "Data & compliance",
+  "Developers",
+] as const;
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
 export interface SettingsTab {
   slug: string;
   label: string;
@@ -8,20 +19,28 @@ export interface SettingsTab {
   /** Phone settings list: which group the row sits in, and its icon tile colour. */
   group: "Workspace" | "Security & access";
   tone: ListTone;
+  /** Computer mini-nav: the titled section the tab sits under. */
+  section: SettingsSection;
 }
 
 /** Workspace-level settings. Personal settings (name, picture, password, theme) live on the Profile page. */
 export const SETTINGS_TABS: SettingsTab[] = [
-  { slug: "workspace", label: "Workspace", icon: Building2, group: "Workspace", tone: "blue" },
-  { slug: "members", label: "Members", icon: Users, group: "Workspace", tone: "green" },
-  { slug: "ai", label: "AI", icon: Bot, group: "Workspace", tone: "violet" },
-  { slug: "billing", label: "Billing", icon: CreditCard, group: "Workspace", tone: "green" },
-  { slug: "data", label: "Data & privacy", icon: Database, group: "Workspace", tone: "teal" },
-  { slug: "security", label: "Security", icon: Shield, group: "Security & access", tone: "slate" },
-  { slug: "sso", label: "Single sign-on", icon: Fingerprint, group: "Security & access", tone: "blue" },
-  { slug: "api-keys", label: "API keys", icon: Key, group: "Security & access", tone: "amber" },
-  { slug: "audit-logs", label: "Audit log", icon: FileClock, group: "Security & access", tone: "teal" },
+  { slug: "workspace", label: "Workspace", icon: Building2, group: "Workspace", tone: "blue", section: "Workspace" },
+  { slug: "members", label: "Members", icon: Users, group: "Workspace", tone: "green", section: "People & access" },
+  { slug: "ai", label: "AI", icon: Bot, group: "Workspace", tone: "violet", section: "Workspace" },
+  { slug: "billing", label: "Billing", icon: CreditCard, group: "Workspace", tone: "green", section: "Billing & usage" },
+  { slug: "data", label: "Data & privacy", icon: Database, group: "Workspace", tone: "teal", section: "Data & compliance" },
+  { slug: "security", label: "Security", icon: Shield, group: "Security & access", tone: "slate", section: "Security" },
+  { slug: "sso", label: "Single sign-on", icon: Fingerprint, group: "Security & access", tone: "blue", section: "Security" },
+  { slug: "api-keys", label: "API keys", icon: Key, group: "Security & access", tone: "amber", section: "Developers" },
+  { slug: "audit-logs", label: "Audit log", icon: FileClock, group: "Security & access", tone: "teal", section: "Data & compliance" },
 ];
+
+/** The tab a settings URL points at ("/dashboard/settings/sso" → the SSO tab). */
+export function settingsTabForPath(pathname: string): SettingsTab | undefined {
+  const slug = pathname.split("/").filter(Boolean).pop();
+  return SETTINGS_TABS.find((t) => t.slug === slug);
+}
 
 export const DEFAULT_SETTINGS_TAB = "workspace";
 

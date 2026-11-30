@@ -14,6 +14,8 @@ import { apiFetch, ApiError, errorMessage } from "@/lib/client-api";
 import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
 import { TopBarActions } from "../../components/mobile/TopBarActions";
 import { ActionSheet, MoreButton } from "@/app/dashboard/components/mobile/ActionSheet";
+import { PageHeader } from "@/components/ui/page-header";
+import { Avatar, AvatarStack } from "../components/AvatarStack";
 import "../teams.css";
 
 interface TeamMember {
@@ -267,34 +269,29 @@ export default function TeamDetailsPage() {
 
   return (
     <main className="db-content tm-page">
-      <Link href="/dashboard/teams" className="ui-btn ui-btn--ghost ui-btn--sm tm-back">
-        <ArrowLeft size={16} aria-hidden="true" />
-        Back to teams
-      </Link>
-
       {/* ── Identity header ── */}
-      <div className="ui-page-header">
-        <div className="tm-identity">
-          <span className="tm-tile tm-tile--xl" aria-hidden="true">{initialsOf(team.name)}</span>
-          <div style={{ minWidth: 0 }}>
-            <h1 className="type-title tm-truncate">{team.name}</h1>
-            <div className="tm-identity__meta">
-              <span className="ui-badge ui-badge--neutral">{team.focus || "General"}</span>
-              <span className="tm-identity__sep" aria-hidden="true">•</span>
-              <span className="type-subtitle">
-                {team.users.length} member{team.users.length === 1 ? "" : "s"}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {canManage && compact && (
-          <TopBarActions>
-            <MoreButton label="Team actions" onClick={() => setTeamSheet(true)} />
-          </TopBarActions>
-        )}
-        {canManage && !compact && (
-          <div className="ui-page-header__actions">
+      <PageHeader
+        className="tm-detail-header"
+        breadcrumbs={compact ? undefined : [{ label: "Teams", href: "/dashboard/teams" }, { label: team.name }]}
+        icon={<span className="tm-tile tm-tile--xl" aria-hidden="true">{initialsOf(team.name)}</span>}
+        title={team.name}
+        description={
+          <span className="tm-identity__meta">
+            <span className="ui-badge ui-badge--neutral">{team.focus || "General"}</span>
+            {team.users.length > 0 && <AvatarStack people={team.users} max={5} size="sm" />}
+            <span>
+              {team.users.length} member{team.users.length === 1 ? "" : "s"}
+            </span>
+            {team.createdAt && (
+              <>
+                <span className="tm-identity__sep" aria-hidden="true">·</span>
+                <span>Created {new Date(team.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>
+              </>
+            )}
+          </span>
+        }
+        actions={canManage && !compact ? (
+          <>
             <button type="button" className="ui-btn ui-btn--secondary" onClick={openEdit}>
               <Pencil size={16} aria-hidden="true" />
               Edit team
@@ -303,9 +300,14 @@ export default function TeamDetailsPage() {
               <Trash2 size={16} aria-hidden="true" />
               {isDeleting ? "Deleting…" : "Delete team"}
             </button>
-          </div>
-        )}
-      </div>
+          </>
+        ) : undefined}
+      />
+      {canManage && compact && (
+        <TopBarActions>
+          <MoreButton label="Team actions" onClick={() => setTeamSheet(true)} />
+        </TopBarActions>
+      )}
 
       <div className="tm-detail-grid">
         {/* Members List */}
@@ -325,9 +327,7 @@ export default function TeamDetailsPage() {
                 const removable = canManage && member.id !== currentUser?.id;
                 const body = (
                   <>
-                    <span className="tm-tile tm-tile--sm" aria-hidden="true">
-                      {(member.name || member.email).charAt(0).toUpperCase()}
-                    </span>
+                    <Avatar person={member} size="lg" />
                     <span className="ui-list-row__main">
                       <span className="ui-list-row__text">
                         <span className="ui-list-row__label">
@@ -373,10 +373,11 @@ export default function TeamDetailsPage() {
                     <tr key={member.id}>
                       <td>
                         <div className="tm-member-cell">
-                          <span className="tm-tile tm-tile--sm" aria-hidden="true">
-                            {member.name ? member.name.charAt(0).toUpperCase() : "U"}
+                          <Avatar person={member} />
+                          <span className="tm-member-name">
+                            {member.name || "Unnamed member"}
+                            {member.id === currentUser?.id && <span className="tm-you"> (you)</span>}
                           </span>
-                          <span>{member.name || "Unnamed member"}</span>
                         </div>
                       </td>
                       <td>

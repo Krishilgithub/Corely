@@ -27,6 +27,9 @@ import { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "../components/DataTable";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { StatTile } from "@/components/ui/stat-tile";
+import { trackSpotlight } from "@/components/ui/fx";
+import { AvatarStack } from "./components/AvatarStack";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
@@ -69,22 +72,11 @@ const initialsOf = (name?: string) => {
   return (words[0][0] + words[1][0]).toUpperCase();
 };
 
-/** Neutral initials tile that stands for a team. 8px squircle, never round. */
+/** Initials tile that stands for a team. A squircle, never round (people are round). */
 const TeamTile = ({ name, size }: { name?: string; size?: "sm" | "lg" | "xl" }) => (
   <span className={`tm-tile${size ? ` tm-tile--${size}` : ""}`} aria-hidden="true">
     {initialsOf(name)}
   </span>
-);
-
-/** KPI tile: icon well, big number, label. */
-const StatTile = ({ icon, value, label, accent = false }: { icon: React.ReactNode; value: React.ReactNode; label: string; accent?: boolean }) => (
-  <div className="ui-kpi">
-    <span className={`ui-icon-well${accent ? " ui-icon-well--accent" : ""}`}>{icon}</span>
-    <div className="tm-kpi-text">
-      <span className="type-metric">{value}</span>
-      <span className="type-caption">{label}</span>
-    </div>
-  </div>
 );
 
 /** Loading placeholder that works in light and dark mode. */
@@ -312,20 +304,25 @@ export default function TeamsPage() {
       {
         accessorKey: "members",
         header: "Members",
-        cell: ({ row }) => <div className="tm-num">{row.original.members}</div>,
-        size: 120,
+        cell: ({ row }) => (
+          <div className="tm-members-cell">
+            {row.original.users?.length ? <AvatarStack people={row.original.users} max={4} size="sm" /> : <span className="tm-text-muted">No members yet</span>}
+            {row.original.users?.length ? <span className="tm-num">{row.original.members}</span> : null}
+          </div>
+        ),
+        size: 180,
       },
       {
         accessorKey: "focus",
         header: "Key focus",
-        cell: ({ row }) => <StatusBadge tone="neutral">{row.original.focus}</StatusBadge>,
+        cell: ({ row }) => (row.original.focus ? <StatusBadge tone="neutral">{row.original.focus}</StatusBadge> : <span className="tm-text-muted">Not set</span>),
         size: 160,
       },
       {
         accessorKey: "createdAt",
         header: "Created",
         cell: ({ row }) => (
-          <div className="tm-text-muted">{row.original.createdAt ? new Date(row.original.createdAt).toLocaleDateString() : "—"}</div>
+          <div className="tm-text-muted">{row.original.createdAt ? new Date(row.original.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—"}</div>
         ),
         size: 140,
       },
@@ -436,18 +433,20 @@ export default function TeamsPage() {
           <ul className="tm-card-grid">
             {paginatedTeams.map((row) => (
               <li key={row.id}>
-                <Link href={`/dashboard/teams/${row.id}`} className="tm-team-card">
+                <Link href={`/dashboard/teams/${row.id}`} className="tm-team-card fx-spotlight fx-spotlight--border" onPointerMove={trackSpotlight}>
                   <span className="tm-team-card__head">
                     <TeamTile name={row.name} size="lg" />
-                    <span style={{ minWidth: 0 }}>
+                    <span style={{ minWidth: 0, flex: 1 }}>
                       <span className="type-heading tm-block">{row.name}</span>
                       <span className="tm-team-desc">
                         {row.members} member{row.members === 1 ? "" : "s"}
                       </span>
                     </span>
+                    <ChevronRight size={16} className="tm-team-card__go" aria-hidden="true" />
                   </span>
                   <span className="tm-team-card__foot">
-                    <StatusBadge tone="neutral">{row.focus}</StatusBadge>
+                    {row.users?.length ? <AvatarStack people={row.users} max={5} /> : <span className="tm-text-muted">No members yet</span>}
+                    {row.focus && <StatusBadge tone="neutral">{row.focus}</StatusBadge>}
                   </span>
                 </Link>
               </li>
@@ -528,9 +527,17 @@ export default function TeamsPage() {
       {/* ── Stat Cards ── */}
       {!loadError && (
         <div className="tm-stats-grid">
-          <StatTile icon={<Users />} value={loading ? "—" : teams.length} label="Teams" accent />
-          <StatTile icon={<Users />} value={loading ? "—" : peopleInTeams} label="People in teams" />
-          <StatTile icon={<UserX />} value={loading ? "—" : emptyTeams} label="Teams with no members" />
+          <StatTile icon={<Users />} value={teams.length} loading={loading} label="Teams" note="In this workspace" />
+          <StatTile icon={<UserPlus />} well="neutral" value={peopleInTeams} loading={loading} label="People in teams" note="Each person counted once" />
+          <StatTile
+            icon={<UserX />}
+            well={emptyTeams > 0 ? "warning" : "neutral"}
+            value={emptyTeams}
+            loading={loading}
+            label="Teams with no members"
+            note={emptyTeams > 0 ? "Add people from the team's page" : "Every team has people"}
+            noteTone={emptyTeams > 0 ? "warning" : "neutral"}
+          />
         </div>
       )}
 

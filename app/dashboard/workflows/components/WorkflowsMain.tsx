@@ -3,17 +3,18 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
-import { CheckCircle2, FilterX, GitBranch, History, Info, Loader2, MoreHorizontal, Pencil, Play, Plus, Power, Trash2, Zap } from "lucide-react";
+import { ArrowRight, CheckCircle2, FilterX, GitBranch, History, Loader2, MoreHorizontal, Pencil, Play, Plus, Power, ShieldCheck, Trash2, Zap } from "lucide-react";
 import { useIsCompact } from "@/lib/mobile";
 import { ActionSheet, ChipRow } from "@/app/dashboard/components/mobile/ActionSheet";
 import { PageHeader } from "@/components/ui/page-header";
-import { KpiTile } from "@/components/ui/kpi-tile";
+import { StatTile } from "@/components/ui/stat-tile";
+import { Avatar } from "../../teams/components/AvatarStack";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/feedback";
-import { WorkflowIcon } from "./icons";
+import { StepGlyph, WorkflowIcon, stepProvider } from "./icons";
 import { RUN_STATUS_LABEL, RUN_STATUS_TONE, TRIGGER_ICON, TRIGGER_LABEL, type RunStatus, type TriggerType, type WorkflowItem, type WorkflowPermissionsInfo } from "./types";
 
 type Tab = "all" | "on" | "off";
@@ -39,9 +40,36 @@ function LastRun({ wf }: { wf: WorkflowItem }) {
   const status = wf.lastRunStatus as RunStatus;
   return (
     <span className="wf-lastrun">
-      <StatusBadge tone={RUN_STATUS_TONE[status] ?? "neutral"}>{RUN_STATUS_LABEL[status] ?? status}</StatusBadge>
+      <StatusBadge tone={RUN_STATUS_TONE[status] ?? "neutral"} dot>{RUN_STATUS_LABEL[status] ?? status}</StatusBadge>
       <span className="wf-cell-desc">{lastRunText(wf)}</span>
     </span>
+  );
+}
+
+/** Trigger → steps at a glance: the trigger chip, then one tile per step (tool logo or glyph). */
+function FlowSummary({ wf }: { wf: WorkflowItem }) {
+  const steps = wf.definition.steps;
+  const shown = steps.slice(0, 4);
+  const rest = steps.length - shown.length;
+  const providers = Array.from(new Set(steps.map((s) => stepProvider(s.type))));
+  return (
+    <div className="wf-flow">
+      <span className="wf-flow__trigger" data-trigger={wf.trigger.type}>
+        <WorkflowIcon name={TRIGGER_ICON[wf.trigger.type]} size={13} />
+        {TRIGGER_LABEL[wf.trigger.type]}
+      </span>
+      <ArrowRight className="wf-flow__arrow" size={13} aria-hidden="true" />
+      {steps.length === 0 ? (
+        <span className="wf-cell-desc">No steps yet</span>
+      ) : (
+        <span className="wf-flow__steps" aria-label={`${steps.length} step${steps.length === 1 ? "" : "s"}: ${providers.join(", ")}`}>
+          {shown.map((s) => (
+            <StepGlyph key={s.key} type={s.type} size={24} />
+          ))}
+          {rest > 0 && <span className="wf-flow__more">+{rest}</span>}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -147,7 +175,9 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
       />
 
       <div className="wf-notice" role="note">
-        <Info size={16} aria-hidden="true" />
+        <span className="wf-notice__icon" aria-hidden="true">
+          <ShieldCheck size={16} />
+        </span>
         <div className="wf-min0">
           <div className="wf-notice__title">Workflows run as their owner and ask before acting in other tools.</div>
           {!compact && (
@@ -160,10 +190,17 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
       </div>
 
       <div className="wf-kpi-grid">
-        <KpiTile tone="accent" icon={<GitBranch />} value={stats.total} label="Workflows" />
-        <KpiTile icon={<Power />} value={stats.on} label="Turned on" />
-        <KpiTile icon={<CheckCircle2 />} value={stats.runs.toLocaleString()} label="Finished runs" />
-        <KpiTile icon={<Zap />} value={stats.failing} label={compact ? "Failing" : "Last run failed"} />
+        <StatTile icon={<GitBranch />} value={stats.total} label="Workflows" note={compact ? undefined : `${counts.off} turned off`} />
+        <StatTile icon={<Power />} well="neutral" value={stats.on} label="Turned on" note={compact ? undefined : "Run on their trigger"} />
+        <StatTile icon={<CheckCircle2 />} well="neutral" value={stats.runs} label="Finished runs" note={compact ? undefined : "All time, every workflow"} />
+        <StatTile
+          icon={<Zap />}
+          well={stats.failing > 0 ? "warning" : "neutral"}
+          value={stats.failing}
+          label={compact ? "Failing" : "Last run failed"}
+          note={compact ? undefined : stats.failing > 0 ? "Open Run history to see why" : "No failing workflows"}
+          noteTone={stats.failing > 0 ? "error" : "neutral"}
+        />
       </div>
 
       {compact && (
@@ -248,7 +285,7 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
               <thead>
                 <tr>
                   <th scope="col">Workflow</th>
-                  <th scope="col" className="wf-col-trigger">Trigger</th>
+                  <th scope="col" className="wf-col-trigger">Flow</th>
                   <th scope="col" className="wf-col-status">On</th>
                   <th scope="col" className="wf-col-owner">Runs as</th>
                   <th scope="col" className="wf-col-log">Last run</th>
@@ -260,7 +297,7 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
                   <tr key={wf.id}>
                     <td className="wf-col-main">
                       <div className="wf-cell-flex">
-                        <div className="wf-icon-box" aria-hidden="true">
+                        <div className="wf-icon-box" data-on={wf.enabled || undefined} aria-hidden="true">
                           <WorkflowIcon name={wf.icon} />
                         </div>
                         <div className="wf-min0">
@@ -270,18 +307,16 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
                       </div>
                     </td>
                     <td className="wf-col-trigger">
-                      <div className="wf-trigger-icon">
-                        <WorkflowIcon name={TRIGGER_ICON[wf.trigger.type]} size={14} /> {TRIGGER_LABEL[wf.trigger.type]}
-                      </div>
-                      <div className="wf-cell-desc">{wf.triggerSummary}</div>
+                      <FlowSummary wf={wf} />
+                      <div className="wf-cell-desc wf-flow__summary">{wf.triggerSummary}</div>
                     </td>
                     <td className="wf-col-status">
                       <Switch checked={wf.enabled} disabled={!permissions.manage || busyId === wf.id} onCheckedChange={(v) => onToggle(wf, v)} label={`${wf.title} turned on`} />
                     </td>
                     <td className="wf-col-owner">
                       <span className="wf-owner">
-                        <span className="wf-avatar" aria-hidden="true">{wf.owner}</span>
-                        <span className="wf-cell-desc">{wf.ownerName}</span>
+                        <Avatar person={{ name: wf.ownerName }} size="sm" />
+                        <span className="wf-owner__name">{wf.ownerName}</span>
                       </span>
                     </td>
                     <td className="wf-col-log wf-nowrap">

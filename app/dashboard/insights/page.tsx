@@ -23,7 +23,7 @@ import Link from "next/link";
 import { PieChart, Pie, Cell, LineChart, Line, CartesianGrid, XAxis, YAxis, ResponsiveContainer, Tooltip } from "recharts";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
-import { KpiTile } from "@/components/ui/kpi-tile";
+import { StatTile } from "@/components/ui/stat-tile";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
@@ -283,6 +283,7 @@ export default function InsightsPage() {
       </Dialog>
 
       <PageHeader
+        eyebrow="Knowledge"
         title="Insights"
         subtitle={
           view === "content"
@@ -338,16 +339,18 @@ export default function InsightsPage() {
 
           {/* ── KPI tiles ── */}
           <div className="in-stats-grid" aria-busy={firstLoad}>
-            {firstLoad ? (
-              [0, 1, 2, 3].map((i) => <div key={i} className="ui-skeleton in-kpi-skeleton" />)
-            ) : (
-              <>
-                <KpiTile className="in-kpi--key" icon={<ListChecks />} value={stats.needAction} label="Need action" />
-                <KpiTile icon={<AlertOctagon />} value={stats.critical} label="Critical" />
-                <KpiTile icon={<Plug />} value={stats.sourceIssues} label="Source issues" />
-                <KpiTile icon={<Activity />} value={stats.total} label="All signals" />
-              </>
-            )}
+            <StatTile well="accent" icon={<ListChecks />} value={stats.needAction} label="Need action" note="Critical, high or medium" loading={firstLoad} />
+            <StatTile
+              well="neutral"
+              icon={<AlertOctagon />}
+              value={stats.critical}
+              label="Critical"
+              note={stats.critical > 0 ? "Fix these first" : "None right now"}
+              noteTone={stats.critical > 0 ? "error" : "success"}
+              loading={firstLoad}
+            />
+            <StatTile well="neutral" icon={<Plug />} value={stats.sourceIssues} label="Source issues" note="Sync and connection checks" loading={firstLoad} />
+            <StatTile well="neutral" icon={<Activity />} value={stats.total} label="All signals" note="From this run of the checks" loading={firstLoad} />
           </div>
 
           {/* ── Category tabs + filters ── */}
@@ -573,10 +576,10 @@ export default function InsightsPage() {
                             type="monotone"
                             name="chats"
                             dataKey="chats"
-                            stroke="var(--in-pie-3)"
+                            stroke="var(--in-series-2)"
                             strokeWidth={2}
                             dot={false}
-                            activeDot={{ r: 4, fill: "var(--in-pie-3)", stroke: "var(--surface)", strokeWidth: 2 }}
+                            activeDot={{ r: 4, fill: "var(--in-series-2)", stroke: "var(--surface)", strokeWidth: 2 }}
                           />
                         </LineChart>
                       </ResponsiveContainer>

@@ -14,12 +14,12 @@
 
 .settings-layout {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 216px minmax(0, 1fr);
   grid-template-areas:
     "head head"
     "nav  main";
-  column-gap: 24px;
-  row-gap: 24px;
+  column-gap: 40px;
+  row-gap: 28px;
   align-items: start;
 }
 
@@ -31,12 +31,14 @@
 .settings-sidebar-header {
   grid-area: head;
   min-width: 0;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--hairline);
 }
 
 .settings-main-col {
   grid-area: main;
   min-width: 0;
-  max-width: 960px;
+  max-width: 920px;
 }
 
 /* ── MINI-NAV ──────────────────────────────────────────────── */
@@ -50,15 +52,35 @@
   top: calc(var(--db-topbar-h) + 24px);
 }
 
+/* Titled groups: Workspace, People & access, Security... */
+.settings-nav-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.settings-nav-section + .settings-nav-section { margin-top: 14px; }
+.settings-nav-section__title {
+  margin: 0;
+  padding: 0 10px 4px;
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
 .settings-nav-item {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 36px;
-  padding: 8px 12px;
+  min-height: 34px;
+  padding: 7px 10px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   background: transparent;
   font-family: inherit;
   font-size: 14px;
@@ -69,37 +91,58 @@
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 150ms ease-out, color 150ms ease-out;
+  transition: background-color var(--dur-fast, 150ms) ease-out, color var(--dur-fast, 150ms) ease-out;
 }
 .settings-nav-item:hover {
   background: var(--surface-hover);
   color: var(--text-primary);
 }
+.settings-nav-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .settings-nav-icon {
+  position: relative;
   flex-shrink: 0;
   color: var(--icon-secondary);
-  transition: color 150ms ease-out;
+  transition: color var(--dur-fast, 150ms) ease-out;
 }
+.settings-nav-label { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .settings-nav-item:hover .settings-nav-icon { color: var(--icon-primary); }
 
-/* Active item: soft orange tint with orange text */
+/* Active item: a raised white pill (dark: one step lighter) with a brand icon.
+   On the Settings tabs the pill is a framer-motion span that glides between items;
+   the Profile page has no span, so the item itself carries the pill. */
 .settings-nav-item.active,
 .settings-nav-item.active:hover {
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--hairline), var(--shadow-xs);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.settings-nav-item.active:has(.settings-nav-active),
+.settings-nav-item.active:has(.settings-nav-active):hover {
+  background: transparent;
+  box-shadow: none;
+}
+.settings-nav-active {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--hairline), var(--shadow-xs);
 }
 .settings-nav-item.active .settings-nav-icon { color: var(--accent-text); }
 
 /* Sign out on the Profile page */
 .settings-nav-item--danger,
 .settings-nav-item--danger:hover { color: var(--error); }
+.settings-nav-item--danger:hover { background: var(--error-soft); }
 .settings-nav-item--danger .settings-nav-icon,
 .settings-nav-item--danger:hover .settings-nav-icon { color: var(--error); }
 
 .settings-nav-divider {
   height: 1px;
   background: var(--hairline);
-  margin: 8px 0;
+  margin: 10px 4px;
   flex-shrink: 0;
 }
 
@@ -107,16 +150,41 @@
 .settings-stack {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
-/* Tab title + one-line description above the cards */
+/* Tab header above the cards: icon tile, section eyebrow, title, description */
 .settings-section-head {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: -8px;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 4px;
 }
+.settings-section-head__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-text);
+}
+.settings-section-head__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.settings-section-head__eyebrow { margin: 0; }
+.settings-section-head .type-heading {
+  font-size: 20px;
+  line-height: 28px;
+  letter-spacing: -0.015em;
+}
+.settings-section-head .type-subtitle { max-width: 680px; }
 
 /* ── FORM CARDS ────────────────────────────────────────────── */
 .settings-card {
@@ -639,6 +707,215 @@ label.settings-row { cursor: pointer; }
 .profile-avatar--img {
   object-fit: cover;
   padding: 0;
+}
+
+/* ── WAVE 5 POLISH: cards, tables, billing, danger zone ───── */
+/* Card headers: section title 15px, caption under it */
+.settings-card > .ui-card-header { padding: 16px 20px; min-height: 64px; }
+.settings-card .ui-card-header .type-heading { font-size: 15px; line-height: 22px; }
+.settings-card .settings-card-heading .type-caption { color: var(--text-tertiary); }
+
+/* Hairline row separators a touch softer than the card border */
+.settings-card .settings-row { border-bottom-color: var(--hairline-soft, var(--hairline)); }
+.settings-row-label { letter-spacing: -0.003em; }
+.settings-row-desc { font-size: 12.5px; line-height: 18px; letter-spacing: 0; font-weight: 400; }
+
+/* Neutral row icon tiles: quieter, sunken */
+.settings-row-icon {
+  background: var(--surface-sunken, var(--surface-secondary));
+  border-color: var(--hairline);
+  color: var(--icon-secondary);
+}
+
+/* Tables inside settings cards: lighter header strip, tabular numbers */
+.settings-card .ui-table th {
+  background: var(--surface-sunken, var(--surface-secondary));
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary);
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.settings-card .ui-table td { padding-top: 12px; padding-bottom: 12px; }
+.settings-table td.settings-table-muted { font-variant-numeric: tabular-nums; }
+.settings-table-mono {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12.5px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Audit log: the action as a quiet code pill */
+.settings-action-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--surface-secondary);
+  border: 1px solid var(--hairline);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+/* Filter bar on top of a table card */
+.settings-filterbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+.settings-filterbar__spacer { flex: 1; }
+.settings-select--filter { width: 200px; }
+.settings-daterange {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--surface);
+  transition: border-color var(--dur-fast, 150ms) ease-out, box-shadow var(--dur-fast, 150ms) ease-out;
+}
+.settings-daterange:hover { border-color: var(--border-strong); }
+.settings-daterange:focus-within { border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-wash); }
+.settings-daterange__icon { color: var(--icon-secondary); flex-shrink: 0; }
+.settings-daterange__input {
+  height: 32px;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  outline: none;
+  font-variant-numeric: tabular-nums;
+  color-scheme: light dark;
+}
+.settings-daterange__sep { color: var(--text-tertiary); font-size: 13px; }
+
+/* Toolbar search row: no extra strip colour */
+.settings-toolbar--search { background: var(--surface); }
+
+/* "Not available yet": dashed, quiet, clearly not a control */
+.settings-unavailable {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--border-strong, var(--hairline));
+}
+
+/* Danger zone */
+.settings-danger-zone { border-color: color-mix(in srgb, var(--error) 35%, var(--hairline)); }
+.settings-danger-zone > .ui-card-header {
+  background: color-mix(in srgb, var(--error-soft) 55%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--error) 22%, var(--hairline));
+}
+.settings-danger-zone > .ui-card-header .type-heading { color: var(--error); }
+.settings-danger-outline {
+  color: var(--error);
+  border-color: color-mix(in srgb, var(--error) 40%, var(--hairline));
+}
+.settings-danger-outline:hover:not(:disabled) {
+  background: var(--error-soft);
+  border-color: var(--error);
+  color: var(--error);
+}
+
+/* Billing: current plan card with a soft brand wash */
+.settings-plan-card {
+  position: relative;
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--brand-wash, var(--accent-wash)) 90%, transparent) 0%, transparent 55%),
+    var(--surface);
+  border-color: color-mix(in srgb, var(--accent-border) 55%, var(--hairline));
+}
+.settings-plan-card__main { padding-top: 20px; padding-bottom: 20px; }
+.settings-plan-card__main .settings-row-left { align-items: center; gap: 14px; }
+.settings-plan-card__name {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+/* Billing: usage meters as a 3-up grid of tiles separated by hairlines */
+.settings-meter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--hairline);
+}
+.settings-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 20px 18px;
+  background: var(--surface);
+  min-width: 0;
+}
+.settings-meter__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.settings-meter__label { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-secondary); }
+.settings-meter__pct { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-tertiary); }
+.settings-meter__value {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+.settings-meter__of { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--text-tertiary); }
+.settings-meter__track {
+  height: 6px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--surface-secondary);
+  margin-top: 2px;
+}
+.settings-meter__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-fill);
+  transition: width var(--dur, 200ms) var(--ease-out, ease-out);
+}
+.settings-meter--near .settings-meter__fill { background: var(--warning); }
+.settings-meter--near .settings-meter__pct { color: var(--warning); }
+.settings-meter--full .settings-meter__fill { background: var(--error); }
+.settings-meter--full .settings-meter__pct { color: var(--error); }
+@media (max-width: 1280px) { .settings-meter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .settings-meter__fill { transition: none; } }
+
+/* Billing: plan options */
+.settings-plan-option { transition: border-color var(--dur-fast, 150ms) ease-out, box-shadow var(--dur, 200ms) var(--ease-out, ease-out); }
+.settings-plan-option:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+.settings-plan-option.is-current {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+.settings-plan-option__check { color: var(--accent-text); }
+
+/* Code blocks (API usage, SCIM URL) */
+.settings-code {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-sunken, var(--surface-secondary));
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12.5px;
+  line-height: 20px;
+  color: var(--text-primary);
+  overflow-x: auto;
+  white-space: pre;
 }
 
 /* ── RESPONSIVE ────────────────────────────────────────────── */

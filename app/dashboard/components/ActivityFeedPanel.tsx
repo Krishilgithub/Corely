@@ -15,6 +15,7 @@ import Link from "next/link";
 import { SourceLogo } from "@/components/ui/source-logo";
 import type { ActivityItem } from "../dashboard-data";
 import { formatTimeAgo } from "./time-ago";
+import PanelEmpty from "./home/PanelEmpty";
 
 // Icon names come from Notification.iconType (see lib/notifications.ts) and dashboard-data.ts.
 const iconMap: Record<string, LucideIcon> = {
@@ -44,7 +45,7 @@ export default function ActivityFeedPanel({ data }: { data?: ActivityItem[] }) {
       {/* Feed Body: one row per event, split by hairline dividers */}
       <div className="db-panel-body db-panel-body--flush">
         {items.length === 0 ? (
-          <div className="db-panel-empty">No activity yet. Syncs, new members and notices show up here.</div>
+          <PanelEmpty icon={Activity} title="No activity yet" hint="Syncs, new members and notices show up here." />
         ) : (
           <ul className="db-feed-list">
             {items.map((activity) => {

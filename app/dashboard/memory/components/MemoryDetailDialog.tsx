@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { ErrorState } from "@/components/ui/feedback";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import type { MemoryHistory, MemoryItem } from "../types";
-import { categoryMeta } from "./categories";
+import { CategoryChip } from "./categories";
 import { MemoryOrigin } from "./MemoryOrigin";
 
 export function statusLabel(status: string) {
@@ -92,7 +92,6 @@ export function MemoryDetailDialog({
   /** Open another memory from the history. */
   onOpenOther: (id: string) => void;
 }) {
-  const meta = memory ? categoryMeta(memory.category) : null;
   const showHistory = memory && (memory.category === "decision" || memory.type === "decision" || memory.status === "superseded");
 
   return (
@@ -104,7 +103,7 @@ export function MemoryDetailDialog({
       description={
         memory ? (
           <span className="mem-detail-meta">
-            <span className="ui-badge ui-badge--neutral">{meta?.label}</span>
+            <CategoryChip category={memory.category} />
             <StatusBadge tone={memory.status === "active" ? "success" : "neutral"}>{statusLabel(memory.status)}</StatusBadge>
             {memory.visibility === "private" && (
               <span className="ui-badge ui-badge--neutral"><Lock size={12} aria-hidden="true" /> Only you</span>

@@ -9,6 +9,8 @@ import {
   Clock,
   ExternalLink,
   EyeOff,
+  FileText,
+  Brain,
   FolderKanban,
   GitBranch,
   Lightbulb,
@@ -64,6 +66,9 @@ export function severityTone(severity: string): StatusTone {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** Most severe first: the order of the summary strip. */
+const SEVERITIES = ["critical", "high", "medium", "low"] as const;
+
 /** Evidence links for one insight: the documents or memories it is based on, with the quoted words. */
 export function EvidenceList({ evidence }: { evidence: ContentInsight["evidence"] }) {
   return (
@@ -71,7 +76,11 @@ export function EvidenceList({ evidence }: { evidence: ContentInsight["evidence"
       {evidence.map((e, i) => {
         const href = e.url && /^https?:\/\//i.test(e.url) ? e.url : e.memoryId ? `/dashboard/memory?memory=${e.memoryId}` : null;
         return (
-          <li key={`${e.documentId ?? e.memoryId ?? i}`}>
+          <li key={`${e.documentId ?? e.memoryId ?? i}`} className="in-evidence__item">
+            <span className="in-evidence__icon" aria-hidden="true">
+              {e.memoryId && !e.documentId ? <Brain size={13} /> : <FileText size={13} />}
+            </span>
+            <span className="in-evidence__text">
             {href ? (
               href.startsWith("/") ? (
                 <Link href={href} className="in-evidence__link">{e.title}</Link>
@@ -85,6 +94,7 @@ export function EvidenceList({ evidence }: { evidence: ContentInsight["evidence"
               <span className="in-evidence__link in-evidence__link--plain">{e.title}</span>
             )}
             {e.quote && <q className="in-evidence__quote">{e.quote}</q>}
+            </span>
           </li>
         );
       })}
@@ -167,6 +177,11 @@ export function ContentInsights({ canWrite }: { canWrite: boolean }) {
   };
 
   const insights = useMemo(() => data?.insights ?? [], [data]);
+  // Severity counts for the list as filtered now (not a workspace-wide total).
+  const severityCounts = useMemo(
+    () => SEVERITIES.map((sev) => ({ sev, n: insights.filter((i) => i.severity === sev).length })).filter((x) => x.n > 0),
+    [insights]
+  );
   const lastRun = data?.generation.lastRun;
   const configured = data?.generation.configured ?? true;
 
@@ -222,6 +237,17 @@ export function ContentInsights({ canWrite }: { canWrite: boolean }) {
               : "Runs after your sources sync and every night."}
           {" "}Built only from content everyone in the workspace can see.
         </p>
+        {severityCounts.length > 0 && (
+          <ul className="in-sev-strip" aria-label="Insights in this list by severity">
+            {severityCounts.map(({ sev, n }) => (
+              <li key={sev} className="in-sev-strip__item" data-severity={sev}>
+                <span className="in-sev-strip__dot" aria-hidden="true" />
+                <span className="in-sev-strip__n tabular">{n}</span>
+                {cap(sev)}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {error && !data ? (
@@ -244,14 +270,18 @@ export function ContentInsights({ canWrite }: { canWrite: boolean }) {
             const meta = KIND_META[i.kind] ?? { label: cap(i.kind), icon: Lightbulb };
             const Icon = meta.icon;
             return (
-              <li key={i.id} id={`insight-${i.id}`} className={`ui-card in-card${highlight === i.id ? " in-card--highlight" : ""}${i.status === "resolved" || i.dismissed ? " in-card--muted" : ""}`}>
+              <li
+                key={i.id}
+                id={`insight-${i.id}`}
+                data-severity={i.severity}
+                className={`ui-card in-card${highlight === i.id ? " in-card--highlight" : ""}${i.status === "resolved" || i.dismissed ? " in-card--muted" : ""}`}
+              >
                 <div className="in-card__head">
-                  <span className="in-insight-icon" aria-hidden="true"><Icon size={16} /></span>
+                  <span className="in-sev-icon" data-severity={i.severity} aria-hidden="true"><Icon size={16} /></span>
                   <div className="in-card__titles">
-                    <h3 className="in-card__title">{i.title}</h3>
                     <div className="in-card__badges">
                       <StatusBadge tone={severityTone(i.severity)} dot>{cap(i.severity)}</StatusBadge>
-                      <span className="ui-badge ui-badge--neutral">{meta.label}</span>
+                      <span className="in-card__kind">{meta.label}</span>
                       {i.status === "resolved" && <StatusBadge tone="success">Resolved</StatusBadge>}
                       {i.dismissed && <span className="ui-badge ui-badge--neutral">Hidden for you</span>}
                       {i.project && (
@@ -259,12 +289,20 @@ export function ContentInsights({ canWrite }: { canWrite: boolean }) {
                           <FolderKanban size={12} aria-hidden="true" /> {i.project.name}
                         </Link>
                       )}
-                      <span className="type-caption">{formatTimeAgo(i.updatedAt)}</span>
+                      <span className="type-caption in-card__time">{formatTimeAgo(i.updatedAt)}</span>
                     </div>
+                    <h3 className="in-card__title">{i.title}</h3>
                   </div>
                 </div>
                 <p className="in-card__body">{i.body}</p>
-                <EvidenceList evidence={i.evidence} />
+                {i.evidence.length > 0 && (
+                  <div className="in-card__evidence">
+                    <span className="type-eyebrow in-card__evidence-label">
+                      Evidence <span className="tabular">· {i.evidence.length}</span>
+                    </span>
+                    <EvidenceList evidence={i.evidence} />
+                  </div>
+                )}
                 <div className="in-card__actions">
                   {i.dismissed ? (
                     <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" disabled={busy === i.id} onClick={() => act(i, "undismiss")}>

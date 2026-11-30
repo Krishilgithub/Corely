@@ -105,7 +105,7 @@ export function ConnectDialog({
                         <div className="src-provider__name-row">
                           <span className="src-provider__name">{c.name}</span>
                         </div>
-                        <span className="src-provider__desc">{c.description}</span>
+                        <span className="src-provider__desc" title={c.description}>{c.description}</span>
                       </div>
                       {/* Full-page navigation: the route starts the provider's OAuth flow. */}
                       <a

@@ -2,8 +2,10 @@
 
 import type { ReactNode } from "react";
 import { Check, Info, Lock } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { Dialog } from "@/components/ui/dialog";
 import { useIsCompact } from "@/lib/mobile";
+import { settingsTabForPath } from "./tabs";
 
 // Permission names, plain labels and groups live in a plain .ts file so tests can import them.
 import { PERMISSION_GROUPS, PERMISSION_OPTIONS, permissionLabel, sortPermissions, type PermissionOption } from "./permission-options";
@@ -63,16 +65,28 @@ export function initialsOf(name: string | null | undefined, email?: string): str
 }
 
 /**
- * Title and one-line description above a tab's cards. On phones the Settings header and
- * mini-nav are hidden, so this becomes the page's large title (an h1).
+ * Title and one-line description above a tab's cards, with the tab's icon and its nav section
+ * as an eyebrow on computers. On phones the Settings header and mini-nav are hidden, so this
+ * becomes the page's large title (an h1) without the icon.
  */
 export function SettingsSectionHead({ title, description }: { title: string; description: ReactNode }) {
   const compact = useIsCompact();
+  const pathname = usePathname() ?? "";
+  const tab = settingsTabForPath(pathname);
   const Heading = compact ? "h1" : "h2";
+  const Icon = tab?.icon;
   return (
     <div className="settings-section-head">
-      <Heading className="type-heading">{title}</Heading>
-      <p className="type-subtitle">{description}</p>
+      {Icon && !compact && (
+        <span className="settings-section-head__icon" aria-hidden="true">
+          <Icon size={18} strokeWidth={1.9} />
+        </span>
+      )}
+      <div className="settings-section-head__text">
+        {tab && !compact && <p className="type-eyebrow settings-section-head__eyebrow">{tab.section}</p>}
+        <Heading className="type-heading">{title}</Heading>
+        <p className="type-subtitle">{description}</p>
+      </div>
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/feedback";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { describeCron, isValidCron, isValidTimeZone, nextCronRun } from "@/lib/workflows/cron";
-import { ICON_OPTIONS, WorkflowIcon } from "./icons";
+import { ICON_OPTIONS, StepGlyph, WorkflowIcon } from "./icons";
 import { StepConfigForm } from "./StepConfigForm";
 import {
   PROVIDER_LABEL,
@@ -343,6 +343,7 @@ export function WorkflowBuilder({
                 <li key={step.key} className="wfb-step">
                   <div className="wfb-step__head">
                     <span className="wfb-step__num" aria-hidden="true">{index + 1}</span>
+                    <StepGlyph type={step.type} size={28} />
                     <div className="wfb-step__title">
                       <div className="wfb-step__label">{action ? `${PROVIDER_LABEL[action.provider] ?? action.provider} · ${action.label}` : step.type}</div>
                       <div className="type-caption">

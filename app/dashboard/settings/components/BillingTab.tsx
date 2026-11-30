@@ -81,30 +81,29 @@ function formatValue(value: number, unit: Meter["unit"]): string {
 
 function UsageMeter({ meter }: { meter: Meter }) {
   const pct = meter.limit ? Math.min(100, (meter.used / meter.limit) * 100) : 0;
-  const color = !meter.limit ? "var(--accent-fill)" : pct >= 100 ? "var(--error)" : pct >= 80 ? "var(--warning)" : "var(--accent-fill)";
+  const tone = !meter.limit ? "ok" : pct >= 100 ? "full" : pct >= 80 ? "near" : "ok";
   const limitText = meter.limit === null ? "Unlimited" : formatLimit(meter.limit, meter.unit === "count" ? undefined : meter.unit);
   return (
-    <div className="settings-row">
-      <div className="flex w-full min-w-0 flex-col gap-2">
-        <div className="flex items-baseline justify-between gap-3">
-          <span className="settings-row-label">{meter.label}</span>
-          <span className="text-[13px] tabular-nums text-text-secondary">
-            {formatValue(meter.used, meter.unit)} <span className="text-text-tertiary">of {limitText}</span>
-          </span>
-        </div>
-        {meter.limit !== null && (
-          <div
-            className="h-1.5 w-full overflow-hidden rounded-full bg-surface-secondary"
-            role="progressbar"
-            aria-label={meter.label}
-            aria-valuemin={0}
-            aria-valuemax={meter.limit}
-            aria-valuenow={Math.min(meter.used, meter.limit)}
-          >
-            <div className="h-full rounded-full transition-[width] duration-300" style={{ width: `${Math.max(pct, meter.used > 0 ? 2 : 0)}%`, background: color }} />
-          </div>
-        )}
+    <div className={`settings-meter settings-meter--${tone}`}>
+      <div className="settings-meter__top">
+        <span className="settings-meter__label">{meter.label}</span>
+        {meter.limit !== null && <span className="settings-meter__pct tabular">{Math.round(pct)}%</span>}
       </div>
+      <p className="settings-meter__value tabular">
+        {formatValue(meter.used, meter.unit)} <span className="settings-meter__of">of {limitText}</span>
+      </p>
+      {meter.limit !== null && (
+        <div
+          className="settings-meter__track"
+          role="progressbar"
+          aria-label={meter.label}
+          aria-valuemin={0}
+          aria-valuemax={meter.limit}
+          aria-valuenow={Math.min(meter.used, meter.limit)}
+        >
+          <div className="settings-meter__fill" style={{ width: `${Math.max(pct, meter.used > 0 ? 2 : 0)}%` }} />
+        </div>
+      )}
     </div>
   );
 }
@@ -241,13 +240,14 @@ export default function BillingTab() {
       )}
 
       {/* Current plan */}
-      <section className="ui-card settings-card" aria-labelledby="billing-plan">
-        <div className="settings-row">
+      <section className="ui-card settings-card settings-plan-card" aria-labelledby="billing-plan">
+        <div className="settings-row settings-plan-card__main">
           <div className="settings-row-left">
-            <div className="settings-row-icon" aria-hidden="true"><CreditCard size={16} /></div>
+            <div className="ui-icon-well ui-icon-well--sm ui-icon-well--accent" aria-hidden="true"><CreditCard /></div>
             <div>
+              <p className="type-eyebrow">Current plan</p>
               <div className="settings-card-title-row">
-                <p className="settings-row-label" id="billing-plan">{plan.name} plan</p>
+                <p className="settings-plan-card__name" id="billing-plan">{plan.name} plan</p>
                 <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
               </div>
               <p className="settings-row-desc">
@@ -304,21 +304,25 @@ export default function BillingTab() {
 
       {/* Usage */}
       <section className="ui-card settings-card" aria-labelledby="billing-usage">
-        <div className="settings-card-subhead" style={{ borderTop: "none" }}>
-          <p className="settings-row-label" id="billing-usage">Usage</p>
-          <p className="settings-row-desc">Questions and AI usage reset on the 1st of each month (UTC).</p>
+        <div className="ui-card-header">
+          <div className="settings-card-heading">
+            <h3 className="type-heading" id="billing-usage">Usage</h3>
+            <p className="type-caption">Questions and AI usage reset on the 1st of each month (UTC).</p>
+          </div>
         </div>
-        {data.meters.map((m) => (
-          <UsageMeter key={m.resource} meter={m} />
-        ))}
+        <div className="settings-meter-grid">
+          {data.meters.map((m) => (
+            <UsageMeter key={m.resource} meter={m} />
+          ))}
+        </div>
       </section>
 
       {/* Plans */}
       <div ref={plansRef} className="flex flex-col gap-3 scroll-mt-20" aria-labelledby="billing-plans">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="settings-row-label" id="billing-plans">Plans</p>
-            <p className="settings-row-desc">Paid plans are billed per seat. Yearly billing saves 20%.</p>
+            <h3 className="type-heading" id="billing-plans">Plans</h3>
+            <p className="type-caption">Paid plans are billed per seat. Yearly billing saves 20%.</p>
           </div>
           <SegmentedControl<BillingInterval>
             label="Billing period"
@@ -348,7 +352,7 @@ export default function BillingTab() {
             return (
               <div
                 key={id}
-                className={`ui-card flex min-w-0 flex-col gap-3 p-4 ${current ? "border-[var(--accent-border)] shadow-[0_0_0_3px_var(--accent-wash)]" : ""}`}
+                className={`ui-card settings-plan-option flex min-w-0 flex-col gap-3 p-5 ${current ? "is-current" : ""}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[15px] font-semibold text-text-primary">{p.name}</p>
@@ -368,7 +372,7 @@ export default function BillingTab() {
                 <ul className="flex flex-1 flex-col gap-2">
                   {planLimitLines(p).map((line) => (
                     <li key={line} className="flex items-start gap-2 text-[13px] leading-5 text-text-secondary">
-                      <Check size={14} className="mt-0.5 shrink-0 text-text-primary" aria-hidden="true" />
+                      <Check size={14} className="settings-plan-option__check mt-0.5 shrink-0" aria-hidden="true" />
                       {line}
                     </li>
                   ))}

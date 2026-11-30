@@ -22,7 +22,7 @@ import { MemoryDetailDialog } from "./components/MemoryDetailDialog";
 import { MemoryOrigin, MemoryOriginIcon, memoryOriginLabel } from "./components/MemoryOrigin";
 import { DeepLink } from "./components/DeepLink";
 import { ManageMemory } from "./components/admin/ManageMemory";
-import { CATEGORY_ORDER, categoryMeta } from "./components/categories";
+import { CATEGORY_ORDER, CategoryChip, categoryMeta } from "./components/categories";
 import type { MemoryItem, MemoryListResponse, SourceChartData } from "./types";
 import "./memory.css";
 
@@ -485,7 +485,6 @@ export default function MemoryPage() {
                       <h3 className="mem-m-day__title">{day}</h3>
                       <ul className="mem-m-day__rows">
                         {list.map((item) => {
-                          const meta = categoryMeta(item.category);
                           return (
                             <li key={item.id}>
                               <button type="button" className="mem-m-row press" onClick={() => setSelected(item)}>
@@ -499,7 +498,7 @@ export default function MemoryPage() {
                                   </span>
                                   <span className="mem-m-row__preview">{item.content}</span>
                                   <span className="mem-m-row__meta">
-                                    <span className="ui-badge ui-badge--neutral">{meta.label}</span>
+                                    <CategoryChip category={item.category} />
                                     <MemoryFlags item={item} />
                                     <span className="mem-m-row__origin">{memoryOriginLabel(item)}</span>
                                   </span>
@@ -534,7 +533,7 @@ export default function MemoryPage() {
                             <tr key={item.id} className="mem-table-row">
                               <td className="mem-td-title">
                                 <button type="button" className="mem-row-open" onClick={() => setSelected(item)}>
-                                  <span className="mem-row-icon" aria-hidden="true">{meta.icon}</span>
+                                  <span className="mem-row-icon" data-cat={item.category} aria-hidden="true">{meta.icon}</span>
                                   <span className="mem-title-text">
                                     <span className="mem-row-title">{item.title}</span>
                                     <span className="type-caption mem-table-content-preview">{item.content}</span>
@@ -543,7 +542,7 @@ export default function MemoryPage() {
                               </td>
                               <td className="mem-td-category mem-col-category">
                                 <span className="mem-flag-row">
-                                  <span className="ui-badge ui-badge--neutral">{meta.label}</span>
+                                  <CategoryChip category={item.category} />
                                   <MemoryFlags item={item} />
                                 </span>
                               </td>

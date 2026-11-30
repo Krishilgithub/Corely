@@ -361,24 +361,28 @@ export default function AuditLogTab() {
       {verifyCard}
 
       <div className="ui-card settings-card">
-        <div className="ui-card-header settings-toolbar" style={{ flexWrap: "wrap", gap: 8 }}>
-          <Select className="settings-select" aria-label="Filter by action" value={action} onChange={(v) => { setAction(v); setPage(1); }} options={actionOptions} />
-          <Select className="settings-select" aria-label="Filter by actor" value={actor} onChange={(v) => { setActor(v); setPage(1); }} options={actorOptions} />
-          <label className="sr-only" htmlFor="audit-from">From date</label>
-          <input id="audit-from" type="date" className="ui-input" style={{ width: "auto" }} value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
-          <label className="sr-only" htmlFor="audit-to">To date</label>
-          <input id="audit-to" type="date" className="ui-input" style={{ width: "auto" }} value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
+        <div className="settings-filterbar">
+          <Select className="settings-select settings-select--filter" aria-label="Filter by action" value={action} onChange={(v) => { setAction(v); setPage(1); }} options={actionOptions} />
+          <Select className="settings-select settings-select--filter" aria-label="Filter by actor" value={actor} onChange={(v) => { setActor(v); setPage(1); }} options={actorOptions} />
+          <div className="settings-daterange" role="group" aria-label="Date range">
+            <CalendarRange size={15} className="settings-daterange__icon" aria-hidden="true" />
+            <label className="sr-only" htmlFor="audit-from">From date</label>
+            <input id="audit-from" type="date" className="settings-daterange__input" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
+            <span className="settings-daterange__sep" aria-hidden="true">–</span>
+            <label className="sr-only" htmlFor="audit-to">To date</label>
+            <input id="audit-to" type="date" className="settings-daterange__input" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
+          </div>
           {filtered && (
             <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={clearFilters}>
               Clear
             </button>
           )}
-          <span style={{ flex: 1 }} />
-          <button type="button" className="ui-btn ui-btn--secondary" onClick={runVerify} disabled={verifying}>
-            <ShieldCheck size={16} aria-hidden="true" /> {verifying ? "Verifying…" : "Verify integrity"}
+          <span className="settings-filterbar__spacer" />
+          <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={runVerify} disabled={verifying}>
+            <ShieldCheck size={15} aria-hidden="true" /> {verifying ? "Verifying…" : "Verify integrity"}
           </button>
-          <a className="ui-btn ui-btn--secondary" href={exportHref} download aria-disabled={total === 0}>
-            <Download size={16} aria-hidden="true" /> Export CSV{filtered ? " (filtered)" : ""}
+          <a className="ui-btn ui-btn--secondary ui-btn--sm" href={exportHref} download aria-disabled={total === 0}>
+            <Download size={15} aria-hidden="true" /> Export CSV{filtered ? " (filtered)" : ""}
           </a>
         </div>
 
@@ -414,9 +418,9 @@ export default function AuditLogTab() {
                       <time dateTime={row.createdAt}>{formatDateTime(row.createdAt)}</time>
                     </td>
                     <td className="settings-table-muted">{actorText(row)}</td>
-                    <td className="settings-table-strong">{actionLabel(row.action)}</td>
+                    <td className="settings-table-strong"><span className="settings-action-pill">{actionLabel(row.action)}</span></td>
                     <td className="settings-table-details">{detailsText(row.details)}</td>
-                    <td className="settings-table-muted">{row.ipAddress ?? "—"}</td>
+                    <td className="settings-table-mono">{row.ipAddress ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>

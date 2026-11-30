@@ -22,6 +22,7 @@ import {
   announceNotificationsChanged,
   internalLink,
 } from "./notification-utils";
+import { groupByDay } from "./notification-groups";
 
 const PAGE_SIZE = 20;
 type Filter = "all" | "unread";
@@ -195,50 +196,60 @@ export default function NotificationsCenter() {
         </div>
       ) : (
         <>
-          <ul className="notif-list ui-card" aria-busy={loading}>
-            {items.map(n => {
-              const href = internalLink(n.link);
-              const created = new Date(n.createdAt);
-              return (
-                <li key={n.id} className="notif-item" data-unread={n.isRead ? "false" : "true"}>
-                  <button
-                    type="button"
-                    className="notif-item__main"
-                    onClick={() => openNotification(n)}
-                    disabled={pendingId === n.id}
-                  >
-                    <span className="db-notif-icon" data-type={n.iconType}><NotificationIcon type={n.iconType} /></span>
-                    <span className="notif-item__text">
-                      <span className="notif-item__title">
-                        {!n.isRead && <span className="notif-unread-dot" aria-hidden="true" />}
-                        {n.title}
-                        {!n.isRead && <span className="sr-only"> (unread)</span>}
-                      </span>
-                      <span className="notif-item__message">{n.message}</span>
-                      <time className="notif-item__time" dateTime={n.createdAt} title={format(created, "PPpp")}>
-                        <span className="notif-time-long">{formatDistanceToNow(created, { addSuffix: true })}</span>
-                        <span className="notif-time-short">{formatTimeAgo(n.createdAt)}</span>
-                      </time>
-                    </span>
-                    {href && <ChevronRight className="notif-item__chevron" size={16} aria-hidden="true" />}
-                  </button>
-                  {!n.isRead && (
-                    <button
-                      type="button"
-                      className="ui-btn ui-btn--ghost ui-btn--sm notif-item__mark"
-                      onClick={async () => {
-                        if ((await markRead(n)) && filter === "unread") load({ quiet: true });
-                      }}
-                      disabled={pendingId === n.id}
-                      aria-label={`Mark "${n.title}" as read`}
-                    >
-                      Mark read
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <div className="notif-groups" aria-busy={loading}>
+            {groupByDay(items).map(group => (
+              <section key={group.label} className="notif-group" aria-label={group.label}>
+                <h2 className="notif-group__label">
+                  {group.label}
+                  <span className="notif-group__count">{group.items.length}</span>
+                </h2>
+                <ul className="notif-list ui-card">
+                  {group.items.map(n => {
+                    const href = internalLink(n.link);
+                    const created = new Date(n.createdAt);
+                    return (
+                      <li key={n.id} className="notif-item" data-unread={n.isRead ? "false" : "true"}>
+                        <button
+                          type="button"
+                          className="notif-item__main"
+                          onClick={() => openNotification(n)}
+                          disabled={pendingId === n.id}
+                        >
+                          <span className="db-notif-icon" data-type={n.iconType}><NotificationIcon type={n.iconType} /></span>
+                          <span className="notif-item__text">
+                            <span className="notif-item__title">
+                              {!n.isRead && <span className="notif-unread-dot" aria-hidden="true" />}
+                              {n.title}
+                              {!n.isRead && <span className="sr-only"> (unread)</span>}
+                            </span>
+                            <span className="notif-item__message">{n.message}</span>
+                            <time className="notif-item__time" dateTime={n.createdAt} title={format(created, "PPpp")}>
+                              <span className="notif-time-long">{formatDistanceToNow(created, { addSuffix: true })}</span>
+                              <span className="notif-time-short">{formatTimeAgo(n.createdAt)}</span>
+                            </time>
+                          </span>
+                          {href && <ChevronRight className="notif-item__chevron" size={16} aria-hidden="true" />}
+                        </button>
+                        {!n.isRead && (
+                          <button
+                            type="button"
+                            className="ui-btn ui-btn--ghost ui-btn--sm notif-item__mark"
+                            onClick={async () => {
+                              if ((await markRead(n)) && filter === "unread") load({ quiet: true });
+                            }}
+                            disabled={pendingId === n.id}
+                            aria-label={`Mark "${n.title}" as read`}
+                          >
+                            Mark read
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
           <Pagination page={page} pageSize={PAGE_SIZE} total={data?.total ?? 0} onPageChange={setPage} />
         </>
       )}

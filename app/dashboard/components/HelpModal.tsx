@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Keyboard, MessageCircle } from "lucide-react";
+import { ChevronRight, Keyboard, LifeBuoy, MessageCircle } from "lucide-react";
+import "./help-modal.css";
 import { Dialog } from "@/components/ui/dialog";
 
 export default function HelpModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
@@ -14,7 +15,7 @@ export default function HelpModal({ isOpen, onClose }: { isOpen: boolean; onClos
       size="sm"
       footer={<span className="type-caption db-help-version">Corely v0.1.0</span>}
     >
-      <div className="db-help-sections">
+      <div className="db-help-sections hm-help">
         <section className="db-help-section" aria-labelledby="help-shortcuts">
           <h3 id="help-shortcuts" className="db-help-section-title type-label">
             <Keyboard aria-hidden="true" /> Keyboard shortcuts
@@ -35,6 +36,12 @@ export default function HelpModal({ isOpen, onClose }: { isOpen: boolean; onClos
               </dd>
             </div>
             <div className="db-help-row">
+              <dt className="type-body">Send a question in Ask Corely (Shift + Enter adds a new line)</dt>
+              <dd className="db-help-keys">
+                <kbd className="ui-kbd">Enter</kbd>
+              </dd>
+            </div>
+            <div className="db-help-row">
               <dt className="type-body">Close a dialog, menu or panel</dt>
               <dd className="db-help-keys">
                 <kbd className="ui-kbd">Esc</kbd>
@@ -44,13 +51,16 @@ export default function HelpModal({ isOpen, onClose }: { isOpen: boolean; onClos
         </section>
 
         <section className="db-help-section" aria-labelledby="help-support">
-          <h3 id="help-support" className="db-help-section-title type-label">Support</h3>
+          <h3 id="help-support" className="db-help-section-title type-label">
+            <LifeBuoy aria-hidden="true" /> Support
+          </h3>
           <Link href="/contact" className="db-help-resource" onClick={onClose}>
             <span className="db-row-icon" aria-hidden="true"><MessageCircle /></span>
-            <span>
+            <span className="hm-help-resource-text">
               <span className="db-help-resource-title">Contact support</span>
               <span className="type-caption db-help-resource-text">Open the contact page to reach our team.</span>
             </span>
+            <ChevronRight className="hm-help-chevron" aria-hidden="true" />
           </Link>
         </section>
       </div>

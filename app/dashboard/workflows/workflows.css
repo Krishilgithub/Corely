@@ -185,12 +185,8 @@
 
   /* KPI tiles: compact two-up. */
   .wf-main .wf-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .wf-kpi-grid .ui-kpi { min-height: 0; padding: 12px; gap: 10px; flex-direction: row; align-items: center; justify-content: flex-start; border-radius: 14px; }
-  .wf-kpi-grid .ui-kpi .ui-icon-well { width: 36px; height: 36px; }
-  .wf-kpi-grid .ui-kpi .ui-icon-well svg { width: 18px; height: 18px; }
-  .wf-kpi-grid .ui-kpi > div:last-child { min-width: 0; gap: 0 !important; }
-  .wf-kpi-grid .ui-kpi .type-metric { font-size: 20px; line-height: 24px; }
-  .wf-kpi-grid .ui-kpi .type-caption { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wf-kpi-grid .ui-stat { min-height: 0; padding: 12px 14px; gap: 8px; border-radius: 14px; }
+  .wf-kpi-grid .ui-stat__value { font-size: 22px; line-height: 26px; }
 
   /* Filters: search on its own line, then the Trigger and Owner chips in one sideways row. */
   /* No card around the list on phones: the workflow cards stand on their own. */

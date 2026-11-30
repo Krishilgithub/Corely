@@ -7,6 +7,7 @@ import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import FooterSection from "../../components/landing/FooterSection";
 import LandingNavbar from "../../components/landing/LandingNavbar";
 import { ctaPrimary, ctaSecondary } from "../../components/landing/primitives";
+import { AuroraBackground, GradientText } from "@/components/ui/fx";
 import { INCLUDED_IN_EVERY_PLAN, PAST_DUE_GRACE_DAYS, PLANS, PLAN_ORDER, TRIAL_DAYS, TRIAL_SEATS, planLimitLines } from "@/lib/billing/plans";
 
 // Plans, prices and limits come from lib/billing/plans.ts: the same numbers the app enforces.
@@ -71,13 +72,16 @@ export default function PricingPage() {
   return (
     // reducedMotion="user": the rise-in and accordion animations are skipped for people who ask for less motion.
     <MotionConfig reducedMotion="user">
-    <div className="bg-canvas text-text-primary min-h-screen flex flex-col overflow-x-clip selection:bg-[var(--accent-soft)]">
+    <div className="relative bg-canvas text-text-primary min-h-screen flex flex-col overflow-x-clip selection:bg-[var(--accent-soft)]">
+      <div className="absolute inset-x-0 top-0 h-[560px] overflow-hidden pointer-events-none" aria-hidden="true">
+        <AuroraBackground variant="both" pattern="lines" intensity="vivid" focus="top" />
+      </div>
       <LandingNavbar variant="page" />
 
-      <main className="flex-1 max-w-6xl mx-auto w-full px-6 pt-36 pb-24 max-[1024px]:pt-28 max-[1024px]:pb-16">
+      <main className="relative flex-1 max-w-6xl mx-auto w-full px-6 pt-36 pb-24 max-[1024px]:pt-28 max-[1024px]:pb-16">
         <motion.div {...reveal()} className="text-center mb-14 max-[1024px]:mb-10 flex flex-col items-center gap-5">
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-medium tracking-tight leading-[1.05] text-text-primary">
-            Simple, transparent pricing.
+          <h1 className="text-[40px] sm:text-[52px] lg:text-[64px] font-semibold tracking-[-0.035em] leading-[1.05] text-text-primary [text-wrap:balance]">
+            Simple pricing, <GradientText>per seat.</GradientText>
           </h1>
           <p className="text-base sm:text-lg leading-relaxed text-text-secondary max-w-2xl">
             Start free. Pay per seat when your team needs more.
@@ -130,6 +134,7 @@ export default function PricingPage() {
                     : "border-hairline hover:border-border-strong"
                 }`}
               >
+                {featured && <span className="ui-badge ui-badge--accent absolute top-6 right-6">{TRIAL_DAYS}-day trial</span>}
                 <h2 className="text-xl font-semibold tracking-tight text-text-primary mb-2">{plan.name}</h2>
                 <p className="text-sm text-text-secondary mb-6 min-h-10">{plan.tagline}</p>
                 <div className="mb-8 flex flex-wrap items-baseline gap-1">
@@ -167,7 +172,7 @@ export default function PricingPage() {
 
         {/* FAQ */}
         <div className="max-w-3xl mx-auto">
-          <h2 className="text-3xl sm:text-4xl font-medium tracking-tight text-text-primary text-center mb-10 max-[1024px]:mb-6">
+          <h2 className="text-3xl sm:text-[36px] font-semibold tracking-[-0.03em] leading-[1.1] text-text-primary text-center mb-10 max-[1024px]:mb-6">
             Frequently asked questions
           </h2>
           <div className="rounded-2xl border border-hairline bg-surface divide-y divide-hairline overflow-hidden">

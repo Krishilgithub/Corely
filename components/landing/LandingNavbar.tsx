@@ -9,8 +9,9 @@ import { useTheme } from "@/components/ThemeProvider";
 import { useBackToClose } from "@/lib/use-back-to-close";
 
 const NAV_LINKS = [
-  { label: "Product", href: "#features" },
-  { label: "How it works", href: "#how-it-works" },
+  { label: "Product", href: "/#features" },
+  { label: "Integrations", href: "/#integrations" },
+  { label: "Security", href: "/#security" },
   { label: "Pricing", href: "/pricing" },
   { label: "Changelog", href: "/changelog" },
 ];
@@ -50,15 +51,16 @@ export default function LandingNavbar({ variant = "home" }: { variant?: "home" |
   // Section links (#features): close the menu first, then scroll once its history entry is gone.
   // Following the link straight away would race the menu's own history step and be undone.
   const goToSection = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
-    if (!href.startsWith("#")) return close();
+    const hash = href.startsWith("/#") ? href.slice(1) : href;
+    if (!hash.startsWith("#") || window.location.pathname !== "/") return close();
     e.preventDefault();
     close();
     window.setTimeout(() => {
-      const target = document.getElementById(href.slice(1));
+      const target = document.getElementById(hash.slice(1));
       if (!target) return;
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-      history.replaceState(history.state, "", href);
+      history.replaceState(history.state, "", hash);
     }, 150);
   };
 

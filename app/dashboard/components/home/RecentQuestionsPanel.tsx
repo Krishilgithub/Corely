@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronRight, MessageSquare, MessagesSquare } from "lucide-react";
 import type { RecentQuestion } from "../../dashboard-data";
 import { formatTimeAgo } from "../time-ago";
+import PanelEmpty from "./PanelEmpty";
 
 // The latest questions people asked Corely. Each row reopens that chat.
 export default function RecentQuestionsPanel({ data }: { data: RecentQuestion[] }) {
@@ -22,7 +23,7 @@ export default function RecentQuestionsPanel({ data }: { data: RecentQuestion[] 
 
       <div className="db-panel-body db-panel-body--flush">
         {data.length === 0 ? (
-          <div className="db-panel-empty">No questions yet. Ask one in the box above.</div>
+          <PanelEmpty icon={MessagesSquare} title="No questions yet" hint="Ask one in the box above and it will show up here." />
         ) : (
           <ul className="db-feed-list">
             {data.map((q) => (

@@ -8,6 +8,9 @@ import {
   FileText,
   Filter,
   GitBranch,
+  Globe,
+  Sparkles,
+  Split,
   GitPullRequest,
   Headphones,
   LayoutGrid,
@@ -19,6 +22,7 @@ import {
   Video,
   Zap,
 } from "lucide-react";
+import { SourceLogo } from "@/components/ui/source-logo";
 
 const ICONS = {
   GitBranch,
@@ -60,4 +64,30 @@ export const ICON_OPTIONS: Array<{ value: keyof typeof ICONS; label: string }> =
 export function WorkflowIcon({ name, size = 16 }: { name: string; size?: number }) {
   const Icon = ICONS[name as keyof typeof ICONS] ?? GitBranch;
   return <Icon size={size} aria-hidden="true" />;
+}
+
+/** Providers whose steps use a built-in glyph instead of a tool logo. */
+const BUILT_IN = {
+  corely: { Icon: Sparkles, label: "Corely" },
+  email: { Icon: Mail, label: "Email" },
+  http: { Icon: Globe, label: "HTTP request" },
+  condition: { Icon: Split, label: "Condition" },
+} as const;
+
+/** The provider part of a step type: "slack.post_message" → "slack", "condition" → "condition". */
+export function stepProvider(type: string): string {
+  return type.split(".")[0] || type;
+}
+
+/** Small tile for a workflow step: the tool's logo, or a glyph for Corely, email, HTTP and conditions. */
+export function StepGlyph({ type, size = 24 }: { type: string; size?: number }) {
+  const provider = stepProvider(type);
+  const builtIn = BUILT_IN[provider as keyof typeof BUILT_IN];
+  if (!builtIn) return <SourceLogo type={provider} size={Math.round(size * 0.55)} tileSize={size} />;
+  const { Icon, label } = builtIn;
+  return (
+    <span className="wf-glyph" data-provider={provider} style={{ width: size, height: size }} title={label}>
+      <Icon size={Math.round(size * 0.55)} aria-hidden="true" />
+    </span>
+  );
 }

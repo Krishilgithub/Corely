@@ -54,8 +54,8 @@
 .pj-know b { font-weight: 600; color: var(--text-primary); }
 
 /* Timeline: due date and the share of planned time that has passed. */
-.pj-timeline { display: inline-flex; flex-direction: column; gap: 6px; min-width: 132px; }
-.pj-timeline--wide { display: flex; min-width: 0; }
+.pj-timeline { display: inline-flex; flex-direction: column; gap: 6px; min-width: 120px; max-width: 168px; width: 100%; }
+.pj-timeline--wide { display: flex; min-width: 0; max-width: none; }
 .pj-timeline__label {
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
   font-size: 12.5px; line-height: 16px; font-weight: 500; color: var(--text-secondary); font-variant-numeric: tabular-nums;
@@ -70,7 +70,10 @@
 
 /* ── List table ────────────────────────────────────────────── */
 /* Rows are not clickable: the project name is the one link, the pencil is the one button. */
-.pj-table td { vertical-align: middle; padding-top: 12px; padding-bottom: 12px; }
+.pj-table td { vertical-align: middle; padding: 12px 14px; }
+.pj-table th { padding-left: 14px; padding-right: 14px; }
+.pj-table th:first-child, .pj-table td:first-child { padding-left: 18px; }
+.pj-table th:last-child, .pj-table td:last-child { padding-right: 14px; }
 .pj-table-wrap { border-radius: var(--radius-lg); box-shadow: var(--shadow-xs); }
 .pj-table th { white-space: nowrap; }
 .pj-table td:first-child { max-width: 300px; }

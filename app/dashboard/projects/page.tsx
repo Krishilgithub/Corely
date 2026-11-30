@@ -98,13 +98,14 @@ function SourceChips({ types, max = 5 }: { types?: string[]; max?: number }) {
 function Timeline({ p, wide = false }: { p: ProjectSummary; wide?: boolean }) {
   const t = projectTimeline(p);
   if (t.kind === "none") return wide ? null : <span className="pj-sub">No target date</span>;
-  const due = `${t.overdue ? "Overdue · " : "Due "}${format(t.target, "d MMM yyyy")}`;
+  const sameYear = t.target.getFullYear() === new Date().getFullYear();
+  const due = `${t.overdue ? "Overdue · " : "Due "}${format(t.target, sameYear ? "d MMM" : "d MMM yyyy")}`;
   return (
     <span className={`pj-timeline${wide ? " pj-timeline--wide" : ""}`} data-overdue={t.overdue || undefined}>
       <span className="pj-timeline__label">
         <CalendarClock aria-hidden="true" />
         {due}
-        {t.kind === "range" && <span className="pj-timeline__pct">{t.pct}% of time</span>}
+        {t.kind === "range" && <span className="pj-timeline__pct" title="Share of the time between start and target that has passed">{t.pct}%{wide ? " of time" : ""}</span>}
       </span>
       {t.kind === "range" && (
         <span
@@ -356,7 +357,7 @@ export default function ProjectsPage() {
                     </span>
                   </td>
                   <td><Timeline p={p} /></td>
-                  <td className="pj-sub pj-nowrap">{ago(p.lastActivityAt)}</td>
+                  <td className="pj-nowrap"><span className="pj-sub">{ago(p.lastActivityAt)}</span></td>
                   <td className="pj-actions">
                     {canManage && (
                       <button

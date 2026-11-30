@@ -153,7 +153,9 @@
      Indexed      Last synced       Who can see it
      [ Sync now ]                                         */
 .src-source--card {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.35fr) minmax(0, 1fr) auto;
+  /* Cards in a row share its height: the facts stay under the header, the button at the bottom. */
+  grid-template-rows: auto auto 1fr auto;
   grid-template-areas:
     "id id status more"
     "err err err err"
@@ -185,7 +187,7 @@
 .src-source--card .src-source__count,
 .src-source--card .src-source__synced,
 .src-source--card .src-source__access {
-  flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px;
+  flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; align-self: start;
   margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hairline-soft, var(--hairline));
 }
 .src-source--card .src-source__label { font-size: 11.5px; line-height: 16px; letter-spacing: 0.02em; text-transform: uppercase; }
@@ -296,6 +298,7 @@
 .src-provider.is-connected { background: linear-gradient(180deg, var(--surface-secondary), var(--surface) 64px); }
 .src-provider__top {
   display: grid; grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
   grid-template-areas: "logo badge" "text text" "cta cta";
   align-items: center; gap: 12px; min-width: 0; flex: 1;
 }
@@ -602,7 +605,7 @@
   .src-connect-dialog .src-provider { padding: 14px; }
   /* Provider card: logo | name + Connect on the first line, the description full width beneath. */
   .src-connect-dialog .src-provider__top {
-    display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: none;
+    display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: none; grid-template-rows: none;
     column-gap: 12px; row-gap: 4px; align-items: center;
   }
   .src-connect-dialog .src-provider__top > .ui-source-logo { grid-column: 1; grid-row: 1 / span 2; align-self: start; }

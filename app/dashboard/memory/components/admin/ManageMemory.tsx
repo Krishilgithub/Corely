@@ -32,7 +32,7 @@ import { SourceLogo } from "@/components/ui/source-logo";
 import { useConfirm } from "@/components/ui/confirm";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
-import { categoryMeta } from "../categories";
+import { CategoryChip, categoryMeta } from "../categories";
 import { AdminMemoryDialog } from "./AdminMemoryDialog";
 import { ForgetDialog } from "./ForgetDialog";
 import { authorLabel, confidenceLabel, OriginIcon, sourceTitle } from "./Provenance";
@@ -522,7 +522,7 @@ export function ManageMemory() {
                     <span className="mm-row__title"><MemoryTitle m={m} /></span>
                     {m.content && <span className="mm-row__preview">{m.content}</span>}
                     <span className="mm-row__meta">
-                      <span className="ui-badge ui-badge--neutral">{categoryMeta(m.category).label}</span>
+                      <CategoryChip category={m.category} />
                       {m.status !== "active" && <StatusBadge status={m.status} />}
                       {m.editedAt && <span className="ui-badge ui-badge--info">Corrected</span>}
                       <span className="mm-row__origin">{m.source ? sourceTitle(m.source) : authorLabel(m)}</span>
@@ -561,7 +561,7 @@ export function ManageMemory() {
                         <span className="mm-open__title"><MemoryTitle m={m} /></span>
                         {m.content && <span className="mm-open__preview">{m.content}</span>}
                         <span className="mm-open__meta">
-                          <span className="ui-badge ui-badge--neutral">{categoryMeta(m.category).label}</span>
+                          <CategoryChip category={m.category} />
                           {m.visibility === "private" && <span className="ui-badge ui-badge--neutral"><Lock size={11} aria-hidden="true" /> Only you</span>}
                           {m.project && <span className="mm-open__project">{m.project.name}</span>}
                         </span>

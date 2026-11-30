@@ -6,6 +6,7 @@ import { SourceLogo } from "@/components/ui/source-logo";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import type { HomeSource } from "../../dashboard-data";
 import { formatTimeAgo } from "../time-ago";
+import PanelEmpty from "./PanelEmpty";
 
 const MAX_ROWS = 5;
 
@@ -32,7 +33,7 @@ export default function SourcesPanel({ data }: { data: HomeSource[] }) {
   const failing = data.filter((s) => s.status === "error").length;
 
   return (
-    <section className="db-panel" aria-labelledby="db-sources-title">
+    <section className="db-panel hm-span-full" aria-labelledby="db-sources-title">
       <div className="db-panel-header">
         <h2 id="db-sources-title" className="db-panel-title type-heading">
           <Plug aria-hidden="true" />
@@ -47,9 +48,9 @@ export default function SourcesPanel({ data }: { data: HomeSource[] }) {
 
       <div className="db-panel-body db-panel-body--flush">
         {rows.length === 0 ? (
-          <div className="db-panel-empty">No sources connected.</div>
+          <PanelEmpty icon={Plug} title="No sources connected" hint="Connect a tool in Sources to start indexing." />
         ) : (
-          <ul className="db-feed-list">
+          <ul className="db-feed-list hm-source-list">
             {rows.map((s) => {
               const st = statusOf(s);
               return (

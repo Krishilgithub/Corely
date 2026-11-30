@@ -29,6 +29,28 @@ export const CATEGORY_META: Record<string, CategoryMeta> = {
   document: { label: "Document note", plural: "Document notes", icon: <FileText size={16} /> },
 };
 
+/**
+ * Category chip: icon + label, tinted by kind so a list reads at a glance
+ * (decisions in the brand tint, risks red, commitments/milestones/questions amber,
+ * insights in the secondary tint, the rest neutral). Colours live in memory.css.
+ */
+export function CategoryChip({ category, iconOnly = false }: { category: string; iconOnly?: boolean }) {
+  const meta = categoryMeta(category);
+  if (iconOnly) {
+    return (
+      <span className="mem-cat-icon" data-cat={category} aria-hidden="true">
+        {meta.icon}
+      </span>
+    );
+  }
+  return (
+    <span className="mem-cat" data-cat={category}>
+      {meta.icon}
+      {meta.label}
+    </span>
+  );
+}
+
 /** Categories a person can pick when saving a memory by hand. */
 export const EDITABLE_CATEGORIES = ["decision", "discussion", "knowledge", "insight"] as const;
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import SimplePageLayout from "../../components/landing/SimplePageLayout";
-import { ROADMAP } from "../../components/landing/site";
+import { LIVE_CONNECTORS, ROADMAP } from "../../components/landing/site";
 
 export const metadata = {
   title: "About Us | Corely",
@@ -18,14 +18,16 @@ export default function AboutPage() {
       </p>
       <h2>What Corely Does Today</h2>
       <ul>
-        <li>Connects Notion, Google Drive (Docs, Sheets, PDFs and Word files), Gmail, GitHub, Slack and Linear, plus PDF and Word upload.</li>
-        <li>Answers questions with Anthropic&apos;s Claude, with numbered citations and a freshness label on each source.</li>
+        <li>Connects {LIVE_CONNECTORS.length} tools ({LIVE_CONNECTORS.join(", ")}), plus PDF and Word upload.</li>
+        <li>Answers questions with Anthropic&apos;s Claude, with numbered citations and a freshness label on each source, in Corely, in Slack and Microsoft Teams, and through a public API.</li>
         <li>Says it doesn&apos;t know when nothing relevant has been connected, instead of guessing.</li>
-        <li>Keeps project memory: decisions, risks and milestones pulled from the content linked to a project.</li>
-        <li>Encrypts the OAuth tokens for connected tools at rest, and uses roles to control what each workspace member can do.</li>
+        <li>Follows each tool&apos;s own sharing, so people only get answers from content they can open.</li>
+        <li>Keeps organisational memory: decisions, risks, commitments and milestones pulled from new content, each linked to its source.</li>
+        <li>Runs workflows on a schedule or on events, with a person&apos;s approval before anything acts in an outside tool.</li>
+        <li>Offers SSO (SAML or OIDC), SCIM provisioning, two-factor sign-in and a tamper-evident audit log on every plan.</li>
       </ul>
       <h2>On the Roadmap</h2>
-      <p>These are planned and not available yet. None of them has a release date.</p>
+      <p>This is planned and not available yet. It has no release date.</p>
       <ul>
         {ROADMAP.map((item) => (
           <li key={item}>{item}</li>

@@ -10,7 +10,7 @@
   gap: 24px;
   width: 100%;
 
-  /* Chart slices: the biggest origin in the brand orange, the rest in theme greys
+  /* Chart slices: the biggest origin in the brand colour, the rest in theme greys
      (text tokens, so light and dark mode both keep contrast). */
   --mem-chart-1: var(--accent-fill);
   --mem-chart-2: var(--text-primary);
@@ -18,6 +18,46 @@
   --mem-chart-4: var(--text-secondary);
   --mem-chart-5: var(--border-strong);
 }
+
+/* ── Category chips (CategoryChip in components/categories.tsx) ── */
+.mem-cat {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+  height: 22px; padding: 0 8px 0 6px; border-radius: 9999px;
+  font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap;
+  color: var(--mem-cat-fg); background: var(--mem-cat-bg); border: 1px solid var(--mem-cat-border);
+}
+.mem-cat svg { width: 12px; height: 12px; flex-shrink: 0; }
+.mem-cat, .mem-cat-icon, .mem-row-icon {
+  --mem-cat-fg: var(--text-secondary);
+  --mem-cat-bg: var(--surface-secondary);
+  --mem-cat-border: var(--hairline);
+}
+[data-cat="decision"] {
+  --mem-cat-fg: var(--accent-text);
+  --mem-cat-bg: var(--accent-soft);
+  --mem-cat-border: var(--accent-border);
+}
+[data-cat="insight"] {
+  --mem-cat-fg: var(--brand-alt-text);
+  --mem-cat-bg: var(--brand-alt-soft);
+  --mem-cat-border: var(--brand-alt-border);
+}
+[data-cat="risk"] {
+  --mem-cat-fg: var(--error);
+  --mem-cat-bg: var(--error-soft);
+  --mem-cat-border: color-mix(in srgb, var(--error) 28%, transparent);
+}
+[data-cat="commitment"], [data-cat="milestone"], [data-cat="question"] {
+  --mem-cat-fg: var(--warning);
+  --mem-cat-bg: var(--warning-soft);
+  --mem-cat-border: color-mix(in srgb, var(--warning) 28%, transparent);
+}
+.mem-cat-icon {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 28px; height: 28px; border-radius: 8px;
+  color: var(--mem-cat-fg); background: var(--mem-cat-bg); border: 1px solid var(--mem-cat-border);
+}
+.mem-cat-icon svg { width: 14px; height: 14px; }
 
 /* ── KPI row ─────────────────────────────────────────────────── */
 .mem-stats-grid {
@@ -143,16 +183,16 @@
 }
 
 .mem-row-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-secondary);
-  border: 1px solid var(--hairline);
-  color: var(--icon-primary);
+  background: var(--mem-cat-bg);
+  border: 1px solid var(--mem-cat-border);
+  color: var(--mem-cat-fg);
 }
 
 .mem-title-text {
@@ -408,7 +448,7 @@
 .mem-category-bar-fill {
   height: 100%;
   border-radius: 9999px;
-  /* Neutral bars: orange is kept for the one key series per view. */
+  /* Neutral bars: the brand colour is kept for the one key series per view. */
   background: var(--icon-secondary);
   transition: width 200ms ease-out;
 }

@@ -11,7 +11,7 @@ import { cn } from "../../lib/utils";
  * neutral hairline cards and near-black primary buttons.
  */
 
-/* Primary call to action: near-black fill, inverts in dark mode. */
+/* Primary call to action: brand fill. */
 export const ctaPrimary =
   "group inline-flex items-center justify-center gap-2 h-11 px-5 rounded-md bg-accent-fill text-accent-fg text-sm font-semibold shadow-2xs hover:bg-[var(--accent-fill-hover)] active:scale-[0.98] transition-[transform,background-color] duration-200 cursor-pointer whitespace-nowrap max-[1024px]:h-12 max-[1024px]:text-base motion-reduce:active:scale-100 [-webkit-tap-highlight-color:transparent]";
 
@@ -97,7 +97,7 @@ export function SectionHeader({
       )}
     >
       {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-      <h2 className="text-3xl sm:text-4xl lg:text-5xl font-medium tracking-tight leading-[1.1] text-text-primary">
+      <h2 className="text-3xl sm:text-[36px] lg:text-[48px] font-semibold tracking-[-0.03em] leading-[1.1] text-text-primary [text-wrap:balance]">
         {title}
       </h2>
       {description && (

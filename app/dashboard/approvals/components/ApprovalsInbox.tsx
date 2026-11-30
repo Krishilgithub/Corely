@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
-import { Check, CheckCircle2, ChevronDown, ChevronRight, Globe, Loader2, Mail, MessageSquare, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronRight, Clock, GitBranch, Globe, Loader2, Mail, MessageSquare, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -16,6 +16,7 @@ import { SourceLogo } from "@/components/ui/source-logo";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useRefreshHandler } from "@/lib/mobile";
 import { refreshPendingApprovals } from "../use-pending-approvals";
+import { Avatar } from "../../teams/components/AvatarStack";
 import { ApprovalPayload, resultLink } from "./ApprovalPayload";
 import { APPROVAL_STATUS_LABEL, APPROVAL_STATUS_TONE, type ApprovalItem } from "./types";
 
@@ -114,16 +115,22 @@ export default function ApprovalsInbox() {
       <PageHeader
         title="Approvals"
         subtitle="Actions waiting for a person before Corely acts in your tools: workflow steps you can approve, and actions Ask Corely proposed to you."
-      />
-      <SegmentedControl<Tab>
-        label="Show"
-        value={tab}
-        onChange={setTab}
-        segments={[
-          { value: "pending", label: "Waiting", count: pendingCount },
-          { value: "decided", label: "Decided" },
-        ]}
-      />
+        actions={
+          <Link href="/dashboard/workflows" className="ui-btn ui-btn--secondary">
+            <GitBranch size={16} aria-hidden="true" /> Automations
+          </Link>
+        }
+      >
+        <SegmentedControl<Tab>
+          label="Show"
+          value={tab}
+          onChange={setTab}
+          segments={[
+            { value: "pending", label: "Waiting", count: pendingCount },
+            { value: "decided", label: "Decided" },
+          ]}
+        />
+      </PageHeader>
 
       {error ? (
         <div className="ui-card">
@@ -154,51 +161,85 @@ export default function ApprovalsInbox() {
             const link = resultLink(item.result);
             const err = typeof item.result?.error === "string" ? item.result.error : null;
             return (
-              <li key={item.id} ref={item.id === focusId ? focused : undefined} className={`ui-card apv-card${item.id === focusId ? " apv-card--focus" : ""}`}>
+              <li
+                key={item.id}
+                ref={item.id === focusId ? focused : undefined}
+                className={`ui-card apv-card${item.id === focusId ? " apv-card--focus" : ""}`}
+                data-status={item.status}
+              >
                 <div className="apv-card__head">
                   <ProviderIcon provider={item.provider} />
                   <div className="apv-card__text">
-                    <div className="apv-card__title">
-                      {item.actionLabel}
-                      <StatusBadge tone={APPROVAL_STATUS_TONE[item.status]}>{APPROVAL_STATUS_LABEL[item.status]}</StatusBadge>
-                    </div>
+                    <div className="apv-card__title">{item.actionLabel}</div>
                     <p className="apv-card__summary">{item.summary}</p>
-                    <p className="type-caption">
-                      {item.kind === "workflow" ? (
-                        <>
-                          Workflow{" "}
-                          {item.workflowId ? (
-                            <Link className="wfb-link" href={`/dashboard/workflows?workflow=${item.workflowId}${item.runId ? `&run=${item.runId}` : ""}`}>
-                              {item.workflowTitle ?? "workflow"}
-                            </Link>
-                          ) : (
-                            item.workflowTitle
-                          )}
-                          {item.requestedByName ? ` · runs as ${item.requestedByName}` : ""}
-                        </>
-                      ) : (
-                        "Proposed by Ask Corely for you"
-                      )}
-                      {" · "}
-                      {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
-                      {item.status === "pending" && item.expiresAt ? ` · expires ${formatDistanceToNow(new Date(item.expiresAt), { addSuffix: true })}` : ""}
-                      {item.decidedByName && item.status !== "pending" ? ` · ${item.decidedByName}` : ""}
-                    </p>
-                    {item.reason && item.status !== "pending" && <p className="type-caption">Reason: {item.reason}</p>}
-                    {err && <p className="wf-field-error">{err}</p>}
-                    {link && (
-                      <a className="wfb-link" href={link.href} target="_blank" rel="noopener noreferrer">
-                        {link.label}
-                      </a>
-                    )}
                   </div>
+                  <StatusBadge tone={APPROVAL_STATUS_TONE[item.status]} dot>{APPROVAL_STATUS_LABEL[item.status]}</StatusBadge>
                 </div>
-                <button type="button" className="apv-toggle" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : item.id)}>
-                  {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Exactly what will be sent
-                </button>
-                {isOpen && <ApprovalPayload payload={item.payload} />}
+
+                <div className="apv-meta">
+                  {item.kind === "workflow" ? (
+                    <>
+                      <span className="apv-meta__item">
+                        <GitBranch aria-hidden="true" />
+                        {item.workflowId ? (
+                          <Link className="apv-meta__link" href={`/dashboard/workflows?workflow=${item.workflowId}${item.runId ? `&run=${item.runId}` : ""}`}>
+                            {item.workflowTitle ?? "workflow"}
+                          </Link>
+                        ) : (
+                          item.workflowTitle ?? "Workflow"
+                        )}
+                      </span>
+                      {item.requestedByName && (
+                        <span className="apv-meta__item">
+                          <Avatar person={{ name: item.requestedByName }} size="sm" />
+                          Runs as {item.requestedByName}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="apv-meta__item">
+                      <Sparkles aria-hidden="true" />
+                      Proposed by Ask Corely for you
+                    </span>
+                  )}
+                  <span className="apv-meta__item">
+                    <Clock aria-hidden="true" />
+                    <time dateTime={item.createdAt}>{formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}</time>
+                  </span>
+                  {item.status === "pending" && item.expiresAt && (
+                    <span className="apv-meta__item apv-meta__item--warn">Expires {formatDistanceToNow(new Date(item.expiresAt), { addSuffix: true })}</span>
+                  )}
+                  {item.decidedByName && item.status !== "pending" && (
+                    <span className="apv-meta__item">
+                      <Avatar person={{ name: item.decidedByName }} size="sm" />
+                      {item.decidedByName}
+                      {item.decidedAt ? ` · ${formatDistanceToNow(new Date(item.decidedAt), { addSuffix: true })}` : ""}
+                    </span>
+                  )}
+                </div>
+
+                {item.reason && item.status !== "pending" && <p className="apv-reason">“{item.reason}”</p>}
+                {err && <p className="wf-field-error">{err}</p>}
+                {link && (
+                  <a className="apv-result-link" href={link.href} target="_blank" rel="noopener noreferrer">
+                    {link.label} <ArrowUpRight size={14} aria-hidden="true" />
+                  </a>
+                )}
+
+                <div className="apv-payload-wrap">
+                  <button type="button" className="apv-toggle" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : item.id)}>
+                    {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Exactly what will be sent
+                  </button>
+                  {isOpen && <ApprovalPayload payload={item.payload} />}
+                </div>
+
                 {item.canDecide && item.status === "pending" && (
                   <div className="apv-card__actions">
+                    <p className="apv-card__consequence">
+                      {item.kind === "workflow"
+                        ? "Approving runs this step now. Rejecting stops the workflow run here."
+                        : "Approving runs this action now. Rejecting sends nothing."}
+                    </p>
                     <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setRejecting(item)} disabled={busy === item.id}>
                       <X /> Reject
                     </button>

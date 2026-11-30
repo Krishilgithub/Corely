@@ -126,7 +126,7 @@ export default function WorkflowsRightSidebar({
                     <div className="type-caption">{run.trigger === "manual" ? "Started by hand" : run.trigger === "schedule" ? "Scheduled" : run.trigger === "event" ? "Started by an event" : run.trigger}</div>
                   </div>
                   <div className="wf-activity-meta">
-                    <StatusBadge tone={RUN_STATUS_TONE[run.status]}>{RUN_STATUS_LABEL[run.status] ?? run.status}</StatusBadge>
+                    <StatusBadge tone={RUN_STATUS_TONE[run.status]} dot>{RUN_STATUS_LABEL[run.status] ?? run.status}</StatusBadge>
                     <time className="wf-activity-time" dateTime={run.createdAt}>
                       {formatDistanceToNow(new Date(run.createdAt), { addSuffix: true })}
                     </time>

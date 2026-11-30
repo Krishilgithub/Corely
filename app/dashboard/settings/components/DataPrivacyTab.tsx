@@ -455,7 +455,7 @@ export default function DataPrivacyTab() {
           </div>
           <div className="settings-row">
             <div className="settings-row-left">
-              <div className="settings-row-icon" aria-hidden="true"><UserX size={16} /></div>
+              <div className="settings-row-icon settings-row-icon--danger" aria-hidden="true"><UserX size={16} /></div>
               <div>
                 <p className="settings-row-label">Member</p>
               </div>
@@ -477,15 +477,16 @@ export default function DataPrivacyTab() {
       )}
 
       {/* ── Danger zone ── */}
-      <section className="ui-card settings-card" aria-labelledby="settings-danger">
+      <section className="ui-card settings-card settings-danger-zone" aria-labelledby="settings-danger">
         <div className="ui-card-header">
           <div className="settings-card-heading">
-            <p className="type-heading" id="settings-danger">Delete</p>
+            <p className="type-heading" id="settings-danger">Danger zone</p>
+            <p className="type-caption">Permanent actions. Each one asks you to type a confirmation first.</p>
           </div>
         </div>
         <div className="settings-row">
           <div className="settings-row-left">
-            <div className="settings-row-icon" aria-hidden="true"><UserX size={16} /></div>
+            <div className="settings-row-icon settings-row-icon--danger" aria-hidden="true"><UserX size={16} /></div>
             <div>
               <p className="settings-row-label">Delete my account</p>
               <p className="settings-row-desc">
@@ -496,7 +497,7 @@ export default function DataPrivacyTab() {
             </div>
           </div>
           <div className="settings-row-control">
-            <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm settings-danger-ghost" disabled={blockers.length > 0} onClick={() => setDialog("account")}>
+            <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm settings-danger-outline" disabled={blockers.length > 0} onClick={() => setDialog("account")}>
               <Trash2 size={16} aria-hidden="true" /> Delete account
             </button>
           </div>
@@ -504,7 +505,7 @@ export default function DataPrivacyTab() {
         {canManageSettings && !pendingDeletion && (
           <div className="settings-row">
             <div className="settings-row-left">
-              <div className="settings-row-icon" aria-hidden="true"><AlertTriangle size={16} /></div>
+              <div className="settings-row-icon settings-row-icon--danger" aria-hidden="true"><AlertTriangle size={16} /></div>
               <div>
                 <p className="settings-row-label">Delete this workspace</p>
                 <p className="settings-row-desc">
@@ -513,7 +514,7 @@ export default function DataPrivacyTab() {
               </div>
             </div>
             <div className="settings-row-control">
-              <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm settings-danger-ghost" onClick={() => setDialog("workspace")}>
+              <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm settings-danger-outline" onClick={() => setDialog("workspace")}>
                 <Trash2 size={16} aria-hidden="true" /> Delete workspace
               </button>
             </div>

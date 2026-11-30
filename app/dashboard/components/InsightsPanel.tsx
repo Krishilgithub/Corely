@@ -25,6 +25,7 @@ import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import { SourceLogo } from "@/components/ui/source-logo";
 import type { HomeInsight } from "../dashboard-data";
 import { formatTimeAgo } from "./time-ago";
+import PanelEmpty from "./home/PanelEmpty";
 
 // Icon names come from lib/insights-generator.ts. All tiles are neutral.
 export const SIGNAL_ICONS: Record<string, LucideIcon> = {
@@ -70,14 +71,14 @@ export default function InsightsPanel({ data, total }: { data: HomeInsight[]; to
 
       <div className="db-panel-body db-panel-body--flush">
         {data.length === 0 ? (
-          <div className="db-panel-empty">Nothing needs attention. Checks run each time you open Home.</div>
+          <PanelEmpty icon={CheckCircle2} tone="success" title="Nothing needs attention" hint="Checks run each time you open Home." />
         ) : (
           <ul className="db-feed-list">
             {data.map((ins) => {
               const Icon = SIGNAL_ICONS[ins.iconType] || Activity;
               return (
                 <li key={ins.id}>
-                  <Link href={ins.href} className="db-insight-card db-row-link">
+                  <Link href={ins.href} className="db-insight-card db-row-link hm-signal" data-tone={priorityTone(ins.priority)}>
                     {ins.sourceType ? (
                       <SourceLogo type={ins.sourceType} size={18} tileSize={32} />
                     ) : (

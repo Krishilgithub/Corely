@@ -7,7 +7,7 @@
   user-select: none; background: var(--surface-secondary); color: var(--text-secondary);
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
-.av--sm { --av-size: 22px; }
+.av--sm { --av-size: 24px; font-size: 10px; }
 .av--lg { --av-size: 36px; }
 .av[data-tone="brand"] { background: var(--brand-soft); color: var(--brand-text); box-shadow: inset 0 0 0 1px var(--brand-border); }
 .av[data-tone="alt"] { background: var(--brand-alt-soft); color: var(--brand-alt-text); box-shadow: inset 0 0 0 1px var(--brand-alt-border); }

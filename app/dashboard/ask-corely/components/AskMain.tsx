@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { TextShimmer } from "@/components/ui/text-shimmer";
+import { AuroraBackground, GradientText, trackSpotlight } from "@/components/ui/fx";
 import { ErrorState } from "@/components/ui/feedback";
 import { SourceLogo } from "@/components/ui/source-logo";
 import CorelyLogo from "@/components/icons/corely-logo";
@@ -1170,12 +1171,15 @@ export default function AskMain({
             {/* Empty state with preset prompts */}
             {messages.length === 0 && !historyLoading && !historyError && (
               <div className="ui-empty ac-empty">
+                <AuroraBackground variant="both" focus="center" className="ac-empty-aurora" />
                 <span className="ui-icon-well ui-icon-well--lg ui-icon-well--accent ac-empty-icon">
                   <Sparkles />
                 </span>
                 {/* Phones open with a large page title instead of the page header. */}
                 <h1 className="ac-empty-title">Ask Corely</h1>
-                <h2 className="type-heading ac-empty-heading">Ask anything about your company</h2>
+                <h2 className="type-heading ac-empty-heading">
+                  Ask anything about <GradientText>your company</GradientText>
+                </h2>
                 <p className="type-subtitle ui-empty__text">
                   Corely searches your connected sources and answers with citations you can check.
                 </p>
@@ -1185,7 +1189,8 @@ export default function AskMain({
                     <button
                       key={p.text}
                       type="button"
-                      className="ac-prompt-card"
+                      className="ac-prompt-card fx-spotlight"
+                      onPointerMove={trackSpotlight}
                       onClick={() => void send({ display: p.text, question: p.text })}
                       disabled={busy}
                     >
@@ -1295,26 +1300,42 @@ export default function AskMain({
               </button>
             </div>
 
-            {busy ? (
-              <button
-                type="button"
-                className="ui-btn ui-btn--secondary ac-submit-btn ac-stop-btn"
-                aria-label="Stop generating"
-                title="Stop generating"
-                onClick={stopGenerating}
-              >
-                <Square size={14} fill="currentColor" />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                className="ui-btn ui-btn--primary ac-submit-btn"
-                aria-label="Send question"
-                disabled={!query.trim()}
-              >
-                <ArrowUp size={16} strokeWidth={2.5} />
-              </button>
-            )}
+            <div className="ac-input-send">
+              {!isCompact && (
+                <span className="ac-kbd-hint" aria-hidden="true">
+                  {busy ? (
+                    "Writing the answer…"
+                  ) : (
+                    <>
+                      <kbd className="ui-kbd">Enter</kbd> to send
+                      <span className="ac-kbd-sep">·</span>
+                      <kbd className="ui-kbd">Shift</kbd>
+                      <kbd className="ui-kbd">Enter</kbd> new line
+                    </>
+                  )}
+                </span>
+              )}
+              {busy ? (
+                <button
+                  type="button"
+                  className="ui-btn ui-btn--secondary ac-submit-btn ac-stop-btn"
+                  aria-label="Stop generating"
+                  title="Stop generating"
+                  onClick={stopGenerating}
+                >
+                  <Square size={14} fill="currentColor" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className="ui-btn ui-btn--primary ac-submit-btn"
+                  aria-label="Send question"
+                  disabled={!query.trim()}
+                >
+                  <ArrowUp size={16} strokeWidth={2.5} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </form>

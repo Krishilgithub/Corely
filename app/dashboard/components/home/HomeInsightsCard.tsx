@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Lightbulb, Mail } from "lucide-react";
+import { CheckCircle2, ChevronRight, CloudOff, Lightbulb, Mail } from "lucide-react";
 import { ListGroup, ListIcon, ListRow } from "@/components/ui/list-group";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { apiFetch } from "@/lib/client-api";
 import { KIND_META, severityTone, type ContentInsight } from "../../insights/components/ContentInsights";
 import "./home-insights.css";
+import PanelEmpty from "./PanelEmpty";
 
 /**
  * Home: the top open content insights (AI-05) with their evidence, plus a pointer to the personal
@@ -92,11 +93,19 @@ export default function HomeInsightsCard({ variant }: { variant: "panel" | "list
       </div>
       <div className="db-panel-body db-panel-body--flush">
         {failed ? (
-          <div className="db-panel-empty">Couldn&apos;t load insights. Refresh to try again.</div>
+          <PanelEmpty icon={CloudOff} title="Couldn't load insights" hint="Refresh the page to try again." />
         ) : items === null ? (
-          <div className="db-panel-empty"><div className="ui-skeleton db-hic-skel" /></div>
+          <div className="hm-skel-rows" role="status" aria-label="Loading insights">
+            <div className="ui-skeleton db-hic-skel" />
+            <div className="ui-skeleton db-hic-skel" />
+          </div>
         ) : top.length === 0 ? (
-          <div className="db-panel-empty">No open blockers, risks or stale knowledge. Corely checks after each sync and every night.</div>
+          <PanelEmpty
+            icon={CheckCircle2}
+            tone="success"
+            title="No open blockers or risks"
+            hint="No stale knowledge either. Corely checks after each sync and every night."
+          />
         ) : (
           <ul className="db-feed-list">
             {top.map((i) => {
