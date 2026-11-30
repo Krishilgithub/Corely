@@ -7,6 +7,11 @@ import { register as registerBillingJobs } from "./register/billing";
 import { register as registerWorkflowJobs } from "./register/workflows";
 import { register as registerMemoryInsightJobs } from "./register/memory-insights";
 import { register as registerBotJobs } from "./register/bots";
+import { register as registerAtlassianJobs } from "./register/atlassian";
+import { register as registerCrmJobs } from "./register/crm";
+import { register as registerMicrosoftJobs } from "./register/microsoft";
+import { register as registerSupportMessagingJobs } from "./register/support-messaging";
+import { register as registerWorkFilesJobs } from "./register/work-files";
 import { dispatchEvent, EVENTS_DISPATCH_JOB } from "@/lib/events";
 import { handleSourceSync, handleProjectsRefresh, SOURCE_SYNC_JOB, PROJECTS_REFRESH_JOB, type SourceSyncPayload } from "./source-sync";
 import { schedulerTick, cleanupJobs, SCHEDULER_TICK_JOB, JOBS_CLEANUP_JOB } from "./scheduler";
@@ -38,6 +43,11 @@ export function registerBuiltInJobHandlers(): void {
   registerWorkflowJobs();
   registerMemoryInsightJobs();
   registerBotJobs();
+  registerAtlassianJobs();
+  registerCrmJobs();
+  registerMicrosoftJobs();
+  registerSupportMessagingJobs();
+  registerWorkFilesJobs();
   // Domain events fan out to the handlers the areas above registered (lib/events.ts).
   registerJobHandler(EVENTS_DISPATCH_JOB, async (_payload, ctx) => dispatchEvent(ctx.job));
 }

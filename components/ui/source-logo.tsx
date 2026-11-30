@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Upload, Database, FileText, SquareKanban, BookOpen, ContactRound, Cloud, Grid2x2, MessageCircle } from "lucide-react";
+import { Upload, Database, FileText, SquareKanban, BookOpen, ContactRound, Cloud, Grid2x2, MessageCircle, Mail, HardDrive, Users, CalendarDays, LifeBuoy, MessagesSquare, ListChecks, Box, Archive } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +26,16 @@ const LABEL: Record<string, string> = {
   hubspot: "HubSpot",
   salesforce: "Salesforce",
   microsoft_365: "Microsoft 365",
+  microsoft_outlook: "Outlook",
+  microsoft_onedrive: "OneDrive & SharePoint",
+  microsoft_teams: "Microsoft Teams",
+  microsoft_calendar: "Outlook Calendar",
   whatsapp: "WhatsApp Business",
+  zendesk: "Zendesk",
+  intercom: "Intercom",
+  asana: "Asana",
+  dropbox: "Dropbox",
+  box: "Box",
 };
 
 /**
@@ -40,12 +49,27 @@ const GLYPH: Record<string, LucideIcon> = {
   hubspot: ContactRound,
   salesforce: Cloud,
   microsoft_365: Grid2x2,
+  microsoft_outlook: Mail,
+  microsoft_onedrive: HardDrive,
+  microsoft_teams: Users,
+  microsoft_calendar: CalendarDays,
   whatsapp: MessageCircle,
+  zendesk: LifeBuoy,
+  intercom: MessagesSquare,
+  asana: ListChecks,
+  dropbox: Archive,
+  box: Box,
 };
 
 /** Turns loose names ("Google Drive", "google-drive", "GitHub") into a source type key. */
 export function normaliseSourceType(type?: string | null) {
   const t = (type || "").toLowerCase().replace(/[\s-]+/g, "_");
+  // Microsoft first: "microsoft_calendar" and "microsoft_onedrive" must not match the Google rules below.
+  if (t.startsWith("microsoft_")) return t;
+  if (t.includes("outlook")) return "microsoft_outlook";
+  if (t.includes("onedrive") || t.includes("sharepoint")) return "microsoft_onedrive";
+  if (t === "teams" || t === "ms_teams") return "microsoft_teams";
+  if (t.includes("dropbox")) return "dropbox";
   if (t.includes("drive")) return "google_drive";
   if (t.includes("calendar")) return "google_calendar";
   if (t.includes("gmail") || t === "email") return "gmail";
@@ -59,7 +83,11 @@ export function normaliseSourceType(type?: string | null) {
   if (t.includes("hubspot")) return "hubspot";
   if (t.includes("salesforce")) return "salesforce";
   if (t.includes("whatsapp")) return "whatsapp";
-  if (["microsoft_365", "m365", "office_365", "outlook", "teams", "microsoft_teams", "sharepoint", "onedrive"].includes(t)) return "microsoft_365";
+  if (t.includes("zendesk")) return "zendesk";
+  if (t.includes("intercom")) return "intercom";
+  if (t.includes("asana")) return "asana";
+  if (t === "box" || t === "box_com") return "box";
+  if (["m365", "office_365"].includes(t)) return "microsoft_365";
   return t;
 }
 

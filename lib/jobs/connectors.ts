@@ -28,6 +28,21 @@ const loaders: Record<string, () => Promise<ConnectorSync>> = {
   slack: async () => (await import("@/modules/sources/connectors/slack")).syncSlack,
   linear: async () => (await import("@/modules/sources/connectors/linear")).syncLinear,
   google_calendar: async () => (await import("@/modules/sources/connectors/google-calendar")).syncGoogleCalendar,
+  // Wave 3b
+  jira: async () => (await import("@/modules/sources/connectors/jira")).syncJira,
+  confluence: async () => (await import("@/modules/sources/connectors/confluence")).syncConfluence,
+  hubspot: async () => (await import("@/modules/sources/connectors/hubspot")).syncHubspot,
+  salesforce: async () => (await import("@/modules/sources/connectors/salesforce")).syncSalesforce,
+  microsoft_outlook: async () => (await import("@/modules/sources/connectors/microsoft-outlook")).syncMicrosoftOutlook,
+  microsoft_onedrive: async () => (await import("@/modules/sources/connectors/microsoft-onedrive")).syncMicrosoftOnedrive,
+  microsoft_teams: async () => (await import("@/modules/sources/connectors/microsoft-teams")).syncMicrosoftTeams,
+  microsoft_calendar: async () => (await import("@/modules/sources/connectors/microsoft-calendar")).syncMicrosoftCalendar,
+  whatsapp: async () => (await import("@/modules/sources/connectors/whatsapp")).syncWhatsapp,
+  zendesk: async () => (await import("@/modules/sources/connectors/zendesk")).syncZendesk,
+  intercom: async () => (await import("@/modules/sources/connectors/intercom")).syncIntercom,
+  asana: async () => (await import("@/modules/sources/connectors/asana")).syncAsana,
+  dropbox: async () => (await import("@/modules/sources/connectors/dropbox")).syncDropbox,
+  box: async () => (await import("@/modules/sources/connectors/box")).syncBox,
 };
 
 /** Source types the scheduler and the sync route can sync (uploads have nothing to sync). */

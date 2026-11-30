@@ -4,7 +4,14 @@
  * are connectable. Planned tools are listed separately and cannot be clicked.
  */
 
-export type CatalogCategory = "docs" | "communication" | "email" | "calendar" | "engineering" | "files" | "crm" | "suite";
+import { CONNECTORS as ATLASSIAN } from "./catalog/atlassian";
+import { CONNECTORS as CRM } from "./catalog/crm";
+import { CONNECTORS as MICROSOFT } from "./catalog/microsoft";
+import { CONNECTORS as SUPPORT_MESSAGING } from "./catalog/support-messaging";
+import { CONNECTORS as WORK_FILES } from "./catalog/work-files";
+
+export type CatalogCategory =
+  | "docs" | "communication" | "email" | "calendar" | "engineering" | "files" | "crm" | "suite" | "support" | "projects";
 
 export const CATEGORY_LABEL: Record<CatalogCategory, string> = {
   docs: "Docs & wikis",
@@ -15,10 +22,12 @@ export const CATEGORY_LABEL: Record<CatalogCategory, string> = {
   files: "Files",
   crm: "CRM & sales",
   suite: "Productivity suite",
+  support: "Customer support",
+  projects: "Project management",
 };
 
 /** Order of the sections for available connectors. */
-export const AVAILABLE_CATEGORIES: CatalogCategory[] = ["docs", "communication", "email", "calendar", "engineering", "files"];
+export const AVAILABLE_CATEGORIES: CatalogCategory[] = ["docs", "communication", "email", "calendar", "engineering", "projects", "crm", "support", "files"];
 
 export interface Connector {
   /** Source type stored on the row, e.g. "google_drive". */
@@ -38,7 +47,7 @@ export interface Connector {
   scope?: "folders" | "repos";
 }
 
-export const CONNECTORS: Connector[] = [
+const CORE_CONNECTORS: Connector[] = [
   {
     type: "notion",
     name: "Notion",
@@ -99,19 +108,35 @@ export const CONNECTORS: Connector[] = [
   },
 ];
 
+/** Every connectable tool: the core set plus the per-area lists in ./catalog/. */
+export const CONNECTORS: Connector[] = [...CORE_CONNECTORS, ...ATLASSIAN, ...CRM, ...MICROSOFT, ...SUPPORT_MESSAGING, ...WORK_FILES];
+
 export function connectorFor(type: string | null | undefined) {
   return CONNECTORS.find((c) => c.type === type);
 }
 
 /** Tools on the roadmap. Shown read-only: there is no connector for them yet. */
-export const PLANNED: { type: string; name: string; category: CatalogCategory; detail?: string }[] = [
+const ROADMAP: { type: string; name: string; category: CatalogCategory; detail?: string; covers?: string[] }[] = [
   { type: "jira", name: "Jira", category: "engineering" },
   { type: "confluence", name: "Confluence", category: "docs" },
   { type: "hubspot", name: "HubSpot", category: "crm" },
   { type: "salesforce", name: "Salesforce", category: "crm" },
-  { type: "microsoft_365", name: "Microsoft 365", category: "suite", detail: "Outlook, Teams, SharePoint and OneDrive" },
+  {
+    type: "microsoft_365", name: "Microsoft 365", category: "suite", detail: "Outlook, Teams, SharePoint and OneDrive",
+    covers: ["microsoft_outlook", "microsoft_onedrive", "microsoft_teams", "microsoft_calendar"],
+  },
   { type: "whatsapp", name: "WhatsApp Business", category: "communication" },
+  { type: "zendesk", name: "Zendesk", category: "support" },
+  { type: "intercom", name: "Intercom", category: "support" },
+  { type: "asana", name: "Asana", category: "projects" },
+  { type: "dropbox", name: "Dropbox", category: "files" },
+  { type: "box", name: "Box", category: "files" },
 ];
+
+/** Tools on the roadmap that have no working connector yet (drops out automatically once one lands). */
+export const PLANNED = ROADMAP.filter(
+  (p) => !CONNECTORS.some((c) => c.type === p.type || (p.covers ?? []).includes(c.type))
+).map(({ covers: _covers, ...rest }) => rest);
 
 /** Accepts the provider names the callbacks send ("google_drive") and loose forms ("google-drive"). */
 export function providerKey(raw: string | null | undefined) {

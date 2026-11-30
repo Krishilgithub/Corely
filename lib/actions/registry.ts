@@ -9,6 +9,14 @@ import { emailActions } from "./providers/email";
 import { slackActions } from "./providers/slack";
 import { linearActions } from "./providers/linear";
 import { httpActions } from "./providers/http";
+import { atlassianActions } from "./providers/atlassian";
+import { hubspotActions } from "./providers/hubspot";
+import { salesforceActions } from "./providers/salesforce";
+import { microsoftActions } from "./providers/microsoft";
+import { whatsappActions } from "./providers/whatsapp";
+import { zendeskActions } from "./providers/zendesk";
+import { intercomActions } from "./providers/intercom";
+import { asanaActions } from "./providers/asana";
 import type { ActionAvailability, AnyActionDefinition } from "./types";
 
 const PROVIDERS: AnyActionDefinition[][] = [
@@ -17,7 +25,14 @@ const PROVIDERS: AnyActionDefinition[][] = [
   slackActions,
   linearActions,
   httpActions,
-  // Wave 3b connectors: add `<provider>Actions` here.
+  atlassianActions,
+  hubspotActions,
+  salesforceActions,
+  microsoftActions,
+  whatsappActions,
+  zendeskActions,
+  intercomActions,
+  asanaActions,
 ];
 
 const REGISTRY = new Map<string, AnyActionDefinition>();
