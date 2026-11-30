@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- plain Node script run outside the app */
 // Screenshot helper for the shared dev server (http://localhost:3200), logged in as the seeded admin.
 // Usage: node shot.js <path> <out.png> [width=390] [light|dark] [fullpage=0]
 //   e.g. node shot.js /dashboard/sources /tmp/.../sources.png 390 dark

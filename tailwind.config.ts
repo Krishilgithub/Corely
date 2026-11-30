@@ -1,12 +1,15 @@
 import type { Config } from "tailwindcss";
+import type { PluginAPI } from "tailwindcss/types/config";
+import tailwindAnimate from "tailwindcss-animate";
+import typography from "@tailwindcss/typography";
 // @ts-expect-error - No types for this internal Tailwind utility
 import flattenColorPalette from "tailwindcss/lib/util/flattenColorPalette";
 
 // Plugin to add each Tailwind color as a global CSS variable, e.g. var(--gray-200).
-function addVariablesForColors({ addBase, theme }: any) {
-  let allColors = flattenColorPalette(theme("colors"));
-  let newVars = Object.fromEntries(
-    Object.entries(allColors).map(([key, val]) => [`--${key}`, val])
+function addVariablesForColors({ addBase, theme }: Pick<PluginAPI, "addBase" | "theme">) {
+  const allColors = flattenColorPalette(theme("colors"));
+  const newVars: Record<string, string> = Object.fromEntries(
+    Object.entries(allColors as Record<string, string>).map(([key, val]) => [`--${key}`, val])
   );
 
   addBase({
@@ -154,8 +157,8 @@ const config: Config = {
     },
   },
   plugins: [
-    require("tailwindcss-animate"),
-    require("@tailwindcss/typography"),
+    tailwindAnimate,
+    typography,
     addVariablesForColors,
   ],
 };

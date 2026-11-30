@@ -5,6 +5,8 @@ const compat = new FlatCompat({
 });
 
 const eslintConfig = [
+  // Generated output and Next's own type stub.
+  { ignores: [".next/**", "next-env.d.ts", "node_modules/**"] },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
 ];
 
