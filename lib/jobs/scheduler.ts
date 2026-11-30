@@ -3,6 +3,7 @@ import { finishSyncRun } from "@/modules/sources/pipeline";
 import { enqueue, LOCK_TIMEOUT_MS } from "./queue";
 import { SYNCABLE_SOURCE_TYPES } from "./connectors";
 import { enqueueSourceSync, INTERRUPTED_RUN_MESSAGE, SOURCE_SYNC_JOB } from "./source-sync";
+import { BILLING_RECONCILE_JOB } from "./register/billing";
 
 export const SCHEDULER_TICK_JOB = "scheduler.tick";
 export const JOBS_CLEANUP_JOB = "jobs.cleanup";
@@ -13,6 +14,8 @@ export const SYNC_STALE_MS = (Number(process.env.SYNC_STALE_MINUTES) || 30) * 60
 const MAX_SOURCES_PER_TICK = 200;
 /** Daily cleanup time (UTC hour). */
 const CLEANUP_HOUR_UTC = 3;
+/** Daily Stripe reconciliation time (UTC hour). */
+const BILLING_RECONCILE_HOUR_UTC = 5;
 
 /** Limit a pass to one workspace (admin "sync everything now", tests). Default: all workspaces. */
 export interface SchedulerScope {
@@ -88,16 +91,36 @@ export async function resetStuckSources(now = new Date(), scope: SchedulerScope 
   return count;
 }
 
-function nextCleanupAt(now: Date): Date {
-  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), CLEANUP_HOUR_UTC));
+/** The next time it is `hourUtc`:00 UTC, strictly after `now`. */
+function nextDailyAt(now: Date, hourUtc: number): Date {
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hourUtc));
   if (next <= now) next.setUTCDate(next.getUTCDate() + 1);
   return next;
+}
+
+function nextCleanupAt(now: Date): Date {
+  return nextDailyAt(now, CLEANUP_HOUR_UTC);
+}
+
+/**
+ * Dedupe key of the billing.reconcile run for the day it runs on. Queue dedupe keys only hold while a
+ * job is queued/running, so the key names the day: every tick of the day returns the same queued
+ * job, and once it has run the next tick queues tomorrow's. At most one reconcile per UTC day.
+ */
+export function billingReconcileDedupeKey(runAt: Date): string {
+  return `${BILLING_RECONCILE_JOB}:${runAt.toISOString().slice(0, 10)}`;
+}
+
+/** Keep one billing.reconcile queued for the next BILLING_RECONCILE_HOUR_UTC (the handler no-ops without Stripe). */
+export async function scheduleBillingReconcile(now = new Date()) {
+  const runAt = nextDailyAt(now, BILLING_RECONCILE_HOUR_UTC);
+  return enqueue(BILLING_RECONCILE_JOB, {}, { dedupeKey: billingReconcileDedupeKey(runAt), runAt, maxAttempts: 3 });
 }
 
 /**
  * One scheduler pass, safe to run often and from several runners at once (everything is deduped):
  * close dead runs, un-stick sources, queue `source.sync` for every enabled source whose nextSyncAt is
- * due, and keep one daily `jobs.cleanup` queued.
+ * due, and keep one daily `jobs.cleanup` and one daily `billing.reconcile` queued.
  */
 export async function schedulerTick(now = new Date(), scope: SchedulerScope = {}): Promise<SchedulerTickResult> {
   const staleRunsFailed = await failStaleRuns(now, scope);
@@ -131,6 +154,7 @@ export async function schedulerTick(now = new Date(), scope: SchedulerScope = {}
 
   if (!scope.workspaceId) {
     await enqueue(JOBS_CLEANUP_JOB, {}, { dedupeKey: JOBS_CLEANUP_JOB, runAt: nextCleanupAt(now), maxAttempts: 3 });
+    await scheduleBillingReconcile(now);
   }
 
   return { staleRunsFailed, stuckSourcesReset, syncsQueued };

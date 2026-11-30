@@ -13,7 +13,7 @@ import { auth } from "@/lib/auth-server";
 import { z } from "zod";
 import { getVisibleSourceIds } from "@/lib/source-access";
 import { chatPermissionsFor, findReadableChat, findWritableChat } from "@/lib/chat-access";
-import { redactCitations } from "../redact";
+import { readableCitedDocuments, redactCitations } from "../redact";
 import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +45,9 @@ export async function GET(
 
     // A shared conversation can cite sources the reader may not open. Those citations keep
     // only their type and score: no title, link, snippet or document id.
-    const visible = new Set(await getVisibleSourceIds(user));
+    // Per-document ACLs too: a restricted file in a readable source stays hidden.
+    const [visibleIds, readableDocs] = await Promise.all([getVisibleSourceIds(user), readableCitedDocuments(user, messages)]);
+    const visible = new Set(visibleIds);
     const { userId, ...session } = chat;
     const perms = chatPermissionsFor(user, { userId });
 
@@ -53,7 +55,7 @@ export async function GET(
       ...session,
       ownerName: owner?.name || owner?.email || null,
       ...perms,
-      messages: messages.map((m) => ({ ...m, sources: redactCitations(m.sources, visible, perms.isOwner) })),
+      messages: messages.map((m) => ({ ...m, sources: redactCitations(m.sources, visible, perms.isOwner, readableDocs) })),
     });
   } catch (err) {
     const unauthorized = authError(err);

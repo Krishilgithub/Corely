@@ -23,6 +23,10 @@ One file per area, named `NN-area.md` (NN = wave, e.g. `10-auth-sessions.md`). U
 | [02-mobile-from-vyapar.md](02-mobile-from-vyapar.md) | Phone experience, patterns taken from the Vyapar app |
 | [03-supabase-rls.md](03-supabase-rls.md) | Turning on Row Level Security in production |
 
+### Wave 1: foundations
+
+| File | Topic |
+|---|---|
 | [10-auth-sessions.md](10-auth-sessions.md) | Revocable sessions, lockout, rate limits, single-use OAuth state, security headers |
 | [11-data-access.md](11-data-access.md) | Per-source visibility, private chats, per-user notification reads, RBAC clean-up |
 | [12-jobs-pipeline.md](12-jobs-pipeline.md) | Postgres job queue, scheduled sync, the ingestion pipeline, the btree vector-index bug |
@@ -30,5 +34,22 @@ One file per area, named `NN-area.md` (NN = wave, e.g. `10-auth-sessions.md`). U
 | [14-retrieval-ai.md](14-retrieval-ai.md) | Hybrid retrieval, prompt-injection defence, citation checks, usage budgets |
 | [15-db-sync.md](15-db-sync.md) | Why `prisma db push` is banned and how `npm run db:sync` applies schema + SQL |
 
-Later waves add their own entries below as they land.
+### Wave 2: connectors and enterprise
+
+| File | Topic |
+|---|---|
+| [20-google-connectors.md](20-google-connectors.md) | Google Drive, Gmail and Calendar on the pipeline: change feeds, push channels, file parsers |
+| [21-slack-notion.md](21-slack-notion.md) | Slack and Notion connectors: incremental sync, events/webhooks, per-message chunks, attachments |
+| [22-github-linear.md](22-github-linear.md) | GitHub and Linear connectors: issues, PRs, docs, releases, webhooks and rate limits |
+| [23-document-acl.md](23-document-acl.md) | Per-document ACLs mirrored from each tool, connected accounts, identity matching |
 | [24-enterprise-identity.md](24-enterprise-identity.md) | Memberships and workspace switching, deactivation, TOTP MFA, OIDC/SAML SSO, verified domains, SCIM |
+| [25-compliance-api.md](25-compliance-api.md) | Retention, data export and erasure, workspace deletion, hash-chained audit log, scoped API keys and /api/v1 |
+| [26-billing.md](26-billing.md) | Stripe billing, plans and limits from one file, metering, the Billing tab |
+
+### Wave 3: fixes, more connectors, workflows and memory
+
+| File | Topic |
+|---|---|
+| [33-integration-fixes.md](33-integration-fixes.md) | Wave 2 follow-ups: no secrets in source config, Shared Drive/repo pickers, disconnect clean-up, freshness per type, citation ACLs in chat history, memberships everywhere |
+
+Add a row here when a note lands (30–32 fixes, 40+ connectors, workflows, memory and bots).

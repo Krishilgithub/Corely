@@ -38,6 +38,9 @@ const FILTER_MATCH: Record<Exclude<StatusFilter, "all">, DisplayStatus[]> = {
 
 const UPLOAD_ACCEPT = ".txt,.md,.csv,.json,.pdf,.doc,.docx";
 
+/** Connectors whose OAuth callback queues the first sync itself (enqueueSourceSync(…, "connect")). */
+const FIRST_SYNC_ON_CONNECT = new Set(["notion", "gmail", "google_calendar", "slack", "linear", "google_drive", "github"]);
+
 export default function SourcesMain() {
   const { hasPermission, isLoading: authLoading } = useAuth();
   // Connecting, syncing, uploading, changing access and deleting all need sources:write on the server.
@@ -76,18 +79,21 @@ export default function SourcesMain() {
     (provider: string, sourceId: string | null) => {
       const connector = connectorFor(provider);
       const name = connector?.name ?? "Source";
-      // Notion and Gmail start syncing in the callback; watch so the status updates.
+      // Every OAuth callback queues the first sync; watch so the status updates.
       watch(30000);
       void refresh();
       if (sourceId && connector?.scope) {
+        // Drive and GitHub wait a few minutes before their first sync so the scope can be chosen;
+        // saving a choice starts it at once.
+        const what = connector.scope === "repos" ? "repositories" : "folders";
         setSettings({ id: sourceId, tab: "scope" });
         toast.success(`${name} connected`, {
-          description: `Choose which ${connector.scope === "repos" ? "repositories" : "folders"} to index, then save to start the first sync.`,
+          description: `Choose which ${what} to index and save to start the first sync now. Otherwise it starts in a few minutes with all ${what}.`,
         });
-      } else if (provider === "notion" || provider === "gmail") {
-        toast.success(`${name} connected`, { description: "The first sync has started. Content appears here as it's indexed." });
+      } else if (FIRST_SYNC_ON_CONNECT.has(provider)) {
+        toast.success(`${name} connected`, { description: "First sync started. Content appears here as it's indexed." });
       } else {
-        toast.success(`${name} connected`, { description: "Choose Run first sync on the source to start indexing." });
+        toast.success(`${name} connected`, { description: "Choose Sync now on the source to start indexing." });
       }
     },
     [refresh, watch]
@@ -138,7 +144,7 @@ export default function SourcesMain() {
       title: isUploads ? "Delete all uploaded files?" : `Disconnect ${source.name}?`,
       description: isUploads
         ? `This removes ${items} and their search index from Corely. This can't be undone.`
-        : `This removes ${items} and their search index from Corely, and deletes the access tokens Corely stored. Memories and past answers that cited it are kept. To revoke access completely, also remove Corely in ${sourceTypeLabel(source.type)}'s settings.`,
+        : `This removes ${items}, their search index and the memories learned from them, and deletes the access tokens Corely stored. Past answers stay, but their citations of it no longer open. To revoke access completely, also remove Corely in ${sourceTypeLabel(source.type)}'s settings.`,
       confirmLabel: isUploads ? "Delete uploads" : "Disconnect source",
       tone: "danger",
     });

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { getVisibleSourceIds } from "@/lib/source-access";
 import { chatReadWhere } from "@/lib/chat-access";
+import { activeMemberWhere } from "@/app/api/workspace/members/helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,8 @@ export async function GET() {
     const visible = await getVisibleSourceIds(user);
 
     const [peopleCount, sessionsCount, memoriesCount] = await Promise.all([
-      prisma.user.count({ where: { workspaceId } }),
+      // Active members of this workspace (memberships), not everyone whose home it is.
+      prisma.user.count({ where: activeMemberWhere(workspaceId) }),
       prisma.chatSession.count({ where: chatReadWhere(user) }),
       prisma.orgMemory.count({
         where: { workspaceId, OR: [{ sourceDocumentId: null }, { sourceDocument: { sourceId: { in: visible } } }] },

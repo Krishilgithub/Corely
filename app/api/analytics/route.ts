@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth-server";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { prisma } from "@/lib/db";
 import { canSeeSpend, getUsageSummary, startOfMonthUtc } from "@/lib/usage";
+import { activeMemberWhere } from "@/app/api/workspace/members/helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,8 @@ const DEFAULT_DAYS = 30;
  * GET /api/analytics?days=30
  *
  * - queries / questions: questions asked (user chat messages) in the period;
- * - activeUsers: people who asked, used an AI feature, or signed in during the period;
+ * - activeUsers: people who asked, used an AI feature, or signed in to this workspace during the period;
+ * - totalUsers: active members of this workspace (memberships, not users.workspace_id);
  * - storage: summed in SQL (octet_length), never by loading documents;
  * - answer quality: share of rated answers marked helpful;
  * - cost: this month's LLM spend (admins / billing / settings managers only).
@@ -34,7 +36,7 @@ export async function GET(request: NextRequest) {
         where: { sender: "corely", createdAt: { gte: since }, feedback: { not: null }, session: { workspaceId } },
         _count: { _all: true },
       }),
-      prisma.user.count({ where: { workspaceId, status: "active" } }),
+      prisma.user.count({ where: activeMemberWhere(workspaceId) }),
       prisma.source.count({ where: { workspaceId } }),
       prisma.document.count({ where: { workspaceId } }),
       prisma.$queryRaw<{ count: number }[]>`
@@ -45,8 +47,8 @@ export async function GET(request: NextRequest) {
           SELECT cs.user_id FROM chat_messages cm JOIN chat_sessions cs ON cs.id = cm.session_id
             WHERE cs.workspace_id = ${workspaceId}::uuid AND cm.created_at >= ${since} AND cm.sender = 'user' AND cs.user_id IS NOT NULL
           UNION
-          SELECT id FROM users
-            WHERE workspace_id = ${workspaceId}::uuid AND last_login_at >= ${since}
+          SELECT user_id FROM sessions
+            WHERE workspace_id = ${workspaceId}::uuid AND COALESCE(last_seen_at, created_at) >= ${since}
         ) a`,
       prisma.$queryRaw<{ bytes: bigint | number | null }[]>`
         SELECT COALESCE(SUM(octet_length(raw_content)), 0)::bigint AS bytes

@@ -1,23 +1,31 @@
 /**
  * Download and text extraction for files attached in Slack messages and Notion file/PDF blocks
  * (CON-16). Size-capped, host-allowlisted (no fetching of arbitrary user-supplied URLs), and
- * limited to formats we can turn into text: PDF, DOCX and text-like files (snippets, code, CSV,
- * Markdown, JSON…). Images, audio, video and archives are skipped (no OCR).
- *
- * When a shared extractor (lib/extract-text.ts) lands, extractFileText should delegate to it.
+ * limited to formats we can turn into text. Parsing goes through the shared extractor
+ * (modules/sources/parsers: PDF, Word, Excel, PowerPoint, text/CSV/JSON), the same one Drive,
+ * Gmail attachments and uploads use. Slack snippets and code files are read as plain text.
+ * Images, audio, video and archives are skipped (no OCR).
  */
 import { withRetry, HttpError, isTransientError } from "@/lib/retry";
+import {
+  cleanText,
+  extractText,
+  fileKind as sharedFileKind,
+  maxFileBytes as sharedMaxFileBytes,
+  MIME,
+  type FileKind as SharedFileKind,
+} from "@/modules/sources/parsers";
 
-/** Default per-file cap; override with CONNECTOR_MAX_FILE_BYTES. */
-export const DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
 /** Text kept from one file, so one huge log does not drown a channel or page. */
 export const MAX_FILE_TEXT_CHARS = 200_000;
 
+/** Per-file cap: CONNECTOR_MAX_FILE_BYTES when set, else the shared parser limit (INGEST_MAX_FILE_BYTES, 25 MB). */
 export function maxFileBytes(): number {
-  return Number(process.env.CONNECTOR_MAX_FILE_BYTES) || DEFAULT_MAX_FILE_BYTES;
+  return Number(process.env.CONNECTOR_MAX_FILE_BYTES) || sharedMaxFileBytes();
 }
 
-export type FileKind = "pdf" | "docx" | "text";
+/** The shared parser kinds (pdf, docx, xlsx, pptx, text, csv). */
+export type FileKind = SharedFileKind;
 
 const TEXT_EXTENSIONS = new Set([
   "txt", "text", "md", "markdown", "csv", "tsv", "json", "yaml", "yml", "xml", "html", "htm", "log", "ini", "toml",
@@ -37,13 +45,18 @@ function extensionOf(name: string | null | undefined): string {
   return m ? m[1].toLowerCase() : "";
 }
 
+/** Slack's filetype names for the office/PDF formats the shared parser reads. */
+const SLACK_DOCUMENT_FILETYPES: Record<string, FileKind> = { pdf: "pdf", docx: "docx", xlsx: "xlsx", pptx: "pptx", csv: "csv", tsv: "csv" };
+
 /** Which extractor applies, from MIME type, Slack filetype or file name. null = unsupported. */
 export function fileKindOf(input: { mimeType?: string | null; name?: string | null; filetype?: string | null }): FileKind | null {
+  const shared = sharedFileKind({ mimeType: input.mimeType, fileName: input.name });
+  if (shared) return shared;
   const mime = (input.mimeType ?? "").toLowerCase().split(";")[0].trim();
   const ext = extensionOf(input.name);
   const filetype = (input.filetype ?? "").toLowerCase();
-  if (mime === "application/pdf" || ext === "pdf" || filetype === "pdf") return "pdf";
-  if (mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || ext === "docx" || filetype === "docx") return "docx";
+  if (SLACK_DOCUMENT_FILETYPES[filetype]) return SLACK_DOCUMENT_FILETYPES[filetype];
+  // Code, snippets, logs and other text-like files the shared parser has no MIME/extension entry for.
   if (mime.startsWith("text/")) return "text";
   if (["application/json", "application/xml", "application/x-yaml", "application/yaml", "application/javascript", "application/x-sh", "application/sql"].includes(mime)) return "text";
   if (SLACK_TEXT_FILETYPES.has(filetype)) return "text";
@@ -51,9 +64,9 @@ export function fileKindOf(input: { mimeType?: string | null; name?: string | nu
   return null;
 }
 
-/** File type label stored on the Document (freshness/decay and UI icons key on it). */
+/** File type label stored on the Document (freshness/decay in lib/freshness.ts and UI icons key on it). */
 export function documentFileType(kind: FileKind): string {
-  return kind === "pdf" ? "pdf" : kind === "docx" ? "docx" : "text";
+  return kind === "text" ? "text" : kind;
 }
 
 export class FileTooLargeError extends Error {
@@ -120,68 +133,35 @@ export async function downloadWithLimit(
   );
 }
 
-let pdfPolyfilled = false;
-function polyfillPdfGlobals() {
-  if (pdfPolyfilled) return;
-  pdfPolyfilled = true;
-  // pdf.js expects a few DOM classes even for text extraction (same as the Drive connector/upload route).
-  const g = globalThis as Record<string, unknown>;
-  if (typeof g.DOMMatrix === "undefined") {
-    g.DOMMatrix = class DOMMatrix {
-      a = 1; b = 0; c = 0; d = 1; e = 0; f = 0;
-    };
-  }
-  if (typeof g.ImageData === "undefined") g.ImageData = class ImageData {};
-  if (typeof g.Path2D === "undefined") g.Path2D = class Path2D {};
-}
-
-async function pdfText(buffer: Buffer): Promise<string> {
-  polyfillPdfGlobals();
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const pdfImport = require("pdf-parse");
-  const PDFParse = pdfImport.PDFParse || (typeof pdfImport === "function" ? pdfImport : pdfImport.default);
-  try {
-    PDFParse.setWorker(require.resolve("pdfjs-dist/legacy/build/pdf.worker.mjs"));
-  } catch {
-    // Older builds resolve the worker themselves.
-  }
-  const parser = new PDFParse({ data: buffer });
-  try {
-    const parsed = await parser.getText();
-    return String(parsed?.text ?? "");
-  } finally {
-    await parser.destroy?.();
-  }
-}
-
-async function docxText(buffer: Buffer): Promise<string> {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const mammoth = require("mammoth");
-  const result = await mammoth.extractRawText({ buffer });
-  return String(result?.value ?? "");
-}
-
 /** A body that is really a login/HTML error page (e.g. a Slack file fetched without files:read). */
 function looksLikeHtml(buffer: Buffer): boolean {
   const head = buffer.subarray(0, 512).toString("utf8").trimStart().toLowerCase();
   return head.startsWith("<!doctype html") || head.startsWith("<html");
 }
 
-/** Text of a downloaded file, trimmed to MAX_FILE_TEXT_CHARS. Empty string when nothing usable. */
+/** Magic bytes each binary kind must start with (an HTML error page is never parsed as a PDF). */
+function hasExpectedSignature(buffer: Buffer, kind: FileKind): boolean {
+  if (kind === "pdf") return buffer.subarray(0, 5).toString("latin1") === "%PDF-";
+  if (kind === "docx" || kind === "xlsx" || kind === "pptx") return buffer[0] === 0x50 && buffer[1] === 0x4b; // zip
+  return true;
+}
+
+/**
+ * Text of a downloaded file through the shared parser, trimmed to MAX_FILE_TEXT_CHARS. Empty string
+ * when nothing usable (wrong magic bytes, an HTML error page, binary data); a file the parser
+ * can't read throws (callers log and skip it).
+ */
 export async function extractFileText(buffer: Buffer, kind: FileKind, options: { allowHtml?: boolean } = {}): Promise<string> {
-  if (buffer.length === 0) return "";
+  if (buffer.length === 0 || !hasExpectedSignature(buffer, kind)) return "";
   let text: string;
-  if (kind === "pdf") {
-    if (buffer.subarray(0, 5).toString("latin1") !== "%PDF-") return "";
-    text = await pdfText(buffer);
-  } else if (kind === "docx") {
-    if (buffer[0] !== 0x50 || buffer[1] !== 0x4b) return ""; // not a zip
-    text = await docxText(buffer);
-  } else {
+  if (kind === "text" || kind === "csv") {
     if (!options.allowHtml && looksLikeHtml(buffer)) return "";
     if (buffer.subarray(0, 8192).includes(0)) return ""; // binary
-    text = buffer.toString("utf8");
+    // Code and snippets have no MIME/extension entry in the shared parser: clean the text the same way.
+    text = cleanText(buffer.toString("utf8").replace(/^\uFEFF/, ""));
+  } else {
+    // The download was already size-checked; parser errors go to the caller, which logs and skips the file.
+    text = await extractText({ data: buffer, mimeType: MIME[kind], maxBytes: Math.max(buffer.length, maxFileBytes()) });
   }
-  text = text.replace(/\r\n/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{4,}/g, "\n\n\n").trim();
   return text.length > MAX_FILE_TEXT_CHARS ? `${text.slice(0, MAX_FILE_TEXT_CHARS)}\n…` : text;
 }

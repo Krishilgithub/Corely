@@ -6,13 +6,14 @@
  *   permissions:   "everyone" | "roles" | "private"   ("admins" is the legacy name of "private")
  *   sharedRoleIds: role ids of this workspace, used when permissions is "roles"
  *
- * Only the fields sent are changed. A scope change resets the status to idle so a new sync
- * can run; a visibility-only change leaves the sync state alone.
+ * Only the fields sent are changed. A real scope change (different folders or repositories) queues
+ * a sync at once (trigger "manual"; it also pulls forward a delayed first sync from connect) and
+ * starts it in the background like POST /sync. A visibility-only save leaves the sync state alone.
  * Needs sources:write and the right to manage the source (its owner, or sources:manage).
  * Only the owner may share a personal source such as a mailbox.
  */
 
-import { NextRequest } from "next/server";
+import { NextRequest, after } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -21,8 +22,21 @@ import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { canChangeSourceVisibility, getSourceForUser, readerOf, resolveSourceVisibility, sharedRoleIdsOf } from "@/lib/source-access";
 import { logAudit } from "@/lib/audit";
+import { enqueueSourceSync, isSyncableSourceType, registerBuiltInJobHandlers, runJobById, defaultWorkerId } from "@/lib/jobs";
+import { publicSourceConfig } from "../../public-config";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+// The inline sync run keeps the function alive after the response.
+export const maxDuration = 300;
+
+/** Order-insensitive comparison of two string lists (undefined/null = empty = "everything"). */
+function sameList(a: unknown, b: unknown): boolean {
+  const norm = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string"))].sort() : []);
+  const x = norm(a);
+  const y = norm(b);
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
 
 const configSchema = z.object({
   folderIds: z.array(z.string().max(200)).max(500).nullable().optional(),
@@ -67,7 +81,13 @@ export async function POST(
       if (found !== nextRoleIds.length) return errorResponse("Some of those roles are not in this workspace", 400);
     }
 
-    const scopeChanged = folderIds !== undefined || selectedRepos !== undefined;
+    // Legacy single-folder configs count as a one-item list.
+    const currentFolders = Array.isArray(currentConfig.folderIds)
+      ? currentConfig.folderIds
+      : typeof currentConfig.folderId === "string" && currentConfig.folderId ? [currentConfig.folderId] : [];
+    const scopeChanged =
+      (folderIds !== undefined && !sameList(folderIds, currentFolders)) ||
+      (selectedRepos !== undefined && !sameList(selectedRepos, currentConfig.selectedRepos));
     const updatedConfig: Record<string, unknown> = {
       ...currentConfig,
       ...(folderIds !== undefined && { folderIds }),
@@ -94,11 +114,30 @@ export async function POST(
       where: { id: source.id },
       data: {
         config: updatedConfig as Prisma.InputJsonObject,
-        // Reset to idle when the scope changed so the user can review and sync with the new config.
-        ...(scopeChanged && { status: "idle", errorMessage: null }),
+        // A new scope clears the old error; the sync queued below reports its own outcome.
+        ...(scopeChanged && { errorMessage: null, ...(source.status === "syncing" ? {} : { status: "idle" }) }),
       },
       select: { id: true, name: true, type: true, status: true, config: true },
     });
+
+    // Index the new scope now instead of waiting for the schedule. The connectors compare the
+    // scope with the one their cursor was taken for and run a full listing when it changed.
+    let syncQueued = false;
+    if (scopeChanged && isSyncableSourceType(source.type)) {
+      const job = await enqueueSourceSync(source, "manual");
+      syncQueued = true;
+      if (job.status === "queued" && process.env.JOBS_RUN_INLINE !== "false") {
+        after(async () => {
+          try {
+            registerBuiltInJobHandlers();
+            await runJobById(job.id, defaultWorkerId("inline"));
+          } catch (err) {
+            // The job stays queued and the cron/worker picks it up.
+            console.error("[Save Config] Inline sync run failed:", err instanceof Error ? err.message : err);
+          }
+        });
+      }
+    }
 
     await logAudit({
       workspaceId: user.workspaceId,
@@ -115,8 +154,10 @@ export async function POST(
     });
     return successResponse({
       ...updatedSource,
+      config: publicSourceConfig(updatedSource.config),
       visibility: resolveSourceVisibility(updatedSource),
       sharedRoleIds: sharedRoleIdsOf(updatedSource.config),
+      syncQueued,
     });
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);

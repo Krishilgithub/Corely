@@ -2,6 +2,7 @@
  * GET /api/sources — the sources the caller may read, plus (for sources:manage) every
  * source in the workspace so it can be administered. Each row says what the caller may
  * do with it. Content access is decided per source: see lib/source-visibility.ts.
+ * `config` is returned without secrets (app/api/sources/public-config.ts).
  */
 
 import { prisma } from "@/lib/db";
@@ -16,6 +17,7 @@ import {
   resolveSourceVisibility,
   sharedRoleIdsOf,
 } from "@/lib/source-access";
+import { publicSourceConfig } from "./public-config";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +54,8 @@ export async function GET() {
         const { userId, user: owner, ...rest } = s;
         return {
           ...rest,
+          // Settings only: webhook secrets and other tokens never leave the server.
+          config: publicSourceConfig(s.config),
           visibility: resolveSourceVisibility(s),
           sharedRoleIds: sharedRoleIdsOf(s.config),
           ownerName: owner?.name || owner?.email || null,

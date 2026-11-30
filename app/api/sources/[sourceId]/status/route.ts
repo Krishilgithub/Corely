@@ -11,6 +11,7 @@ import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { getSourceForUser } from "@/lib/source-access";
 import { sourceSyncDedupeKey } from "@/lib/jobs/source-sync";
+import { publicSourceConfig } from "../../public-config";
 
 export const dynamic = "force-dynamic";
 
@@ -64,7 +65,7 @@ export async function GET(
       ? { id: job.id, status: job.status, runAt: job.runAt, attempts: job.attempts, maxAttempts: job.maxAttempts, lastError: job.lastError }
       : null;
 
-    return successResponse({ ...source, syncRun, job: activeJob });
+    return successResponse({ ...source, config: publicSourceConfig(source.config), syncRun, job: activeJob });
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);
     if (error instanceof Error && (error.message === "Unauthorized" || error.message === "User not found")) return errorResponse("Unauthorized", 401);

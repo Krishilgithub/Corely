@@ -11,6 +11,9 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { safeEqual } from "@/lib/webhooks/verify";
 import { appUrl } from "@/lib/app-url";
+import { decrypt } from "@/lib/crypto";
+import { errorStatus } from "@/lib/retry";
+import { createGitHubClient, type GitHubClientOptions } from "./github-client";
 import { unionList } from "./github-linear-sync-hints";
 import {
   discussionExternalId,
@@ -227,6 +230,61 @@ export function sourceCoversRepo(config: unknown, fullName: string): boolean {
   if (!Array.isArray(selected) || selected.length === 0) return true;
   const want = fullName.toLowerCase();
   return selected.some(s => typeof s === "string" && s.toLowerCase() === want);
+}
+
+// ── Cleanup on disconnect ────────────────────────────────────────────────────
+
+export interface RepoHookRef {
+  fullName: string;
+  hookId: number;
+}
+
+/** Webhooks Corely created itself, from the connector's cursor (syncCursor.repos[id].hookId). */
+export function createdRepoHooks(syncCursor: unknown): RepoHookRef[] {
+  const repos = (syncCursor as { repos?: Record<string, { fullName?: unknown; hookId?: unknown }> } | null)?.repos;
+  if (!repos || typeof repos !== "object") return [];
+  const refs: RepoHookRef[] = [];
+  for (const rc of Object.values(repos)) {
+    if (typeof rc?.hookId === "number" && typeof rc.fullName === "string" && rc.fullName.includes("/")) {
+      refs.push({ fullName: rc.fullName, hookId: rc.hookId });
+    }
+  }
+  return refs;
+}
+
+/**
+ * Delete the repository webhooks Corely created for this source, for when it is disconnected.
+ * Call it before the source row (and its token) is deleted. Best effort: never throws. Hooks added
+ * by hand are left alone (they fail with 404 once the source is gone and can be removed in GitHub).
+ */
+export async function removeCreatedRepoHooks(
+  source: { id: string; accessToken: string | null; syncCursor: unknown },
+  options: GitHubClientOptions = {}
+): Promise<{ removed: number; failed: number }> {
+  const hooks = createdRepoHooks(source.syncCursor);
+  if (hooks.length === 0 || !source.accessToken) return { removed: 0, failed: hooks.length };
+  let token: string;
+  try {
+    token = decrypt(source.accessToken);
+  } catch {
+    return { removed: 0, failed: hooks.length };
+  }
+  const octokit = createGitHubClient(token, { retries: 1, ...options });
+  let removed = 0;
+  let failed = 0;
+  for (const h of hooks) {
+    const [owner, repo] = h.fullName.split("/");
+    try {
+      await octokit.rest.repos.deleteWebhook({ owner, repo, hook_id: h.hookId });
+      removed++;
+    } catch (err) {
+      // 404: already deleted in GitHub (or the repository is gone).
+      if (errorStatus(err) === 404) removed++;
+      else failed++;
+    }
+  }
+  if (failed > 0) console.warn(`[GitHub] Could not remove ${failed} of ${hooks.length} webhooks of source ${source.id}`);
+  return { removed, failed };
 }
 
 export { issueExternalId, prExternalId };

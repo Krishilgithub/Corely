@@ -1,10 +1,13 @@
 import { NextRequest } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth-server";
 import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { getSourceForUser } from "@/lib/source-access";
 import { logAudit } from "@/lib/audit";
+import { assertWithinLimit, LimitExceededError } from "@/lib/billing/limits";
+import { publicSourceConfig } from "../../public-config";
 
 export const dynamic = "force-dynamic";
 
@@ -23,22 +26,13 @@ export async function POST(
       return errorResponse("Source not found", 404);
     }
     const existingSource = access.source;
+    // A copy is one more connected source on the plan.
+    await assertWithinLimit(user.workspaceId, "sources");
 
-    // Parse the existing config and remove any specific folderId so the user can configure a new one
-    let newConfig = {};
-    if (existingSource.config && typeof existingSource.config === 'object') {
-      newConfig = { ...existingSource.config };
-      // Remove folderId so the new source forces folder selection
-      if ('folderId' in newConfig) {
-        delete (newConfig as Record<string, unknown>).folderId;
-      }
-      if ('folderIds' in newConfig) {
-        delete (newConfig as Record<string, unknown>).folderIds;
-      }
-      if ('folderNames' in newConfig) {
-        delete (newConfig as Record<string, unknown>).folderNames;
-      }
-    }
+    // Settings only: secrets (webhook secrets, channel tokens) are never copied, and the folder
+    // choice is dropped so the copy asks for its own folders.
+    const newConfig = publicSourceConfig(existingSource.config);
+    for (const key of ["folderId", "folderName", "folderIds", "folderNames"]) delete newConfig[key];
 
     const newSource = await prisma.source.create({
       data: {
@@ -47,7 +41,7 @@ export async function POST(
         type: existingSource.type,
         name: `${existingSource.name} (Copy)`,
         status: "idle",
-        config: newConfig,
+        config: newConfig as Prisma.InputJsonObject,
       },
       select: { id: true, name: true, type: true, status: true, config: true, createdAt: true, updatedAt: true },
     });
@@ -61,8 +55,9 @@ export async function POST(
       details: JSON.stringify({ name: newSource.name, fromSourceId: existingSource.id }),
       request,
     });
-    return successResponse(newSource);
+    return successResponse({ ...newSource, config: publicSourceConfig(newSource.config) });
   } catch (error) {
+    if (error instanceof LimitExceededError) return errorResponse(error.message, 402);
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);
     if (error instanceof Error && (error.message === "Unauthorized" || error.message === "User not found")) return errorResponse("Unauthorized", 401);
     console.error("POST /api/sources/[sourceId]/duplicate error:", error);

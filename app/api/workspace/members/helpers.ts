@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { logAudit } from "@/lib/audit";
 import { LimitExceededError } from "@/lib/billing/limits";
 
@@ -5,22 +6,44 @@ import { LimitExceededError } from "@/lib/billing/limits";
 export { canManageMembers, countMemberManagers, legacyRoleFor } from "@/lib/memberships";
 
 /**
- * Writes an audit log row (through lib/audit.ts). Never fails the request: a missing audit row
- * must not undo the change. Kept for the routes that already call it; new code calls logAudit.
+ * Writes an audit log row through lib/audit.ts logAudit, so it joins the workspace's hash chain.
+ * Never fails the request: a missing audit row must not undo the change. Kept for the routes that
+ * already call it; new code calls logAudit directly.
  */
 export async function writeAuditLog(
   workspaceId: string,
   userId: string,
   action: string,
-  details: Record<string, unknown>
+  details: Record<string, unknown>,
+  extra: { targetType?: string; targetId?: string; request?: Request | null } = {}
 ): Promise<void> {
   await logAudit({
     workspaceId,
     userId,
     action,
+    targetType: extra.targetType ?? null,
+    targetId: extra.targetId ?? null,
     details: JSON.stringify({ ...details, timestamp: new Date().toISOString() }),
     metadata: details,
+    request: extra.request ?? null,
   });
+}
+
+/**
+ * Prisma filter for the people who are active members of a workspace (ENT-31): an active
+ * Membership there, or, for "legacy" users created before memberships, no membership rows at all
+ * and this as their home workspace (the same rule as lib/memberships.ts listWorkspaceMembers).
+ * Users deactivated everywhere are excluded. Use it instead of `users.workspace_id = …`, which
+ * misses people invited from another workspace and counts people who left.
+ */
+export function activeMemberWhere(workspaceId: string): Prisma.UserWhereInput {
+  return {
+    status: { not: "deactivated" },
+    OR: [
+      { memberships: { some: { workspaceId, status: "active" } } },
+      { workspaceId, memberships: { none: {} } },
+    ],
+  };
 }
 
 /** Maps the errors thrown by auth() / requirePermission() (and plan limits) to HTTP status codes. */

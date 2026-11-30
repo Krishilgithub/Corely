@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { errorResponse } from "@/lib/api-response";
 import { findReadableChat, chatPermissionsFor } from "@/lib/chat-access";
 import { getVisibleSourceIds } from "@/lib/source-access";
-import { redactCitations } from "../../redact";
+import { readableCitedDocuments, redactCitations } from "../../redact";
 import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/chats/[sessionId]/export
  * Returns a Markdown file with the full conversation transcript. Only for conversations the
- * caller may read (lib/chat-access.ts); citations of sources they can't read are redacted.
+ * caller may read (lib/chat-access.ts); citations of sources or documents they can't open are redacted.
  */
 export async function GET(
   _req: NextRequest,
@@ -26,7 +26,8 @@ export async function GET(
     if (!chat) return errorResponse("Session not found", 404);
     const messages = await prisma.chatMessage.findMany({ where: { sessionId: chat.id }, orderBy: { createdAt: "asc" } });
     const session = { ...chat, messages };
-    const visible = new Set(await getVisibleSourceIds(user));
+    const [visibleIds, readableDocs] = await Promise.all([getVisibleSourceIds(user), readableCitedDocuments(user, messages)]);
+    const visible = new Set(visibleIds);
     const { isOwner } = chatPermissionsFor(user, chat);
 
     const lines: string[] = [
@@ -50,7 +51,7 @@ export async function GET(
 
       // Append sources if present and is a Corely message
       if (msg.sender === "corely" && msg.sources) {
-        const sources = redactCitations(msg.sources, visible, isOwner) as Array<{ title?: string; url?: string; type?: string; confidenceScore?: number }>;
+        const sources = redactCitations(msg.sources, visible, isOwner, readableDocs) as Array<{ title?: string; url?: string; type?: string; confidenceScore?: number }>;
         if (Array.isArray(sources) && sources.length > 0) {
           lines.push(`> **Sources used:** ${sources.map(s => s.title || "Unnamed").join(", ")}`);
           lines.push(``);

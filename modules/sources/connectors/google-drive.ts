@@ -733,6 +733,30 @@ async function ensureDriveWatch(drive: DriveClient, source: Pick<Source, "id" | 
 }
 
 /**
+ * Stop the source's push channel, for when the source is disconnected (otherwise Google keeps
+ * calling /api/webhooks/drive until the channel expires, up to a week). Call it before the source
+ * row (and its tokens) is deleted. Best effort: never throws; says what happened for the log.
+ */
+export async function stopDriveWatch(
+  source: Pick<Source, "id" | "accessToken" | "refreshToken" | "syncCursor">
+): Promise<"stopped" | "no_channel" | "failed"> {
+  const channel = readDriveChannel(source.syncCursor);
+  if (!channel?.id || !channel.resourceId) return "no_channel";
+  try {
+    const auth = await authorizedGoogleClient(source, PRODUCT);
+    await googleCall(PRODUCT, () =>
+      google.drive({ version: "v3", auth }).channels.stop({ requestBody: { id: channel.id, resourceId: channel.resourceId } })
+    );
+    return "stopped";
+  } catch (err) {
+    // 404: the channel already expired. A revoked grant can't stop it; it expires on its own.
+    if (errorStatus(err) === 404) return "no_channel";
+    console.warn(`[Google Drive] Could not stop the push channel of source ${source.id}: ${shortError(err)}`);
+    return "failed";
+  }
+}
+
+/**
  * Job handler: renew the source's channel when it is within a day of expiring, then reschedule
  * itself for the next renewal. Ends (no reschedule) when the source is gone or push is off.
  */

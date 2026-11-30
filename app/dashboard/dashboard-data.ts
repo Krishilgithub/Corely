@@ -4,6 +4,7 @@ import { hasPermission, Permissions } from "@/lib/rbac";
 import { canManageSource, getVisibleSourceIds } from "@/lib/source-access";
 import { chatReadWhere } from "@/lib/chat-access";
 import { sanitizeNotificationText } from "@/app/api/notifications/sanitize";
+import { activeMemberWhere } from "@/app/api/workspace/members/helpers";
 
 // Server-only helper. It builds everything the dashboard home shows from real
 // database rows. Both app/dashboard/page.tsx and GET /api/dashboard use it.
@@ -116,6 +117,37 @@ function rangeStart(range: DateRange): Date {
   return new Date(0);
 }
 
+/** The user's role id in this workspace: their membership's, else users.role_id when it is their home. */
+async function roleInWorkspace(userId: string, workspaceId: string): Promise<string | null> {
+  const [membership, user] = await Promise.all([
+    prisma.membership.findUnique({ where: { userId_workspaceId: { userId, workspaceId } }, select: { roleId: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { roleId: true, workspaceId: true } }),
+  ]);
+  if (membership) return membership.roleId;
+  return user?.workspaceId === workspaceId ? user.roleId : null;
+}
+
+/** Up to 3 people who joined this workspace since `since`: when their membership began (legacy users: account creation). */
+async function recentJoins(workspaceId: string, since: Date) {
+  const [memberships, legacy] = await Promise.all([
+    prisma.membership.findMany({
+      where: { workspaceId, status: "active", createdAt: { gte: since }, user: { status: { not: "deactivated" } } },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: { createdAt: true, user: { select: { id: true, name: true, email: true } } },
+    }),
+    prisma.user.findMany({
+      where: { workspaceId, memberships: { none: {} }, status: { not: "deactivated" }, createdAt: { gte: since } },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: { id: true, name: true, email: true, createdAt: true },
+    }),
+  ]);
+  return [...memberships.map((m) => ({ ...m.user, createdAt: m.createdAt })), ...legacy]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, 3);
+}
+
 export async function getDashboardData(opts: {
   userId: string;
   userName: string | null;
@@ -127,10 +159,8 @@ export async function getDashboardData(opts: {
   dateRange: DateRange;
 }) {
   const { userId, userName, workspaceId, permissions, dateRange } = opts;
-  const roleId =
-    opts.roleId !== undefined
-      ? opts.roleId
-      : (await prisma.user.findUnique({ where: { id: userId }, select: { roleId: true } }))?.roleId ?? null;
+  // The role in THIS workspace: the membership's, or users.role_id for a legacy home-workspace user.
+  const roleId = opts.roleId !== undefined ? opts.roleId : await roleInWorkspace(userId, workspaceId);
   const accessUser = { id: userId, workspaceId, roleId, workspaceRole: { permissions } };
   // Document counts, source names and questions only come from what this user may read.
   const visible = await getVisibleSourceIds(accessUser);
@@ -166,7 +196,7 @@ export async function getDashboardData(opts: {
     prisma.chatSession.count({ where: { AND: [chatScope, { createdAt: { gte: gteDate } }] } }),
     prisma.chatMessage.count({ where: { session: chatScope, sender: "user", createdAt: { gte: gteDate } } }),
     prisma.chatMessage.count({ where: { session: chatScope, sender: "user" } }),
-    prisma.user.count({ where: { workspaceId } }),
+    prisma.user.count({ where: activeMemberWhere(workspaceId) }),
     prisma.project.count({ where: { workspaceId } }),
     prisma.source.findMany({
       where: { workspaceId },
@@ -186,12 +216,7 @@ export async function getDashboardData(opts: {
       _count: { _all: true },
       _max: { indexedAt: true },
     }),
-    prisma.user.findMany({
-      where: { workspaceId, createdAt: { gte: monthAgo } },
-      orderBy: { createdAt: "desc" },
-      take: 3,
-      select: { id: true, name: true, email: true, createdAt: true },
-    }),
+    recentJoins(workspaceId, monthAgo),
     // Only conversations this user may open: their own and ones shared with the workspace.
     prisma.chatMessage.findMany({
       where: { session: chatScope, sender: "user" },

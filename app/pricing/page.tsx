@@ -27,7 +27,7 @@ const FAQS = [
   {
     question: "What counts as an indexed document?",
     answer:
-      "One item Corely has indexed from a connected tool: a Notion page, a Google Doc, Sheet, PDF or Word file from Drive, a Gmail thread, a GitHub README or issue, a Linear issue, a Slack channel's messages, or a PDF or Word file you upload.",
+      "One item Corely has indexed from a connected tool: a Notion page, a Google Doc, Sheet or Slides file, or a PDF, Word, Excel or PowerPoint file from Drive, a Gmail thread, a Google Calendar event, a Slack channel's messages or a file shared in Slack, a GitHub issue, pull request, discussion, release or docs file, a Linear issue, project or document, or a file you upload.",
   },
   {
     question: "Is my data used to train AI models?",
@@ -37,12 +37,12 @@ const FAQS = [
   {
     question: "How long does it take to connect my tools?",
     answer:
-      "Connecting a tool is a sign-in with that tool (OAuth). Indexing time depends on how much content you have. You can re-sync any source from the Sources page; automatic scheduled sync is on the roadmap.",
+      "Connecting a tool is a sign-in with that tool (OAuth), and the first sync starts on its own. Indexing time depends on how much content you have. After that each source syncs automatically on a schedule, and Google Drive, Slack, Notion, GitHub and Linear can also send changes as they happen once their webhooks are set up. You can re-sync any source from the Sources page.",
   },
   {
-    question: "Are you SOC 2 compliant? Do you offer SSO?",
+    question: "Do you offer SSO, SCIM and two-factor authentication? Are you SOC 2 compliant?",
     answer:
-      "No, not today. Corely has not completed a SOC 2 audit and does not offer SSO/SAML, SCIM, dedicated or on-premise deployments. What is in place: OAuth tokens for connected tools are encrypted at rest with AES, roles control what each workspace member can do, and data is stored in Postgres on Supabase. SSO and data residency are on the roadmap; contact us if they matter for your team.",
+      "Yes to SSO, SCIM and two-factor; no to SOC 2. On every plan, workspace admins can set up single sign-on with OIDC (Okta, Microsoft Entra ID, Google Workspace…) or SAML 2.0, verify their email domains and require SSO for them, provision and deprovision people automatically with SCIM 2.0, and require two-factor authentication (an authenticator app) for password sign-ins. Sign-ins, sharing changes and admin actions are written to a tamper-evident audit log. Corely has not completed a SOC 2 audit and does not offer dedicated or on-premise deployments; contact us if those matter for your team.",
   },
 ];
 
