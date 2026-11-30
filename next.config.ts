@@ -15,16 +15,20 @@ const isDev = process.env.NODE_ENV !== "production";
  * When adding a third-party script, frame or API called from the browser (e.g. Stripe.js),
  * add its host to the matching directive here.
  */
+// Cloudflare Turnstile (lib/captcha.ts): its script, iframe and API calls come from this host. Allowed only
+// when the site key is set at build time (the widget is only shown then).
+const turnstile = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ? " https://challenges.cloudflare.com" : "";
+
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}${turnstile}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
+  `connect-src 'self'${isDev ? " ws: wss:" : ""}${turnstile}`,
   "media-src 'self' blob: data:",
   "worker-src 'self' blob:",
-  "frame-src 'self'",
+  `frame-src 'self'${turnstile}`,
   "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

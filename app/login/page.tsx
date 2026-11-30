@@ -9,6 +9,7 @@ import Link from "next/link";
 import CorelyLogo from "@/components/icons/corely-logo";
 import { useIsCompact } from "@/lib/mobile";
 import { advanceOnEnter, emailInputProps, keepSubmitInView } from "./phone-form";
+import { Turnstile, useCaptchaSiteKey } from "./turnstile";
 import "./login.css";
 
 // Short fade when switching between the sign-in and reset views.
@@ -47,6 +48,13 @@ function ErrorBanner({ error, id }: { error: string | null; id?: string }) {
 
 type SignInResult = { kind: "done"; next: string } | { kind: "sso"; message: string; ssoUrl: string };
 
+/** A failed sign-in; `captcha` means the next try needs the human check (lib/captcha.ts). */
+class SignInError extends Error {
+  constructor(message: string, readonly captcha = false) {
+    super(message);
+  }
+}
+
 /** Adds the page's `next` to an SSO start URL, so SSO lands where the person was going. */
 function withNext(url: string): string {
   if (typeof window === "undefined") return url;
@@ -59,13 +67,13 @@ function withNext(url: string): string {
  * session, go to /login/mfa); or "your company uses SSO" (403 sso_required). Throws with a message
  * that can be shown on the page.
  */
-async function passwordSignIn(email: string, password: string): Promise<SignInResult> {
+async function passwordSignIn(email: string, password: string, captchaToken: string | null): Promise<SignInResult> {
   let res: Response;
   try {
     res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, ...(captchaToken ? { captchaToken } : {}) }),
     });
   } catch {
     throw new Error("Couldn't reach Corely. Check your connection and try again.");
@@ -78,6 +86,9 @@ async function passwordSignIn(email: string, password: string): Promise<SignInRe
   if (res.ok && body?.data?.user) return { kind: "done", next };
   if (res.status === 403 && body?.code === "sso_required" && body.ssoUrl) {
     return { kind: "sso", message: body.error || "Your company signs in with single sign-on.", ssoUrl: body.ssoUrl };
+  }
+  if (body?.code === "captcha_required") {
+    throw new SignInError(res.status === 401 ? "That email and password don't match. Confirm you're human, then try again." : body.error || "Confirm you're human, then try again.", true);
   }
   if (res.status === 401 || res.status === 400) throw new Error("That email and password don't match. Check them and try again.");
   if (res.status === 429) throw new Error(body?.error || "Too many sign-in attempts. Wait 15 minutes and try again.");
@@ -96,6 +107,11 @@ export default function LoginPage() {
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const compact = useIsCompact();
+  // Human check (Turnstile, only when configured): always on the reset form, on sign-in after failures.
+  const captchaOn = useCaptchaSiteKey() !== null;
+  const [loginCaptcha, setLoginCaptcha] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   // Moving between the sign-in and reset views starts at the top of the page.
   useEffect(() => {
@@ -112,11 +128,15 @@ export default function LoginPage() {
       setError("Enter a valid email address, like you@company.com.");
       return;
     }
+    if (captchaOn && loginCaptcha && !captchaToken) {
+      setError("Confirm you're human, then sign in.");
+      return;
+    }
     setError(null);
     setSsoUrl(null);
     setIsSubmitting(true);
     try {
-      const result = await passwordSignIn(email.trim(), password);
+      const result = await passwordSignIn(email.trim(), password, loginCaptcha ? captchaToken : null);
       if (result.kind === "sso") {
         setError(result.message);
         setSsoUrl(result.ssoUrl);
@@ -125,9 +145,12 @@ export default function LoginPage() {
       // A full page load, so the dashboard starts with the new session (and the right workspace).
       window.location.assign(result.next);
     } catch (err) {
+      if (err instanceof SignInError && err.captcha && captchaOn) setLoginCaptcha(true);
       setError(errorMessage(err, "Sign-in failed. Try again."));
     } finally {
       setIsSubmitting(false);
+      // Tokens are single use.
+      if (loginCaptcha) setCaptchaReset((n) => n + 1);
     }
   };
 
@@ -150,13 +173,18 @@ export default function LoginPage() {
       setError("Enter a valid email address, like you@company.com.");
       return;
     }
+    if (captchaOn && !captchaToken) {
+      setError("Confirm you're human, then send the link.");
+      return;
+    }
     setError(null);
     setIsSubmitting(true);
     try {
-      await apiFetch("/api/auth/forgot-password", { method: "POST", json: { email: email.trim() } });
+      await apiFetch("/api/auth/forgot-password", { method: "POST", json: { email: email.trim(), ...(captchaToken ? { captchaToken } : {}) } });
       setResetSent(true);
     } catch (err) {
       setError(errorMessage(err, "We couldn't send the reset email. Try again in a moment."));
+      setCaptchaReset((n) => n + 1);
     } finally {
       setIsSubmitting(false);
     }
@@ -208,7 +236,7 @@ export default function LoginPage() {
                 <div className="auth-field">
                   <div className="auth-label-row">
                     <label htmlFor="password" className="auth-label">Password</label>
-                    <button type="button" className="auth-link-btn" onClick={() => { setError(null); setIsForgotPassword(true); }}>
+                    <button type="button" className="auth-link-btn" onClick={() => { setError(null); setCaptchaToken(null); setIsForgotPassword(true); }}>
                       Forgot password?
                     </button>
                   </div>
@@ -238,6 +266,8 @@ export default function LoginPage() {
                     </button>
                   </div>
                 </div>
+
+                {loginCaptcha && <Turnstile action="login" onToken={setCaptchaToken} resetKey={captchaReset} />}
 
                 {compact && <ErrorBanner error={error} id="login-error" />}
 
@@ -312,7 +342,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   className="auth-btn auth-btn--back"
-                  onClick={() => { setIsForgotPassword(false); setResetSent(false); setError(null); }}
+                  onClick={() => { setIsForgotPassword(false); setResetSent(false); setError(null); setCaptchaToken(null); }}
                 >
                   <ArrowLeft size={16} className="auth-btn__arrow" />
                   <span>Back to sign in</span>
@@ -337,6 +367,7 @@ export default function LoginPage() {
                         enterKeyHint="send"
                       />
                     </div>
+                    <Turnstile action="forgot_password" onToken={setCaptchaToken} resetKey={captchaReset} />
                     {compact && <ErrorBanner error={error} />}
                     <button type="submit" className="auth-btn" disabled={isSubmitting}>
                       {isSubmitting ? (
@@ -355,7 +386,7 @@ export default function LoginPage() {
                 </div>
                 <p className="auth-footer">
                   Remember your password?{" "}
-                  <button type="button" className="auth-footer-btn" onClick={() => { setIsForgotPassword(false); setError(null); }}>Sign in</button>
+                  <button type="button" className="auth-footer-btn" onClick={() => { setIsForgotPassword(false); setError(null); setCaptchaToken(null); }}>Sign in</button>
                 </p>
               </>
             )}

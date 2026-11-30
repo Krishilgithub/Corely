@@ -17,7 +17,7 @@ export async function afterMemorySaved(
   // supersede and decision history use, in step with it (no topic badge = no topic).
   await prisma.$executeRaw`
     UPDATE org_memories SET topic = (
-      SELECT substring(b FROM ${TOPIC_PREFIX.length + 1})
+      SELECT substring(b FROM ${TOPIC_PREFIX.length + 1}::int)
       FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(org_memories.badges) = 'array' THEN org_memories.badges ELSE '[]'::jsonb END) AS b
       WHERE b LIKE ${`${TOPIC_PREFIX}%`}
       LIMIT 1

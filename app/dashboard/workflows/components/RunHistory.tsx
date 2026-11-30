@@ -188,7 +188,7 @@ export function RunHistory({
                                 {busy === `${step.id}:done` ? <Loader2 className="animate-spin" /> : <Check />} It happened: mark as done
                               </button>
                               <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => resolveStep(run, step.id, "retry")} disabled={busy !== null}>
-                                {busy === `${step.id}:retry` ? <Loader2 className="animate-spin" /> : <RotateCcw />} It didn't: retry
+                                {busy === `${step.id}:retry` ? <Loader2 className="animate-spin" /> : <RotateCcw />} It didn&apos;t: retry
                               </button>
                             </div>
                           )}

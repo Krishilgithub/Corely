@@ -8,6 +8,7 @@ import { logAudit } from "@/lib/audit";
 import { pickSignInWorkspace, userInWorkspaceSummary } from "@/lib/memberships";
 import { isBreakGlassAdmin, ssoEnforcementFor } from "@/lib/sso/connections";
 import { checkRateLimit, clientIp, emailKey, rateLimit, resetRateLimit } from "@/lib/rate-limit";
+import { CAPTCHA_AFTER_IP_FAILURES, CAPTCHA_AFTER_LOGIN_FAILURES, captchaEnabled, captchaErrorResponse, captchaTokenFrom, verifyCaptcha } from "@/lib/captcha";
 import {
   LOGIN_WINDOW_SEC,
   MAX_FAILS_PER_IP,
@@ -51,6 +52,15 @@ export async function POST(request: NextRequest) {
       return errorResponse(TOO_MANY_ATTEMPTS, 429);
     }
 
+    // After a few failures from this network, a CAPTCHA (when configured) is needed before the
+    // password is even checked (lib/captcha.ts).
+    const pairFails = MAX_FAILS_PER_IP_EMAIL - perPair.remaining;
+    const ipFails = MAX_FAILS_PER_IP - perIp.remaining;
+    if (captchaEnabled() && (pairFails >= CAPTCHA_AFTER_LOGIN_FAILURES || ipFails >= CAPTCHA_AFTER_IP_FAILURES)) {
+      const captcha = await verifyCaptcha(captchaTokenFrom(body), { action: "login", ip });
+      if (!captcha.ok) return captchaErrorResponse(captcha);
+    }
+
     const user =
       (await prisma.user.findUnique({ where: { email } })) ??
       (await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } } }));
@@ -65,7 +75,7 @@ export async function POST(request: NextRequest) {
     // can't sign in with one: they must use "Forgot password" or their IdP.
     const passwordOk = await bcrypt.compare(password, user?.passwordHash || DUMMY_HASH);
     if (!user || !user.passwordHash || !passwordOk) {
-      await Promise.all([
+      const [pairAfter, ipAfter] = await Promise.all([
         rateLimit({ key: ipEmailKey, limit: MAX_FAILS_PER_IP_EMAIL, windowSec: LOGIN_WINDOW_SEC }),
         rateLimit({ key: ipKey, limit: MAX_FAILS_PER_IP, windowSec: LOGIN_WINDOW_SEC }),
         user ? recordLoginFailure(user.id) : Promise.resolve(),
@@ -80,6 +90,13 @@ export async function POST(request: NextRequest) {
           targetId: user.id,
           request,
         });
+      }
+      // Tell the form to show the CAPTCHA for the next try once the threshold is reached.
+      const captchaNext =
+        captchaEnabled() &&
+        (MAX_FAILS_PER_IP_EMAIL - pairAfter.remaining >= CAPTCHA_AFTER_LOGIN_FAILURES || MAX_FAILS_PER_IP - ipAfter.remaining >= CAPTCHA_AFTER_IP_FAILURES);
+      if (captchaNext) {
+        return NextResponse.json({ success: false, error: "Invalid credentials", code: "captcha_required", version: "v1" }, { status: 401 });
       }
       return errorResponse("Invalid credentials", 401);
     }

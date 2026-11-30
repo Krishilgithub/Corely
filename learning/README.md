@@ -55,6 +55,7 @@ One file per area, named `NN-area.md` (NN = wave, e.g. `10-auth-sessions.md`). U
 | [32-bots.md](32-bots.md) | Corely inside Slack and Microsoft Teams: slash command, mentions, DMs, private answers |
 | [33-integration-fixes.md](33-integration-fixes.md) | Wave 2 follow-ups: no secrets in source config, Shared Drive/repo pickers, disconnect clean-up, freshness per type, citation ACLs in chat history, memberships everywhere |
 | [34-integration-fixes-3a.md](34-integration-fixes-3a.md) | Wave 3a follow-ups: one Slack scope list, no self-indexing, feedback in retrieval, scheduler safety net, bot usage, allow-list UI |
+| [35-memory-governance.md](35-memory-governance.md) | Admin memory governance: see, correct, archive and delete everything Corely remembers, forget by source |
 
 ### Wave 3b: more connectors
 
@@ -66,4 +67,10 @@ One file per area, named `NN-area.md` (NN = wave, e.g. `10-auth-sessions.md`). U
 | [43-support-messaging.md](43-support-messaging.md) | WhatsApp Business, Zendesk and Intercom connectors |
 | [44-asana-dropbox-box.md](44-asana-dropbox-box.md) | Asana, Dropbox and Box connectors |
 
-Add a row here when a note lands (check the 42/43 file names against the notes their agents wrote).
+### Wave 4: integration
+
+| File | Topic |
+|---|---|
+| [51-platform-integration.md](51-platform-integration.md) | Group-shared documents, grouped permission labels, bot answers in usage, at-most-once workflow actions, editing Ask proposals, the memory topic column, Turnstile CAPTCHA |
+
+Add a row here when a note lands, using the file name the note actually has.

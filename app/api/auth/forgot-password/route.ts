@@ -2,6 +2,7 @@ import { NextRequest, after } from "next/server";
 import { z } from "zod";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { clientIp, emailKey, rateLimit } from "@/lib/rate-limit";
+import { captchaErrorResponse, captchaTokenFrom, verifyCaptcha } from "@/lib/captcha";
 import { issueResetLink } from "./reset-link";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +19,16 @@ export async function POST(req: NextRequest) {
       return errorResponse("Too many reset requests. Wait 15 minutes and try again.", 429);
     }
 
-    const parsed = schema.safeParse(await req.json().catch(() => null));
+    const body = await req.json().catch(() => null);
+    const parsed = schema.safeParse(body);
     if (!parsed.success) {
       return errorResponse("Enter a valid email address.", 400);
     }
     const { email } = parsed.data;
+
+    // Turnstile, when configured (lib/captcha.ts): stops scripted reset-email floods.
+    const captcha = await verifyCaptcha(captchaTokenFrom(body), { action: "forgot_password", ip: clientIp(req.headers) });
+    if (!captcha.ok) return captchaErrorResponse(captcha);
 
     // At most 3 emails an hour to one address (stops inbox flooding). Over the limit
     // nothing is sent, but the answer stays the same so it reveals nothing.

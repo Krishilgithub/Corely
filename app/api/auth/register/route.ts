@@ -7,6 +7,7 @@ import { DefaultRoles } from "@/lib/rbac";
 import { startSession } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { captchaErrorResponse, captchaTokenFrom, verifyCaptcha } from "@/lib/captcha";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,10 @@ export async function POST(request: NextRequest) {
     if (!result.success) {
       return errorResponse("Invalid input formatting", 400);
     }
+
+    // Turnstile, when configured (lib/captcha.ts): checked before anything touches the database.
+    const captcha = await verifyCaptcha(captchaTokenFrom(body), { action: "signup", ip: clientIp(request.headers) });
+    if (!captcha.ok) return captchaErrorResponse(captcha);
 
     const { name, company, email, password } = result.data;
     
