@@ -1,6 +1,6 @@
 # Build status and how to resume
 
-Last updated: 2026-11-30. Branch: `claude/lucid-brown-fe5vnq` (pushed to GitHub). `master` is production
+Last updated: 2026-11-30 (after the design pass). Branch: `claude/lucid-brown-fe5vnq` (pushed to GitHub). `master` is production
 (https://corely.krishilagrawal.dev, Vercel); it was last updated by PR #2.
 
 ## Done and committed (each wave reviewed, tests passing)
@@ -21,18 +21,14 @@ drops), then `corely_sql_<file>` for every prisma/sql file except 011_pg_cron. R
 production schema with sample data (1,302 tests passed against it). Advisor: only "RLS enabled, no policy" (deny-all
 by design) and `vector` in `public` (pre-existing).
 
-## In progress: Wave 5 page pass (five agents in parallel)
+| W5b | Page pass on every screen (Home, Ask Corely, Sources, Memory, Insights, Projects, Teams, Automations, Approvals, Notifications, Settings, Profile, sign-in, public site); deep violet brand from `brand.config.ts` (`npm run theme`) | 61–65, DESIGN.md |
 
-Brief: `learning/coordination/design-brief.md`. Areas and owners: Home + Ask Corely (note 61); Sources + Memory +
-Insights (62); Projects + Teams + Workflows + Approvals + Notifications (63); Settings + Profile + menu (64); auth +
-public site (65). Shared files (globals.css, components/ui, shell) are frozen during the page pass.
+All waves are merged on `claude/lucid-brown-fe5vnq`: 1,350 tests pass, `tsc` and `eslint` are clean, `next build` succeeds.
 
-## Still to do
+## Next
 
-1. Review and commit each page area; full tests; `next build`; screenshots (1440/390, light/dark).
-2. `DESIGN.md` at the repo root (coordinator).
-3. Deploy: PR to `master`, verify https://corely.krishilagrawal.dev, send screenshots to the owner.
-4. Owner checklist: see `docs/OWNER_CHECKLIST.md`.
+1. Deploy: PR to `master` (Vercel builds production from `master`), then check https://corely.krishilagrawal.dev.
+2. Owner checklist: `docs/OWNER_CHECKLIST.md` (scheduler choice first: production runs background jobs once a day until pg_cron or Vercel Pro is set up).
 
 ## Local environment
 
