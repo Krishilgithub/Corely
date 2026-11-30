@@ -17,6 +17,7 @@ import { SourceLogo } from "@/components/ui/source-logo";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useRefreshHandler } from "@/lib/mobile";
 import { TopBarActions } from "../../components/mobile/TopBarActions";
+import { UrlParamSync } from "../../components/UrlParamSync";
 
 import { connectorFor } from "./catalog";
 import { ConnectDialog } from "./ConnectDialog";
@@ -31,7 +32,9 @@ import SyncHistoryModal from "./SyncHistoryModal";
 import { displayStatus, formatRelative, sourceTypeLabel, type DisplayStatus, type Source } from "./source-utils";
 import { useOAuthResult } from "./useOAuthResult";
 
-type StatusFilter = "all" | "synced" | "syncing" | "failed" | "never";
+export type StatusFilter = "all" | "synced" | "syncing" | "failed" | "never";
+const STATUS_FILTERS: StatusFilter[] = ["all", "synced", "syncing", "failed", "never"];
+const VIEW_MODES = ["grid", "list"] as const;
 
 const FILTER_MATCH: Record<Exclude<StatusFilter, "all">, DisplayStatus[]> = {
   synced: ["synced"],
@@ -226,7 +229,17 @@ export default function SourcesMain() {
     .filter(({ source }) => source.name.toLowerCase().includes(searchQuery.trim().toLowerCase()))
     .map(({ source }) => source);
 
-  const kpis: { label: string; value: number | ReactNode; icon: ReactNode; note: string; noteTone?: StatTone; well: WellTone }[] = [
+  // /dashboard/sources?status=…&view=… — the KPI tiles and the overview rail link to the list filtered
+  // to what they count (UrlParamSync applies it, also while the page is open). Keeps the chosen view.
+  const listHref = (status: StatusFilter, view: "grid" | "list" = viewMode) => {
+    const params = new URLSearchParams();
+    if (status !== "all") params.set("status", status);
+    if (view !== "grid") params.set("view", view);
+    const qs = params.toString();
+    return `/dashboard/sources${qs ? `?${qs}` : ""}`;
+  };
+
+  const kpis: { label: string; value: number | ReactNode; icon: ReactNode; note: string; noteTone?: StatTone; well: WellTone; href: string }[] = [
     {
       label: "Connected sources",
       value: sources.length,
@@ -243,8 +256,10 @@ export default function SourcesMain() {
           : "None connected yet",
       noteTone: failedCount > 0 ? "error" : syncingCount > 0 ? "warning" : sources.length > 0 && neverCount === 0 ? "success" : undefined,
       well: "accent",
+      href: listHref("all"),
     },
-    { label: "Documents indexed", value: totalIndexed, icon: <FileText />, note: "Across all sources", well: "neutral" },
+    // The list view has an "Indexed" and a "Last synced" column for every source.
+    { label: "Documents indexed", value: totalIndexed, icon: <FileText />, note: "Across all sources", well: "neutral", href: listHref("all", "list") },
     {
       label: "Last sync",
       value: formatRelative(lastSyncedAt),
@@ -252,6 +267,7 @@ export default function SourcesMain() {
       // The scheduler syncs every source; webhooks and push channels add syncs between runs.
       note: lastSyncedAt ? "Scheduled and on changes" : "No sync has finished yet",
       well: "neutral",
+      href: listHref("all", "list"),
     },
     {
       label: "Needs attention",
@@ -260,6 +276,7 @@ export default function SourcesMain() {
       note: failedCount > 0 ? "Failed or stalled syncs" : "No sync errors",
       noteTone: failedCount > 0 ? "error" : "success",
       well: failedCount > 0 ? "warning" : "muted",
+      href: listHref("failed"),
     },
   ];
 
@@ -355,6 +372,7 @@ export default function SourcesMain() {
             note={loaded ? k.note : undefined}
             noteTone={k.noteTone}
             loading={!loaded && loading}
+            href={k.href}
           />
         ))}
       </div>
@@ -500,13 +518,15 @@ export default function SourcesMain() {
             </p>
           )}
         </div>
-        <SourcesRightSidebar />
+        <SourcesRightSidebar statusHref={(status) => listHref(status)} />
       </div>
 
       {/* ── Dialogs ──────────────────────────────────────── */}
       <Suspense fallback={null}>
         <DeepLink params={["add", "upload"]} onOpen={openDeepLink} />
       </Suspense>
+      <UrlParamSync name="status" value={statusFilter} onChange={setStatusFilter} values={STATUS_FILTERS} defaultValue="all" />
+      <UrlParamSync name="view" value={viewMode} onChange={setViewMode} values={VIEW_MODES} defaultValue="grid" />
       {canWrite && <UploadSheet open={uploadSheetOpen} onClose={() => setUploadSheetOpen(false)} onChoose={openUpload} />}
       <SourceActionSheet
         source={sheetSource ? sources.find((s) => s.id === sheetSource.id) ?? sheetSource : null}
