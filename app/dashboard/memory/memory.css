@@ -1083,3 +1083,4 @@ textarea.ui-input.mem-form-textarea {
   .mm-bulkbar__actions { justify-content: stretch; }
   .mm-bulkbar__actions .ui-btn { flex: 1; }
 }
+.mm-prov .mm-muted { display: inline-flex; align-items: center; gap: 4px; }
