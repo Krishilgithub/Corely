@@ -1,79 +1,201 @@
-/** A saved workflow definition. Corely does not execute workflows yet. */
-export interface WorkflowItem {
-  id: string;
-  icon: string;
-  title: string;
-  desc: string;
-  triggerType: TriggerType;
-  triggerIcon: string;
-  triggerDesc: string;
-  lastRun: string;
-  lastRunTime: string;
-  /** Manual runs people logged. Nothing was executed by Corely. */
-  executions: number;
-  status: WorkflowStatus;
-  owner: string;
-  ownerName: string;
-  createdAt?: string;
-  updatedAt?: string;
+/** Shapes returned by /api/workflows/** (see app/api/workflows/schema.ts). */
+
+export type TriggerType = "manual" | "schedule" | "event";
+
+export interface TriggerFilter {
+  field: string;
+  operator: string;
+  value?: string;
 }
 
-export type TriggerType = "Schedule" | "Event" | "Condition";
-export type WorkflowStatus = "Active" | "Draft" | "Inactive";
+export type WorkflowTrigger =
+  | { type: "manual" }
+  | { type: "schedule"; cron: string; timezone: string }
+  | { type: "event"; event: string; filters?: TriggerFilter[] };
 
-export interface ActivityItem {
+export interface WorkflowStep {
+  key: string;
+  type: string;
+  name?: string;
+  config: Record<string, unknown>;
+  requiresApproval?: boolean;
+  when?: { step: string; equals: boolean };
+  retries?: number;
+  timeoutSeconds?: number;
+  continueOnError?: boolean;
+}
+
+export interface WorkflowItem {
+  id: string;
+  title: string;
+  desc: string;
+  icon: string;
+  enabled: boolean;
+  status: string;
+  trigger: WorkflowTrigger;
+  triggerSummary: string;
+  definition: { steps: WorkflowStep[] };
+  nextRunAt: string | null;
+  executions: number;
+  ownerId: string | null;
+  ownerName: string;
+  owner: string;
+  lastRunStatus: string | null;
+  lastRunAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RecentRun {
   id: string;
   workflowId: string;
   workflowTitle: string;
-  /** "recorded" = a person logged a manual run. Older rows say "success" for the same thing. */
-  status: "success" | "running" | "failed" | "recorded";
-  timestamp: string;
+  status: RunStatus;
+  trigger: string;
+  createdAt: string;
+  finishedAt: string | null;
 }
 
-/** Values the create/edit form sends to the API. */
+export type RunStatus = "queued" | "running" | "waiting_approval" | "succeeded" | "failed" | "canceled";
+export type StepStatus = "pending" | "running" | "waiting_approval" | "succeeded" | "failed" | "skipped";
+
+export interface RunStepItem {
+  id: string;
+  key: string;
+  name: string | null;
+  type: string;
+  label: string;
+  status: StepStatus;
+  input: unknown;
+  output: unknown;
+  error: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface RunItem {
+  id: string;
+  workflowId: string;
+  status: RunStatus;
+  trigger: string;
+  triggerPayload: Record<string, unknown>;
+  error: string | null;
+  createdByName: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  steps: RunStepItem[];
+  approvals: Array<{ id: string; stepId: string | null; status: string; summary: string }>;
+}
+
+/** JSON Schema subset produced by zod for action inputs. */
+export interface JsonSchema {
+  type?: string | string[];
+  title?: string;
+  description?: string;
+  enum?: Array<string | number>;
+  properties?: Record<string, JsonSchema>;
+  required?: string[];
+  items?: JsonSchema;
+  default?: unknown;
+  minimum?: number;
+  maximum?: number;
+  maxLength?: number;
+  widget?: string;
+  labels?: Record<string, string>;
+  anyOf?: JsonSchema[];
+  additionalProperties?: unknown;
+}
+
+export interface ActionInfo {
+  type: string;
+  provider: string;
+  label: string;
+  description: string;
+  external: boolean;
+  requiresApproval: boolean;
+  askable: boolean;
+  schema: JsonSchema;
+  availability: { available: boolean; reason?: string; href?: string };
+}
+
+export interface EventInfo {
+  value: string;
+  label: string;
+  fields: readonly string[];
+}
+
+export interface WorkflowPermissionsInfo {
+  manage: boolean;
+  run: boolean;
+  approve: boolean;
+  autoApprove: boolean;
+}
+
+/** What the builder edits. */
 export interface WorkflowDraft {
   title: string;
   desc: string;
   icon: string;
-  triggerType: TriggerType;
-  triggerDesc: string;
-  status: WorkflowStatus;
-  owner?: string;
-  ownerName?: string;
+  enabled: boolean;
+  trigger: WorkflowTrigger;
+  steps: WorkflowStep[];
 }
 
-/**
- * Stored status values stay as they are; the labels say what they mean while
- * nothing runs: "Active" means the definition is agreed and ready.
- */
-export const STATUS_LABEL: Record<WorkflowStatus, string> = {
-  Draft: "Draft",
-  Active: "Ready",
-  Inactive: "Paused",
+export const RUN_STATUS_LABEL: Record<RunStatus, string> = {
+  queued: "Queued",
+  running: "Running",
+  waiting_approval: "Waiting for approval",
+  succeeded: "Succeeded",
+  failed: "Failed",
+  canceled: "Canceled",
 };
 
-export const STATUS_HINT: Record<WorkflowStatus, string> = {
-  Draft: "Still being planned",
-  Active: "Agreed and ready to run once Corely supports it",
-  Inactive: "Kept for reference, not in use",
+export const RUN_STATUS_TONE: Record<RunStatus, "success" | "warning" | "error" | "neutral" | "info"> = {
+  queued: "neutral",
+  running: "info",
+  waiting_approval: "warning",
+  succeeded: "success",
+  failed: "error",
+  canceled: "neutral",
 };
 
-export const STATUS_TONE: Record<WorkflowStatus, "success" | "neutral" | "warning"> = {
-  Draft: "neutral",
-  Active: "success",
-  Inactive: "warning",
+export const STEP_STATUS_LABEL: Record<StepStatus, string> = {
+  pending: "Pending",
+  running: "Running",
+  waiting_approval: "Waiting for approval",
+  succeeded: "Done",
+  failed: "Failed",
+  skipped: "Skipped",
 };
 
 export const TRIGGER_LABEL: Record<TriggerType, string> = {
-  Schedule: "On a schedule",
-  Event: "When something happens",
-  Condition: "When a condition is met",
+  manual: "By hand",
+  schedule: "On a schedule",
+  event: "When something happens",
 };
 
-/** Two-letter initials, e.g. "Jane Doe" → "JD". */
-export const ownerInitials = (name?: string | null, email?: string | null) => {
-  const words = (name || "").trim().split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return (email || "U").slice(0, 2).toUpperCase();
+export const TRIGGER_ICON: Record<TriggerType, string> = {
+  manual: "PlayCircle",
+  schedule: "Clock",
+  event: "Zap",
+};
+
+export const PROVIDER_LABEL: Record<string, string> = {
+  corely: "Corely",
+  slack: "Slack",
+  linear: "Linear",
+  email: "Email",
+  http: "HTTP",
+};
+
+export const ACTIVE_RUN: RunStatus[] = ["queued", "running", "waiting_approval"];
+
+export const BLANK_DRAFT: WorkflowDraft = {
+  title: "",
+  desc: "",
+  icon: "GitBranch",
+  enabled: false,
+  trigger: { type: "manual" },
+  steps: [],
 };

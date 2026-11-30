@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType }
 import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
 import {
-  Bell, Brain, ExternalLink, FolderKanban, Home, Lightbulb, Link2, Loader2,
+  Bell, Brain, CheckCircle2, ExternalLink, FolderKanban, Home, Lightbulb, Link2, Loader2,
   MessageSquare, Plus, RotateCw, Search, Settings, Sparkles, User, UserPlus, Users, Workflow,
 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
@@ -35,7 +35,8 @@ const PAGES: Entry[] = [
   { id: "page-insights", label: "Insights", href: "/dashboard/insights", icon: Lightbulb, keywords: "analytics knowledge" },
   { id: "page-sources", label: "Sources", href: "/dashboard/sources", icon: Link2, keywords: "integrations connectors notion drive gmail github slack linear" },
   { id: "page-teams", label: "Teams", href: "/dashboard/teams", icon: Users, keywords: "people groups workspace" },
-  { id: "page-workflows", label: "Automations", href: "/dashboard/workflows", icon: Workflow, keywords: "workflows automation preview" },
+  { id: "page-workflows", label: "Automations", href: "/dashboard/workflows", icon: Workflow, keywords: "workflows automation schedule trigger run" },
+  { id: "page-approvals", label: "Approvals", href: "/dashboard/approvals", icon: CheckCircle2, keywords: "approve reject actions inbox pending" },
   { id: "page-notifications", label: "Notifications", href: "/dashboard/notifications", icon: Bell, keywords: "alerts inbox updates" },
   { id: "page-settings", label: "Settings", href: "/dashboard/settings", icon: Settings, keywords: "preferences workspace configuration" },
   { id: "page-profile", label: "Profile", href: "/dashboard/profile", icon: User, keywords: "account me password" },

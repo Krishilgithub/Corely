@@ -1,0 +1,35 @@
+/* Approvals inbox and Ask proposal cards (AI-03 / AI-18). */
+.apv { display: flex; flex-direction: column; gap: 16px; max-width: 880px; }
+.apv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.apv-skel { height: 120px; border-radius: 12px; }
+.apv-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.apv-card--focus { box-shadow: 0 0 0 2px var(--accent-border); }
+.apv-card__head { display: flex; gap: 12px; align-items: flex-start; }
+.apv-card__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.apv-card__title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.apv-card__summary { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-primary); overflow-wrap: anywhere; }
+.apv-card__actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.apv-icon {
+  width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent-soft); color: var(--accent-text);
+}
+.apv-toggle {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; cursor: pointer;
+  font-size: 13px; color: var(--text-secondary);
+}
+.apv-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+.apv-payload { margin: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--surface-secondary); }
+.apv-payload__row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; font-size: 13px; line-height: 18px; }
+.apv-payload__row dt { color: var(--text-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.apv-payload__row dd { margin: 0; color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; }
+
+/* Ask Corely proposal card */
+.apv-proposal { margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); }
+.apv-proposal__head { display: flex; gap: 10px; align-items: flex-start; }
+.apv-proposal__label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; color: var(--text-tertiary); }
+.apv-tool-activity { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-tertiary); margin-top: 8px; }
+
+@media (max-width: 640px) {
+  .apv-payload__row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .apv-card__actions > .ui-btn { flex: 1; }
+}

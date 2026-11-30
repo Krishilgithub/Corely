@@ -30,6 +30,8 @@ vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn(async () => ({ success: tr
 vi.mock("@/lib/embeddings", () => ({
   EMBEDDING_MODEL: "text-embedding-3-small",
   generateEmbedding: vi.fn(async (text: string) => (/holiday/i.test(text) ? vec(300) : vec(0))),
+  isEmbeddingConfigured: () => true,
+  toVectorLiteral: (v: number[]) => `[${v.join(",")}]`,
 }));
 vi.mock("@/lib/source-access", () => ({ getVisibleSourceIds: vi.fn(async () => state.visible) }));
 
@@ -265,6 +267,45 @@ describeDb("POST /api/ask (DB, mocked LLM)", async () => {
     const events = await readSse(res);
     expect(events.map((e) => e.type)).toEqual(["sources", "no_knowledge"]);
     expect(streamCalls).toHaveLength(0);
+  });
+
+  it("adds workspace memories the caller may see (labelled by trust), never private or ACL-hidden ones", async () => {
+    const v = `[${vec(0).join(",")}]`;
+    const mk = async (title: string, data: Record<string, unknown>) => {
+      const m = await prisma.orgMemory.create({ data: { workspaceId, category: "decision", type: "decision", title, content: `${title} details`, sourceName: "test", ...data } });
+      await prisma.$executeRaw`UPDATE org_memories SET embedding = ${v}::vector WHERE id = ${m.id}::uuid`;
+      return m;
+    };
+    await mk("Atlas launch moved to May", { authorId: ownerId, visibility: "workspace" });
+    await mk("Atlas private note of other", { authorId: otherId, visibility: "private" });
+    const hiddenDoc = await prisma.document.findFirstOrThrow({ where: { sourceId: srcHidden } });
+    await mk("Atlas salary decision", { sourceDocumentId: hiddenDoc.id });
+    try {
+      await readSse(await ask({ question: "When does Atlas launch?" }));
+      const last = streamCalls[0].messages.at(-1)!;
+      expect(last.content).toContain("<memories>");
+      expect(last.content).toContain('trust="member_recorded"');
+      expect(last.content).toContain("Atlas launch moved to May");
+      expect(last.content).not.toContain("private note of other");
+      expect(last.content).not.toContain("salary decision");
+    } finally {
+      await prisma.orgMemory.deleteMany({ where: { workspaceId } });
+    }
+  });
+
+  it("answers from memory alone when no document matches", async () => {
+    const m = await prisma.orgMemory.create({
+      data: { workspaceId, category: "decision", type: "decision", title: "Holiday party moved to Friday", content: "Holiday party is on Friday.", sourceName: "test", authorId: ownerId, visibility: "workspace" },
+    });
+    await prisma.$executeRaw`UPDATE org_memories SET embedding = ${`[${vec(300).join(",")}]`}::vector WHERE id = ${m.id}::uuid`;
+    try {
+      const events = await readSse(await ask({ question: "holiday party menu" }));
+      expect(events.some((e) => e.type === "no_knowledge")).toBe(false);
+      expect(streamCalls).toHaveLength(1);
+      expect(streamCalls[0].messages.at(-1)!.content).toContain("Holiday party moved to Friday");
+    } finally {
+      await prisma.orgMemory.deleteMany({ where: { workspaceId } });
+    }
   });
 
   it("returns 402 once the monthly budget is used up, before saving or calling Claude", async () => {

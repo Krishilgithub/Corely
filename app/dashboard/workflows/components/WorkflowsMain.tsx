@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ClipboardCheck, FileEdit, GitBranch, Info, LayoutGrid, List, Loader2, MoreHorizontal, Pencil, Plus, Trash2, Users, Zap, FilterX } from "lucide-react";
+import Link from "next/link";
+import { formatDistanceToNow } from "date-fns";
+import { CheckCircle2, FilterX, GitBranch, History, Info, Loader2, MoreHorizontal, Pencil, Play, Plus, Power, Trash2, Zap } from "lucide-react";
 import { useIsCompact } from "@/lib/mobile";
 import { ActionSheet, ChipRow } from "@/app/dashboard/components/mobile/ActionSheet";
 import { PageHeader } from "@/components/ui/page-header";
@@ -10,167 +12,169 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Switch } from "@/components/ui/feedback";
 import { WorkflowIcon } from "./icons";
-import { STATUS_LABEL, STATUS_TONE, TRIGGER_LABEL, type TriggerType, type WorkflowItem, type WorkflowStatus } from "./types";
+import { RUN_STATUS_LABEL, RUN_STATUS_TONE, TRIGGER_ICON, TRIGGER_LABEL, type RunStatus, type TriggerType, type WorkflowItem, type WorkflowPermissionsInfo } from "./types";
 
-type Tab = "all" | WorkflowStatus;
+type Tab = "all" | "on" | "off";
 
 interface WorkflowsMainProps {
   workflows: WorkflowItem[];
-  canManage: boolean;
+  permissions: WorkflowPermissionsInfo;
   busyId: string | null;
   onNew: () => void;
   onEdit: (wf: WorkflowItem) => void;
-  onLogRun: (wf: WorkflowItem) => void;
+  onRun: (wf: WorkflowItem) => void;
+  onHistory: (wf: WorkflowItem) => void;
+  onToggle: (wf: WorkflowItem, enabled: boolean) => void;
   onDelete: (wf: WorkflowItem) => void;
 }
 
-export default function WorkflowsMain({ workflows, canManage, busyId, onNew, onEdit, onLogRun, onDelete }: WorkflowsMainProps) {
+function lastRunText(wf: WorkflowItem) {
+  return wf.lastRunAt ? formatDistanceToNow(new Date(wf.lastRunAt), { addSuffix: true }) : "Never";
+}
+
+function LastRun({ wf }: { wf: WorkflowItem }) {
+  if (!wf.lastRunStatus) return <span className="wf-cell-desc">Never run</span>;
+  const status = wf.lastRunStatus as RunStatus;
+  return (
+    <span className="wf-lastrun">
+      <StatusBadge tone={RUN_STATUS_TONE[status] ?? "neutral"}>{RUN_STATUS_LABEL[status] ?? status}</StatusBadge>
+      <span className="wf-cell-desc">{lastRunText(wf)}</span>
+    </span>
+  );
+}
+
+export default function WorkflowsMain({ workflows, permissions, busyId, onNew, onEdit, onRun, onHistory, onToggle, onDelete }: WorkflowsMainProps) {
   const [tab, setTab] = useState<Tab>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [selectedTrigger, setSelectedTrigger] = useState("all");
-  const [selectedOwner, setSelectedOwner] = useState("all");
   const compact = useIsCompact();
   const [sheetFor, setSheetFor] = useState<WorkflowItem | null>(null);
 
-  const stats = useMemo(() => ({
-    total: workflows.length,
-    ready: workflows.filter((w) => w.status === "Active").length,
-    drafts: workflows.filter((w) => w.status === "Draft").length,
-    logged: workflows.reduce((n, w) => n + w.executions, 0),
-  }), [workflows]);
-
-  const counts = useMemo(() => {
-    const c: Record<string, number> = { all: workflows.length };
-    for (const w of workflows) c[w.status] = (c[w.status] ?? 0) + 1;
-    return c;
-  }, [workflows]);
-
-  const ownerFilterOptions = useMemo(
-    () => Array.from(new Set(workflows.map((w) => w.ownerName).filter(Boolean))).sort().map((name) => ({ value: name, label: name })),
+  const stats = useMemo(
+    () => ({
+      total: workflows.length,
+      on: workflows.filter((w) => w.enabled).length,
+      runs: workflows.reduce((n, w) => n + w.executions, 0),
+      failing: workflows.filter((w) => w.lastRunStatus === "failed").length,
+    }),
     [workflows]
   );
+
+  const counts = { all: workflows.length, on: stats.on, off: workflows.length - stats.on };
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return workflows.filter((wf) => {
-      if (tab !== "all" && wf.status !== tab) return false;
-      if (selectedTrigger !== "all" && wf.triggerType !== selectedTrigger) return false;
-      if (selectedOwner !== "all" && wf.ownerName !== selectedOwner) return false;
+      if (tab === "on" && !wf.enabled) return false;
+      if (tab === "off" && wf.enabled) return false;
+      if (selectedTrigger !== "all" && wf.trigger.type !== selectedTrigger) return false;
       if (!q) return true;
-      return [wf.title, wf.desc, wf.triggerDesc, wf.ownerName].some((v) => v?.toLowerCase().includes(q));
+      return [wf.title, wf.desc, wf.triggerSummary, wf.ownerName].some((v) => v?.toLowerCase().includes(q));
     });
-  }, [workflows, tab, selectedTrigger, selectedOwner, searchQuery]);
+  }, [workflows, tab, selectedTrigger, searchQuery]);
 
   const clearFilters = () => {
     setTab("all");
     setSearchQuery("");
     setSelectedTrigger("all");
-    setSelectedOwner("all");
   };
 
-  const lastLogged = (wf: WorkflowItem) => (wf.executions > 0 && wf.lastRun && wf.lastRun !== "—" ? `${wf.lastRun} ${wf.lastRunTime}`.trim() : "Never");
-
-  const rowActions = (wf: WorkflowItem) =>
-    canManage && (
-      <div className="wf-row-actions">
-        <button
-          type="button"
-          className="ui-icon-btn ui-icon-btn--sm"
-          onClick={() => onLogRun(wf)}
-          disabled={busyId === wf.id}
-          aria-label={`Log a manual run of ${wf.title}`}
-          title="Log a manual run"
-        >
-          {busyId === wf.id ? <Loader2 size={14} className="animate-spin" /> : <ClipboardCheck size={14} />}
-        </button>
-        <button type="button" className="ui-icon-btn ui-icon-btn--sm" onClick={() => onEdit(wf)} aria-label={`Edit ${wf.title}`} title="Edit">
-          <Pencil size={14} />
-        </button>
-        <button
-          type="button"
-          className="ui-icon-btn ui-icon-btn--sm wf-delete-btn"
-          onClick={() => onDelete(wf)}
-          aria-label={`Delete ${wf.title}`}
-          title="Delete"
-        >
-          <Trash2 size={14} />
-        </button>
-      </div>
-    );
-
-  const empty = workflows.length === 0 ? (
-    <EmptyState
-      icon={<GitBranch />}
-      title="No workflows yet"
-      description="Write down an automation your team wants: what should start it and what it should do. Start from a template or from scratch."
-      action={canManage && (
-        <button type="button" className="ui-btn ui-btn--primary" onClick={onNew}>
-          <Plus /> New workflow
+  const rowActions = (wf: WorkflowItem) => (
+    <div className="wf-row-actions">
+      {permissions.run && (
+        <button type="button" className="ui-icon-btn ui-icon-btn--sm" onClick={() => onRun(wf)} disabled={busyId === wf.id || wf.definition.steps.length === 0} aria-label={`Run ${wf.title} now`} title="Run now">
+          {busyId === wf.id ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
         </button>
       )}
-    />
-  ) : (
-    <EmptyState
-      compact
-      icon={<GitBranch />}
-      title="No workflows match"
-      description="Try another status, trigger, owner or search."
-      action={
-        <button type="button" className="ui-btn ui-btn--secondary" onClick={clearFilters}>
-          <FilterX /> Clear filters
-        </button>
-      }
-    />
+      <button type="button" className="ui-icon-btn ui-icon-btn--sm" onClick={() => onHistory(wf)} aria-label={`Run history of ${wf.title}`} title="Run history">
+        <History size={14} />
+      </button>
+      {permissions.manage && (
+        <>
+          <button type="button" className="ui-icon-btn ui-icon-btn--sm" onClick={() => onEdit(wf)} aria-label={`Edit ${wf.title}`} title="Edit">
+            <Pencil size={14} />
+          </button>
+          <button type="button" className="ui-icon-btn ui-icon-btn--sm wf-delete-btn" onClick={() => onDelete(wf)} aria-label={`Delete ${wf.title}`} title="Delete">
+            <Trash2 size={14} />
+          </button>
+        </>
+      )}
+    </div>
   );
+
+  const empty =
+    workflows.length === 0 ? (
+      <EmptyState
+        icon={<GitBranch />}
+        title="No workflows yet"
+        description="Automate work across your tools: summarise what changed, post updates to Slack, file Linear issues. Start from a template or from scratch."
+        action={
+          permissions.manage && (
+            <button type="button" className="ui-btn ui-btn--primary" onClick={onNew}>
+              <Plus /> New workflow
+            </button>
+          )
+        }
+      />
+    ) : (
+      <EmptyState
+        compact
+        icon={<GitBranch />}
+        title="No workflows match"
+        description="Try another filter or search."
+        action={
+          <button type="button" className="ui-btn ui-btn--secondary" onClick={clearFilters}>
+            <FilterX /> Clear filters
+          </button>
+        }
+      />
+    );
 
   return (
     <div className="wf-main">
       <PageHeader
-        title={
-          <span className="wf-title">
-            Automations <span className="ui-badge ui-badge--neutral">Preview</span>
-          </span>
+        title="Automations"
+        subtitle="Workflows that run on a schedule or when something happens, and act in Slack, Linear, email and Corely."
+        actions={
+          permissions.manage && (
+            <button type="button" className="ui-btn ui-btn--primary" onClick={onNew}>
+              <Plus size={16} /> New workflow
+            </button>
+          )
         }
-        subtitle="Plan the workflows your team wants Corely to automate across Notion, Google Drive, Gmail, GitHub, Slack and Linear."
-        actions={canManage && (
-          <button type="button" className="ui-btn ui-btn--primary" onClick={onNew}>
-            <Plus size={16} /> New workflow
-          </button>
-        )}
       />
 
       <div className="wf-notice" role="note">
         <Info size={16} aria-hidden="true" />
         <div className="wf-min0">
-          <div className="wf-notice__title">Workflows are saved definitions. They don&apos;t run yet.</div>
-          {compact ? (
-            <p className="wf-notice__text">Corely doesn&apos;t fire triggers or act in your tools. Describe automations here and log manual runs.</p>
-          ) : (
+          <div className="wf-notice__title">Workflows run as their owner and ask before acting in other tools.</div>
+          {!compact && (
             <p className="wf-notice__text">
-              Corely doesn&apos;t fire triggers or take actions in your tools today. Use this page to describe the automations you want,
-              agree on them with your team, and keep a log when someone carries one out by hand.
+              A workflow only reads what its owner can read. Posting to Slack, creating Linear issues, sending email and HTTP calls wait in{" "}
+              <Link href="/dashboard/approvals">Approvals</Link> until someone approves them, unless a workspace admin turned approval off for that step.
             </p>
           )}
         </div>
       </div>
 
       <div className="wf-kpi-grid">
-        <KpiTile tone="accent" icon={<GitBranch />} value={stats.total} label="Definitions" />
-        <KpiTile icon={<ClipboardCheck />} value={stats.ready} label="Ready" />
-        <KpiTile icon={<FileEdit />} value={stats.drafts} label="Drafts" />
-        <KpiTile icon={<Users />} value={stats.logged.toLocaleString()} label={compact ? "Runs logged" : "Manual runs logged"} />
+        <KpiTile tone="accent" icon={<GitBranch />} value={stats.total} label="Workflows" />
+        <KpiTile icon={<Power />} value={stats.on} label="Turned on" />
+        <KpiTile icon={<CheckCircle2 />} value={stats.runs.toLocaleString()} label="Finished runs" />
+        <KpiTile icon={<Zap />} value={stats.failing} label={compact ? "Failing" : "Last run failed"} />
       </div>
 
       {compact && (
         <ChipRow<Tab>
-          label="Filter by status"
+          label="Filter"
           value={tab}
           onChange={setTab}
           chips={[
-            { value: "all", label: "All", count: counts.all ?? 0 },
-            ...(["Draft", "Active", "Inactive"] as WorkflowStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s], count: counts[s] ?? 0 })),
+            { value: "all", label: "All", count: counts.all },
+            { value: "on", label: "On", count: counts.on },
+            { value: "off", label: "Off", count: counts.off },
           ]}
         />
       )}
@@ -178,18 +182,21 @@ export default function WorkflowsMain({ workflows, canManage, busyId, onNew, onE
       <div className="wf-table-card">
         <FilterToolbar
           className="wf-toolbar"
-          leading={compact ? undefined : (
-            <SegmentedControl<Tab>
-              label="Filter by status"
-              size="sm"
-              value={tab}
-              onChange={setTab}
-              segments={[
-                { value: "all", label: "All", count: counts.all ?? 0 },
-                ...(["Draft", "Active", "Inactive"] as WorkflowStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s], count: counts[s] ?? 0 })),
-              ]}
-            />
-          )}
+          leading={
+            compact ? undefined : (
+              <SegmentedControl<Tab>
+                label="Filter by state"
+                size="sm"
+                value={tab}
+                onChange={setTab}
+                segments={[
+                  { value: "all", label: "All", count: counts.all },
+                  { value: "on", label: "On", count: counts.on },
+                  { value: "off", label: "Off", count: counts.off },
+                ]}
+              />
+            )
+          }
           search={{ value: searchQuery, onChange: setSearchQuery, placeholder: "Search workflows" }}
           filters={[
             {
@@ -201,89 +208,51 @@ export default function WorkflowsMain({ workflows, canManage, busyId, onNew, onE
               onChange: setSelectedTrigger,
               emptyValue: "all",
             },
-            {
-              id: "owner",
-              label: "Owner",
-              icon: <Users size={14} />,
-              options: ownerFilterOptions,
-              value: selectedOwner,
-              onChange: setSelectedOwner,
-              emptyValue: "all",
-            },
           ]}
-          actions={compact ? undefined : (
-            <SegmentedControl
-              label="View"
-              size="sm"
-              value={viewMode}
-              onChange={setViewMode}
-              segments={[
-                { value: "list", label: <span className="sr-only">List view</span>, icon: <List size={16} aria-hidden="true" /> },
-                { value: "grid", label: <span className="sr-only">Card view</span>, icon: <LayoutGrid size={16} aria-hidden="true" /> },
-              ]}
-            />
-          )}
         />
 
         {filtered.length === 0 ? (
           compact ? <div className="ui-card">{empty}</div> : empty
         ) : compact ? (
           <ul className="wf-mlist" aria-label="Workflows">
-            {filtered.map((wf) => {
-              const body = (
-                <>
+            {filtered.map((wf) => (
+              <li key={wf.id}>
+                <button type="button" className="wf-mcard wf-mcard--action press" onClick={() => setSheetFor(wf)} aria-haspopup="dialog" aria-label={`${wf.title}, ${wf.enabled ? "on" : "off"}. Actions`}>
                   <span className="wf-mcard__head">
                     <span className="wf-icon-box" aria-hidden="true">
                       <WorkflowIcon name={wf.icon} size={18} />
                     </span>
                     <span className="wf-mcard__id">
                       <span className="wf-mcard__title">{wf.title}</span>
-                      <span className="wf-cell-desc">{wf.ownerName}</span>
+                      <span className="wf-cell-desc">Runs as {wf.ownerName}</span>
                     </span>
-                    <StatusBadge tone={STATUS_TONE[wf.status]} dot>{STATUS_LABEL[wf.status] ?? wf.status}</StatusBadge>
+                    <StatusBadge tone={wf.enabled ? "success" : "neutral"} dot>
+                      {wf.enabled ? "On" : "Off"}
+                    </StatusBadge>
                   </span>
-                  {wf.desc && <span className="wf-mcard__desc">{wf.desc}</span>}
                   <span className="wf-mcard__foot">
                     <span className="wf-mcard__trigger">
-                      <WorkflowIcon name={wf.triggerIcon} size={13} />
-                      <span>{wf.triggerDesc || TRIGGER_LABEL[wf.triggerType]}</span>
+                      <WorkflowIcon name={TRIGGER_ICON[wf.trigger.type]} size={13} />
+                      <span>{wf.triggerSummary}</span>
                     </span>
-                    <span className="wf-mcard__log">{wf.executions > 0 ? `${wf.executions} logged` : "No runs logged"}</span>
-                    {canManage && (busyId === wf.id ? <Loader2 size={16} className="animate-spin wf-mcard__more" /> : <MoreHorizontal size={18} className="wf-mcard__more" aria-hidden="true" />)}
+                    <span className="wf-mcard__log">{wf.lastRunStatus ? `${RUN_STATUS_LABEL[wf.lastRunStatus as RunStatus] ?? wf.lastRunStatus} ${lastRunText(wf)}` : "Never run"}</span>
+                    {busyId === wf.id ? <Loader2 size={16} className="animate-spin wf-mcard__more" /> : <MoreHorizontal size={18} className="wf-mcard__more" aria-hidden="true" />}
                   </span>
-                </>
-              );
-              return (
-                <li key={wf.id}>
-                  {canManage ? (
-                    <button
-                      type="button"
-                      className="wf-mcard wf-mcard--action press"
-                      onClick={() => setSheetFor(wf)}
-                      disabled={busyId === wf.id}
-                      aria-haspopup="dialog"
-                      aria-label={`${wf.title}, ${STATUS_LABEL[wf.status] ?? wf.status}. Actions`}
-                    >
-                      {body}
-                    </button>
-                  ) : (
-                    <div className="wf-mcard">{body}</div>
-                  )}
-                </li>
-              );
-            })}
+                </button>
+              </li>
+            ))}
           </ul>
-        ) : viewMode === "list" ? (
+        ) : (
           <div className="ui-table-wrap wf-table-wrap">
             <table className="ui-table wf-table">
               <thead>
                 <tr>
                   <th scope="col">Workflow</th>
                   <th scope="col" className="wf-col-trigger">Trigger</th>
-                  <th scope="col" className="wf-col-status">Status</th>
-                  <th scope="col" className="wf-col-owner">Owner</th>
-                  <th scope="col" className="wf-col-log">Last logged run</th>
-                  {canManage && <th scope="col" className="wf-col-actions"><span className="sr-only">Actions</span></th>}
+                  <th scope="col" className="wf-col-status">On</th>
+                  <th scope="col" className="wf-col-owner">Runs as</th>
+                  <th scope="col" className="wf-col-log">Last run</th>
+                  <th scope="col" className="wf-col-actions"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -296,23 +265,18 @@ export default function WorkflowsMain({ workflows, canManage, busyId, onNew, onE
                         </div>
                         <div className="wf-min0">
                           <div className="wf-cell-title">{wf.title}</div>
-                          {wf.desc && <div className="wf-cell-desc wf-clamp">{wf.desc}</div>}
-                          {/* On phones the trigger and status columns are hidden; show them here instead. */}
-                          <div className="wf-cell-mobile">
-                            <StatusBadge tone={STATUS_TONE[wf.status]} dot>{STATUS_LABEL[wf.status]}</StatusBadge>
-                            <span className="wf-cell-desc">{wf.triggerDesc}</span>
-                          </div>
+                          <div className="wf-cell-desc wf-clamp">{wf.desc || `${wf.definition.steps.length} step${wf.definition.steps.length === 1 ? "" : "s"}`}</div>
                         </div>
                       </div>
                     </td>
                     <td className="wf-col-trigger">
                       <div className="wf-trigger-icon">
-                        <WorkflowIcon name={wf.triggerIcon} size={14} /> {TRIGGER_LABEL[wf.triggerType] ?? wf.triggerType}
+                        <WorkflowIcon name={TRIGGER_ICON[wf.trigger.type]} size={14} /> {TRIGGER_LABEL[wf.trigger.type]}
                       </div>
-                      <div className="wf-cell-desc">{wf.triggerDesc}</div>
+                      <div className="wf-cell-desc">{wf.triggerSummary}</div>
                     </td>
                     <td className="wf-col-status">
-                      <StatusBadge tone={STATUS_TONE[wf.status]} dot>{STATUS_LABEL[wf.status] ?? wf.status}</StatusBadge>
+                      <Switch checked={wf.enabled} disabled={!permissions.manage || busyId === wf.id} onCheckedChange={(v) => onToggle(wf, v)} label={`${wf.title} turned on`} />
                     </td>
                     <td className="wf-col-owner">
                       <span className="wf-owner">
@@ -321,68 +285,35 @@ export default function WorkflowsMain({ workflows, canManage, busyId, onNew, onE
                       </span>
                     </td>
                     <td className="wf-col-log wf-nowrap">
-                      <div>{lastLogged(wf)}</div>
-                      {wf.executions > 0 && <div className="wf-cell-desc">{wf.executions} logged</div>}
+                      <LastRun wf={wf} />
                     </td>
-                    {canManage && <td className="wf-col-actions">{rowActions(wf)}</td>}
+                    <td className="wf-col-actions">{rowActions(wf)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : (
-          <ul className="wf-grid-layout">
-            {filtered.map((wf) => (
-              <li key={wf.id} className="wf-grid-card">
-                <div className="wf-grid-card-header">
-                  <div className="wf-grid-card-icon-title">
-                    <div className="wf-icon-box" aria-hidden="true">
-                      <WorkflowIcon name={wf.icon} size={18} />
-                    </div>
-                    <h3 className="wf-cell-title wf-min0">{wf.title}</h3>
-                  </div>
-                  <StatusBadge tone={STATUS_TONE[wf.status]} dot>{STATUS_LABEL[wf.status] ?? wf.status}</StatusBadge>
-                </div>
-
-                {wf.desc && <p className="wf-grid-card-desc">{wf.desc}</p>}
-
-                <dl className="wf-grid-card-meta">
-                  <div className="wf-grid-meta-row">
-                    <dt>Trigger</dt>
-                    <dd>
-                      <WorkflowIcon name={wf.triggerIcon} size={12} />
-                      {wf.triggerDesc}
-                    </dd>
-                  </div>
-                  <div className="wf-grid-meta-row">
-                    <dt>Owner</dt>
-                    <dd>{wf.ownerName}</dd>
-                  </div>
-                  <div className="wf-grid-meta-row">
-                    <dt>Last logged run</dt>
-                    <dd>{lastLogged(wf)}</dd>
-                  </div>
-                </dl>
-
-                {canManage && <div className="wf-grid-card-foot">{rowActions(wf)}</div>}
-              </li>
-            ))}
-          </ul>
         )}
       </div>
 
-      {compact && canManage && (
+      {compact && (
         <ActionSheet
           open={sheetFor !== null}
           onClose={() => setSheetFor(null)}
           title={sheetFor?.title ?? "Workflow"}
-          description={sheetFor ? `Last logged run: ${lastLogged(sheetFor)}` : undefined}
+          description={sheetFor ? `${sheetFor.triggerSummary} · last run ${lastRunText(sheetFor).toLowerCase()}` : undefined}
           actions={
             sheetFor
               ? [
-                  { label: "Log a manual run", hint: "Someone carried it out by hand", icon: ClipboardCheck, tone: "green", onSelect: () => onLogRun(sheetFor) },
-                  { label: "Edit", icon: Pencil, tone: "blue", onSelect: () => onEdit(sheetFor) },
-                  { label: "Delete", icon: Trash2, tone: "red", destructive: true, onSelect: () => onDelete(sheetFor) },
+                  ...(permissions.run && sheetFor.definition.steps.length > 0 ? [{ label: "Run now", icon: Play, tone: "green" as const, onSelect: () => onRun(sheetFor) }] : []),
+                  { label: "Run history", icon: History, tone: "blue" as const, onSelect: () => onHistory(sheetFor) },
+                  ...(permissions.manage
+                    ? [
+                        { label: sheetFor.enabled ? "Turn off" : "Turn on", icon: Power, tone: "amber" as const, onSelect: () => onToggle(sheetFor, !sheetFor.enabled) },
+                        { label: "Edit", icon: Pencil, tone: "blue" as const, onSelect: () => onEdit(sheetFor) },
+                        { label: "Delete", icon: Trash2, tone: "red" as const, destructive: true, onSelect: () => onDelete(sheetFor) },
+                      ]
+                    : []),
                 ]
               : []
           }

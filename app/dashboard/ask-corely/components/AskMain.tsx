@@ -43,6 +43,9 @@ import { TopBarActions } from "../../components/mobile/TopBarActions";
 import { Citation, safeHttpUrl, type SourceInfo } from "./citations";
 import { MarkdownAnswer } from "./MarkdownAnswer";
 import { SourceScopeDialog, type ScopeSource } from "./SourceScopeDialog";
+import { ActionProposalCard, ToolActivity } from "./ActionProposalCard";
+import type { ApprovalItem } from "../../approvals/components/types";
+import { refreshPendingApprovals } from "../../approvals/use-pending-approvals";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -73,6 +76,10 @@ interface ChatMessage {
   /** "stopped": the user stopped it. "error": the request or stream failed. */
   status?: "stopped" | "error";
   errorMessage?: string;
+  /** Actions Corely proposed in this answer (AI-18); each waits for the asker to confirm. */
+  proposals?: ApprovalItem[];
+  /** Read-only lookups Corely made while answering. */
+  toolActivity?: string[];
 }
 
 interface DbMessage {
@@ -329,7 +336,23 @@ export default function AskMain({
         const data = await apiFetch<{ messages?: DbMessage[] }>(`/api/chats/${activeSessionId}`);
         if (cancelled) return;
 
-        setMessages(toChatMessages(data.messages || []));
+        const loaded = toChatMessages(data.messages || []);
+        setMessages(loaded);
+        // Proposal cards made in this conversation (AI-18) come back from the approvals API.
+        const answerIds = loaded.filter((m) => m.sender === "corely").map((m) => m.id).slice(-50);
+        if (answerIds.length > 0) {
+          apiFetch<{ approvals: ApprovalItem[] }>(`/api/approvals?status=all&messageIds=${answerIds.join(",")}`)
+            .then(({ approvals }) => {
+              if (cancelled || approvals.length === 0) return;
+              setMessages((prev) =>
+                prev.map((m) => {
+                  const mine = approvals.filter((a) => a.chatMessageId === m.id);
+                  return mine.length ? { ...m, proposals: mine.reverse() } : m;
+                })
+              );
+            })
+            .catch(() => undefined);
+        }
       } catch (err) {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 404) {
@@ -554,8 +577,10 @@ export default function AskMain({
             const dataStr = line.slice(6).trim();
             if (dataStr === "[DONE]") continue;
             let parsed: {
-              type: "session" | "sources" | "text" | "citations" | "no_knowledge" | "error" | "message_id";
+              type: "session" | "sources" | "text" | "citations" | "no_knowledge" | "error" | "message_id" | "action_proposal" | "tool_activity";
               sources?: SourceInfo[];
+              proposal?: ApprovalItem;
+              label?: string;
               text?: string;
               message?: string;
               id?: string;
@@ -587,6 +612,13 @@ export default function AskMain({
               const savedId = parsed.id;
               patch((m) => ({ ...m, id: savedId }));
               corelyMsgId = savedId;
+            } else if (parsed.type === "action_proposal" && parsed.proposal) {
+              const proposal = parsed.proposal;
+              patch((m) => ({ ...m, proposals: [...(m.proposals ?? []), proposal] }));
+              void refreshPendingApprovals();
+            } else if (parsed.type === "tool_activity" && parsed.label) {
+              const label = parsed.label;
+              patch((m) => ({ ...m, toolActivity: [...(m.toolActivity ?? []), label] }));
             } else if (parsed.type === "no_knowledge") {
               patch((m) => ({ ...m, text: parsed.text ?? "" }));
             } else if (parsed.type === "error") {
@@ -981,6 +1013,20 @@ export default function AskMain({
                       ) : msg.isStreaming ? (
                         <ThinkingState sources={msg.sources} sourcesReceived={msg.sourcesReceived} />
                       ) : null}
+
+                      {msg.sender === "corely" && msg.toolActivity && <ToolActivity lines={msg.toolActivity} />}
+                      {msg.sender === "corely" &&
+                        (msg.proposals ?? []).map((p) => (
+                          <ActionProposalCard
+                            key={p.id}
+                            proposal={p}
+                            onChange={(next) =>
+                              setMessages((prev) =>
+                                prev.map((m) => (m.id === msg.id ? { ...m, proposals: (m.proposals ?? []).map((x) => (x.id === next.id ? next : x)) } : m))
+                              )
+                            }
+                          />
+                        ))}
 
                       {msg.status === "stopped" && (
                         <p className="type-caption ac-stopped-note">

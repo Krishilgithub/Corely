@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { appUrl } from "@/lib/app-url";
 import { beginOAuthConnect, sourcesRedirect } from "@/lib/oauth-state";
+import { LINEAR_WRITE_SCOPES } from "@/lib/actions/providers/linear";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,9 @@ export async function GET() {
     authUrl.searchParams.set("client_id", clientId);
     authUrl.searchParams.set("redirect_uri", appUrl("/api/sources/linear/callback"));
     authUrl.searchParams.set("response_type", "code");
-    authUrl.searchParams.set("scope", "read");
+    // "read" for the connector, plus issues:create and comments:create so approved actions can file
+    // issues and comments as this person (AI-03). Linear expects a comma-separated list.
+    authUrl.searchParams.set("scope", ["read", ...LINEAR_WRITE_SCOPES].join(","));
     authUrl.searchParams.set("state", begun.state);
     authUrl.searchParams.set("prompt", "consent");
 

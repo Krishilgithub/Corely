@@ -15,13 +15,14 @@ import {
   UNTRUSTED_CONTENT_RULES,
   createStreamingSanitizer,
   hostsFromUrls,
-  wrapMemory,
   wrapSource,
 } from "@/lib/prompt-safety";
 import { hybridSearch, resolveRetrievalScope, type RetrievedChunk } from "@/lib/retrieval";
-import { documentAclWhere } from "@/lib/document-access";
+import { generateEmbedding } from "@/lib/embeddings";
+import { formatMemoriesForPrompt, searchMemories, type MemoryHit } from "@/lib/memory";
 import { buildHistory, rewriteQuery } from "@/lib/retrieval/rewrite";
 import { verifyCitations } from "@/lib/retrieval/citations";
+import { attachProposalsToMessage, looksLikeToolRequest, prepareAskAgent, runAskTool } from "@/lib/actions/ask-tools";
 import { trace, context as otelContext, SpanStatusCode, type Span } from "@opentelemetry/api";
 
 // Agent step spans (turn → retrieve → LLM call) for tracing. They carry ids,
@@ -210,6 +211,8 @@ export async function POST(request: NextRequest) {
     const scope = await resolveRetrievalScope(user, sourceIds);
     const scopedSourceIds = scope.sourceIds;
     const usageCtx = { workspaceId, userId: user.id };
+    // AI-18: tools for this user (read-only lookups always; action proposals with workflows:run).
+    const agent = await prepareAskAgent(user);
 
     const retrieval = await tracer.startActiveSpan(
       "agent.retrieve",
@@ -221,9 +224,18 @@ export async function POST(request: NextRequest) {
           const rewrite = optionalCalls && scopedSourceIds.length > 0
             ? await rewriteQuery(question, rewriteHistory, usageCtx)
             : { query: question, rewritten: false };
+          // One query embedding for both document and memory retrieval. Without it (no key,
+          // provider outage) both fall back to keyword search.
+          let embedding: number[] | null = null;
+          try {
+            embedding = await generateEmbedding(rewrite.query);
+          } catch {
+            embedding = null;
+          }
           const found = await hybridSearch({
             workspaceId,
             query: rewrite.query,
+            ...(embedding ? { embedding } : {}),
             sourceIds: scopedSourceIds,
             access: scope,
             projectId: project?.id ?? null,
@@ -243,7 +255,7 @@ export async function POST(request: NextRequest) {
             ...(d.cutoff !== null ? { "retrieval.cutoff": d.cutoff } : {}),
             "retrieval.scores": JSON.stringify(found.chunks.map((c) => ({ id: c.id, s: Math.round(c.score * 1000) / 1000, sim: c.similarity, r: c.rerankScore }))),
           });
-          return found;
+          return { ...found, query: rewrite.query, embedding };
         } catch (err) {
           failSpan(span, err);
           throw err;
@@ -254,8 +266,18 @@ export async function POST(request: NextRequest) {
     );
     const chunks = retrieval.chunks;
 
+    // Organisational memory relevant to the question (AI-09): memory visibility and the document
+    // ACLs of memories extracted from documents are applied by searchMemories; project-scoped when
+    // the question is about a project. Same query embedding as the document search.
+    let memories: MemoryHit[] = [];
+    try {
+      memories = await searchMemories(scope, retrieval.query, { projectId: project?.id ?? null, embedding: retrieval.embedding, limit: 8 });
+    } catch (err) {
+      console.error("[Ask API] memory search failed:", err instanceof Error ? err.name : "error");
+    }
+
     // 2. HALLUCINATION PREVENTION: nothing relevant found → safe response.
-    if (chunks.length === 0) {
+    if (chunks.length === 0 && memories.length === 0 && !(agent.tools.length > 0 && hasAnthropicKey() && looksLikeToolRequest(question))) {
       const encoder = new TextEncoder();
       const noKnowledgeText = sourceIds && sourceIds.length > 0
         ? `${NO_KNOWLEDGE_RESPONSE}\n\n_This question only searched the sources you picked. Clear the source filter to search everything you can access._`
@@ -370,37 +392,10 @@ export async function POST(request: NextRequest) {
       rerankScore: d.best.rerankScore,
     }));
 
-    // 4. PROJECT MEMORY, labelled by how it was produced (AI-07).
-    let memoryBlock = "";
-    if (project) {
-      const memories = await prisma.orgMemory.findMany({
-        where: {
-          projectId: project.id,
-          // Memory extracted from a document follows that document's access.
-          OR: [{ sourceDocumentId: null }, { sourceDocument: documentAclWhere(scope) }],
-        },
-        orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }],
-        take: 15,
-        select: { type: true, title: true, content: true, occurredAt: true, createdAt: true, sourceDocumentId: true },
-      });
-      if (memories.length) {
-        const items = memories.map((m) => {
-          const block = wrapMemory(
-            {
-              type: m.type ?? "fact",
-              title: m.title,
-              content: m.content,
-              date: (m.occurredAt ?? m.createdAt).toISOString().slice(0, 10),
-              trust: m.sourceDocumentId ? "extracted_from_source" : "member_recorded",
-            },
-            allowedHosts
-          );
-          flaggedPhrases += block.flagged;
-          return block.text;
-        });
-        memoryBlock = `Recorded memory for this project (newest first). Memory items are not numbered sources: do not cite them with [n].\n<memories>\n${items.join("\n")}\n</memories>\n\n`;
-      }
-    }
+    // 4. MEMORY, labelled by how it was produced (member-recorded vs extracted from a source).
+    const memoryPrompt = formatMemoriesForPrompt(memories, allowedHosts);
+    flaggedPhrases += memoryPrompt.flagged;
+    const memoryBlock = memoryPrompt.text;
 
     const projectLine = project
       ? `The user is asking about the project "${project.name.replace(/["\n]/g, " ")}". Answer about this project only.\n\n`
@@ -427,31 +422,39 @@ export async function POST(request: NextRequest) {
 
     // 5. STREAM THE ANSWER from the workspace's chosen Claude model. Effort
     // "medium" is explicit; on Opus a safety decline retries on a fallback model.
-    const stream = otelContext.with(trace.setSpan(turnCtx, llmSpan), () =>
-      anthropic.beta.messages.stream({
-        model,
-        max_tokens: ANSWER_MAX_TOKENS,
-        system: SYSTEM_PROMPT,
-        messages: apiMessages,
-        output_config: { effort: "medium" },
-        ...(model === "claude-opus-5-5"
-          ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
-          : {}),
-      })
-    );
+    // AI-18: the answer may call tools (lookups, action proposals). Each round streams; a round that
+    // ends in tool_use runs the tools and continues with their results, up to MAX_TOOL_ROUNDS.
+    const MAX_TOOL_ROUNDS = 4;
+    const system = agent.tools.length > 0 ? `${SYSTEM_PROMPT}\n\n${agent.instructions}` : SYSTEM_PROMPT;
+    const openStream = (messages: Anthropic.Beta.BetaMessageParam[]) =>
+      otelContext.with(trace.setSpan(turnCtx, llmSpan), () =>
+        anthropic.beta.messages.stream({
+          model,
+          max_tokens: ANSWER_MAX_TOKENS,
+          system,
+          messages,
+          output_config: { effort: "medium" },
+          ...(agent.tools.length > 0 ? { tools: agent.tools } : {}),
+          ...(model === "claude-opus-5-5"
+            ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
+            : {}),
+        })
+      );
+    let stream = openStream(apiMessages);
 
     const encoder = new TextEncoder();
     const sanitizer = createStreamingSanitizer(allowedHosts);
     let fullAnswer = "";
     // Usage seen on the stream, so a stopped answer still records what it cost.
     let streamedModel: string = model;
-    const streamedUsage = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+    let streamedUsage = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
     let usageRecorded = false;
     const recordUsage = async (usage: typeof streamedUsage, usedModel: string) => {
       if (usageRecorded) return;
       usageRecorded = true;
       await recordLlmUsage({ ...usageCtx, feature: "ask", model: usedModel, usage });
     };
+    const proposalIds: string[] = [];
 
     // "Stop generating" in the UI aborts the request: stop the model call too,
     // and don't save a half answer as if it were complete.
@@ -481,39 +484,67 @@ export async function POST(request: NextRequest) {
           if (createdSession) send({ type: "session", id: sessionId });
           send({ type: "sources", sources: baseSources });
 
-          for await (const event of stream) {
-            if (event.type === "message_start") {
-              streamedModel = event.message.model ?? streamedModel;
-              const u = event.message.usage;
-              streamedUsage.input_tokens = u?.input_tokens ?? 0;
-              streamedUsage.cache_creation_input_tokens = u?.cache_creation_input_tokens ?? 0;
-              streamedUsage.cache_read_input_tokens = u?.cache_read_input_tokens ?? 0;
-            } else if (event.type === "message_delta") {
-              streamedUsage.output_tokens = event.usage?.output_tokens ?? streamedUsage.output_tokens;
-            } else if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-              emitText(sanitizer.push(event.delta.text));
+          const messages: Anthropic.Beta.BetaMessageParam[] = [...apiMessages];
+          let final: Awaited<ReturnType<typeof stream.finalMessage>> | null = null;
+          for (let round = 0; round < MAX_TOOL_ROUNDS && !stopped; round++) {
+            if (round > 0) {
+              stream = openStream(messages);
+              streamedUsage = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+              usageRecorded = false;
+              if (fullAnswer && !fullAnswer.endsWith("\n")) emitText("\n\n");
             }
+            for await (const event of stream) {
+              if (event.type === "message_start") {
+                streamedModel = event.message.model ?? streamedModel;
+                const u = event.message.usage;
+                streamedUsage.input_tokens = u?.input_tokens ?? 0;
+                streamedUsage.cache_creation_input_tokens = u?.cache_creation_input_tokens ?? 0;
+                streamedUsage.cache_read_input_tokens = u?.cache_read_input_tokens ?? 0;
+              } else if (event.type === "message_delta") {
+                streamedUsage.output_tokens = event.usage?.output_tokens ?? streamedUsage.output_tokens;
+              } else if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+                emitText(sanitizer.push(event.delta.text));
+              }
+            }
+            emitText(sanitizer.flush());
+            final = await stream.finalMessage();
+            await recordUsage(
+              {
+                input_tokens: final.usage?.input_tokens ?? streamedUsage.input_tokens,
+                output_tokens: final.usage?.output_tokens ?? streamedUsage.output_tokens,
+                cache_creation_input_tokens: final.usage?.cache_creation_input_tokens ?? 0,
+                cache_read_input_tokens: final.usage?.cache_read_input_tokens ?? 0,
+              },
+              final.model ?? streamedModel
+            );
+            const toolUses = (final.content ?? []).filter(
+              (b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use"
+            );
+            if (final.stop_reason !== "tool_use" || toolUses.length === 0) break;
+
+            // Run every tool call of this round, then send all results back in one user message.
+            const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+            for (const call of toolUses) {
+              const outcome = await runAskTool(call.name, call.input, { agent, user, scope, proposalsSoFar: proposalIds.length });
+              if (outcome.proposalId) proposalIds.push(outcome.proposalId);
+              for (const host of hostsFromUrls(outcome.urls ?? [])) allowedHosts.add(host);
+              if (outcome.event) send(outcome.event);
+              results.push({ type: "tool_result", tool_use_id: call.id, content: outcome.content, ...(outcome.isError ? { is_error: true } : {}) });
+            }
+            // The assistant turn goes back unchanged (thinking blocks included), then the results.
+            messages.push({ role: "assistant", content: final.content as Anthropic.Beta.BetaContentBlockParam[] });
+            messages.push({ role: "user", content: results });
           }
-          emitText(sanitizer.flush());
-          const final = await stream.finalMessage();
-          await recordUsage(
-            {
-              input_tokens: final.usage?.input_tokens ?? streamedUsage.input_tokens,
-              output_tokens: final.usage?.output_tokens ?? streamedUsage.output_tokens,
-              cache_creation_input_tokens: final.usage?.cache_creation_input_tokens ?? 0,
-              cache_read_input_tokens: final.usage?.cache_read_input_tokens ?? 0,
-            },
-            final.model ?? streamedModel
-          );
           llmSpan.setAttributes({
-            "llm.model_name": final.model,
-            "llm.token_count.prompt": final.usage?.input_tokens ?? 0,
-            "llm.token_count.completion": final.usage?.output_tokens ?? 0,
+            "llm.model_name": final?.model ?? streamedModel,
+            "llm.token_count.prompt": final?.usage?.input_tokens ?? 0,
+            "llm.token_count.completion": final?.usage?.output_tokens ?? 0,
             "corely.answer.chars": fullAnswer.length,
-            "corely.stop_reason": String(final.stop_reason),
+            "corely.stop_reason": String(final?.stop_reason),
+            "corely.proposals": proposalIds.length,
           });
           // Claude (and any fallback) declined: say so instead of leaving an empty answer.
-          if (final.stop_reason === "refusal" && !fullAnswer) emitText(REFUSAL_RESPONSE);
+          if (final?.stop_reason === "refusal" && !fullAnswer) emitText(REFUSAL_RESPONSE);
           llmSpan.end();
 
           // 6. CHECK CITATIONS (AI-12): drop markers that point nowhere, flag unverifiable quotes.
@@ -552,6 +583,7 @@ export async function POST(request: NextRequest) {
               data: { sessionId, sender: "corely", text: check.text, sources: JSON.parse(JSON.stringify(sources)) },
             });
             send({ type: "message_id", id: saved.id });
+            await attachProposalsToMessage(proposalIds, saved.id, workspaceId);
             const session = await prisma.chatSession.findUnique({ where: { id: sessionId }, select: { title: true } });
             await prisma.chatSession.update({
               where: { id: sessionId },

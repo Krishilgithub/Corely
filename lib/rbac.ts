@@ -29,6 +29,18 @@ export const Permissions = {
   BILLING_MANAGE: "billing:manage",
 } as const;
 
+// Workflows and actions (AI-03, AI-18). Default roles hold them (Admin all three), and
+// prisma/sql/070_workflow_permissions.sql adds them to stored roles: workflows:manage +
+// workflows:run to roles holding projects:manage, all three to workspace-admin roles
+// (teams:manage / settings:manage). They are kept out of `Permissions` on purpose: the legacy
+// "holds every permission = admin" check (lib/memberships.ts legacyRoleFor, used by the SSO
+// break-glass login) must not start failing for admin roles saved before these existed.
+export const FeaturePermissions = {
+  WORKFLOWS_MANAGE: "workflows:manage",
+  WORKFLOWS_RUN: "workflows:run",
+  WORKFLOWS_APPROVE: "workflows:approve",
+} as const;
+
 // Permissions no default role holds. A workspace admin adds them to a role on purpose.
 // They live outside `Permissions` so "has every permission" (the legacy admin check in
 // app/api/workspace/members/helpers.ts) keeps meaning "has every default admin permission".
@@ -40,32 +52,35 @@ export const OptInPermissions = {
 /** Every permission a role may hold: the defaults plus the opt-in ones. */
 export const ALL_PERMISSIONS: readonly string[] = [
   ...Object.values(Permissions),
+  ...Object.values(FeaturePermissions),
   ...Object.values(OptInPermissions),
 ];
 
 export type Permission =
   | typeof Permissions[keyof typeof Permissions]
+  | typeof FeaturePermissions[keyof typeof FeaturePermissions]
   | typeof OptInPermissions[keyof typeof OptInPermissions];
 
-// Workflows reuse the project permissions instead of having their own.
-// Why: each role keeps its permission list in the database (workspace_roles).
-// A brand-new permission would be missing from every existing role, so every
-// current user, admins too, would lose access to workflows until someone
-// edited the roles by hand. The project permissions already give the right
-// split: every default role can view, and Admin, Developer and Product Manager
-// can create, edit, delete and run. Viewer can only look.
-// To give workflows their own permissions later, change these two lines and
-// add the new values to the stored roles at the same time.
+// Workflow permissions (AI-03).
+// - READ: see the Automations page, definitions and run history (every default role).
+// - MANAGE: create, edit, enable and delete workflows.
+// - RUN: start a run by hand, test a workflow, and have Ask Corely propose actions (AI-18).
+// - APPROVE: approve or reject actions waiting in the Approvals inbox for any workflow.
+//   The owner of a workflow may always decide on their own workflow's approvals.
+// Marking an external step as auto-approved (no human approval) additionally needs settings:manage.
 export const WorkflowPermissions = {
   READ: Permissions.PROJECTS_READ,
-  MANAGE: Permissions.PROJECTS_MANAGE,
+  MANAGE: FeaturePermissions.WORKFLOWS_MANAGE,
+  RUN: FeaturePermissions.WORKFLOWS_RUN,
+  APPROVE: FeaturePermissions.WORKFLOWS_APPROVE,
+  AUTO_APPROVE: Permissions.SETTINGS_MANAGE,
 } as const;
 
 export const DefaultRoles = {
   ADMIN: {
     name: "Admin",
     description: "Full access to workspace settings and members. Reads the sources it owns or that are shared with it.",
-    permissions: Object.values(Permissions) as Permission[],
+    permissions: [...Object.values(Permissions), ...Object.values(FeaturePermissions)] as Permission[],
   },
   DEVELOPER: {
     name: "Developer",
@@ -79,6 +94,8 @@ export const DefaultRoles = {
       Permissions.TEAMS_READ,
       Permissions.PROJECTS_READ,
       Permissions.PROJECTS_MANAGE,
+      FeaturePermissions.WORKFLOWS_MANAGE,
+      FeaturePermissions.WORKFLOWS_RUN,
     ],
   },
   PRODUCT_MANAGER: {
@@ -92,6 +109,8 @@ export const DefaultRoles = {
       Permissions.TEAMS_READ,
       Permissions.PROJECTS_READ,
       Permissions.PROJECTS_MANAGE,
+      FeaturePermissions.WORKFLOWS_MANAGE,
+      FeaturePermissions.WORKFLOWS_RUN,
     ],
   },
   VIEWER: {

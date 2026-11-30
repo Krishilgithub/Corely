@@ -21,9 +21,10 @@ import {
   LogOut,
 } from "lucide-react";
 import CorelyLogo from "@/components/icons/corely-logo";
+import { usePendingApprovals } from "../approvals/use-pending-approvals";
 
 // ── Navigation model ────────────────────────────────────────────────────────
-type NavChild = { label: string; href: string };
+type NavChild = { label: string; href: string; badge?: "approvals" };
 type NavItem =
   | { kind: "link"; label: string; icon: ComponentType<{ strokeWidth?: number }>; href: string }
   | { kind: "group"; label: string; icon: ComponentType<{ strokeWidth?: number }>; children: NavChild[] }
@@ -50,6 +51,7 @@ const NAV: NavItem[] = [
     children: [
       { label: "Teams", href: "/dashboard/teams" },
       { label: "Automations", href: "/dashboard/workflows" },
+      { label: "Approvals", href: "/dashboard/approvals", badge: "approvals" },
     ],
   },
   { kind: "divider" },
@@ -122,6 +124,7 @@ function DesktopSidebar() {
   const pathname = usePathname() ?? "";
   const { user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
+  const pendingApprovals = usePendingApprovals();
   // Null until loaded; the plan card stays hidden rather than showing made-up zeros.
   const [usage, setUsage] = useState<Usage | null>(null);
 
@@ -254,6 +257,11 @@ function DesktopSidebar() {
                           aria-current={childActive ? "page" : undefined}
                         >
                           <span>{child.label}</span>
+                          {child.badge === "approvals" && pendingApprovals > 0 && (
+                            <span className="ui-badge ui-badge--warning" style={{ marginLeft: "auto", flexShrink: 0 }} aria-label={`${pendingApprovals} waiting`}>
+                              {pendingApprovals > 99 ? "99+" : pendingApprovals}
+                            </span>
+                          )}
                         </Link>
                       );
                     })}

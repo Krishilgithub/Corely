@@ -1,103 +1,137 @@
 "use client";
 
+import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
-import { ClipboardList } from "lucide-react";
+import { CheckCircle2, History } from "lucide-react";
 import { SourceLogo } from "@/components/ui/source-logo";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { WorkflowIcon } from "./icons";
-import type { ActivityItem, TriggerType } from "./types";
+import { RUN_STATUS_LABEL, RUN_STATUS_TONE, type RecentRun, type WorkflowDraft } from "./types";
 
 export interface WorkflowTemplate {
   title: string;
   desc: string;
   icon: string;
-  /** The connected tools the template is about. Only tools Corely connects to. */
   tools: string[];
-  triggerType: TriggerType;
-  triggerDesc: string;
+  draft: Omit<WorkflowDraft, "enabled">;
 }
 
-/**
- * Starting points for a definition. Each one only names tools Corely connects to
- * (Notion, Google Drive, Gmail, GitHub, Slack, Linear). Using a template opens the
- * form filled in; nothing runs.
- */
+/** Working starting points: each opens the builder filled in (turned off until saved and switched on). */
 export const TEMPLATES: WorkflowTemplate[] = [
   {
-    title: "Weekly project digest",
-    desc: "Summarize a project's new decisions, risks and milestones and post them to a Slack channel.",
+    title: "Weekly Linear digest to Slack",
+    desc: "Every Monday, ask Corely what changed in Linear and post the answer to a Slack channel (after approval).",
     icon: "MessageSquare",
-    tools: ["slack"],
-    triggerType: "Schedule",
-    triggerDesc: "Every Monday at 9:00",
+    tools: ["linear", "slack"],
+    draft: {
+      title: "Weekly Linear digest",
+      desc: "Monday summary of Linear changes, posted to Slack.",
+      icon: "MessageSquare",
+      trigger: { type: "schedule", cron: "0 9 * * 1", timezone: "UTC" },
+      steps: [
+        { key: "ask", type: "corely.ask", config: { question: "What changed in our Linear issues over the last week? List the most important updates with owners.", sourceTypes: ["linear"] } },
+        { key: "post_message", type: "slack.post_message", config: { channel: "#general", text: "*Weekly Linear digest*\n{{ steps.ask.answer }}" } },
+      ],
+    },
   },
   {
-    title: "Triage new Linear issues",
-    desc: "Find related Notion pages and Google Drive docs for a new Linear issue and add them as a comment.",
-    icon: "Filter",
-    tools: ["linear", "notion", "google_drive"],
-    triggerType: "Event",
-    triggerDesc: "When an issue is created in Linear",
+    title: "Summarise new documents after a sync",
+    desc: "When a source finishes syncing with new or changed documents, summarise them and notify you in Corely.",
+    icon: "FileText",
+    tools: ["notion", "google_drive"],
+    draft: {
+      title: "What's new after each sync",
+      desc: "Summary of changed documents, sent as an in-app notification.",
+      icon: "FileText",
+      trigger: { type: "event", event: "source.synced", filters: [{ field: "added", operator: "greater_than", value: "0" }] },
+      steps: [
+        { key: "summarize", type: "corely.summarize", config: { sourceId: "{{ trigger.sourceId }}", since: "{{ trigger.startedAt }}", maxDocuments: 15 } },
+        { key: "notify", type: "corely.notify", config: { to: "owner", title: "New in your sources ({{ steps.summarize.documentCount }})", message: "{{ steps.summarize.summary | truncate: 1500 }}" } },
+      ],
+    },
   },
   {
-    title: "Release notes from merged PRs",
-    desc: "Draft release notes in Notion from the descriptions of merged GitHub pull requests.",
-    icon: "GitPullRequest",
-    tools: ["github", "notion"],
-    triggerType: "Event",
-    triggerDesc: "When a pull request is merged into main on GitHub",
+    title: "File a Linear issue for high-severity insights",
+    desc: "When Corely raises a high-severity insight, draft a Linear issue for approval.",
+    icon: "Bell",
+    tools: ["linear"],
+    draft: {
+      title: "Insight → Linear issue",
+      desc: "High-severity insights become Linear issues after approval.",
+      icon: "Bell",
+      trigger: { type: "event", event: "insight.created", filters: [{ field: "severity", operator: "equals", value: "high" }] },
+      steps: [
+        { key: "create_issue", type: "linear.create_issue", config: { team: "ENG", title: "Insight needs attention ({{ trigger.kind }})", description: "Corely raised a high-severity insight. Open /dashboard/insights for details." } },
+      ],
+    },
   },
   {
-    title: "Summarize long email threads",
-    desc: "Save a short summary to memory when a Gmail thread about a project gets long.",
+    title: "Email me when a workflow fails",
+    desc: "When any workflow run fails, email a summary (after approval).",
     icon: "Mail",
     tools: ["gmail"],
-    triggerType: "Condition",
-    triggerDesc: "When a Gmail thread has more than 10 replies",
+    draft: {
+      title: "Workflow failure alert",
+      desc: "Email when a workflow run fails.",
+      icon: "Mail",
+      trigger: { type: "event", event: "workflow.completed", filters: [{ field: "status", operator: "equals", value: "failed" }] },
+      steps: [{ key: "send", type: "email.send", config: { to: "", subject: "A Corely workflow failed", body: "Run {{ trigger.runId }} of workflow {{ trigger.workflowId }} failed. Open Automations in Corely for details." } }],
+    },
   },
 ];
 
-interface WorkflowsRightSidebarProps {
-  activityLogs: ActivityItem[];
+export default function WorkflowsRightSidebar({
+  recentRuns,
+  pendingApprovals,
+  canManage,
+  onUseTemplate,
+  onOpenRun,
+}: {
+  recentRuns: RecentRun[];
+  pendingApprovals: number;
   canManage: boolean;
   onUseTemplate: (tpl: WorkflowTemplate) => void;
-}
-
-export default function WorkflowsRightSidebar({ activityLogs, canManage, onUseTemplate }: WorkflowsRightSidebarProps) {
+  onOpenRun: (run: RecentRun) => void;
+}) {
   return (
-    <aside className="wf-sidebar" aria-label="Run log and templates">
+    <aside className="wf-sidebar" aria-label="Recent runs and templates">
+      {pendingApprovals > 0 && (
+        <Link href="/dashboard/approvals" className="ui-card wf-sidebar-card wfs-approvals press">
+          <CheckCircle2 size={18} aria-hidden="true" />
+          <span>
+            <strong>{pendingApprovals}</strong> action{pendingApprovals === 1 ? "" : "s"} waiting for your approval
+          </span>
+        </Link>
+      )}
+
       <section className="ui-card wf-sidebar-card" aria-labelledby="wf-log-title">
         <div className="wf-side-header">
           <div>
-            <h2 id="wf-log-title" className="type-heading wf-side-title">Run log</h2>
-            <p className="type-caption">Manual runs people logged. Corely didn&apos;t execute these.</p>
+            <h2 id="wf-log-title" className="type-heading wf-side-title">Recent runs</h2>
+            <p className="type-caption">Every run in this workspace, newest first.</p>
           </div>
         </div>
-
-        {activityLogs.length === 0 ? (
+        {recentRuns.length === 0 ? (
           <div className="wf-activity-empty">
-            <ClipboardList size={16} aria-hidden="true" />
-            <span>No runs logged yet.</span>
+            <History size={16} aria-hidden="true" />
+            <span>No runs yet.</span>
           </div>
         ) : (
           <ul className="wf-activity-list">
-            {activityLogs.map((log) => (
-              <li key={log.id} className="wf-activity-item">
-                <div className="wf-activity-content">
+            {recentRuns.map((run) => (
+              <li key={run.id} className="wf-activity-item">
+                <button type="button" className="wf-activity-content wfs-run-btn" onClick={() => onOpenRun(run)}>
                   <div className="wf-min0">
-                    <div className="wf-activity-title">{log.workflowTitle}</div>
-                    <div className="type-caption">Manual run logged</div>
+                    <div className="wf-activity-title">{run.workflowTitle}</div>
+                    <div className="type-caption">{run.trigger === "manual" ? "Started by hand" : run.trigger === "schedule" ? "Scheduled" : run.trigger === "event" ? "Started by an event" : run.trigger}</div>
                   </div>
                   <div className="wf-activity-meta">
-                    <span className={`ui-badge ${log.status === "failed" ? "ui-badge--error" : "ui-badge--neutral"}`}>
-                      {log.status === "failed" ? "Failed" : "Recorded"}
-                    </span>
-                    {log.timestamp && (
-                      <time className="wf-activity-time" dateTime={log.timestamp}>
-                        {formatDistanceToNow(new Date(log.timestamp), { addSuffix: true })}
-                      </time>
-                    )}
+                    <StatusBadge tone={RUN_STATUS_TONE[run.status]}>{RUN_STATUS_LABEL[run.status] ?? run.status}</StatusBadge>
+                    <time className="wf-activity-time" dateTime={run.createdAt}>
+                      {formatDistanceToNow(new Date(run.createdAt), { addSuffix: true })}
+                    </time>
                   </div>
-                </div>
+                </button>
               </li>
             ))}
           </ul>
@@ -109,10 +143,9 @@ export default function WorkflowsRightSidebar({ activityLogs, canManage, onUseTe
           <div className="wf-side-header">
             <div>
               <h2 id="wf-templates-title" className="type-heading wf-side-title">Templates</h2>
-              <p className="type-caption">Start a definition from an example. You can change everything before saving.</p>
+              <p className="type-caption">Start from a working example and change anything before saving.</p>
             </div>
           </div>
-
           <ul className="wf-template-list">
             {TEMPLATES.map((tpl) => (
               <li key={tpl.title} className="wf-template-item">
@@ -130,12 +163,7 @@ export default function WorkflowsRightSidebar({ activityLogs, canManage, onUseTe
                     </div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="ui-btn ui-btn--secondary ui-btn--sm"
-                  onClick={() => onUseTemplate(tpl)}
-                  aria-label={`Use template: ${tpl.title}`}
-                >
+                <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => onUseTemplate(tpl)} aria-label={`Use template: ${tpl.title}`}>
                   Use
                 </button>
               </li>
