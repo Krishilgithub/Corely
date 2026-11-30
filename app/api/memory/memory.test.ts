@@ -55,6 +55,21 @@ describeDb("memories, sources list and source settings respect visibility (DB)",
     expect(manual).toBeTruthy();
   });
 
+  it("saving and editing a memory writes the topic column", async () => {
+    actAs(fx.users.admin);
+    const created = await (
+      await memory.POST(req("/api/memory", { method: "POST", body: JSON.stringify({ category: "decision", title: "Ship in March", content: "Launch moves to March", topic: "Launch Date" }) }))
+    ).json();
+    const id = created.data.memory?.id ?? created.data.id;
+    expect((await prisma.orgMemory.findUniqueOrThrow({ where: { id } })).topic).toBe("launch date");
+    const listed = (await (await memory.GET(req("/api/memory?q=March"))).json()).data.memories.find((x: { id: string }) => x.id === id);
+    expect(listed.topic).toBe("launch date");
+
+    await memory.PATCH(req(`/api/memory?id=${id}`, { method: "PATCH", body: JSON.stringify({ topic: null }) }));
+    expect((await prisma.orgMemory.findUniqueOrThrow({ where: { id } })).topic).toBeNull();
+    await prisma.orgMemory.delete({ where: { id } });
+  });
+
   it("context counts are from the caller's point of view", async () => {
     actAs(fx.users.finance);
     const stats = (await (await contextStats()).json()).data;

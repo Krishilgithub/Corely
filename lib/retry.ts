@@ -114,6 +114,40 @@ export function isTransientError(err: unknown): boolean {
   return /\b(429|50[0234])\b|rate.?limit|timed? ?out|fetch failed|socket hang up|ECONNRESET|ETIMEDOUT/i.test(message);
 }
 
+/**
+ * Requests that create something (POST/PATCH) are not safe to repeat after a 500 or a dropped
+ * response: the provider may already have created the ticket or note. For those we retry only when
+ * the provider says it did not act (429 slow down, 503 unavailable) or the connection never opened.
+ */
+const WRITE_RETRYABLE_STATUS = new Set([429, 503]);
+const NOT_SENT_CODES = new Set(["ECONNREFUSED", "EAI_AGAIN", "ENETUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
+
+export function isNonIdempotentMethod(method?: string | null): boolean {
+  const m = (method ?? "GET").toUpperCase();
+  return m === "POST" || m === "PATCH";
+}
+
+/** isTransientError for writes: only errors that prove the request was not acted on. */
+export function isRetryableWriteError(err: unknown): boolean {
+  const status = errorStatus(err);
+  if (status !== null) return WRITE_RETRYABLE_STATUS.has(status);
+  const e = asRecord(err);
+  const code = typeof e?.code === "string" ? e.code : typeof asRecord(e?.cause)?.code === "string" ? (asRecord(e?.cause)!.code as string) : null;
+  return !!code && NOT_SENT_CODES.has(code);
+}
+
+/**
+ * The retry check for one request. `readOnly` marks POSTs that only read (search endpoints);
+ * `idempotencyKey` marks writes the provider de-duplicates. Both make every transient error retryable.
+ */
+export function retryPolicyFor(
+  method?: string | null,
+  opts: { readOnly?: boolean; idempotencyKey?: boolean } = {}
+): (err: unknown) => boolean {
+  if (!isNonIdempotentMethod(method) || opts.readOnly || opts.idempotencyKey) return isTransientError;
+  return isRetryableWriteError;
+}
+
 /** Exponential backoff with full jitter: random in [0, min(maxMs, baseMs * 2^attempt)]. */
 export function backoffDelay(attempt: number, baseMs = 500, maxMs = 30_000, random: () => number = Math.random): number {
   const ceiling = Math.min(maxMs, baseMs * 2 ** Math.max(0, attempt));
@@ -177,7 +211,7 @@ export async function fetchWithRetry(
         throw new HttpError(`HTTP ${res.status}`, res.status, parseRetryAfter(res.headers.get("retry-after")));
       }
       return res;
-    }, options);
+    }, { isRetryable: retryPolicyFor(init?.method), ...options });
   } catch (err) {
     // Out of retries on an HTTP status: hand back a Response so callers keep one code path.
     if (err instanceof HttpError && last) {

@@ -18,7 +18,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { safeEqual } from "@/lib/webhooks/verify";
-import { HttpError, parseRetryAfter, withRetry } from "@/lib/retry";
+import { HttpError, parseRetryAfter, retryPolicyFor, withRetry } from "@/lib/retry";
 
 export const SALESFORCE_PROVIDER = "salesforce";
 export const SALESFORCE_PRODUCTION_LOGIN = "https://login.salesforce.com";
@@ -305,7 +305,8 @@ export async function salesforceClientForSource(sourceId: string, deps: Salesfor
         }
         throw new SalesforceApiError(`Salesforce API ${res.status}${code ? ` ${code}` : ""}${message ? `: ${message}` : ""}`, res.status, code);
       },
-      { retries: 4, sleep: deps.sleep }
+      // Creating a record is retried only on 429/503 (Salesforce did not act).
+      { retries: 4, sleep: deps.sleep, isRetryable: retryPolicyFor(method) }
     );
 
   const call = async <T>(method: string, path: string, body?: unknown, headers?: Record<string, string>, asText = false): Promise<T> => {

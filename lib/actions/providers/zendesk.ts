@@ -134,7 +134,7 @@ const createTicket = defineAction({
           ...(i.priority ? { priority: i.priority } : {}),
           ...(tags.length ? { tags } : {}),
         },
-      });
+      }, ctx.idempotencyKey ? { idempotencyKey: ctx.idempotencyKey.slice(0, 255) } : undefined);
       if (!data.ticket?.id) throw new PermanentActionError("Zendesk didn't create the ticket.");
       return { ticketId: data.ticket.id, status: data.ticket.status ?? "new", url: ticketUrl(client, data.ticket.id) };
     }),

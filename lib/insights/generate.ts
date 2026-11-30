@@ -21,7 +21,7 @@ import { prisma } from "@/lib/db";
 import { aiAllowance } from "@/lib/memory/budget";
 import { everyoneDocumentWhere, everyoneMemoryWhere, everyoneSourceIds } from "@/lib/memory/access";
 import { MAIN_MODEL, structuredCall, untrustedBlock } from "@/lib/memory/llm";
-import { topicOf } from "@/lib/memory/types";
+import { memoryTopic } from "@/lib/memory/types";
 import {
   fingerprintFor,
   fingerprintFromEvidence,
@@ -100,7 +100,7 @@ export async function findStaleKnowledge(workspaceId: string, sourceIds: string[
       AND: [everyoneMemoryWhere(workspaceId, sourceIds), { type: "decision", status: "superseded", supersededBy: { not: null }, sourceDocumentId: { in: [...cites.keys()] } }],
     },
     take: 50,
-    select: { id: true, title: true, supersededBy: true, projectId: true, badges: true, sourceDocument: { select: { id: true, title: true, url: true } } },
+    select: { id: true, title: true, supersededBy: true, projectId: true, badges: true, topic: true, sourceDocument: { select: { id: true, title: true, url: true } } },
   });
   if (superseded.length) {
     const newer = await prisma.orgMemory.findMany({
@@ -111,7 +111,7 @@ export async function findStaleKnowledge(workspaceId: string, sourceIds: string[
     for (const old of superseded) {
       const next = byId.get(old.supersededBy!);
       if (!next || !old.sourceDocument) continue;
-      const topic = topicOf(old.badges);
+      const topic = memoryTopic(old);
       drafts.push({
         kind: "stale",
         title: `Answers still cite an outdated decision${topic ? ` on ${topic}` : ""}`,

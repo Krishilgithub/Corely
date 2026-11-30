@@ -10,7 +10,7 @@
  */
 import { prisma } from "@/lib/db";
 import { decrypt } from "@/lib/crypto";
-import { HttpError, parseRetryAfter, withRetry } from "@/lib/retry";
+import { HttpError, parseRetryAfter, retryPolicyFor, withRetry } from "@/lib/retry";
 
 export const INTERCOM_PROVIDER = "intercom";
 export const INTERCOM_VERSION = "2.11";
@@ -107,7 +107,8 @@ export function intercomClient(apiBase: string, token: string, deps: IntercomDep
         }
         return json as T;
       },
-      { retries: 4, sleep: deps.sleep }
+      // Replies and notes are retried only on 429/503; /search POSTs are reads.
+      { retries: 4, sleep: deps.sleep, isRetryable: retryPolicyFor(method, { readOnly: /\/search$/.test(path) }) }
     );
   return { apiBase, get: <T>(path: string) => call<T>("GET", path), post: <T>(path: string, body: unknown) => call<T>("POST", path, body) };
 }

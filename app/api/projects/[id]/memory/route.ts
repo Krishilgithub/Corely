@@ -5,7 +5,7 @@ import { successResponse } from "@/lib/api-response";
 import { projectRouteError, getWorkspaceProject } from "@/lib/projects";
 import { memoryReadWhere, memoryScopeFor } from "@/lib/memory/access";
 import { afterMemorySaved } from "@/lib/memory/manual";
-import { topicOf } from "@/lib/memory/types";
+import { memoryTopic } from "@/lib/memory/types";
 import { calculateTemporalConfidence } from "@/lib/freshness";
 import { memoryFreshnessDate } from "./freshness";
 import { MEMORY_TYPES, type MemoryType } from "@/lib/project-memory";
@@ -76,7 +76,7 @@ export async function GET(req: Request, { params }: Ctx) {
           confidence: m.confidence,
           manual: !m.sourceDocumentId || !!m.authorId,
           status: m.status,
-          topic: topicOf(m.badges),
+          topic: memoryTopic(m),
           visibility: m.visibility,
           freshness,
           source: doc

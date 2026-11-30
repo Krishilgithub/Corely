@@ -8,7 +8,7 @@ import { z } from "zod";
 import { logAudit } from "@/lib/audit";
 import { memoryReadWhere, memoryScopeFor, MEMORY_STATUSES } from "@/lib/memory/access";
 import { afterMemorySaved } from "@/lib/memory/manual";
-import { hiddenBadges, isMemoryType, normalizeTopic, topicOf, visibleBadges, withTopic } from "@/lib/memory/types";
+import { hiddenBadges, isMemoryType, memoryTopic, normalizeTopic, visibleBadges, withTopic } from "@/lib/memory/types";
 import { editStamp, withOriginBadge } from "@/lib/memory/edits";
 
 export const dynamic = 'force-dynamic';
@@ -57,7 +57,7 @@ function present(m: MemoryRow, viewerId: string) {
     content: m.content,
     // The type badge extraction adds repeats the category: not shown as a tag.
     badges: visibleBadges(m.badges).filter((b) => b !== m.category && b !== m.type),
-    topic: topicOf(m.badges),
+    topic: memoryTopic(m),
     status: m.status,
     supersededBy: m.supersededBy,
     visibility: m.visibility,
@@ -184,6 +184,7 @@ export async function POST(request: NextRequest) {
         title,
         content,
         badges: withTopic(badges || [], normalizeTopic(topic ?? null)),
+        topic: normalizeTopic(topic ?? null),
         sourceName: sourceName || user.name || user.email,
         avatarUrl: user.avatarUrl || null,
         visibility: visibility ?? "workspace",
@@ -238,7 +239,9 @@ export async function PATCH(request: NextRequest) {
     if (badges !== undefined || textChanged) {
       // Hidden bookkeeping badges (origin key) survive a new tag list.
       const tags = [...(badges ?? visibleBadges(current.badges)), ...hiddenBadges(current.badges)];
-      const next = withTopic(tags, topic !== undefined ? normalizeTopic(topic) : topicOf(current.badges));
+      const nextTopic = topic !== undefined ? normalizeTopic(topic) : memoryTopic(current);
+      const next = withTopic(tags, nextTopic);
+      data.topic = nextTopic;
       // Title, topic or type changes need the origin key so re-extraction still recognises the item.
       data.badges = textChanged ? withOriginBadge(next, current) : next;
     }

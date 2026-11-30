@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { withRetry, backoffDelay, parseRetryAfter, retryAfterMs, isTransientError, fetchWithRetry, HttpError } from "./retry";
+import { withRetry, backoffDelay, parseRetryAfter, retryAfterMs, isTransientError, fetchWithRetry, HttpError, retryPolicyFor, isRetryableWriteError } from "./retry";
 
 const noSleep = () => Promise.resolve();
 
@@ -113,5 +113,34 @@ describe("fetchWithRetry", () => {
     const res = await fetchWithRetry("https://example.test/api", undefined, { retries: 1, sleep: noSleep });
     expect(res.status).toBe(503);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("retry policy for writes", () => {
+  it("retries a POST only when the provider did not act", () => {
+    const policy = retryPolicyFor("POST");
+    expect(policy(new HttpError("x", 429))).toBe(true);
+    expect(policy(new HttpError("x", 503))).toBe(true);
+    expect(policy(new HttpError("x", 500))).toBe(false);
+    expect(policy(new HttpError("x", 502))).toBe(false);
+    expect(policy(new HttpError("x", 504))).toBe(false);
+    expect(policy(Object.assign(new Error("reset"), { code: "ECONNRESET" }))).toBe(false);
+    expect(policy(Object.assign(new Error("refused"), { code: "ECONNREFUSED" }))).toBe(true);
+    expect(isRetryableWriteError(new Error("fetch failed"))).toBe(false);
+  });
+
+  it("keeps full retries for reads, read-only POSTs and keyed writes", () => {
+    for (const policy of [retryPolicyFor("GET"), retryPolicyFor("PUT"), retryPolicyFor("DELETE"), retryPolicyFor("POST", { readOnly: true }), retryPolicyFor("POST", { idempotencyKey: true })]) {
+      expect(policy(new HttpError("x", 500))).toBe(true);
+    }
+  });
+
+  it("fetchWithRetry does not repeat a POST after a 500", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await fetchWithRetry("https://example.test/api", { method: "POST", body: "{}" }, { retries: 3, sleep: noSleep });
+    expect(res.status).toBe(500);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });

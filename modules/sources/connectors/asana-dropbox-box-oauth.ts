@@ -13,11 +13,15 @@
  * gets `invalid_grant`, re-reads the row, and uses the access token the winner saved. A refresh that is
  * refused for good raises ProviderReconnectError ("Reconnect <Tool> from Sources").
  *
- * Requests go through withRetry: 429 and 5xx are retried, honouring Retry-After.
+ * Requests go through withRetry: 429 and 5xx are retried, honouring Retry-After. Writes (POST/PATCH
+ * that create something) are retried only on 429/503; Dropbox's read RPCs are POSTs and count as reads.
  */
 import { prisma } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
-import { HttpError, parseRetryAfter, withRetry } from "@/lib/retry";
+import { HttpError, parseRetryAfter, retryPolicyFor, withRetry } from "@/lib/retry";
+
+/** Dropbox API v2 endpoints that only read, though Dropbox sends every RPC as POST. */
+const DROPBOX_READ_RPC = /\/2\/(files\/(list_folder|get_metadata|download|get_temporary_link|search|export|list_revisions)|sharing\/(list|get)_|users\/get_|team\/(members\/list|groups\/(list|members\/list)))/;
 
 export type WorkFilesProvider = "asana" | "dropbox" | "box";
 
@@ -243,7 +247,7 @@ export async function providerClientForSource(provider: OAuthProviderConfig, sou
         }
         return res;
       },
-      { retries: 4, sleep: deps.sleep }
+      { retries: 4, sleep: deps.sleep, isRetryable: retryPolicyFor(init.method, { readOnly: DROPBOX_READ_RPC.test(url) }) }
     );
 
   const authorizedFetch = async (url: string, init: RequestInit = {}): Promise<Response> => {

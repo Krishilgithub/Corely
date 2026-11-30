@@ -12,7 +12,7 @@
  */
 import { prisma } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
-import { HttpError, parseRetryAfter, withRetry } from "@/lib/retry";
+import { HttpError, parseRetryAfter, retryPolicyFor, withRetry } from "@/lib/retry";
 
 export const HUBSPOT_PROVIDER = "hubspot";
 export const HUBSPOT_API = "https://api.hubapi.com";
@@ -227,7 +227,8 @@ export async function hubspotClientForSource(sourceId: string, deps: HubSpotDeps
         }
         return parsed as T;
       },
-      { retries: 4, sleep: deps.sleep }
+      // Creating a note or task is retried only on 429/503; search and batch/read POSTs are reads.
+      { retries: 4, sleep: deps.sleep, isRetryable: retryPolicyFor(method, { readOnly: /\/(search|batch\/read)$/.test(path) }) }
     );
 
   return {

@@ -50,13 +50,10 @@ describeDb("topic column (DB)", async () => {
       },
     });
 
-  it("a manual save writes the topic column from the topic the person gave (and clears it when removed)", async () => {
-    const m = await create({ title: "Manual", badges: ["decision", "topic:launch date"], authorId: fx.users.admin.id });
+  it("saving a memory leaves the topic column as the writer set it", async () => {
+    const m = await create({ title: "Manual", topic: "launch date", authorId: fx.users.admin.id });
     await afterMemorySaved(m, { created: true, userId: fx.users.admin.id, supersede: false });
     expect((await prisma.orgMemory.findUniqueOrThrow({ where: { id: m.id } })).topic).toBe("launch date");
-    await prisma.orgMemory.update({ where: { id: m.id }, data: { badges: ["decision"] } });
-    await afterMemorySaved(m, { created: false, userId: fx.users.admin.id, supersede: false });
-    expect((await prisma.orgMemory.findUniqueOrThrow({ where: { id: m.id } })).topic).toBeNull();
   });
 
   it("supersede compares the topic column", async () => {

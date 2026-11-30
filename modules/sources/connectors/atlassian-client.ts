@@ -20,7 +20,7 @@
  */
 import { prisma } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
-import { HttpError, parseRetryAfter, withRetry } from "@/lib/retry";
+import { HttpError, parseRetryAfter, retryPolicyFor, withRetry } from "@/lib/retry";
 
 export const ATLASSIAN_AUTHORIZE_URL = "https://auth.atlassian.com/authorize";
 export const ATLASSIAN_TOKEN_URL = "https://auth.atlassian.com/oauth/token";
@@ -370,7 +370,8 @@ export async function atlassianClientForSource(sourceId: string, deps: Atlassian
         }
         return res;
       },
-      { retries: 4, sleep: deps.sleep }
+      // A POST that creates an issue or comment is retried only on 429/503; searches are reads.
+      { retries: 4, sleep: deps.sleep, isRetryable: retryPolicyFor(init.method, { readOnly: /\/search(\/|$|\?)/.test(path) }) }
     );
 
   const call = async (path: string, init: AtlassianRequest, asJson: boolean): Promise<Response | null> => {

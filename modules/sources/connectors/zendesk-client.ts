@@ -14,7 +14,7 @@
  */
 import { prisma } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
-import { HttpError, parseRetryAfter, withRetry } from "@/lib/retry";
+import { HttpError, parseRetryAfter, retryPolicyFor, withRetry } from "@/lib/retry";
 
 export const ZENDESK_PROVIDER = "zendesk";
 /** read: tickets, users, Help Center. write: comments/tickets (actions) and the sync webhook + trigger. */
@@ -102,7 +102,8 @@ export interface ZendeskClient {
   base: string;
   subdomain: string;
   get<T>(pathOrUrl: string): Promise<T>;
-  post<T>(path: string, body: unknown): Promise<T>;
+  /** `idempotencyKey` is sent as Zendesk's Idempotency-Key header (honoured on ticket creation for 2 hours). */
+  post<T>(path: string, body: unknown, opts?: { idempotencyKey?: string }): Promise<T>;
   put<T>(path: string, body: unknown): Promise<T>;
   /** DELETE (Zendesk answers 204 No Content). */
   delete(path: string): Promise<void>;
@@ -122,7 +123,7 @@ export function zendeskClient(subdomain: string, getToken: () => Promise<string>
     return `${base}${pathOrUrl.startsWith("/") ? "" : "/"}${pathOrUrl}`;
   };
 
-  const send = async <T>(method: string, pathOrUrl: string, body: unknown, token: string): Promise<T> =>
+  const send = async <T>(method: string, pathOrUrl: string, body: unknown, token: string, idempotencyKey?: string): Promise<T> =>
     withRetry(
       async () => {
         const res = await doFetch(resolve(pathOrUrl), {
@@ -131,6 +132,7 @@ export function zendeskClient(subdomain: string, getToken: () => Promise<string>
             Authorization: `Bearer ${token}`,
             Accept: "application/json",
             ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+            ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
           },
           ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
         });
@@ -147,20 +149,21 @@ export function zendeskClient(subdomain: string, getToken: () => Promise<string>
         }
         return json as T;
       },
-      { retries: 4, sleep: deps.sleep }
+      // Writes without a key retry only on 429/503 (Zendesk did not act); a 500 may have created the ticket.
+      { retries: 4, sleep: deps.sleep, isRetryable: retryPolicyFor(method, { idempotencyKey: !!idempotencyKey }) }
     );
 
-  const call = async <T>(method: string, pathOrUrl: string, body?: unknown): Promise<T> => {
+  const call = async <T>(method: string, pathOrUrl: string, body?: unknown, idempotencyKey?: string): Promise<T> => {
     let token = await getToken();
     try {
-      return await send<T>(method, pathOrUrl, body, token);
+      return await send<T>(method, pathOrUrl, body, token, idempotencyKey);
     } catch (err) {
       if (!(err instanceof HttpError) || err.status !== 401) throw err;
       const refreshed = onUnauthorized ? await onUnauthorized() : null;
       if (!refreshed) throw new ZendeskAuthError();
       token = refreshed;
       try {
-        return await send<T>(method, pathOrUrl, body, token);
+        return await send<T>(method, pathOrUrl, body, token, idempotencyKey);
       } catch (again) {
         if (again instanceof HttpError && again.status === 401) throw new ZendeskAuthError();
         throw again;
@@ -172,7 +175,7 @@ export function zendeskClient(subdomain: string, getToken: () => Promise<string>
     base,
     subdomain: base.slice("https://".length, -".zendesk.com".length),
     get: <T>(pathOrUrl: string) => call<T>("GET", pathOrUrl),
-    post: <T>(path: string, body: unknown) => call<T>("POST", path, body),
+    post: <T>(path: string, body: unknown, opts?: { idempotencyKey?: string }) => call<T>("POST", path, body, opts?.idempotencyKey),
     put: <T>(path: string, body: unknown) => call<T>("PUT", path, body),
     delete: async (path: string) => {
       await call<unknown>("DELETE", path);
