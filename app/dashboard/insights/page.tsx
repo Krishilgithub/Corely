@@ -38,10 +38,13 @@ import { TopBarActions } from "../components/mobile/TopBarActions";
 import type { Insight } from "@/lib/insights-generator";
 import { SIGNAL_ICONS, priorityTone } from "../components/InsightsPanel";
 import { formatTimeAgo } from "../components/time-ago";
+import { useAuth } from "../../lib/auth-context";
+import { ContentInsights } from "./components/ContentInsights";
 import "./insights.css";
 
-// Insights are workspace signals: rule-based checks run on real rows each
-// time this page loads (lib/insights-generator.ts). No AI, no history.
+// Two views. "Found in your content": proactive, evidence-backed insights Corely
+// generates after syncs and nightly (lib/insights, persisted). "Workspace health":
+// rule-based checks run on real rows each time they load (lib/insights-generator.ts).
 
 interface TimelinePoint {
   date: string;
@@ -105,6 +108,12 @@ function csvCell(value: string) {
 }
 
 export default function InsightsPage() {
+  const { hasPermission } = useAuth();
+  const [view, setView] = useState<"content" | "health">("content");
+  // ?view=health opens the rule-based checks (links from Home's workspace signals).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("view") === "health") setView("health");
+  }, []);
   const [data, setData] = useState<InsightsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -231,7 +240,7 @@ export default function InsightsPage() {
   return (
     <main className="db-content in-container">
       {/* Phones: the two page actions live behind a ⋯ button in the top bar. */}
-      <TopBarActions>
+      {view === "health" && <TopBarActions>
         <button
           type="button"
           className="mtb-icon-btn press"
@@ -241,7 +250,7 @@ export default function InsightsPage() {
         >
           <MoreHorizontal size={20} aria-hidden="true" />
         </button>
-      </TopBarActions>
+      </TopBarActions>}
       <Dialog open={actionsOpen} onClose={() => setActionsOpen(false)} title="Insights" size="sm">
         <ListGroup>
           <ListRow
@@ -275,10 +284,14 @@ export default function InsightsPage() {
 
       <PageHeader
         title="Insights"
-        subtitle="Workspace signals: rule-based checks on your sources, documents, questions and members. They run again each time this page loads."
+        subtitle={
+          view === "content"
+            ? "Blockers, risks, contradicting decisions and stale knowledge Corely found across your tools, with the sources it found them in."
+            : "Workspace health: rule-based checks on your sources, documents, questions and members. They run again each time this page loads."
+        }
         className="in-header"
         actions={
-          <>
+          view === "health" && <>
             <button
               type="button"
               className="ui-btn ui-btn--secondary"
@@ -302,7 +315,20 @@ export default function InsightsPage() {
         }
       />
 
-      {error && !data ? (
+      <SegmentedControl
+        label="Insights view"
+        className="in-view-switch"
+        segments={[
+          { value: "content", label: "Found in your content" },
+          { value: "health", label: "Workspace health" },
+        ]}
+        value={view}
+        onChange={(v) => setView(v as "content" | "health")}
+      />
+
+      {view === "content" ? (
+        <ContentInsights canWrite={hasPermission("insights:write")} />
+      ) : error && !data ? (
         <ErrorState title="We couldn't run the workspace checks" message={error} onRetry={() => load()} />
       ) : (
         <>

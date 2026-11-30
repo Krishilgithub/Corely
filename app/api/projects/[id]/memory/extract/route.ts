@@ -1,6 +1,6 @@
 import { requirePermission } from "@/lib/auth-server";
 import { Permissions } from "@/lib/rbac";
-import { successResponse } from "@/lib/api-response";
+import { successResponse, errorResponse } from "@/lib/api-response";
 import { projectRouteError, getWorkspaceProject } from "@/lib/projects";
 import { extractProjectMemory } from "@/lib/project-memory";
 
@@ -17,7 +17,12 @@ export async function POST(_req: Request, { params }: Ctx) {
     const user = await requirePermission(Permissions.PROJECTS_MANAGE);
     const { id } = await params;
     await getWorkspaceProject(id, user.workspaceId);
-    return successResponse(await extractProjectMemory(id, 5));
+    const result = await extractProjectMemory(id, 5);
+    // Nothing was read because the workspace's AI budget or memory cap stopped it: say so.
+    if (result.processed === 0 && result.remaining > 0 && result.stoppedReason) {
+      return errorResponse(`Memory isn't updating right now: ${result.stoppedReason}.`, 409);
+    }
+    return successResponse(result);
   } catch (error) {
     return projectRouteError(error, "POST /api/projects/[id]/memory/extract");
   }

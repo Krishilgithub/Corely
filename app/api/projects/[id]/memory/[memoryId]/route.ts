@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { projectRouteError, getWorkspaceProject } from "@/lib/projects";
-import { getVisibleSourceIds } from "@/lib/source-access";
+import { memoryReadWhere, memoryScopeFor } from "@/lib/memory/access";
 import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -20,12 +20,14 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     await getWorkspaceProject(id, user.workspaceId);
     if (!/^[0-9a-f-]{36}$/i.test(memoryId)) return errorResponse("Memory not found", 404);
     // A memory from a source the caller can't read is "not found" for them.
-    const visible = await getVisibleSourceIds(user);
+    const readable = memoryReadWhere(await memoryScopeFor(user));
     const memory = await prisma.orgMemory.findFirst({
-      where: { id: memoryId, projectId: id, OR: [{ sourceDocumentId: null }, { sourceDocument: { sourceId: { in: visible } } }] },
+      where: { AND: [readable, { id: memoryId, projectId: id }] },
       select: { id: true },
     });
     if (!memory) return errorResponse("Memory not found", 404);
+    // Decisions this one had superseded come back into force.
+    await prisma.orgMemory.updateMany({ where: { supersededBy: memoryId, workspaceId: user.workspaceId }, data: { status: "active", supersededBy: null } });
     await prisma.orgMemory.delete({ where: { id: memoryId } });
     await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "memory.delete", targetType: "memory", targetId: memoryId, details: JSON.stringify({ projectId: id }), request: _req });
     return successResponse({ id: memoryId });

@@ -1,0 +1,9 @@
+/* Home: content insights card (HomeInsightsCard.tsx). */
+.db-hic-skel {
+  height: 44px;
+  width: 100%;
+  border-radius: 10px;
+}
+.db-hic-digest {
+  border-top: 1px solid var(--hairline);
+}

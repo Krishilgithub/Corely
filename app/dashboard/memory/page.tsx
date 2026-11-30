@@ -3,7 +3,7 @@
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { format, isToday, isYesterday } from "date-fns";
-import { Brain, Download, FilterX, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Brain, Download, FilterX, Loader2, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -41,6 +41,20 @@ function csvCell(value: string) {
   return `"${value.replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
 }
 
+/** "Superseded" and "Only you" markers next to the category. */
+function MemoryFlags({ item }: { item: MemoryItem }) {
+  return (
+    <>
+      {item.status !== "active" && <span className="ui-badge ui-badge--warning">{item.status === "superseded" ? "Superseded" : "Archived"}</span>}
+      {item.visibility === "private" && (
+        <span className="ui-badge ui-badge--neutral" title="Only you can see this">
+          <Lock size={11} aria-hidden="true" /> Only you
+        </span>
+      )}
+    </>
+  );
+}
+
 export default function MemoryPage() {
   const { hasPermission, isLoading: authLoading } = useAuth();
   const canWrite = hasPermission("memory:write");
@@ -53,6 +67,8 @@ export default function MemoryPage() {
   const [page, setPage] = useState(1);
   const [category, setCategory] = useState("all");
   const [source, setSource] = useState("all");
+  // "active" (in force) is the default view; superseded decisions are history.
+  const [status, setStatus] = useState("active");
   const [searchInput, setSearchInput] = useState("");
   const [query, setQuery] = useState("");
 
@@ -69,7 +85,7 @@ export default function MemoryPage() {
   }, [searchInput]);
 
   // Any filter change starts again from the first page.
-  useEffect(() => { setPage(1); }, [category, source, query]);
+  useEffect(() => { setPage(1); }, [category, source, query, status]);
 
   const buildParams = useCallback(
     (limit: number, offset: number) => {
@@ -77,9 +93,10 @@ export default function MemoryPage() {
       if (category !== "all") params.set("category", category);
       if (source !== "all") params.set("source", source);
       if (query) params.set("q", query);
+      if (status !== "active") params.set("status", status);
       return params;
     },
-    [category, source, query]
+    [category, source, query, status]
   );
 
   // Only the newest request may update the list, so a slow earlier one can't overwrite it.
@@ -153,10 +170,11 @@ export default function MemoryPage() {
     });
   }, [stats]);
 
-  const filtersActive = category !== "all" || source !== "all" || query !== "";
+  const filtersActive = category !== "all" || source !== "all" || query !== "" || status !== "active";
   const clearFilters = () => {
     setCategory("all");
     setSource("all");
+    setStatus("active");
     setSearchInput("");
     setQuery("");
   };
@@ -179,6 +197,37 @@ export default function MemoryPage() {
       toast.error("You can't add to memory", { description: "Saving memory needs the “Edit memory” permission. Ask a workspace admin." });
     }
   }, [wantNew, authLoading, canWrite]);
+
+  // Opens one memory by id (decision history links, digest links: /dashboard/memory?memory=<id>).
+  const openById = useCallback(async (id: string) => {
+    try {
+      const res = await apiFetch<MemoryListResponse>(`/api/memory?id=${encodeURIComponent(id)}&status=all&limit=1`);
+      if (res.memories[0]) setSelected(res.memories[0]);
+      else toast.error("That memory isn't available", { description: "It was deleted, or it comes from a document you can't open." });
+    } catch (err) {
+      toast.error("Couldn't open that memory", { description: errorMessage(err) });
+    }
+  }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get("memory");
+    if (!id) return;
+    url.searchParams.delete("memory");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    void openById(id);
+  }, [openById]);
+
+  const handleRestore = async (item: MemoryItem) => {
+    try {
+      await apiFetch(`/api/memory?id=${encodeURIComponent(item.id)}`, { method: "PATCH", json: { status: "active" } });
+      toast.success("Back in force", { description: "Corely uses this memory in answers again." });
+      setSelected(null);
+      load();
+    } catch (err) {
+      toast.error("Couldn't change this memory", { description: errorMessage(err) });
+    }
+  };
 
   const openEdit = (item: MemoryItem) => {
     setSelected(null);
@@ -219,12 +268,14 @@ export default function MemoryPage() {
         rows.push(...res.memories);
         if (res.memories.length < EXPORT_PAGE || rows.length >= res.total) break;
       }
-      const header = ["ID", "Title", "Category", "From", "Project", "Document", "Saved at", "Tags", "Details"];
+      const header = ["ID", "Title", "Category", "Status", "Topic", "From", "Project", "Document", "Saved at", "Tags", "Details"];
       const lines = rows.map((m) =>
         [
           m.id,
           csvCell(m.title),
           m.category,
+          m.status,
+          csvCell(m.topic ?? ""),
           csvCell(m.sourceName),
           csvCell(m.project?.name ?? ""),
           csvCell(m.sourceDocument?.title ?? ""),
@@ -257,7 +308,7 @@ export default function MemoryPage() {
       <div className="mem-container">
         <PageHeader
           title="Memory"
-          subtitle="Decisions, facts and notes your organization saved, and what Corely extracted from project documents."
+          subtitle="Decisions, facts, risks and commitments your organization saved or Corely found in your documents. Ask Corely uses what is in force."
           actions={
             <>
               <button
@@ -309,6 +360,18 @@ export default function MemoryPage() {
             <FilterToolbar
               search={{ value: searchInput, onChange: setSearchInput, placeholder: "Search memory" }}
               filters={[
+                {
+                  id: "status",
+                  label: "Status",
+                  options: [
+                    { value: "superseded", label: "Superseded decisions" },
+                    { value: "archived", label: "Archived" },
+                    { value: "all", label: "Everything" },
+                  ],
+                  value: status,
+                  onChange: setStatus,
+                  emptyValue: "active",
+                },
                 {
                   id: "source",
                   label: "From",
@@ -400,6 +463,7 @@ export default function MemoryPage() {
                                   <span className="mem-m-row__preview">{item.content}</span>
                                   <span className="mem-m-row__meta">
                                     <span className="ui-badge ui-badge--neutral">{meta.label}</span>
+                                    <MemoryFlags item={item} />
                                     <span className="mem-m-row__origin">{memoryOriginLabel(item)}</span>
                                   </span>
                                 </span>
@@ -441,7 +505,10 @@ export default function MemoryPage() {
                                 </button>
                               </td>
                               <td className="mem-td-category mem-col-category">
-                                <span className="ui-badge ui-badge--neutral">{meta.label}</span>
+                                <span className="mem-flag-row">
+                                  <span className="ui-badge ui-badge--neutral">{meta.label}</span>
+                                  <MemoryFlags item={item} />
+                                </span>
                               </td>
                               <td className="mem-td-source mem-col-source">
                                 <MemoryOrigin item={item} />
@@ -486,7 +553,7 @@ export default function MemoryPage() {
             </section>
           </div>
 
-          <MemoryRightSidebar stats={stats} sourceChartData={sourceChartData} />
+          <MemoryRightSidebar stats={stats} sourceChartData={sourceChartData} canWrite={canWrite} />
         </div>
       </div>
 
@@ -511,6 +578,8 @@ export default function MemoryPage() {
         onClose={() => setSelected(null)}
         onEdit={openEdit}
         onDelete={handleDelete}
+        onRestore={handleRestore}
+        onOpenOther={openById}
       />
     </main>
   );

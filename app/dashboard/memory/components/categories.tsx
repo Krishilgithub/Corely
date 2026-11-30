@@ -9,11 +9,12 @@ import {
   Lightbulb,
   MessageSquare,
   BookOpen,
+  Handshake,
 } from "lucide-react";
 
 type CategoryMeta = { label: string; plural: string; icon: ReactNode };
 
-/** Every category a memory can have. Project memory types come from lib/project-memory.ts. */
+/** Every category a memory can have. Extracted types come from lib/memory/types.ts. */
 export const CATEGORY_META: Record<string, CategoryMeta> = {
   decision: { label: "Decision", plural: "Decisions", icon: <CheckCircle2 size={16} /> },
   discussion: { label: "Discussion", plural: "Discussions", icon: <MessageSquare size={16} /> },
@@ -23,6 +24,7 @@ export const CATEGORY_META: Record<string, CategoryMeta> = {
   milestone: { label: "Milestone", plural: "Milestones", icon: <Flag size={16} /> },
   question: { label: "Open question", plural: "Questions", icon: <HelpCircle size={16} /> },
   fact: { label: "Fact", plural: "Facts", icon: <Info size={16} /> },
+  commitment: { label: "Commitment", plural: "Commitments", icon: <Handshake size={16} /> },
   // Older entries saved as "Document added" before documents moved to Sources.
   document: { label: "Document note", plural: "Document notes", icon: <FileText size={16} /> },
 };
@@ -31,7 +33,7 @@ export const CATEGORY_META: Record<string, CategoryMeta> = {
 export const EDITABLE_CATEGORIES = ["decision", "discussion", "knowledge", "insight"] as const;
 
 /** Order of the category tabs. */
-export const CATEGORY_ORDER = ["decision", "discussion", "knowledge", "insight", "risk", "milestone", "question", "fact", "document"];
+export const CATEGORY_ORDER = ["decision", "discussion", "knowledge", "insight", "risk", "commitment", "milestone", "question", "fact", "document"];
 
 export function categoryMeta(category: string): CategoryMeta {
   return (

@@ -10,9 +10,9 @@ export function MemoryStatsGrid({ stats, loading }: { stats: MemoryStats | null;
   return (
     <div className="mem-stats-grid">
       <KpiTile tone="accent" icon={<Brain />} value={show(stats?.total)} label="Memory items" />
-      <KpiTile icon={<CheckCircle2 />} value={show(stats?.byCategory.decision ?? (stats ? 0 : undefined))} label="Decisions captured" />
+      <KpiTile icon={<CheckCircle2 />} value={show(stats?.byCategory.decision ?? (stats ? 0 : undefined))} label="Decisions in force" />
       <KpiTile icon={<CalendarPlus />} value={show(stats?.addedThisMonth)} label="Added this month" />
-      <KpiTile icon={<FileSearch />} value={show(stats?.extracted)} label="Extracted from project documents" />
+      <KpiTile icon={<FileSearch />} value={show(stats?.extracted)} label="Extracted from documents" />
     </div>
   );
 }

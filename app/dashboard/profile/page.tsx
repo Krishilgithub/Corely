@@ -13,6 +13,7 @@ import { useAuth } from "../../lib/auth-context";
 import { useTheme } from "../../../components/ThemeProvider";
 import { ConnectedAccounts } from "./ConnectedAccounts";
 import MfaSection from "./MfaSection";
+import DigestPreferences from "./DigestPreferences";
 
 // Layout and form styles come from app/dashboard/settings/settings-layout.css,
 // so this page matches the Settings page.
@@ -443,6 +444,7 @@ export default function ProfilePage() {
                   </div>
 
                   <ConnectedAccounts />
+                  <DigestPreferences />
                 </>
               )}
 
