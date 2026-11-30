@@ -52,7 +52,7 @@ export interface Plan {
 
 /** Shared by every plan, and true today. Listed on the pricing page. */
 export const INCLUDED_IN_EVERY_PLAN = [
-  "Notion, Google Drive, Gmail, GitHub, Slack and Linear",
+  "every connector: Slack, Google Workspace, Microsoft 365, Notion, GitHub, Linear, Jira, Confluence, HubSpot, Salesforce, Zendesk, Intercom, WhatsApp Business, Asana, Dropbox and Box",
   "PDF and Word file upload",
   "answers with numbered citations and freshness labels",
   "roles and per-source sharing",

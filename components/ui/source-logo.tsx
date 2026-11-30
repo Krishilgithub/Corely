@@ -39,9 +39,8 @@ const LABEL: Record<string, string> = {
 };
 
 /**
- * Tools without a connector yet (shown as "planned" in the Sources catalog).
- * There are no brand files for them in /public, so they get a neutral
- * monochrome glyph instead of an imitation of their logo.
+ * Connectors without a brand file in /public get a neutral monochrome glyph
+ * instead of an imitation of their logo.
  */
 const GLYPH: Record<string, LucideIcon> = {
   jira: SquareKanban,
