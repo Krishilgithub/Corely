@@ -5,6 +5,7 @@ import { documentAclSql, type DocumentAccessContext } from "@/lib/document-acces
 import { adaptiveThreshold, mmrSelect, rankByScore, reciprocalRankFusion } from "./fusion";
 import { extractIdentifiers, likePattern, normaliseQuery } from "./query";
 import { rerankPassages, type RerankContext } from "./rerank";
+import { feedbackBoost } from "@/lib/memory/feedback";
 
 /**
  * Hybrid retrieval (AI-06): pgvector similarity + Postgres full-text search +
@@ -17,6 +18,10 @@ import { rerankPassages, type RerankContext } from "./rerank";
  * their tool (`access`, CON-02). Both filters sit in each retriever's WHERE
  * clause, before ORDER BY / LIMIT: a document the user can't open never takes a
  * candidate slot. Get both from resolveRetrievalScope.
+ * Feedback (AI-09 learning loop): after fusion (and rerank), each candidate's score is multiplied by
+ * its document's bounded feedbackBoost (lib/memory/feedback.ts, 1 ± MAX_BOOST) before MMR. Only
+ * candidates that already passed scope, ACL and relevance checks are re-weighted, so ratings
+ * reorder results but never let in a chunk that would otherwise be filtered out.
  * Vector matches only use chunks embedded with the current EMBEDDING_MODEL
  * (or legacy rows with no model recorded).
  * Indexes: prisma/sql/020_search.sql, prisma/sql/030_document_access.sql.
@@ -46,7 +51,7 @@ export interface RetrievedChunk {
   matchedBy: Array<"vector" | "keyword" | "identifier">;
   /** Reranker relevance 0..10, when reranking ran. */
   rerankScore: number | null;
-  /** Final ranking score (0..1). */
+  /** Final ranking score (0..1 before the bounded feedback multiplier, which can lift it slightly above 1). */
   score: number;
 }
 
@@ -78,6 +83,40 @@ export interface HybridSearchDiagnostics {
   reranked: boolean;
   embeddingFailed: boolean;
   identifiers: number;
+  /** Candidates whose score feedback moved (absent when no candidate reached that step). */
+  feedbackBoosted?: number;
+}
+
+/** Hard bounds on the feedback multiplier, whatever feedbackBoost returns. */
+const FEEDBACK_BOOST_MIN = 0.8;
+const FEEDBACK_BOOST_MAX = 1.2;
+
+/**
+ * Re-weight eligible candidates by their documents' feedback (bounded) and re-sort. A failed lookup
+ * leaves the ranking as it was: feedback is a nudge, never a reason to fail a search.
+ */
+export async function applyFeedbackBoost<T extends { documentId: string; score: number }>(
+  candidates: T[],
+  lookup: (documentIds: string[]) => Promise<Map<string, number>> = feedbackBoost
+): Promise<{ candidates: T[]; boosted: number }> {
+  if (candidates.length === 0) return { candidates, boosted: 0 };
+  let boosts: Map<string, number>;
+  try {
+    boosts = await lookup([...new Set(candidates.map((c) => c.documentId))]);
+  } catch (err) {
+    console.error("[retrieval] feedback boost skipped:", err instanceof Error ? err.message : "unknown error");
+    return { candidates, boosted: 0 };
+  }
+  let boosted = 0;
+  const out = candidates.map((c) => {
+    const raw = boosts.get(c.documentId);
+    const b = typeof raw === "number" && Number.isFinite(raw) ? Math.min(FEEDBACK_BOOST_MAX, Math.max(FEEDBACK_BOOST_MIN, raw)) : 1;
+    if (b === 1) return c;
+    boosted++;
+    return { ...c, score: c.score * b };
+  });
+  // Stable: equal scores keep the fused order.
+  return { candidates: out.map((c, i) => ({ c, i })).sort((a, b) => b.c.score - a.c.score || a.i - b.i).map((x) => x.c), boosted };
 }
 
 export interface HybridSearchResult {
@@ -322,7 +361,11 @@ export async function hybridSearch(opts: HybridSearchOptions): Promise<HybridSea
     }
   }
 
-  // 6. Diversity: MMR with a per-document cap.
+  // 6. Learning loop: bounded feedback multipliers on the eligible candidates only.
+  const feedback = await applyFeedbackBoost(candidates);
+  candidates = feedback.candidates;
+
+  // 7. Diversity: MMR with a per-document cap.
   const order = mmrSelect(
     candidates.map((c) => ({ id: c.id, documentId: c.documentId, score: c.score, text: c.content })),
     { limit, maxPerDocument: opts.maxPerDocument ?? 3 }
@@ -335,6 +378,7 @@ export async function hybridSearch(opts: HybridSearchOptions): Promise<HybridSea
       eligible,
       cutoff: Number.isFinite(cutoff) ? Math.round(cutoff * 1000) / 1000 : null,
       reranked,
+      feedbackBoosted: feedback.boosted,
     },
   };
 }

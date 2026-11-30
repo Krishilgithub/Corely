@@ -130,6 +130,10 @@ describeDb("compliance (DB)", () => {
     await prisma.chatMessage.create({ data: { sessionId: chat.id, sender: "user", text: "hello export" } });
     await prisma.chatSession.create({ data: { workspaceId: ws.id, userId: viewer.id, title: "Viewer private chat" } });
     await prisma.orgMemory.create({ data: { workspaceId: ws.id, category: "decision", title: "m", content: "memo", sourceName: admin.name! } });
+    // Saved from Ask/a workflow: the author is only in authorId (sourceName is "Workflow").
+    await prisma.orgMemory.create({ data: { workspaceId: ws.id, category: "decision", title: "wf", content: "AUTHORED-BY-ID", sourceName: "Workflow", authorId: admin.id } });
+    // Someone else's memory that happens to carry the admin's name is not the admin's.
+    await prisma.orgMemory.create({ data: { workspaceId: ws.id, category: "decision", title: "x", content: "NOT-ADMINS", sourceName: admin.name!, authorId: viewer.id } });
     await prisma.notification.create({ data: { workspaceId: ws.id, userId: admin.id, title: "hi", message: "there" } });
 
     const files = async (buf: Buffer) => {
@@ -144,7 +148,9 @@ describeDb("compliance (DB)", () => {
     expect(Object.keys(user)).toEqual(expect.arrayContaining(["profile.json", "chats.json", "memories.json", "notifications.json"]));
     expect(user["chats.json"]).toContain("hello export");
     expect(user["chats.json"]).not.toContain("Viewer private chat");
-    expect(JSON.parse(user["memories.json"])).toHaveLength(1);
+    expect(JSON.parse(user["memories.json"])).toHaveLength(2);
+    expect(user["memories.json"]).toContain("AUTHORED-BY-ID");
+    expect(user["memories.json"]).not.toContain("NOT-ADMINS");
     for (const s of forbidden) expect(Object.values(user).join("\n")).not.toContain(s);
 
     const all = await files(await buildWorkspaceExport(ws.id, admin.id));
@@ -199,13 +205,15 @@ describeDb("compliance (DB)", () => {
     await prisma.chatSession.create({ data: { workspaceId: ws.id, userId: viewer.id, title: "c" } });
     await prisma.orgMemory.create({ data: { workspaceId: ws.id, category: "decision", title: "m", content: "x", sourceName: viewer.email } });
     await prisma.orgMemory.create({ data: { workspaceId: ws.id, category: "decision", title: "keep", content: "x", sourceName: admin.email } });
+    await prisma.orgMemory.create({ data: { workspaceId: ws.id, category: "decision", title: "by id", content: "x", sourceName: "Ask Corely", authorId: viewer.id } });
+    await prisma.orgMemory.create({ data: { workspaceId: ws.id, category: "decision", title: "keep too", content: "x", sourceName: viewer.email, authorId: admin.id } });
     await prisma.externalIdentity.create({ data: { userId: viewer.id, provider: "slack", externalId: `U-${tag()}`, email: viewer.email } });
     await prisma.session.create({ data: { userId: viewer.id, workspaceId: ws.id, expiresAt: new Date(Date.now() + DAY) } });
     await logAudit({ workspaceId: ws.id, userId: viewer.id, action: "test.viewer", details: "{}", request: new Request("http://x", { headers: { "x-forwarded-for": "198.51.100.7" } }) });
 
     const summary = await eraseMemberPersonalData({ workspaceId: ws.id, targetUserId: viewer.id, actorUserId: admin.id });
-    expect(summary).toMatchObject({ chats: 1, memories: 1, identities: 1, sessions: 1, auditRowsAnonymised: 1 });
-    expect(await prisma.orgMemory.count({ where: { workspaceId: ws.id } })).toBe(1);
+    expect(summary).toMatchObject({ chats: 1, memories: 2, identities: 1, sessions: 1, auditRowsAnonymised: 1 });
+    expect((await prisma.orgMemory.findMany({ where: { workspaceId: ws.id }, orderBy: { title: "asc" } })).map((m) => m.title)).toEqual(["keep", "keep too"]);
     expect(await prisma.auditLog.count({ where: { workspaceId: ws.id, OR: [{ userId: viewer.id }, { ipAddress: "198.51.100.7" }] } })).toBe(0);
     expect((await verifyAuditChain(ws.id)).ok).toBe(true);
     expect(await prisma.user.findUnique({ where: { id: viewer.id } })).not.toBeNull();

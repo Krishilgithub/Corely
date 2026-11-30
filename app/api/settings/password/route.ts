@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth-server";
 import { revokeAllSessions } from "@/lib/session";
+import { logAudit } from "@/lib/audit";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -50,19 +51,16 @@ export async function POST(req: NextRequest) {
     // Sign out every other device; this one stays signed in (ENT-08).
     await revokeAllSessions(user.id, { exceptSessionId: session?.id ?? null });
 
-    // Write audit log (non-fatal)
-    try {
-      await prisma.auditLog.create({
-        data: {
-          workspaceId: user.workspaceId,
-          userId: user.id,
-          action: "password_changed",
-          details: JSON.stringify({ timestamp: new Date().toISOString() }),
-        },
-      });
-    } catch {
-      // Non-fatal
-    }
+    // Hash-chained audit entry (lib/audit.ts). logAudit never throws, so a failed write can't undo the change.
+    await logAudit({
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      action: "password_changed",
+      targetType: "user",
+      targetId: user.id,
+      details: "Password changed; other sessions signed out",
+      request: req,
+    });
 
     return successResponse({ success: true, message: "Password updated successfully" });
   } catch (error) {

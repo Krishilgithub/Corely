@@ -62,7 +62,7 @@ export default function InsightsPanel({ data, total }: { data: HomeInsight[]; to
           <ShieldCheck aria-hidden="true" />
           Workspace signals
         </h2>
-        <Link href="/dashboard/insights" className="db-panel-link">
+        <Link href="/dashboard/insights?view=health" className="db-panel-link">
           {total > data.length ? `View all ${total}` : "View all"}
           <ChevronRight aria-hidden="true" />
         </Link>

@@ -50,6 +50,20 @@ One file per area, named `NN-area.md` (NN = wave, e.g. `10-auth-sessions.md`). U
 
 | File | Topic |
 |---|---|
+| [30-workflows.md](30-workflows.md) | Workflow engine, action registry, approvals and agentic Ask (AI-03, AI-18) |
+| [31-memory-insights.md](31-memory-insights.md) | Organisational memory, content insights, digests and the feedback learning loop |
+| [32-bots.md](32-bots.md) | Corely inside Slack and Microsoft Teams: slash command, mentions, DMs, private answers |
 | [33-integration-fixes.md](33-integration-fixes.md) | Wave 2 follow-ups: no secrets in source config, Shared Drive/repo pickers, disconnect clean-up, freshness per type, citation ACLs in chat history, memberships everywhere |
+| [34-integration-fixes-3a.md](34-integration-fixes-3a.md) | Wave 3a follow-ups: one Slack scope list, no self-indexing, feedback in retrieval, scheduler safety net, bot usage, allow-list UI |
 
-Add a row here when a note lands (30–32 fixes, 40+ connectors, workflows, memory and bots).
+### Wave 3b: more connectors
+
+| File | Topic |
+|---|---|
+| [40-atlassian.md](40-atlassian.md) | Jira and Confluence connectors |
+| [41-crm.md](41-crm.md) | HubSpot and Salesforce connectors |
+| [42-microsoft-365.md](42-microsoft-365.md) | Microsoft 365: Outlook, OneDrive/SharePoint, Teams and Calendar connectors |
+| [43-support-messaging.md](43-support-messaging.md) | WhatsApp Business, Zendesk and Intercom connectors |
+| [44-asana-dropbox-box.md](44-asana-dropbox-box.md) | Asana, Dropbox and Box connectors |
+
+Add a row here when a note lands (check the 42/43 file names against the notes their agents wrote).

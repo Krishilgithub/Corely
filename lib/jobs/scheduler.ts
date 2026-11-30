@@ -118,9 +118,31 @@ export async function scheduleBillingReconcile(now = new Date()) {
 }
 
 /**
+ * Safety net for scheduled workflows: `workflows.schedule` re-queues itself after every pass, so a
+ * single lost job (a crash between finishing and re-queueing, a manual purge) would stop every
+ * schedule. When enabled scheduled workflows exist and no scheduler job is queued or running, queue
+ * one for the earliest nextRunAt (ensureSchedulerQueued clamps it to 5 s – 1 h from now).
+ * Returns true when it had to queue one.
+ */
+export async function ensureWorkflowScheduler(): Promise<boolean> {
+  const { ensureSchedulerQueued, WORKFLOW_SCHEDULE_JOB } = await import("@/lib/workflows/triggers");
+  const live = await prisma.job.count({ where: { type: WORKFLOW_SCHEDULE_JOB, status: { in: ["queued", "running"] } } });
+  if (live > 0) return false;
+  const next = await prisma.workflow.findFirst({
+    where: { enabled: true, nextRunAt: { not: null } },
+    orderBy: { nextRunAt: "asc" },
+    select: { nextRunAt: true },
+  });
+  if (!next?.nextRunAt) return false;
+  await ensureSchedulerQueued(next.nextRunAt);
+  return true;
+}
+
+/**
  * One scheduler pass, safe to run often and from several runners at once (everything is deduped):
  * close dead runs, un-stick sources, queue `source.sync` for every enabled source whose nextSyncAt is
- * due, and keep one daily `jobs.cleanup` and one daily `billing.reconcile` queued.
+ * due, keep one daily `jobs.cleanup` and one daily `billing.reconcile` queued, and make sure the
+ * workflow scheduler job exists (ensureWorkflowScheduler).
  */
 export async function schedulerTick(now = new Date(), scope: SchedulerScope = {}): Promise<SchedulerTickResult> {
   const staleRunsFailed = await failStaleRuns(now, scope);
@@ -155,6 +177,9 @@ export async function schedulerTick(now = new Date(), scope: SchedulerScope = {}
   if (!scope.workspaceId) {
     await enqueue(JOBS_CLEANUP_JOB, {}, { dedupeKey: JOBS_CLEANUP_JOB, runAt: nextCleanupAt(now), maxAttempts: 3 });
     await scheduleBillingReconcile(now);
+    await ensureWorkflowScheduler().catch(err =>
+      console.error("[Jobs] Could not check the workflow scheduler:", err instanceof Error ? err.message : err)
+    );
   }
 
   return { staleRunsFailed, stuckSourcesReset, syncsQueued };

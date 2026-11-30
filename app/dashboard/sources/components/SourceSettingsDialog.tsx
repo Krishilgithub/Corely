@@ -372,11 +372,11 @@ export function SourceSettingsDialog({
                 <input type="radio" name="src-scope" value="all" checked={scopeMode === "all"} onChange={() => setScopeMode("all")} />
                 <span className="src-option__text">
                   <span className="type-body src-strong">
-                    {scopeKind === "repos" ? "Your 30 most recently updated repositories" : "Everything in this Google Drive"}
+                    {scopeKind === "repos" ? "Every repository this account can see" : "Everything in this Google Drive"}
                   </span>
                   <span className="type-caption">
                     {scopeKind === "repos"
-                      ? "READMEs, issues and pull requests from the repositories you updated most recently."
+                      ? "READMEs, docs, issues, pull requests and releases from every repository the account owns, collaborates on or reaches through its organizations."
                       : "All supported files the connected account can open."}
                   </span>
                 </span>
@@ -386,7 +386,9 @@ export function SourceSettingsDialog({
                 <span className="src-option__text">
                   <span className="type-body src-strong">Only the {scopeLabel} I choose</span>
                   <span className="type-caption">
-                    {scopeKind === "repos" ? "Index just the repositories you pick below." : "Index the folders you pick below, including their subfolders."}
+                    {scopeKind === "repos"
+                      ? "Index just the repositories you pick below. The list shows up to 1,000 of your most recently updated repositories; search to find one."
+                      : "Index the folders you pick below, including their subfolders."}
                   </span>
                 </span>
               </label>

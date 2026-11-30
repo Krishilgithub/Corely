@@ -277,7 +277,7 @@ describeDb("answerForBot", () => {
     expect(answer.openUrl).toContain(`/dashboard/ask-corely?session=${session.id}`);
     const msgs = await prisma.chatMessage.findMany({ where: { sessionId: session.id }, orderBy: { createdAt: "asc" } });
     expect(msgs.map((m) => m.sender)).toEqual(["user", "corely"]);
-    expect(await prisma.llmUsage.count({ where: { workspaceId: wsId, userId: alice.id, feature: "ask" } })).toBeGreaterThan(0);
+    expect(await prisma.llmUsage.count({ where: { workspaceId: wsId, userId: alice.id, feature: "bot" } })).toBeGreaterThan(0);
 
     // Follow-up in the same conversation using only public content: still private, history used private content.
     const follow = await answerForBot(

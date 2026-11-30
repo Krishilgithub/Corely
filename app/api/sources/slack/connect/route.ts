@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { appUrl } from "@/lib/app-url";
 import { beginOAuthConnect, sourcesRedirect } from "@/lib/oauth-state";
 import { SLACK_BOT_SCOPES } from "@/modules/sources/connectors/slack-api";
-import { SLACK_WRITE_SCOPES } from "@/lib/actions/providers/slack";
 
 export const dynamic = "force-dynamic";
 
@@ -21,9 +20,9 @@ export async function GET() {
 
     const authUrl = new URL("https://slack.com/oauth/v2/authorize");
     authUrl.searchParams.set("client_id", clientId);
-    // Read scopes for the connector, plus chat:write so approved workflow steps and Ask Corely
-    // proposals can post messages (AI-03). Sources connected before this must reconnect to post.
-    authUrl.searchParams.set("scope", [...new Set([...SLACK_BOT_SCOPES, ...SLACK_WRITE_SCOPES])].join(","));
+    // One list for ingestion, workflow posting and the bot (slack-api.ts). Sources connected before a
+    // scope was added keep their old grant until they reconnect.
+    authUrl.searchParams.set("scope", SLACK_BOT_SCOPES.join(","));
     authUrl.searchParams.set("redirect_uri", appUrl("/api/sources/slack/callback"));
     authUrl.searchParams.set("state", begun.state);
 

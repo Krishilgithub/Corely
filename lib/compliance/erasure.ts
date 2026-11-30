@@ -32,10 +32,18 @@ export interface ErasureSummary {
   auditRowsAnonymised: number;
 }
 
-/** Hand-written memories by this person (the author is stored as their name or email). */
-function authoredMemoryWhere(workspaceId: string, user: { name: string | null; email: string }) {
+/** Memories this person wrote: by authorId, plus legacy hand-written rows matched by name or email. */
+function authoredMemoryWhere(workspaceId: string, user: { id: string; name: string | null; email: string }) {
   const names = [user.email, user.name].filter((n): n is string => !!n && n.trim().length > 0);
-  return { workspaceId, sourceDocumentId: null, sourceName: { in: names } };
+  return {
+    workspaceId,
+    OR: [
+      // Memories record their author (OrgMemory.authorId): typed in Memory/Projects, saved from Ask or a workflow.
+      { authorId: user.id },
+      // Legacy hand-written rows from before authorId: the author was stored as their name or email.
+      { authorId: null, sourceDocumentId: null, sourceName: { in: names } },
+    ],
+  };
 }
 
 /** Wipe one member's personal data in one workspace. Does not log (callers log with their own action). */

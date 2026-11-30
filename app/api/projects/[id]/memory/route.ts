@@ -7,6 +7,7 @@ import { memoryReadWhere, memoryScopeFor } from "@/lib/memory/access";
 import { afterMemorySaved } from "@/lib/memory/manual";
 import { topicOf } from "@/lib/memory/types";
 import { calculateTemporalConfidence } from "@/lib/freshness";
+import { memoryFreshnessDate } from "./freshness";
 import { MEMORY_TYPES, type MemoryType } from "@/lib/project-memory";
 import { logAudit } from "@/lib/audit";
 
@@ -45,7 +46,7 @@ export async function GET(req: Request, { params }: Ctx) {
         take: limit,
         include: {
           sourceDocument: {
-            select: { id: true, title: true, url: true, fileType: true, updatedAt: true, source: { select: { type: true, name: true } } },
+            select: { id: true, title: true, url: true, fileType: true, updatedAt: true, sourceUpdatedAt: true, source: { select: { type: true, name: true } } },
           },
         },
       }),
@@ -65,7 +66,7 @@ export async function GET(req: Request, { params }: Ctx) {
       pendingDocuments: Number(pending[0]?.n ?? 0),
       items: rows.map(m => {
         const doc = m.sourceDocument;
-        const freshness = calculateTemporalConfidence(doc?.updatedAt ?? m.occurredAt ?? null, m.createdAt, doc?.fileType ?? undefined);
+        const freshness = calculateTemporalConfidence(memoryFreshnessDate(m, doc), m.createdAt, doc?.fileType ?? undefined);
         return {
           id: m.id,
           type: (m.type ?? "fact") as MemoryType,

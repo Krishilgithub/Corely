@@ -7,6 +7,7 @@ import AskCorelyBox from "./components/home/AskCorelyBox";
 import GettingStarted from "./components/home/GettingStarted";
 import RecentQuestionsPanel from "./components/home/RecentQuestionsPanel";
 import SourcesPanel from "./components/home/SourcesPanel";
+import HomeInsightsCard from "./components/home/HomeInsightsCard";
 import MobileHome from "./components/home/MobileHome";
 import { useRefreshHandler } from "@/lib/mobile";
 import { Calendar, ChevronDown, Check } from "lucide-react";
@@ -211,6 +212,7 @@ export default function DashboardClient({
         <StatsCards data={stats} dateWindow={initialData.dateWindow} />
 
         <div className="db-main-grid db-home-grid">
+          {initialData.insights && <HomeInsightsCard variant="panel" />}
           {initialData.insights && <InsightsPanel data={initialData.insights} total={initialData.insightsTotal} />}
           <ActivityFeedPanel data={initialData.activity} />
           <RecentQuestionsPanel data={initialData.recentQuestions} />

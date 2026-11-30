@@ -16,10 +16,19 @@ import { fetchWithRetry, HttpError, type RetryOptions } from "@/lib/retry";
 const SLACK_API = "https://slack.com/api/";
 
 /**
- * Bot scopes the Slack connector needs (read-only). See learning/21-slack-notion.md for the app
- * manifest. Private channels, group DMs and DMs are read only where the bot is a member.
+ * Every bot scope Corely's Slack app asks for, in one list (the connect route requests exactly this).
+ * Existing installs keep the scopes they granted: adding one here means those workspaces must
+ * reconnect Slack to get it (learning/34-integration-fixes-3a.md). App manifest:
+ * learning/21-slack-notion.md.
+ *
+ * - Ingestion (read): channels, private channels, group DMs and DMs where the bot is a member, user
+ *   profiles and emails (identity matching for ACLs), files shared in messages.
+ * - Workflows and Ask proposals (write, always behind an Approval): chat:write
+ *   (lib/actions/providers/slack.ts SLACK_WRITE_SCOPES).
+ * - The Corely bot (lib/bots/slack): slash command, @mentions and DMs to the bot.
  */
 export const SLACK_BOT_SCOPES = [
+  // Ingestion
   "channels:read",
   "channels:history",
   "groups:read",
@@ -31,6 +40,11 @@ export const SLACK_BOT_SCOPES = [
   "users:read",
   "users:read.email",
   "files:read",
+  // Workflow actions
+  "chat:write",
+  // Bot
+  "commands",
+  "app_mentions:read",
 ];
 
 
@@ -104,11 +118,15 @@ export interface SlackMessage {
   ts: string;
   thread_ts?: string;
   reply_count?: number;
+  /** Who replied in this thread (thread roots in conversations.history/replies). */
+  reply_users?: string[];
   latest_reply?: string;
   user?: string;
   bot_id?: string;
+  /** The Slack app that posted a bot message. */
+  app_id?: string;
   username?: string;
-  bot_profile?: { name?: string };
+  bot_profile?: { name?: string; app_id?: string };
   text?: string;
   files?: SlackFile[];
   attachments?: Array<{ fallback?: string; text?: string; title?: string; pretext?: string }>;

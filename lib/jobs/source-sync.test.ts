@@ -32,7 +32,7 @@ describeDb("source.sync handler and scheduler (Postgres, connectors mocked)", ()
     await prisma.source.update({ where: { id: fx.source.id }, data: { status: "idle", errorMessage: null, nextSyncAt: null, scheduleEnabled: true } });
   });
 
-  it("wraps a successful connector run in a SyncRun and queues a project refresh", async () => {
+  it("wraps a successful connector run in a SyncRun and leaves project work to the source.synced event", async () => {
     syncNotion.mockImplementation(async (sourceId: string, c: { runId: string }) => {
       expect(sourceId).toBe(fx.source.id);
       expect(c.runId).toMatch(/[0-9a-f-]{36}/);
@@ -46,7 +46,7 @@ describeDb("source.sync handler and scheduler (Postgres, connectors mocked)", ()
     const source = await prisma.source.findUniqueOrThrow({ where: { id: fx.source.id } });
     expect(source.status).toBe("synced");
     expect(source.nextSyncAt).not.toBeNull();
-    expect(await prisma.job.count({ where: { workspaceId: fx.workspace.id, type: "projects.refresh", status: "queued" } })).toBe(1);
+    expect(await prisma.job.count({ where: { workspaceId: fx.workspace.id, type: "projects.refresh" } })).toBe(0);
   });
 
   it("records failures that happen before the connector's own try (CON-12) and does not retry them", async () => {

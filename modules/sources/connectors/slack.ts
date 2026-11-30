@@ -23,6 +23,10 @@
  *    private channel's members, drop a deleted channel or file.
  *  Every run also drops documents of channels the bot is no longer in (or that were deleted).
  *
+ * Corely's own messages (bot answers, approved workflow posts) are never indexed: they would come
+ * back as sources for later answers (isOwnBotMessage: the installed bot's bot_id / bot user, or the
+ * app id in SLACK_APP_ID).
+ *
  * Access (CON-02): public channels follow the source ("source"); private channels, group DMs and DMs
  * are "restricted" to their members (external_user, provider "slack", plus their email when Slack
  * shares it). Members whose email matches a Corely member of the workspace get an ExternalIdentity.
@@ -98,6 +102,25 @@ export interface SlackCursor {
   lastFullAt?: string;
   teamUrl?: string;
   botUserId?: string;
+  botId?: string;
+}
+
+/** Corely's own app in this Slack workspace: auth.test's bot user and bot id, plus SLACK_APP_ID. */
+export interface OwnBotIdentity {
+  botId?: string | null;
+  botUserId?: string | null;
+  appId?: string | null;
+}
+
+/**
+ * A message Corely itself posted (an answer from the Slack bot, an approved workflow post). These are
+ * skipped so answers are never indexed back as sources. Other apps' bot messages are still indexed.
+ */
+export function isOwnBotMessage(m: SlackMessage, own: OwnBotIdentity): boolean {
+  if (own.botId && m.bot_id === own.botId) return true;
+  if (own.botUserId && m.user === own.botUserId) return true;
+  const appId = m.app_id ?? m.bot_profile?.app_id;
+  return Boolean(own.appId && appId === own.appId);
 }
 
 const HOUR = 3_600_000;
@@ -154,6 +177,7 @@ class SlackSync {
   private teamUrl: string | null = null;
   private teamId: string | null = null;
   private botUserId: string | null = null;
+  private botId: string | null = null;
   private readonly users = new Map<string, SlackUser | null>();
   private readonly linked = new Set<string>();
   private readonly accessCache = new Map<string, DocumentAccessInput>();
@@ -174,16 +198,35 @@ class SlackSync {
     return this.source.id;
   }
 
+  private isOwn(m: SlackMessage): boolean {
+    return isOwnBotMessage(m, { botId: this.botId, botUserId: this.botUserId, appId: process.env.SLACK_APP_ID || null });
+  }
+
+  /** A thread whose only replies are Corely's (someone asked the bot about this message). */
+  private botOnlyThread(m: SlackMessage): boolean {
+    const users = m.reply_users;
+    return isThreadRoot(m) && Array.isArray(users) && users.length > 0 && Boolean(this.botUserId) && users.every(u => u === this.botUserId);
+  }
+
+  /**
+   * The messages Corely should index: its own posts removed, and a root whose only replies were
+   * Corely's treated as a plain message (it stays in its day document; the bot answers do not).
+   */
+  private others(messages: SlackMessage[]): SlackMessage[] {
+    return messages.filter(m => !this.isOwn(m)).map(m => (this.botOnlyThread(m) ? { ...m, reply_count: 0 } : m));
+  }
+
   async run(): Promise<ConnectorSyncResult | void> {
     this.runStart = await runStartedAt(this.ctx.runId);
     this.cursor = await readCursor<SlackCursor>(this.sourceId);
     this.states = { ...(this.cursor.channels ?? {}) };
 
-    const auth = await this.client.call<{ url?: string; team_id?: string; user_id?: string }>("auth.test");
+    const auth = await this.client.call<{ url?: string; team_id?: string; user_id?: string; bot_id?: string }>("auth.test");
     this.teamUrl = auth.url ?? null;
     this.teamId = auth.team_id ?? null;
     this.botUserId = auth.user_id ?? null;
-    await patchCursor(this.sourceId, { teamUrl: this.teamUrl, botUserId: this.botUserId });
+    this.botId = auth.bot_id ?? null;
+    await patchCursor(this.sourceId, { teamUrl: this.teamUrl, botUserId: this.botUserId, botId: this.botId });
 
     this.listed = new Map((await this.listChannels()).map(c => [c.id, c]));
     await this.dropUnlistedChannels();
@@ -418,7 +461,8 @@ class SlackSync {
   }
 
   /** Write (or, when it has no messages left, delete) one channel-day document. */
-  private async writeDay(ctx: ChannelCtx, day: string, messages: SlackMessage[]) {
+  private async writeDay(ctx: ChannelCtx, day: string, all: SlackMessage[]) {
+    const messages = this.others(all);
     await this.ensureUsers(referencedUserIds(messages));
     const doc = buildDayDocument(day, messages, ctx);
     if (!doc) return this.remove([slackDayId(ctx.channel.id, day)]);
@@ -435,6 +479,8 @@ class SlackSync {
       if (err instanceof SlackApiError && (err.code === "thread_not_found" || err.code === "message_not_found")) messages = [];
       else throw err;
     }
+    // Corely's own replies (bot answers) are dropped; a thread with only those left is not indexed.
+    messages = this.others(messages);
     const replies = messages.filter(m => isReply(m));
     await this.ensureUsers(referencedUserIds(messages));
     const doc = replies.length > 0 ? buildThreadDocument(messages, ctx) : null;
@@ -460,7 +506,7 @@ class SlackSync {
   /** CON-16: text files, snippets, PDFs and DOCX shared in messages become their own documents. */
   private async indexFiles(ctx: ChannelCtx, messages: SlackMessage[]) {
     for (const m of messages) {
-      if (!hasContent(m)) continue;
+      if (!hasContent(m) || this.isOwn(m)) continue;
       for (const f of m.files ?? []) {
         if (!f.id || f.mode === "tombstone" || f.mode === "external" || f.is_external || f.file_access === "check_file_info") continue;
         const kind = fileKindOf({ mimeType: f.mimetype, name: f.name, filetype: f.filetype });
@@ -540,8 +586,10 @@ class SlackSync {
           await flush();
           openDay = day;
         }
-        if (isThreadRoot(m)) await this.refreshThread(ctx, m.ts);
-        else if (hasContent(m)) bucket.push(m);
+        if (isThreadRoot(m)) {
+          await this.refreshThread(ctx, m.ts);
+          if (this.botOnlyThread(m) && hasContent(m)) bucket.push(m);
+        } else if (hasContent(m) && !this.isOwn(m)) bucket.push(m);
       }
       if (this.budget.exceeded() && openDay) {
         // Resume by re-reading the open day in full (latest is exclusive).
@@ -594,7 +642,8 @@ class SlackSync {
         if (isNew) touched = true;
         if (isThreadRoot(m)) {
           if (isNew) await this.refreshThread(ctx, m.ts);
-        } else if (hasContent(m)) {
+          if (this.botOnlyThread(m) && hasContent(m)) bucket.push(m);
+        } else if (hasContent(m) && !this.isOwn(m)) {
           bucket.push(m);
         }
       }

@@ -41,9 +41,17 @@ export function stripSecrets(value: unknown, depth = 0): unknown {
 const json = (v: unknown) => JSON.stringify(v, null, 2);
 const jsonl = (rows: unknown[]) => rows.map((r) => JSON.stringify(r)).join("\n") + (rows.length ? "\n" : "");
 
-function authoredMemoryWhere(workspaceId: string, user: { name: string | null; email: string }) {
+function authoredMemoryWhere(workspaceId: string, user: { id: string; name: string | null; email: string }) {
   const names = [user.email, user.name].filter((n): n is string => !!n && n.trim().length > 0);
-  return { workspaceId, sourceDocumentId: null, sourceName: { in: names } };
+  return {
+    workspaceId,
+    OR: [
+      // Memories record their author (OrgMemory.authorId): typed in Memory/Projects, saved from Ask or a workflow.
+      { authorId: user.id },
+      // Legacy hand-written rows from before authorId: the author was stored as their name or email.
+      { authorId: null, sourceDocumentId: null, sourceName: { in: names } },
+    ],
+  };
 }
 
 const userSafeSelect = {

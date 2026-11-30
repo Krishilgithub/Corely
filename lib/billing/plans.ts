@@ -56,6 +56,7 @@ export const INCLUDED_IN_EVERY_PLAN = [
   "PDF and Word file upload",
   "answers with numbered citations and freshness labels",
   "roles and per-source sharing",
+  "SSO (OIDC or SAML), SCIM and two-factor sign-in",
 ];
 
 export const PLANS: Record<PlanId, Plan> = {
@@ -224,7 +225,9 @@ export function planLimitLines(plan: Plan): string[] {
     return `${formatLimit(value, unit)} ${noun}`;
   };
   if (plan.id === "enterprise") {
-    return ["Seats and limits agreed with you", "Invoiced billing", "Talk to us about SSO and data residency"];
+    // SSO, SCIM and two-factor are on every plan (INCLUDED_IN_EVERY_PLAN, pricing FAQ), so they are
+    // not sold as an Enterprise extra here.
+    return ["Seats agreed with you", "Unlimited sources, documents and questions", "Invoiced billing"];
   }
   const lines: string[] = [];
   lines.push(plan.limits.seats === null ? `${plan.minSeats}–${plan.maxSeats ?? "∞"} seats, billed per seat` : `Up to ${plan.limits.seats} members`);

@@ -292,7 +292,8 @@ export async function answerForBot(input: BotAnswerInput, deps: BotAnswerDeps = 
     system: systemPrompt(platform),
     messages: [...answerHistory, userMessage],
   });
-  await recordLlmUsage({ ...usageCtx, feature: "ask", model: result.model || model, usage: result.usage });
+  // Bot answers are their own usage feature so Slack/Teams spend shows separately from in-app Ask.
+  await recordLlmUsage({ ...usageCtx, feature: "bot", model: result.model || model, usage: result.usage });
 
   const refused = result.stopReason === "refusal" && !result.text.trim();
   const cleaned = refused ? BOT_REFUSAL : sanitizeModelOutput(result.text, allowedHosts).trim() || BOT_REFUSAL;

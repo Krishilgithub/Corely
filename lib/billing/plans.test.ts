@@ -68,6 +68,8 @@ describe("plan copy is generated from the limits", () => {
     expect(planLimitLines(PLANS.free)).toContain(`Up to ${PLANS.free.limits.seats} members`);
     expect(planLimitLines(PLANS.team)).toContain("10,000 indexed documents per seat");
     expect(planLimitLines(PLANS.business)).toContain("Unlimited connected sources");
+    // SSO is on every plan (pricing FAQ): Enterprise must not sell it as an extra.
+    expect(planLimitLines(PLANS.enterprise).join(" ")).not.toMatch(/SSO/);
   });
 
   it("annual pricing is the advertised 20% off", () => {

@@ -10,7 +10,30 @@ import { estimateCostUsd, type TokenUsage } from "./llm-models";
  * Budgets are per calendar month in UTC.
  */
 
-export type UsageFeature = "ask" | "search" | "memory" | "insights" | "workflow" | "embedding" | "rerank" | "rewrite";
+/**
+ * What an LLM call was for. "ask" = Ask Corely in the app and /api/v1/ask; "bot" = answers posted by
+ * the Slack/Teams bots (lib/bots/answer.ts), kept apart so chat-tool spend is visible on its own.
+ */
+export const USAGE_FEATURES = ["ask", "bot", "search", "memory", "insights", "workflow", "embedding", "rerank", "rewrite"] as const;
+
+export type UsageFeature = (typeof USAGE_FEATURES)[number];
+
+/** Display names for usage reports (unknown/legacy feature strings fall back to the raw value). */
+export const USAGE_FEATURE_LABELS: Record<UsageFeature, string> = {
+  ask: "Ask Corely",
+  bot: "Slack and Teams bots",
+  search: "Search",
+  memory: "Memory extraction",
+  insights: "Insights",
+  workflow: "Workflows",
+  embedding: "Embeddings",
+  rerank: "Reranking",
+  rewrite: "Query rewriting",
+};
+
+export function usageFeatureLabel(feature: string): string {
+  return (USAGE_FEATURE_LABELS as Record<string, string>)[feature] ?? feature;
+}
 
 export interface RecordUsageInput {
   workspaceId: string;
@@ -125,7 +148,7 @@ export interface UsageSummary {
   inputTokens: number;
   outputTokens: number;
   calls: number;
-  byFeature: { feature: string; costUsd: number; calls: number }[];
+  byFeature: { feature: string; label: string; costUsd: number; calls: number }[];
   byModel: { model: string; costUsd: number; calls: number }[];
 }
 
@@ -145,7 +168,7 @@ export async function getUsageSummary(workspaceId: string, since: Date): Promise
     outputTokens: totals._sum.outputTokens ?? 0,
     calls: totals._count._all,
     byFeature: features
-      .map((f) => ({ feature: f.feature, costUsd: roundUsd(f._sum.costUsd), calls: f._count._all }))
+      .map((f) => ({ feature: f.feature, label: usageFeatureLabel(f.feature), costUsd: roundUsd(f._sum.costUsd), calls: f._count._all }))
       .sort((a, b) => b.costUsd - a.costUsd),
     byModel: models
       .map((m) => ({ model: m.model, costUsd: roundUsd(m._sum.costUsd), calls: m._count._all }))

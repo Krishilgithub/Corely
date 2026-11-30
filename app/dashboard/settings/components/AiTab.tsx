@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { useAuth } from "@/app/lib/auth-context";
 import { ANSWER_MODELS, normaliseAnswerModel } from "@/lib/llm-models";
 import { MANAGE_MEMBERS, FieldError, ReadOnlyNote, SettingsSectionHead, SettingsSkeleton } from "./shared";
+import WorkflowHttpAllowlist from "./WorkflowHttpAllowlist";
 
 // The Claude models /api/ask can run. Any other saved value (e.g. an old
 // "gpt-4o") falls back to the default.
@@ -200,6 +201,8 @@ export default function AiTab() {
               )}
             </div>
           </form>
+
+          <WorkflowHttpAllowlist />
         </>
       )}
     </div>

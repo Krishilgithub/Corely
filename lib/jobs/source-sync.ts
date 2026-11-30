@@ -96,13 +96,9 @@ export async function handleSourceSync(payload: SourceSyncPayload, ctx: JobHandl
       await finishSyncRun(run.id, { status: "failed", error: result.error ?? after.errorMessage ?? "Sync failed" });
     } else {
       const status = result.status ?? ((runRow?.itemsFailed ?? 0) > 0 ? "partial" : "succeeded");
+      // finishSyncRun emits `source.synced`; project matching, memory and insights react to that event
+      // (lib/jobs/register/memory-insights.ts), so no separate projects.refresh job is queued here.
       await finishSyncRun(run.id, { status, error: result.error ?? null });
-      // Re-tag project documents and extract project memory once per workspace burst.
-      await enqueue(PROJECTS_REFRESH_JOB, { workspaceId: source.workspaceId }, {
-        dedupeKey: `${PROJECTS_REFRESH_JOB}:${source.workspaceId}`,
-        workspaceId: source.workspaceId,
-        maxAttempts: 2,
-      }).catch(err => console.error("[Jobs] Could not queue project refresh:", err instanceof Error ? err.message : err));
     }
   } catch (err) {
     const message = truncateError(err instanceof Error ? err.message : String(err)) ?? "Sync failed";
@@ -115,6 +111,10 @@ export async function handleSourceSync(payload: SourceSyncPayload, ctx: JobHandl
   }
 }
 
+/**
+ * Legacy `projects.refresh` handler, kept so jobs queued before the event pipeline still drain.
+ * Nothing enqueues it any more (source.synced → memory.pipeline does this work incrementally).
+ */
 export async function handleProjectsRefresh(payload: { workspaceId?: string }): Promise<void> {
   if (!payload?.workspaceId) throw new PermanentJobError("projects.refresh payload needs a workspaceId");
   const { refreshWorkspaceProjects } = await import("@/lib/project-matching");
