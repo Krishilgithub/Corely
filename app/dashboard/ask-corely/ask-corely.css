@@ -1512,9 +1512,4 @@
   .ac-r-source-badge[aria-expanded="true"] { transform: none; }
 }
 
-/* Notion and Linear marks are black; without a tile they vanish on the dark canvas.
-   (A global fix belongs in .ui-source-logo--bare; this keeps citations readable meanwhile.) */
-.dark .ac-cite .ui-source-logo--bare img:is([src*="notion"], [src*="linear"]),
-.dark .ac-r-source-badge .ui-source-logo--bare img:is([src*="notion"], [src*="linear"]),
-.dark .ac-preview .ui-source-logo--bare img:is([src*="notion"], [src*="linear"]),
-.dark .ac-chip .ui-source-logo--bare img:is([src*="notion"], [src*="linear"]) { filter: invert(1); }
+

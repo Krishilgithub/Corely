@@ -32,7 +32,7 @@ export const SETTINGS_TABS: SettingsTab[] = [
   { slug: "data", label: "Data & privacy", icon: Database, group: "Workspace", tone: "teal", section: "Data & compliance" },
   { slug: "security", label: "Security", icon: Shield, group: "Security & access", tone: "slate", section: "Security" },
   { slug: "sso", label: "Single sign-on", icon: Fingerprint, group: "Security & access", tone: "blue", section: "Security" },
-  { slug: "api-keys", label: "API keys", icon: Key, group: "Security & access", tone: "amber", section: "Developers" },
+  { slug: "api-keys", label: "API keys", icon: Key, group: "Security & access", tone: "slate", section: "Developers" },
   { slug: "audit-logs", label: "Audit log", icon: FileClock, group: "Security & access", tone: "teal", section: "Data & compliance" },
 ];
 
