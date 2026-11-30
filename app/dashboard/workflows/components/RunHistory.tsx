@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
-import { ChevronDown, ChevronRight, Loader2, Play, Square } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Loader2, Play, RotateCcw, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -15,6 +15,7 @@ const STEP_TONE: Record<StepStatus, "success" | "warning" | "error" | "neutral" 
   pending: "neutral",
   running: "info",
   waiting_approval: "warning",
+  needs_attention: "warning",
   succeeded: "success",
   failed: "error",
   skipped: "neutral",
@@ -103,6 +104,21 @@ export function RunHistory({
     }
   };
 
+  // A step whose outside call may or may not have happened: the person checked the tool.
+  const resolveStep = async (run: RunItem, stepId: string, resolution: "done" | "retry") => {
+    setBusy(`${stepId}:${resolution}`);
+    try {
+      await apiFetch(`/api/workflows/runs/${run.id}/steps/${stepId}`, { method: "POST", json: { resolution } });
+      toast.success(resolution === "done" ? "Marked as done" : "Retrying the step", { description: "The run continues." });
+      await load();
+      onChanged();
+    } catch (err) {
+      toast.error("Couldn't update the step", { description: errorMessage(err) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   return (
     <Dialog
       open={open}
@@ -166,6 +182,16 @@ export function RunHistory({
                             <StatusBadge tone={STEP_TONE[step.status]}>{STEP_STATUS_LABEL[step.status] ?? step.status}</StatusBadge>
                           </div>
                           {step.error && <p className="wf-field-error">{step.error}</p>}
+                          {step.status === "needs_attention" && run.status === "needs_attention" && canRun && (
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
+                              <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => resolveStep(run, step.id, "done")} disabled={busy !== null}>
+                                {busy === `${step.id}:done` ? <Loader2 className="animate-spin" /> : <Check />} It happened: mark as done
+                              </button>
+                              <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => resolveStep(run, step.id, "retry")} disabled={busy !== null}>
+                                {busy === `${step.id}:retry` ? <Loader2 className="animate-spin" /> : <RotateCcw />} It didn't: retry
+                              </button>
+                            </div>
+                          )}
                           {(step.status !== "pending" && step.status !== "skipped") || step.output ? (
                             <details className="wfr-details">
                               <summary>Input and output</summary>

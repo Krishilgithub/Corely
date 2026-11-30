@@ -56,8 +56,9 @@ export interface RecentRun {
   finishedAt: string | null;
 }
 
-export type RunStatus = "queued" | "running" | "waiting_approval" | "succeeded" | "failed" | "canceled";
-export type StepStatus = "pending" | "running" | "waiting_approval" | "succeeded" | "failed" | "skipped";
+/** needs_attention: paused because an outside call may or may not have happened (lib/actions/idempotency.ts). */
+export type RunStatus = "queued" | "running" | "waiting_approval" | "needs_attention" | "succeeded" | "failed" | "canceled";
+export type StepStatus = "pending" | "running" | "waiting_approval" | "needs_attention" | "succeeded" | "failed" | "skipped";
 
 export interface RunStepItem {
   id: string;
@@ -146,6 +147,7 @@ export const RUN_STATUS_LABEL: Record<RunStatus, string> = {
   queued: "Queued",
   running: "Running",
   waiting_approval: "Waiting for approval",
+  needs_attention: "Needs a check",
   succeeded: "Succeeded",
   failed: "Failed",
   canceled: "Canceled",
@@ -155,6 +157,7 @@ export const RUN_STATUS_TONE: Record<RunStatus, "success" | "warning" | "error" 
   queued: "neutral",
   running: "info",
   waiting_approval: "warning",
+  needs_attention: "warning",
   succeeded: "success",
   failed: "error",
   canceled: "neutral",
@@ -164,6 +167,7 @@ export const STEP_STATUS_LABEL: Record<StepStatus, string> = {
   pending: "Pending",
   running: "Running",
   waiting_approval: "Waiting for approval",
+  needs_attention: "Needs a check",
   succeeded: "Done",
   failed: "Failed",
   skipped: "Skipped",
@@ -189,7 +193,7 @@ export const PROVIDER_LABEL: Record<string, string> = {
   http: "HTTP",
 };
 
-export const ACTIVE_RUN: RunStatus[] = ["queued", "running", "waiting_approval"];
+export const ACTIVE_RUN: RunStatus[] = ["queued", "running", "waiting_approval", "needs_attention"];
 
 export const BLANK_DRAFT: WorkflowDraft = {
   title: "",

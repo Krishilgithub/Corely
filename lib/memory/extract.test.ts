@@ -129,6 +129,7 @@ describeDb("extractMemoriesForDocuments (DB, mocked model)", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ status: "active", type: "decision", authorId: null });
     expect(rows[0].badges).toContain("topic:pricing model");
+    expect(rows[0].topic).toBe("pricing model"); // the column, used by dedupe and supersede
   });
 
   it("a newer decision on the same topic from another document supersedes the old one", async () => {

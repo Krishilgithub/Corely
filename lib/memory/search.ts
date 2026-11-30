@@ -15,7 +15,7 @@ import { prisma } from "@/lib/db";
 import { generateEmbedding, isEmbeddingConfigured, toVectorLiteral } from "@/lib/embeddings";
 import { wrapMemory, type MemoryTrust } from "@/lib/prompt-safety";
 import { memoryAclSql, memoryReadWhere, type MemoryScope } from "./access";
-import { normalizeTitle, topicOf } from "./types";
+import { memoryTopic, normalizeTitle } from "./types";
 
 export interface MemoryHit {
   id: string;
@@ -54,6 +54,7 @@ interface Row {
   title: string;
   content: string;
   badges: unknown;
+  topic: string | null;
   status: string;
   occurred_at: Date | null;
   created_at: Date;
@@ -72,7 +73,7 @@ function toHit(r: Row): MemoryHit {
     category: r.category,
     title: r.title,
     content: r.content,
-    topic: topicOf(r.badges),
+    topic: memoryTopic(r),
     status: r.status,
     occurredAt: r.occurred_at ?? r.created_at,
     projectId: r.project_id,
@@ -100,7 +101,7 @@ export async function searchMemories(scope: MemoryScope, query: string, options:
   if (!q) return [];
   const statusSql = options.includeSuperseded ? Prisma.sql`m.status <> 'archived'` : Prisma.sql`m.status = 'active'`;
   const projectSql = options.projectId ? Prisma.sql`AND m.project_id = ${options.projectId}::uuid` : Prisma.empty;
-  const select = Prisma.sql`m.id, m.type, m.category, m.title, m.content, m.badges, m.status, m.occurred_at, m.created_at,
+  const select = Prisma.sql`m.id, m.type, m.category, m.title, m.content, m.badges, m.topic, m.status, m.occurred_at, m.created_at,
     m.project_id, m.author_id, m.source_document_id, d.title AS doc_title, d.url AS doc_url`;
 
   let embedding = options.embedding ?? null;
@@ -188,9 +189,9 @@ export interface HistoryEntry {
  */
 export async function decisionHistory(scope: MemoryScope, memoryId: string): Promise<{ topic: string | null; entries: HistoryEntry[]; hidden: number } | null> {
   const readable = memoryReadWhere(scope);
-  const start = await prisma.orgMemory.findFirst({ where: { AND: [readable, { id: memoryId }] }, select: { id: true, badges: true, type: true } });
+  const start = await prisma.orgMemory.findFirst({ where: { AND: [readable, { id: memoryId }] }, select: { id: true, badges: true, topic: true, type: true } });
   if (!start) return null;
-  const topic = topicOf(start.badges);
+  const topic = memoryTopic(start);
 
   // Walk the chain both ways, across all memories (visibility applied afterwards).
   const ids = new Set<string>([start.id]);
@@ -208,7 +209,7 @@ export async function decisionHistory(scope: MemoryScope, memoryId: string): Pro
   }
   const sameTopic = topic
     ? await prisma.orgMemory.findMany({
-        where: { workspaceId: scope.workspaceId, type: start.type ?? "decision", badges: { array_contains: [`topic:${topic}`] } },
+        where: { workspaceId: scope.workspaceId, type: start.type ?? "decision", topic },
         select: { id: true },
         take: 50,
       })

@@ -81,6 +81,7 @@ describeDb("document ACLs (DB)", async () => {
   const partnerDomain = `partner-${tag}.test`;
   const docs: Record<string, string> = {};
   const word = `zqx${tag.replace(/[^a-z]/g, "")}ledger`;
+  const otherWorkspaceId = randomUUID();
 
   type Principal = { principalType: string; principalId: string; provider?: string };
 
@@ -127,6 +128,25 @@ describeDb("document ACLs (DB)", async () => {
     await addDoc("rExt", slack, "restricted", [{ principalType: "external_user", principalId: `U-VIEWER-${tag}`, provider: "slack" }]);
     await addDoc("rExtOtherProvider", slack, "restricted", [{ principalType: "external_user", principalId: `U-VIEWER-${tag}`, provider: "github" }]);
     await addDoc("rGroup", slack, "restricted", [{ principalType: "external_group", principalId: `G-${tag}`, provider: "slack" }]);
+    // Group-shared documents: external_group principals match through external_group_members.
+    await addDoc("rGroupEmail", slack, "restricted", [{ principalType: "external_group", principalId: `eng-${tag}@${partnerDomain}`, provider: "google" }]);
+    await addDoc("rGroupOtherWs", slack, "restricted", [{ principalType: "external_group", principalId: `G-OTHER-${tag}`, provider: "slack" }]);
+    await addDoc("rGroupWrongProvider", slack, "restricted", [{ principalType: "external_group", principalId: `G-NOTION-${tag}`, provider: "notion" }]);
+    await addDoc("rGroupEmpty", slack, "restricted", [{ principalType: "external_group", principalId: `G-EMPTY-${tag}`, provider: "slack" }]);
+    await prisma.externalGroupMember.createMany({
+      data: [
+        // viewer's Slack account is in G-<tag>
+        { workspaceId: fx.workspace.id, provider: "slack", groupId: `G-${tag}`, memberId: `U-VIEWER-${tag}`, memberType: "external_user" },
+        // finance's verified alternate email is in a Google Group
+        { workspaceId: fx.workspace.id, provider: "google", groupId: `eng-${tag}@${partnerDomain}`, memberId: `fin@${partnerDomain}`, memberType: "email" },
+        // same group id and member, but recorded for another workspace: no match here
+        { workspaceId: otherWorkspaceId, provider: "slack", groupId: `G-OTHER-${tag}`, memberId: `U-VIEWER-${tag}`, memberType: "external_user" },
+        // a Notion group listing viewer's *Slack* id: provider accounts only match within their provider
+        { workspaceId: fx.workspace.id, provider: "notion", groupId: `G-NOTION-${tag}`, memberId: `U-VIEWER-${tag}`, memberType: "external_user" },
+        // an email-typed row holding an id is not an email match, and an id-typed row holding an email is not either
+        { workspaceId: fx.workspace.id, provider: "slack", groupId: `G-EMPTY-${tag}`, memberId: dev.email.toLowerCase(), memberType: "external_user" },
+      ],
+    });
     await addDoc("rAnyone", slack, "restricted", [{ principalType: "anyone_in_workspace", principalId: "*" }]);
     await addDoc("rNone", slack, "restricted");
     // GitHub logins match case-insensitively (identity stored as "Viewer-Gh-…", principal lower-cased or not).
@@ -142,15 +162,16 @@ describeDb("document ACLs (DB)", async () => {
   });
 
   afterAll(async () => {
+    await prisma.externalGroupMember.deleteMany({ where: { workspaceId: { in: [fx?.workspace.id, otherWorkspaceId].filter(Boolean) as string[] } } });
     await prisma.externalIdentity.deleteMany({ where: { userId: { in: Object.values(fx?.users ?? {}).map((u) => u.id) } } });
     await fx?.cleanup();
   });
 
   const expected: Record<string, string[]> = {
-    admin: ["source", "public", "rEmail", "rDomain", "rExt", "rExtOtherProvider", "rGroup", "rAnyone", "rNone", "rGithub"], // owner of the source
+    admin: ["source", "public", "rEmail", "rDomain", "rExt", "rExtOtherProvider", "rGroup", "rGroupEmail", "rGroupOtherWs", "rGroupWrongProvider", "rGroupEmpty", "rAnyone", "rNone", "rGithub"], // owner of the source
     dev: ["source", "public", "rEmail", "rAnyone", "rPrivateSource"], // owns the private source
-    viewer: ["source", "public", "rExt", "rAnyone", "rGithub"],
-    finance: ["source", "public", "rDomain", "rAnyone"],
+    viewer: ["source", "public", "rExt", "rGroup", "rAnyone", "rGithub"],
+    finance: ["source", "public", "rDomain", "rGroupEmail", "rAnyone"],
   };
   const names = (ids: Iterable<string>) => {
     const byId = new Map(Object.entries(docs).map(([k, v]) => [v, k]));
@@ -163,6 +184,34 @@ describeDb("document ACLs (DB)", async () => {
     expect(p.domains).toContain(partnerDomain);
     const v = await getUserPrincipals(fx.users.viewer.id);
     expect(v.externalUsers).toEqual(expect.arrayContaining([{ provider: "slack", id: `U-VIEWER-${tag}` }, { provider: "github", id: `viewer-gh-${tag}` }]));
+  });
+
+  it("lists the groups a user belongs to in this workspace only", async () => {
+    const { getUserGroups } = await import("./document-access");
+    expect(await getUserGroups(fx.workspace.id, await getUserPrincipals(fx.users.viewer.id))).toEqual(
+      expect.arrayContaining([{ provider: "slack", id: `G-${tag}` }])
+    );
+    const viewerGroups = await getUserGroups(fx.workspace.id, await getUserPrincipals(fx.users.viewer.id));
+    expect(viewerGroups.some((g) => g.id === `G-OTHER-${tag}` || g.provider === "notion")).toBe(false);
+    expect(await getUserGroups(fx.workspace.id, await getUserPrincipals(fx.users.finance.id))).toEqual([{ provider: "google", id: `eng-${tag}@${partnerDomain}` }]);
+    expect(await getUserGroups(fx.workspace.id, await getUserPrincipals(fx.users.dev.id))).toEqual([]);
+    expect(await getUserGroups(fx.workspace.id, { userId: "x", emails: [], domains: [], externalUsers: [] })).toEqual([]);
+  });
+
+  it("removing a user from a group removes their access on the next query", async () => {
+    const viewer = await userRow(fx.users.viewer);
+    const key = { workspaceId: fx.workspace.id, provider: "slack", groupId: `G-${tag}`, memberId: `U-VIEWER-${tag}` };
+    await prisma.externalGroupMember.delete({ where: { workspaceId_provider_groupId_memberId: key } });
+    try {
+      expect((await readableDocumentIds(viewer, [docs.rGroup])).has(docs.rGroup)).toBe(false);
+      const ctx = await getDocumentAccessContext(viewer);
+      const rows = await prisma.$queryRaw<{ id: string }[]>`
+        SELECT d.id FROM documents d WHERE d.id = ${docs.rGroup}::uuid AND ${documentAclSql(ctx, Prisma.sql`d.id`)}`;
+      expect(rows).toEqual([]);
+    } finally {
+      await prisma.externalGroupMember.create({ data: { ...key, memberType: "external_user" } });
+    }
+    expect((await readableDocumentIds(viewer, [docs.rGroup])).has(docs.rGroup)).toBe(true);
   });
 
   for (const who of Object.keys(expected) as Array<keyof typeof expected>) {

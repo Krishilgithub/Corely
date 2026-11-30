@@ -182,6 +182,8 @@ const completeTask = defineAction({
   description: "Mark an Asana task complete (or reopen it), as the acting person.",
   external: true,
   requiresApproval: true,
+  // Sets a value: running it twice has the same effect as once.
+  idempotent: true,
   askable: true,
   input: z.object({
     task: taskRef,

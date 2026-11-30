@@ -11,13 +11,17 @@
  *     siteUser  { email, loginName }                     → email (from `email`, else the claims login name);
  *                                                          the SharePoint "Everyone except external users" /
  *                                                          "Everyone" claims → domain of the connected account
- *     group     { id }                                   → its members when MICROSOFT_EXPAND_GROUPS=true and
- *                                                          GroupMember.Read.All is granted; else external_group
+ *     group     { id }                                   → external_group microsoft:<group id>; with
+ *                                                          MICROSOFT_EXPAND_GROUPS=true (GroupMember.Read.All)
+ *                                                          its members are written to external_group_members
  *     siteGroup { id, loginName } (SharePoint group)     → external_group (Graph v1 cannot list its members)
  *   invitation.email                                      → email
  *
- * external_group principals match nobody today (Corely has no group-membership store), so a file shared
- * only through a SharePoint group is visible to the connecting user alone: never wider than the tool.
+ * Entra groups: the sync reads each group's transitive members once per run and replaces the group's
+ * rows in external_group_members (provider "microsoft", members by Entra object id and by email), so
+ * retrieval matches the group principal against them and a member removed in Entra loses access at the
+ * next sync, not at the file's next change. SharePoint groups can't be listed through Graph v1: a file
+ * shared only through one is visible to the connecting user alone, never wider than the tool.
  */
 import type { AccessPrincipal, DocumentAccessInput } from "@/modules/sources/pipeline";
 import { normalizeEmail } from "@/lib/document-access";
@@ -133,11 +137,43 @@ export function permissionsToAccess(permissions: GraphPermission[], ctx: AclCont
   return { access: { mode: "restricted", principals: [...principals.values()] }, groupIds: [...groupIds] };
 }
 
-/** Members of Entra groups, cached per run. A group we may not read stays an external_group. */
+export interface GroupMemberStore {
+  workspaceId: string;
+  /** Replace the stored members of one group (default: external_group_members via Prisma). */
+  save?: (workspaceId: string, groupId: string, members: AccessPrincipal[]) => Promise<void>;
+}
+
+/** Replace one Entra group's rows in external_group_members (provider "microsoft"). */
+export async function saveMicrosoftGroupMembers(workspaceId: string, groupId: string, members: AccessPrincipal[]): Promise<void> {
+  const { prisma } = await import("@/lib/db");
+  const rows = new Map<string, { memberId: string; memberType: string }>();
+  for (const m of members) {
+    if (m.type === "external_user") rows.set(m.id, { memberId: m.id, memberType: "external_user" });
+    else if (m.type === "email") rows.set(m.id, { memberId: m.id, memberType: "email" });
+  }
+  await prisma.$transaction([
+    prisma.externalGroupMember.deleteMany({ where: { workspaceId, provider: MICROSOFT_PROVIDER, groupId } }),
+    prisma.externalGroupMember.createMany({
+      data: [...rows.values()].map(r => ({ workspaceId, provider: MICROSOFT_PROVIDER, groupId, ...r })),
+      skipDuplicates: true,
+    }),
+  ]);
+}
+
+/**
+ * Members of Entra groups, read once per run. A group we may not read stays an external_group.
+ * With a `store`, members are written to external_group_members and documents keep only the group
+ * principal (retrieval resolves it); without one (tests, legacy) they are added to each document.
+ */
 export class GroupExpander {
   private readonly cache = new Map<string, AccessPrincipal[] | null>();
   private denied = false;
-  constructor(private readonly client: GraphClient, private readonly maxMembers = 5000) {}
+  private storeFailed = false;
+  constructor(
+    private readonly client: GraphClient,
+    private readonly maxMembers = 5000,
+    private readonly store: GroupMemberStore | null = null
+  ) {}
 
   /** Whether expansion was refused (no GroupMember.Read.All): reported once per run. */
   get wasDenied(): boolean {
@@ -161,7 +197,17 @@ export class GroupExpander {
       }
     } catch (err) {
       if (err instanceof GraphError && (err.status === 403 || err.status === 401)) this.denied = true;
-      else if (!(err instanceof GraphError && err.status === 404)) throw err;
+      else if (err instanceof GraphError && err.status === 404) result = []; // the group was deleted: no members
+      else throw err;
+    }
+    if (result && this.store) {
+      try {
+        await (this.store.save ?? saveMicrosoftGroupMembers)(this.store.workspaceId, groupId, result);
+      } catch (err) {
+        // Keep the run going; the documents then carry the members themselves (see expand).
+        this.storeFailed = true;
+        console.warn("[Microsoft] Could not store group members:", err instanceof Error ? err.message : err);
+      }
     }
     this.cache.set(groupId, result);
     return result;
@@ -173,7 +219,8 @@ export class GroupExpander {
     const principals = [...(mapped.access.principals ?? [])];
     for (const id of mapped.groupIds) {
       const members = await this.members(id);
-      if (members) principals.push(...members);
+      // Stored members are resolved at query time through the group principal already on the document.
+      if (members && (!this.store || this.storeFailed)) principals.push(...members);
     }
     return { mode: "restricted", principals };
   }

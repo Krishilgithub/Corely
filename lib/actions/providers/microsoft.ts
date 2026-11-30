@@ -242,6 +242,8 @@ const createEvent = defineAction({
   description: "Create an event in your own Outlook calendar; attendees get an invitation.",
   external: true,
   requiresApproval: true,
+  // Graph dedupes event creation by transactionId (we send ctx.idempotencyKey).
+  idempotent: true,
   askable: true,
   input: z
     .object({
@@ -267,7 +269,8 @@ const createEvent = defineAction({
   run: async (ctx, i) =>
     guarded(CALENDAR_WRITE, async () => {
       const client = await clientFor(ctx, CALENDAR_WRITE);
-      const res = await client.post<{ id?: string; webLink?: string; onlineMeeting?: { joinUrl?: string } | null }>("/me/events", createEventPayload(i));
+      const payload = { ...createEventPayload(i), ...(ctx.idempotencyKey ? { transactionId: ctx.idempotencyKey } : {}) };
+      const res = await client.post<{ id?: string; webLink?: string; onlineMeeting?: { joinUrl?: string } | null }>("/me/events", payload);
       return { eventId: res.id ?? null, url: res.webLink ?? null, joinUrl: res.onlineMeeting?.joinUrl ?? null };
     }),
 });

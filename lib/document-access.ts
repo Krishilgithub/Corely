@@ -14,8 +14,11 @@
  *   - external_user:  (provider, externalId) of each ExternalIdentity (GitHub logins lower-cased, matching the
  *                     connector; SSO/SCIM directory ids are not principals)
  *   - anyone_in_workspace: everyone who can see the source
- * external_group principals only match if a connector expands groups into users; Corely has no
- * group-membership store yet (see learning/23-document-acl.md).
+ *   - external_group: (provider, groupId) of every group in external_group_members (this workspace)
+ *                     that lists one of the user's emails (member_type "email") or one of their
+ *                     provider accounts for the same provider (member_type "external_user").
+ *                     Connectors store group memberships flattened (nested groups expanded) with
+ *                     the same ids they use in document_access (see learning/51-platform-integration.md).
  *
  * A document is readable when its source is readable (lib/source-access.ts) AND
  * (acl_mode <> 'restricted' OR the user owns the source OR a document_access row matches).
@@ -55,6 +58,12 @@ export interface DocumentAccessContext {
   /** Sources the reader connected: they see every document in them. */
   ownedSourceIds: string[];
   principals: UserPrincipals;
+  /**
+   * Groups (in this workspace) the reader belongs to, for Prisma filters (documentAclWhere), which
+   * cannot express the EXISTS over external_group_members that documentAclSql uses. Absent = none
+   * (contexts built by hand, e.g. API keys or workspace-public bot answers, hold no group grants).
+   */
+  groups?: ExternalPrincipal[];
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -138,6 +147,7 @@ export async function getDocumentAccessContext(
     prisma.source.findMany({ where: { workspaceId: user.workspaceId, userId: user.id }, select: { id: true } }),
     getUserPrincipals(user.id),
   ]);
+  const groups = await getUserGroups(user.workspaceId, principals);
   let sourceIds = visible;
   if (requestedSourceIds && requestedSourceIds.length > 0) {
     const wanted = new Set(requestedSourceIds);
@@ -149,7 +159,31 @@ export async function getDocumentAccessContext(
     sourceIds,
     ownedSourceIds: owned.map((s) => s.id),
     principals,
+    groups,
   };
+}
+
+/** SQL: true when group-member row `alias` lists one of the reader's emails or same-provider accounts. */
+function groupMemberMatchSql(alias: string, p: UserPrincipals): Prisma.Sql {
+  const g = Prisma.raw(alias);
+  return Prisma.sql`(
+    (${g}.member_type = 'email' AND ${g}.member_id = ANY(${p.emails}::text[]))
+    OR (${g}.member_type = 'external_user'
+        AND (${g}.provider, CASE WHEN ${g}.provider = 'github' THEN lower(${g}.member_id) ELSE ${g}.member_id END)
+            IN (SELECT * FROM unnest(${p.externalUsers.map((u) => u.provider)}::text[], ${p.externalUsers.map((u) => u.id)}::text[])))
+  )`;
+}
+
+/**
+ * The groups in this workspace that list one of the user's principals (email or provider account).
+ * Uses idx_external_group_members_email and (workspace_id, provider, member_id).
+ */
+export async function getUserGroups(workspaceId: string, principals: UserPrincipals): Promise<ExternalPrincipal[]> {
+  if (principals.emails.length === 0 && principals.externalUsers.length === 0) return [];
+  const rows = await prisma.$queryRaw<Array<{ provider: string; group_id: string }>>`
+    SELECT DISTINCT g.provider, g.group_id FROM external_group_members g
+    WHERE g.workspace_id = ${workspaceId}::uuid AND ${groupMemberMatchSql("g", principals)}`;
+  return rows.map((r) => ({ provider: r.provider, id: r.group_id }));
 }
 
 /**
@@ -157,7 +191,8 @@ export async function getDocumentAccessContext(
  * `dc.document_id` or `d.id`), on top of the source check the caller already makes.
  * Written as NOT EXISTS over restricted documents so unrestricted documents cost one
  * partial-index probe (idx_documents_restricted) and restricted ones a primary-key probe
- * of document_access.
+ * of document_access; a group grant adds a probe of external_group_members by its primary key
+ * prefix (workspace_id, provider, group_id), with member_id the next key column.
  */
 export function documentAclSql(ctx: Pick<DocumentAccessContext, "ownedSourceIds" | "principals">, docId: Prisma.Sql): Prisma.Sql {
   const { emails, domains, externalUsers } = ctx.principals;
@@ -178,13 +213,21 @@ export function documentAclSql(ctx: Pick<DocumentAccessContext, "ownedSourceIds"
             OR (acl_a.principal_type = 'external_user'
                 AND (acl_a.provider, CASE WHEN acl_a.provider = 'github' THEN lower(acl_a.principal_id) ELSE acl_a.principal_id END)
                     IN (SELECT * FROM unnest(${providers}::text[], ${ids}::text[])))
+            OR (acl_a.principal_type = 'external_group'
+                AND EXISTS (
+                  SELECT 1 FROM external_group_members acl_g
+                  WHERE acl_g.workspace_id = acl_d.workspace_id
+                    AND acl_g.provider = acl_a.provider
+                    AND acl_g.group_id = acl_a.principal_id
+                    AND ${groupMemberMatchSql("acl_g", ctx.principals)}
+                ))
           )
       )
   )`;
 }
 
-/** Prisma filter on DocumentAccess rows matching the reader's principals. */
-function principalMatch(p: UserPrincipals): Prisma.DocumentAccessWhereInput[] {
+/** Prisma filter on DocumentAccess rows matching the reader's principals and groups. */
+function principalMatch(p: UserPrincipals, groups: ExternalPrincipal[] = []): Prisma.DocumentAccessWhereInput[] {
   const or: Prisma.DocumentAccessWhereInput[] = [{ principalType: "anyone_in_workspace" }];
   if (p.emails.length) or.push({ principalType: "email", principalId: { in: p.emails } });
   if (p.domains.length) or.push({ principalType: "domain", principalId: { in: p.domains } });
@@ -194,6 +237,11 @@ function principalMatch(p: UserPrincipals): Prisma.DocumentAccessWhereInput[] {
       provider: u.provider,
       principalId: CASE_INSENSITIVE_PROVIDERS.has(u.provider) ? { equals: u.id, mode: "insensitive" } : u.id,
     });
+  }
+  const groupsByProvider = new Map<string, string[]>();
+  for (const g of groups) groupsByProvider.set(g.provider, [...(groupsByProvider.get(g.provider) ?? []), g.id]);
+  for (const [provider, ids] of groupsByProvider) {
+    or.push({ principalType: "external_group", provider, principalId: { in: ids } });
   }
   return or;
 }
@@ -209,7 +257,7 @@ export function documentAclWhere(ctx: DocumentAccessContext): Prisma.DocumentWhe
     OR: [
       { aclMode: { not: "restricted" } },
       { sourceId: { in: ctx.ownedSourceIds } },
-      { access: { some: { OR: principalMatch(ctx.principals) } } },
+      { access: { some: { OR: principalMatch(ctx.principals, ctx.groups) } } },
     ],
   };
 }

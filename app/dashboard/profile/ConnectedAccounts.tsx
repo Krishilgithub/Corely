@@ -6,6 +6,7 @@ import { Link2, Loader2, Mail, Trash2 } from "lucide-react";
 import { useConfirm } from "@/components/ui/confirm";
 import { ErrorState } from "@/components/ui/feedback";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { providerDisplayName } from "../sources/components/catalog";
 
 /** One row of GET /api/identities. */
 interface Identity {
@@ -17,21 +18,17 @@ interface Identity {
   createdAt: string;
 }
 
+/** Names not in the Sources catalog: verified emails. Tools and accounts come from the catalog. */
 const PROVIDER_NAMES: Record<string, string> = {
-  google: "Google",
-  google_drive: "Google Drive",
-  gmail: "Gmail",
-  slack: "Slack",
-  github: "GitHub",
-  notion: "Notion",
-  linear: "Linear",
-  microsoft: "Microsoft",
-  atlassian: "Atlassian",
   email: "Verified email",
 };
 
 function providerName(provider: string) {
-  return PROVIDER_NAMES[provider] ?? provider.charAt(0).toUpperCase() + provider.slice(1).replace(/_/g, " ");
+  return (
+    PROVIDER_NAMES[provider] ??
+    providerDisplayName(provider) ??
+    provider.charAt(0).toUpperCase() + provider.slice(1).replace(/_/g, " ")
+  );
 }
 
 /**

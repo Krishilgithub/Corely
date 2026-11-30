@@ -21,6 +21,9 @@ const SCOPE_LABEL: Record<string, string> = {
   repo: "Repository",
   linear_team: "Team",
   linear_project: "Project",
+  asana_project: "Project",
+  jira_project: "Project",
+  confluence_space: "Space",
 };
 
 type Props = {

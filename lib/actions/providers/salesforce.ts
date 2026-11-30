@@ -171,6 +171,8 @@ const updateOpportunityStage = defineAction({
   description: "Change an opportunity's stage, as the acting person. The stage must be one of the org's active stages.",
   external: true,
   requiresApproval: true,
+  // Sets a value: running it twice has the same effect as once.
+  idempotent: true,
   askable: true,
   input: z.object({
     opportunityId: recordId.refine(v => v.startsWith("006"), "That is not an opportunity ID (they start with 006).").meta({ title: "Opportunity ID" }),

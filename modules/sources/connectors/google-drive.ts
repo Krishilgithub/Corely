@@ -9,6 +9,11 @@
  *   2. List everything in scope: My Drive + "shared with me" (corpora=user) and every Shared Drive
  *      (corpora=drive), or, with chosen folders, a paginated walk of those folders and subfolders.
  *   3. Index each supported file, then purgeUnseen (only when the listing was complete).
+ * Large Drives: a run stops at its time budget (CONNECTOR_SYNC_BUDGET_MS, default 200 s; a Vercel
+ *   function has 300 s) with its listing position saved in syncCursor.fullListing (stage/Shared Drive,
+ *   files.list page token, folder queue) and queues google.drive_continue; the next run resumes the
+ *   listing where it stopped. Only the run that finishes the listing purges, measuring "unseen" from
+ *   the start of the listing's first run.
  * Incremental sync: changes.list from Source.syncCursor.pageToken. Removed/trashed/out-of-scope
  * files are deleted with deleteDocuments; changed files are re-indexed. Files whose content did not
  * change (same modifiedTime) reuse the stored text, so permission-only changes cost no download.
@@ -72,6 +77,10 @@ const MAX_RETRY_IDS = 500;
 const CHANNEL_TTL_MS = 7 * 24 * 3600_000;
 /** Renew a channel this long before it expires. */
 export const CHANNEL_RENEW_BEFORE_MS = 24 * 3600_000;
+/** Time budget of one run when CONNECTOR_SYNC_BUDGET_MS is not set (a Vercel function has 300 s). */
+export const DEFAULT_SYNC_BUDGET_MS = 200_000;
+/** Files per files.list page in a full listing (a page cut short by the budget is read again). */
+const LIST_PAGE_SIZE = 500;
 
 /** Google-native formats and what we export them as. */
 const GOOGLE_EXPORTS: Record<string, { exportMime: string; fileType: string; parse: "text" | "xlsx" }> = {
@@ -179,6 +188,43 @@ export interface DriveCursor {
   driveChannel?: DriveChannel;
   /** Why push notifications are not active, when creating the channel failed. */
   channelError?: string | null;
+  /** A full listing that stopped at its time budget, resumed by the next run. */
+  fullListing?: DriveListing;
+}
+
+/** Where a full listing stopped (saved between runs). */
+export interface DriveListing {
+  scopeKey: string;
+  /** changes.getStartPageToken taken when the listing began: the incremental feed starts there. */
+  startToken: string;
+  /** Start of the listing's first run (ISO). Documents last seen before it are purged at the end. */
+  startedAt: string | null;
+  /** False once Google answered with incompleteSearch: nothing is purged then. */
+  complete: boolean;
+  /** Everything mode: 0 = My Drive + shared with me, n = sharedDriveIds[n - 1]. */
+  stage: number;
+  sharedDriveIds?: string[];
+  /** files.list page token of the next page to read (the page a stopped run was in). */
+  pageToken?: string;
+  /** Folder mode: [folderId, chosen root id] still to list, and folders already listed. */
+  queue?: Array<[string, string]>;
+  visited?: string[];
+  runs: number;
+}
+
+export interface DriveSyncDeps {
+  /** Time budget for one run (default CONNECTOR_SYNC_BUDGET_MS or 200 s). */
+  budgetMs?: number;
+  /** Queue the next run after a budget stop (default: the google.drive_continue job). */
+  continueLater?: (source: { id: string; workspaceId: string }) => Promise<void>;
+}
+
+class OutOfTime extends Error {}
+
+function syncBudgetMs(deps: DriveSyncDeps): number {
+  if (deps.budgetMs !== undefined) return deps.budgetMs;
+  const n = Number(process.env.CONNECTOR_SYNC_BUDGET_MS);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_SYNC_BUDGET_MS;
 }
 
 function readCursor(raw: unknown): DriveCursor {
@@ -224,6 +270,16 @@ interface DriveRun {
   failedIds: Set<string>;
   failures: number;
   toDelete: Set<string>;
+  /** Epoch ms after which a full listing stops starting new files and saves its position. */
+  deadline: number;
+  outOfTime: boolean;
+}
+
+function checkTime(run: DriveRun) {
+  if (run.outOfTime || Date.now() > run.deadline) {
+    run.outOfTime = true;
+    throw new OutOfTime();
+  }
 }
 
 function escapeQuery(id: string): string {
@@ -415,19 +471,25 @@ async function indexFile(run: DriveRun, file: DriveFile, rootIds: string[]): Pro
 
 const mimeFilter = () => SUPPORTED_DRIVE_MIME_TYPES.map(t => `mimeType = '${t}'`).join(" or ");
 
-/** Page through files.list, handing each page to `onPage`. Returns false if Google said the result is incomplete. */
+/**
+ * Page through files.list from `listing.pageToken`, handing each page to `onPage`. After each page the
+ * listing points at the next one, so a run stopped by its budget (OutOfTime) re-reads only the page
+ * it was in. Returns false if Google said the result is incomplete.
+ */
 async function listFiles(
   run: DriveRun,
   params: drive_v3.Params$Resource$Files$List,
-  onPage: (files: DriveFile[]) => Promise<void>
+  onPage: (files: DriveFile[]) => Promise<void>,
+  listing: Pick<DriveListing, "pageToken">
 ): Promise<boolean> {
   let complete = true;
-  let pageToken: string | undefined;
+  let pageToken: string | undefined = listing.pageToken;
   do {
+    checkTime(run);
     const res = await googleCall(PRODUCT, () =>
       run.drive.files.list({
         ...params,
-        pageSize: 1000,
+        pageSize: LIST_PAGE_SIZE,
         pageToken,
         supportsAllDrives: true,
         includeItemsFromAllDrives: true,
@@ -437,6 +499,7 @@ async function listFiles(
     if (res.data.incompleteSearch) complete = false;
     await onPage((res.data.files ?? []).filter(f => !!f.id));
     pageToken = res.data.nextPageToken ?? undefined;
+    listing.pageToken = pageToken;
   } while (pageToken);
   return complete;
 }
@@ -454,47 +517,68 @@ async function listSharedDrives(run: DriveRun): Promise<drive_v3.Schema$Drive[]>
   return drives.filter(d => !!d.id);
 }
 
+/** Index a page of files; once the budget is spent no new file starts and OutOfTime is thrown. */
 async function processPage(run: DriveRun, files: DriveFile[], seen: Set<string>, rootIdsOf: (f: DriveFile) => string[]) {
   const fresh = files.filter(f => f.mimeType !== FOLDER_MIME && !f.trashed && !seen.has(f.id!));
-  fresh.forEach(f => seen.add(f.id!));
-  await mapPool(fresh, CONCURRENCY, f => indexFile(run, f, rootIdsOf(f)));
+  await mapPool(fresh, CONCURRENCY, async f => {
+    if (run.outOfTime || Date.now() > run.deadline) {
+      run.outOfTime = true;
+      return "skipped" as FileOutcome;
+    }
+    seen.add(f.id!);
+    return indexFile(run, f, rootIdsOf(f));
+  });
+  if (run.outOfTime) throw new OutOfTime();
 }
 
-/** Everything the account can open: My Drive + shared with me, then each Shared Drive. */
-async function listEverything(run: DriveRun, seen: Set<string>): Promise<boolean> {
+/** Everything the account can open: My Drive + shared with me, then each Shared Drive. Resumable. */
+async function listEverything(run: DriveRun, seen: Set<string>, listing: DriveListing): Promise<void> {
   const q = `trashed = false and (${mimeFilter()})`;
-  let complete = await listFiles(run, { q, corpora: "user" }, files => processPage(run, files, seen, () => []));
-  for (const sharedDrive of await listSharedDrives(run)) {
-    const ok = await listFiles(run, { q, corpora: "drive", driveId: sharedDrive.id! }, files =>
-      processPage(run, files, seen, () => [])
-    );
-    complete = complete && ok;
+  listing.sharedDriveIds ??= (await listSharedDrives(run)).map(d => d.id!);
+  const driveIds = listing.sharedDriveIds;
+  for (; listing.stage <= driveIds.length; listing.stage++, listing.pageToken = undefined) {
+    const params: drive_v3.Params$Resource$Files$List =
+      listing.stage === 0 ? { q, corpora: "user" } : { q, corpora: "drive", driveId: driveIds[listing.stage - 1] };
+    const ok = await listFiles(run, params, files => processPage(run, files, seen, () => []), listing);
+    if (!ok) listing.complete = false;
   }
-  return complete;
 }
 
-/** Breadth-first walk of the chosen folders (every page of every folder), indexing as it goes. */
-async function walkFolders(run: DriveRun, seen: Set<string>): Promise<boolean> {
-  let complete = true;
-  const visited = new Set<string>();
-  for (const root of run.roots.values()) {
-    const queue = [root.id];
+/** Breadth-first walk of the chosen folders (every page of every folder), indexing as it goes. Resumable. */
+async function walkFolders(run: DriveRun, seen: Set<string>, listing: DriveListing): Promise<void> {
+  listing.queue ??= [...run.roots.values()].map(r => [r.id, r.id] as [string, string]);
+  const queue = listing.queue;
+  const visited = new Set(listing.visited ?? []);
+  const queued = new Set(queue.map(([id]) => id));
+  try {
     while (queue.length) {
-      const folderId = queue.shift()!;
-      if (visited.has(folderId)) continue;
-      visited.add(folderId);
+      const [folderId, rootId] = queue[0];
+      if (visited.has(folderId)) {
+        queue.shift();
+        continue;
+      }
       const ok = await listFiles(
         run,
         { q: `'${escapeQuery(folderId)}' in parents and trashed = false`, corpora: "allDrives" },
         async files => {
-          for (const f of files) if (f.mimeType === FOLDER_MIME && !visited.has(f.id!)) queue.push(f.id!);
-          await processPage(run, files, seen, () => [root.id]);
-        }
+          for (const f of files) {
+            if (f.mimeType === FOLDER_MIME && !visited.has(f.id!) && !queued.has(f.id!)) {
+              queue.push([f.id!, rootId]);
+              queued.add(f.id!);
+            }
+          }
+          await processPage(run, files, seen, () => [rootId]);
+        },
+        listing
       );
-      complete = complete && ok;
+      if (!ok) listing.complete = false;
+      visited.add(folderId);
+      queue.shift();
+      listing.pageToken = undefined;
     }
+  } finally {
+    listing.visited = [...visited];
   }
-  return complete;
 }
 
 // ── Full and incremental runs ─────────────────────────────────────────────────
@@ -505,19 +589,78 @@ async function startPageToken(run: DriveRun): Promise<string> {
   return res.data.startPageToken;
 }
 
-async function fullSync(run: DriveRun, scopeKey: string): Promise<ConnectorSyncResult> {
-  const token = await startPageToken(run);
-  const seen = new Set<string>();
-  const complete = run.roots.size ? await walkFolders(run, seen) : await listEverything(run, seen);
+async function runStartedAt(runId: string): Promise<string | null> {
+  try {
+    const row = await prisma.syncRun.findUnique({ where: { id: runId }, select: { startedAt: true } });
+    return row?.startedAt?.toISOString() ?? null;
+  } catch {
+    return null;
+  }
+}
 
-  if (complete) await purgeUnseen({ runId: run.runId, sourceId: run.sourceId });
-  else console.warn(`[Google Drive] Source ${run.sourceId}: Google returned an incomplete listing; nothing was purged.`);
+/** Purge after a listing that spanned several runs: documents not seen since its first run began. */
+async function purgeSince(run: DriveRun, since: Date): Promise<number> {
+  const stale = await prisma.document.findMany({
+    where: { sourceId: run.sourceId, OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: since } }] },
+    select: { externalId: true },
+  });
+  let removed = 0;
+  for (let i = 0; i < stale.length; i += 500) {
+    removed += await deleteDocuments({ runId: run.runId, sourceId: run.sourceId, externalIds: stale.slice(i, i + 500).map(d => d.externalId) });
+  }
+  return removed;
+}
+
+async function fullSync(
+  run: DriveRun,
+  scopeKey: string,
+  resume: DriveListing | null,
+  continueLater: (source: { id: string; workspaceId: string }) => Promise<void>,
+  source: { id: string; workspaceId: string }
+): Promise<ConnectorSyncResult> {
+  const listing: DriveListing = resume ?? {
+    scopeKey,
+    startToken: await startPageToken(run),
+    startedAt: await runStartedAt(run.runId),
+    complete: true,
+    stage: 0,
+    runs: 0,
+  };
+  listing.runs++;
+  const seen = new Set<string>();
+  try {
+    if (run.roots.size) await walkFolders(run, seen, listing);
+    else await listEverything(run, seen, listing);
+  } catch (err) {
+    // Keep the position for the next run (a budget stop, or a transient error: nothing is lost).
+    await mergeSyncCursor(run.sourceId, { fullListing: listing, retry: [...run.failedIds].slice(0, MAX_RETRY_IDS) });
+    if (!(err instanceof OutOfTime)) throw err;
+    await continueLater(source).catch(e =>
+      console.error("[Google Drive] Could not queue the continuation:", e instanceof Error ? e.message : e)
+    );
+    const base = summary(run);
+    return {
+      status: "partial",
+      error: `Still indexing Google Drive (part ${listing.runs} of a large first listing). The sync continues automatically.${base.error ? ` ${base.error}` : ""}`,
+    };
+  }
+
+  if (!listing.complete) {
+    console.warn(`[Google Drive] Source ${run.sourceId}: Google returned an incomplete listing; nothing was purged.`);
+  } else if (!resume) {
+    await purgeUnseen({ runId: run.runId, sourceId: run.sourceId });
+  } else if (listing.startedAt) {
+    await purgeSince(run, new Date(listing.startedAt));
+  } else {
+    console.warn(`[Google Drive] Source ${run.sourceId}: the listing's start time is unknown; nothing was purged.`);
+  }
 
   await mergeSyncCursor(run.sourceId, {
-    pageToken: token,
+    pageToken: listing.startToken,
     scopeKey,
-    fullSyncedAt: complete ? new Date().toISOString() : undefined,
+    fullSyncedAt: listing.complete ? new Date().toISOString() : undefined,
     retry: [...run.failedIds].slice(0, MAX_RETRY_IDS),
+    fullListing: undefined,
   });
   return summary(run);
 }
@@ -782,7 +925,15 @@ export async function handleDriveWatchRenew(payload: DriveWatchRenewPayload): Pr
 
 // ── Entry point ───────────────────────────────────────────────────────────────
 
-export const syncGoogleDrive: ConnectorSync = async (sourceId: string, ctx: ConnectorSyncContext) => {
+export const syncGoogleDrive: ConnectorSync = (sourceId: string, ctx: ConnectorSyncContext) => runDriveSync(sourceId, ctx);
+
+async function defaultContinueLater(source: { id: string; workspaceId: string }) {
+  const { scheduleDriveContinuation } = await import("@/lib/jobs/register/google");
+  await scheduleDriveContinuation(source);
+}
+
+export async function runDriveSync(sourceId: string, ctx: ConnectorSyncContext, deps: DriveSyncDeps = {}): Promise<ConnectorSyncResult> {
+  const deadline = Date.now() + syncBudgetMs(deps);
   const source = await prisma.source.findUnique({ where: { id: sourceId } });
   if (!source) throw new Error(`Source ${sourceId} not found`);
 
@@ -808,25 +959,31 @@ export const syncGoogleDrive: ConnectorSync = async (sourceId: string, ctx: Conn
     failedIds: new Set(),
     failures: 0,
     toDelete: new Set(),
+    deadline,
+    outOfTime: false,
   });
+  const continueLater = deps.continueLater ?? defaultContinueLater;
 
   const cursor = readCursor(source.syncCursor);
   const fullSyncedAt = cursor.fullSyncedAt ? Date.parse(cursor.fullSyncedAt) : NaN;
   const fullDue =
     !cursor.pageToken || cursor.scopeKey !== scopeKey || !Number.isFinite(fullSyncedAt) || Date.now() - fullSyncedAt > FULL_RESYNC_MS;
 
+  // A listing that stopped at its budget resumes first (unless the folder scope changed since).
+  const resume = cursor.fullListing && cursor.fullListing.scopeKey === scopeKey ? cursor.fullListing : null;
+
   let result: ConnectorSyncResult;
-  if (fullDue) {
-    result = await fullSync(newRun(), scopeKey);
+  if (resume || fullDue) {
+    result = await fullSync(newRun(), scopeKey, resume, continueLater, source);
   } else {
     try {
       result = await incrementalSync(newRun(), cursor);
     } catch (err) {
       if (!(err instanceof NeedsFullSync)) throw err;
-      result = await fullSync(newRun(), scopeKey);
+      result = await fullSync(newRun(), scopeKey, null, continueLater, source);
     }
   }
 
   await ensureDriveWatch(drive, source);
   return result;
-};
+}

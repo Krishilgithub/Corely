@@ -1,10 +1,13 @@
 /**
  * POST /api/sources/[sourceId]/config
- * Saves source settings: who can see the source and, for Google Drive and GitHub, the
- * sync scope (folderIds/folderNames, selectedRepos).
+ * Saves source settings: who can see the source, the sync scope (Google Drive folderIds/folderNames,
+ * GitHub selectedRepos, OneDrive & SharePoint siteIds/siteNames, Google Calendar calendarIds/
+ * calendarNames) and whether Corely learns memories from it.
  *
- *   permissions:   "everyone" | "roles" | "private"   ("admins" is the legacy name of "private")
- *   sharedRoleIds: role ids of this workspace, used when permissions is "roles"
+ *   permissions:      "everyone" | "roles" | "private"   ("admins" is the legacy name of "private")
+ *   sharedRoleIds:    role ids of this workspace, used when permissions is "roles"
+ *   memoryExtraction: "off" stops automatic memory extraction for the source, "on" resumes it (the
+ *                     same Source.config key the memory admin API writes, lib/memory/admin.ts)
  *
  * Only the fields sent are changed. A real scope change (different folders or repositories) queues
  * a sync at once (trigger "manual"; it also pulls forward a delayed first sync from connect) and
@@ -23,6 +26,7 @@ import { successResponse, errorResponse } from "@/lib/api-response";
 import { canChangeSourceVisibility, getSourceForUser, readerOf, resolveSourceVisibility, sharedRoleIdsOf } from "@/lib/source-access";
 import { logAudit } from "@/lib/audit";
 import { enqueueSourceSync, isSyncableSourceType, registerBuiltInJobHandlers, runJobById, defaultWorkerId } from "@/lib/jobs";
+import { EXTRACTION_CONFIG_KEY, isSourceExtractionOff } from "@/lib/memory/types";
 import { publicSourceConfig } from "../../public-config";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +46,13 @@ const configSchema = z.object({
   folderIds: z.array(z.string().max(200)).max(500).nullable().optional(),
   folderNames: z.array(z.string().max(500)).max(500).nullable().optional(),
   selectedRepos: z.array(z.string().max(300)).max(500).optional(),
+  // OneDrive & SharePoint: SharePoint site ids (empty = the sites the account follows).
+  siteIds: z.array(z.string().min(1).max(400)).max(100).optional(),
+  siteNames: z.array(z.string().max(500)).max(100).optional(),
+  // Google Calendar: calendar ids (empty = the primary calendar).
+  calendarIds: z.array(z.string().min(1).max(400)).max(100).optional(),
+  calendarNames: z.array(z.string().max(500)).max(100).optional(),
+  memoryExtraction: z.enum(["on", "off"]).optional(),
   permissions: z.enum(["everyone", "roles", "private", "admins"]).optional(),
   sharedRoleIds: z.array(z.string().uuid()).max(50).optional(),
 });
@@ -58,13 +69,19 @@ export async function POST(
     if (!parsed.success) {
       return errorResponse(parsed.error.issues[0]?.message || "Invalid settings", 400);
     }
-    const { folderIds, folderNames, selectedRepos, sharedRoleIds } = parsed.data;
+    const { folderIds, folderNames, selectedRepos, siteIds, siteNames, calendarIds, calendarNames, memoryExtraction, sharedRoleIds } = parsed.data;
     const permissions = parsed.data.permissions === "admins" ? "private" : parsed.data.permissions;
 
     const access = await getSourceForUser(user, sourceId);
     if (!access || (!access.canRead && !access.canManage)) return errorResponse("Source not found", 404);
     if (!access.canManage) return errorResponse("Only the person who connected this source or a source admin can change it", 403);
     const { source } = access;
+    if (siteIds !== undefined && source.type !== "microsoft_onedrive") {
+      return errorResponse("SharePoint sites can only be chosen for OneDrive & SharePoint sources", 400);
+    }
+    if (calendarIds !== undefined && source.type !== "google_calendar") {
+      return errorResponse("Calendars can only be chosen for Google Calendar sources", 400);
+    }
 
     const visibilityChange = permissions !== undefined || sharedRoleIds !== undefined;
     if (visibilityChange && !canChangeSourceVisibility(readerOf(user), source)) {
@@ -87,13 +104,32 @@ export async function POST(
       : typeof currentConfig.folderId === "string" && currentConfig.folderId ? [currentConfig.folderId] : [];
     const scopeChanged =
       (folderIds !== undefined && !sameList(folderIds, currentFolders)) ||
-      (selectedRepos !== undefined && !sameList(selectedRepos, currentConfig.selectedRepos));
+      (selectedRepos !== undefined && !sameList(selectedRepos, currentConfig.selectedRepos)) ||
+      (siteIds !== undefined && !sameList(siteIds, currentConfig.siteIds)) ||
+      (calendarIds !== undefined && !sameList(calendarIds, currentConfig.calendarIds));
     const updatedConfig: Record<string, unknown> = {
       ...currentConfig,
       ...(folderIds !== undefined && { folderIds }),
       ...(folderNames !== undefined && { folderNames }),
       ...(selectedRepos !== undefined && { selectedRepos }),
     };
+    // An empty list means the connector's default (followed sites / the primary calendar).
+    for (const [ids, names, idKey, nameKey] of [
+      [siteIds, siteNames, "siteIds", "siteNames"],
+      [calendarIds, calendarNames, "calendarIds", "calendarNames"],
+    ] as const) {
+      if (ids === undefined) continue;
+      if (ids.length === 0) {
+        delete updatedConfig[idKey];
+        delete updatedConfig[nameKey];
+      } else {
+        updatedConfig[idKey] = [...new Set(ids)];
+        if (names !== undefined) updatedConfig[nameKey] = names.slice(0, ids.length);
+      }
+    }
+    const learningChanged = memoryExtraction !== undefined && (memoryExtraction === "off") !== isSourceExtractionOff(currentConfig);
+    if (memoryExtraction === "off") updatedConfig[EXTRACTION_CONFIG_KEY] = "off";
+    else if (memoryExtraction === "on") delete updatedConfig[EXTRACTION_CONFIG_KEY];
     if (visibilityChange) {
       updatedConfig.permissions = nextVisibility;
       if (nextVisibility === "roles") updatedConfig.sharedRoleIds = nextRoleIds;
@@ -149,9 +185,22 @@ export async function POST(
         name: source.name,
         ...(visibilityChange ? { visibility: nextVisibility, roles: nextVisibility === "roles" ? nextRoleIds.length : 0 } : {}),
         ...(scopeChanged ? { scopeChanged: true } : {}),
+        ...(learningChanged ? { memoryExtraction } : {}),
       }),
       request,
     });
+    if (learningChanged) {
+      // Same audit action as the memory admin API, so the memory audit trail is complete.
+      await logAudit({
+        workspaceId: user.workspaceId,
+        userId: user.id,
+        action: memoryExtraction === "off" ? "memory.extraction_stop" : "memory.extraction_resume",
+        targetType: "source",
+        targetId: source.id,
+        details: JSON.stringify({ sourceId: source.id, via: "sources" }),
+        request,
+      });
+    }
     return successResponse({
       ...updatedSource,
       config: publicSourceConfig(updatedSource.config),

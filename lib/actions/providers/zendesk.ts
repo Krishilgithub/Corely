@@ -147,6 +147,8 @@ const updateStatus = defineAction({
   description: "Set a Zendesk ticket to open, pending, on-hold or solved, as the acting person.",
   external: true,
   requiresApproval: true,
+  // Sets a value: running it twice has the same effect as once.
+  idempotent: true,
   askable: true,
   input: z.object({
     ticketId,

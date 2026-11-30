@@ -33,6 +33,8 @@ const request = defineAction({
   description: "Send a request to an allow-listed https URL (e.g. a webhook). Redirects are not followed.",
   external: true,
   requiresApproval: true,
+  // PUT is idempotent by HTTP semantics; POST and PATCH are not, so they are never repeated after a crash.
+  idempotent: (i) => i.method === "PUT",
   input: z.object({
     url: z.string().trim().url("Enter a full https:// URL.").max(2000).meta({ title: "URL", description: "Must be https and on the allow-list" }),
     method: z.enum(["POST", "PUT", "PATCH"]).default("POST").meta({ title: "Method" }),

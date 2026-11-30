@@ -55,6 +55,40 @@ export function eventExternalId(calendarId: string, eventId: string): string {
   return `${calendarId}:${eventId}`;
 }
 
+// ── Calendar picker (GET /api/sources/:id/calendars) ──────────────────────────
+
+export interface CalendarOption {
+  id: string;
+  name: string;
+  primary: boolean;
+  /** owner | writer | reader | freeBusyReader. Free/busy-only calendars have no event details. */
+  accessRole: string | null;
+}
+
+/**
+ * The calendars on the connected account's calendar list (its own, shared and subscribed ones), for
+ * the picker. Free/busy-only calendars are left out: Corely could read no titles or attendees there.
+ */
+export async function listCalendars(source: Parameters<typeof authorizedGoogleClient>[0]): Promise<CalendarOption[]> {
+  const auth = await authorizedGoogleClient(source, PRODUCT);
+  const calendar = google.calendar({ version: "v3", auth });
+  const out: CalendarOption[] = [];
+  let pageToken: string | undefined;
+  do {
+    const res = await googleCall(PRODUCT, () =>
+      calendar.calendarList.list({ maxResults: 250, pageToken, showHidden: true, fields: "nextPageToken,items(id,summary,summaryOverride,primary,accessRole)" })
+    );
+    for (const c of res.data.items ?? []) {
+      if (!c.id || c.accessRole === "freeBusyReader") continue;
+      // The primary calendar keeps the id "primary" (the connector's default), so choosing it in the
+      // picker doesn't change its events' document ids.
+      out.push({ id: c.primary ? "primary" : c.id, name: c.summaryOverride || c.summary || c.id, primary: !!c.primary, accessRole: c.accessRole ?? null });
+    }
+    pageToken = res.data.nextPageToken ?? undefined;
+  } while (pageToken && out.length < 1000);
+  return out.sort((a, b) => Number(b.primary) - Number(a.primary) || a.name.localeCompare(b.name));
+}
+
 // ── Mapping (pure, unit-tested) ───────────────────────────────────────────────
 
 function eventTime(t: calendar_v3.Schema$EventDateTime | undefined): { date: Date | null; allDay: boolean } {

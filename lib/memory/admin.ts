@@ -31,7 +31,7 @@ import {
   isSourceExtractionOff,
   MAX_EXTRACTION_OFF_DOCS,
   normalizeTopic,
-  topicOf,
+  memoryTopic,
   visibleBadges,
   withTopic,
 } from "./types";
@@ -127,6 +127,7 @@ const rowSelect = {
   title: true,
   content: true,
   badges: true,
+  topic: true,
   status: true,
   supersededBy: true,
   visibility: true,
@@ -253,7 +254,7 @@ function present(
     redacted: !readable,
     title: readable ? m.title : null,
     content: readable ? m.content : null,
-    topic: readable ? topicOf(m.badges) : null,
+    topic: readable ? memoryTopic(m) : null,
     badges: readable ? visibleBadges(m.badges).filter((b) => b !== m.category && b !== m.type) : [],
     category: m.category,
     type: m.type,
@@ -421,7 +422,7 @@ export async function updateMemoryAsAdmin(user: AdminUser, id: string, patch: Ad
     data.type = isMemoryType(patch.category) ? patch.category : null;
     changed.push("category");
   }
-  const currentTopic = topicOf(current.badges);
+  const currentTopic = memoryTopic(current);
   const nextTopic = patch.topic !== undefined ? normalizeTopic(patch.topic) : currentTopic;
   if (nextTopic !== currentTopic) changed.push("topic");
   if (patch.projectId !== undefined && patch.projectId !== current.projectId) {
@@ -453,6 +454,7 @@ export async function updateMemoryAsAdmin(user: AdminUser, id: string, patch: Ad
   // Text and type changes need the origin badge so re-extraction still recognises the item.
   if (changed.some((f) => f === "title" || f === "category" || f === "topic")) {
     data.badges = withOriginBadge(withTopic(current.badges, nextTopic), current);
+    data.topic = nextTopic;
   }
   Object.assign(data, editStamp(user.id));
   const updated = await prisma.orgMemory.update({ where: { id }, data });

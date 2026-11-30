@@ -5,6 +5,9 @@ import { canSeeSpend, checkBudget, getUsageSummary, startOfMonthUtc } from "@/li
 
 export const dynamic = "force-dynamic";
 
+/** LLM usage features that are an answer to the caller's question. */
+const ANSWER_FEATURES = ["ask", "bot"] as const;
+
 /**
  * GET /api/usage: this month's usage for the workspace (calendar month, UTC).
  *
@@ -21,7 +24,8 @@ export async function GET() {
       prisma.document.count({ where: { workspaceId } }),
       prisma.chatSession.count({ where: { workspaceId, createdAt: { gte: monthStart } } }),
       prisma.chatMessage.count({ where: { sender: "user", createdAt: { gte: monthStart }, session: { workspaceId } } }),
-      prisma.llmUsage.count({ where: { workspaceId, userId: user.id, feature: "ask", createdAt: { gte: monthStart } } }),
+      // Answers in the app / API ("ask") and in Slack or Teams ("bot") both count.
+      prisma.llmUsage.count({ where: { workspaceId, userId: user.id, feature: { in: [...ANSWER_FEATURES] }, createdAt: { gte: monthStart } } }),
     ]);
 
     const base = {
@@ -31,7 +35,7 @@ export async function GET() {
       chatsThisMonth,
       /** Questions asked this month (user messages), across the workspace. */
       questionsThisMonth,
-      /** Answers generated for the caller this month. */
+      /** Answers generated for the caller this month (Ask Corely, the API and the Slack/Teams bots). */
       myAnswersThisMonth: myQuestionsThisMonth,
       periodStart: monthStart.toISOString(),
     };

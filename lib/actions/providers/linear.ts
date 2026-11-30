@@ -9,6 +9,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { linearClientForSource, LinearAuthError, type LinearClient } from "@/modules/sources/connectors/linear-client";
 import { defineAction, PermanentActionError, type ActionAvailability, type ActionContext, type AnyActionDefinition } from "../types";
+import { idempotencyUuid } from "../idempotency";
 
 export const LINEAR_WRITE_SCOPES = ["issues:create", "comments:create"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -71,6 +72,8 @@ const createIssue = defineAction({
   description: "Create an issue in a Linear team, as the acting person.",
   external: true,
   requiresApproval: true,
+  // The issue id is derived from ctx.idempotencyKey: a retry finds the issue it already created.
+  idempotent: true,
   askable: true,
   input: z.object({
     team: z
@@ -90,10 +93,19 @@ const createIssue = defineAction({
   run: async (ctx, i) =>
     guarded(async () => {
       const client = await clientFor(ctx);
+      const id = ctx.idempotencyKey ? idempotencyUuid(ctx.idempotencyKey) : undefined;
+      if (id) {
+        const existing = await client.query<{ issues: { nodes: Array<{ id: string; identifier: string; url: string; title: string }> } }>(
+          `query Existing($id: ID!) { issues(filter: { id: { eq: $id } }, first: 1) { nodes { id identifier url title } } }`,
+          { id }
+        );
+        const found = existing.issues?.nodes?.[0];
+        if (found) return { issueId: found.id, identifier: found.identifier, url: found.url, title: found.title, alreadyCreated: true };
+      }
       const teamId = await resolveTeamId(client, i.team);
       const data = await client.query<{ issueCreate: { success: boolean; issue: { id: string; identifier: string; url: string; title: string } | null } }>(
         `mutation Create($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id identifier url title } } }`,
-        { input: { teamId, title: i.title, ...(i.description ? { description: i.description } : {}), ...(i.priority !== undefined ? { priority: i.priority } : {}) } }
+        { input: { ...(id ? { id } : {}), teamId, title: i.title, ...(i.description ? { description: i.description } : {}), ...(i.priority !== undefined ? { priority: i.priority } : {}) } }
       );
       if (!data.issueCreate?.success || !data.issueCreate.issue) throw new PermanentActionError("Linear didn't create the issue.");
       const issue = data.issueCreate.issue;
@@ -108,6 +120,8 @@ const addComment = defineAction({
   description: "Add a comment to a Linear issue, as the acting person.",
   external: true,
   requiresApproval: true,
+  // The comment id is derived from ctx.idempotencyKey: a retry finds the comment it already added.
+  idempotent: true,
   askable: true,
   input: z.object({
     issue: z
@@ -129,9 +143,18 @@ const addComment = defineAction({
         { id: i.issue }
       );
       if (!found.issue) throw new PermanentActionError(`Linear has no issue ${i.issue}.`);
+      const id = ctx.idempotencyKey ? idempotencyUuid(ctx.idempotencyKey) : undefined;
+      if (id) {
+        const existing = await client.query<{ comments: { nodes: Array<{ id: string; url: string }> } }>(
+          `query Existing($id: ID!) { comments(filter: { id: { eq: $id } }, first: 1) { nodes { id url } } }`,
+          { id }
+        );
+        const done = existing.comments?.nodes?.[0];
+        if (done) return { commentId: done.id, url: done.url, issue: found.issue.identifier, alreadyCreated: true };
+      }
       const data = await client.query<{ commentCreate: { success: boolean; comment: { id: string; url: string } | null } }>(
         `mutation Comment($input: CommentCreateInput!) { commentCreate(input: $input) { success comment { id url } } }`,
-        { input: { issueId: found.issue.id, body: i.body } }
+        { input: { ...(id ? { id } : {}), issueId: found.issue.id, body: i.body } }
       );
       if (!data.commentCreate?.success || !data.commentCreate.comment) throw new PermanentActionError("Linear didn't add the comment.");
       return { commentId: data.commentCreate.comment.id, url: data.commentCreate.comment.url, issue: found.issue.identifier };

@@ -107,6 +107,22 @@ export function ConnectDialog({
                         {count > 0 ? "Connect another" : "Connect"}
                       </a>
                     </div>
+                    {c.alternateConnects?.length ? (
+                      <div className="src-provider__extra">
+                        {c.alternateConnects.map((alt) => (
+                          <a
+                            key={alt.href}
+                            href={alt.href}
+                            className="ui-btn ui-btn--ghost ui-btn--sm"
+                            title={alt.description}
+                            aria-label={`${alt.label}${alt.description ? ` (${alt.description})` : ""}: ${c.name}`}
+                          >
+                            {alt.label}
+                            {alt.description && <span className="src-provider__extra-note">{alt.description}</span>}
+                          </a>
+                        ))}
+                      </div>
+                    ) : null}
                     {isDrive && existingDrive && (
                       <div className="src-provider__extra">
                         <button

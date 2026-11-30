@@ -10,6 +10,7 @@ import {
   VISIBILITY,
   displayStatus,
   formatDateTime,
+  isLearningPaused,
   isSyncable,
   sourceAccount,
   visibilityLabel,
@@ -103,6 +104,25 @@ export function SourceItem({
             {source.name}
           </h3>
           <div className="src-source__type">{sourceAccount(source)}</div>
+          {isLearningPaused(source) && (
+            <div className="src-source__badges">
+              {manage ? (
+                <button
+                  type="button"
+                  className="ui-badge ui-badge--warning src-access-btn"
+                  title="Corely doesn't learn memories from this source. Search and answers still use it. Select to change."
+                  aria-label={`Learning paused for ${source.name}. Change in settings`}
+                  onClick={() => actions.onSettings(source, "access")}
+                >
+                  Learning paused
+                </button>
+              ) : (
+                <span className="ui-badge ui-badge--warning" title="Corely doesn't learn memories from this source. Search and answers still use it.">
+                  Learning paused
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

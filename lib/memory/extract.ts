@@ -30,7 +30,7 @@ import { emitEvent } from "@/lib/events";
 import { EmbeddingConfigError, generateEmbeddings, isEmbeddingConfigured, toVectorLiteral } from "@/lib/embeddings";
 import { aiAllowance } from "./budget";
 import { CLASSIFIER_MODEL, MAIN_MODEL, structuredCall, untrustedBlock } from "./llm";
-import { isExtractionOff, MEMORY_TYPES, normalizeTitle, normalizeTopic, originKeyOf, topicOf, withTopic, type MemoryType } from "./types";
+import { isExtractionOff, memoryTopic, MEMORY_TYPES, normalizeTitle, normalizeTopic, originKeyOf, withTopic, type MemoryType } from "./types";
 import { originKey } from "./edits";
 
 const CLASSIFY_CHARS = 6_000;
@@ -164,6 +164,8 @@ export interface ExistingMemory {
   title: string;
   content: string;
   badges: unknown;
+  /** OrgMemory.topic (older rows may only have the topic badge). */
+  topic?: string | null;
   embedding: number[] | null;
   /** A person corrected it (editedAt set): never changed or removed by extraction. */
   edited?: boolean;
@@ -190,7 +192,7 @@ export function planReconcile(existing: ExistingMemory[], items: ExtractedItem[]
         ((e.edited === true && originKeyOf(e.badges) === key) ||
           (e.type === item.type &&
             (normalizeTitle(e.title) === normalizeTitle(item.title) ||
-              (item.type === "decision" && item.topic !== null && topicOf(e.badges) === item.topic) ||
+              (item.type === "decision" && item.topic !== null && memoryTopic(e) === item.topic) ||
               cosine(e.embedding, vectors[idx]) >= SAME_ITEM_SIMILARITY)))
     );
     if (!match) {
@@ -200,7 +202,7 @@ export function planReconcile(existing: ExistingMemory[], items: ExtractedItem[]
     free.delete(match.id);
     const changed =
       !match.edited &&
-      (match.title !== item.title || match.content !== (item.detail || item.title) || topicOf(match.badges) !== item.topic);
+      (match.title !== item.title || match.content !== (item.detail || item.title) || memoryTopic(match) !== item.topic);
     plan.keep.push({ id: match.id, item, changed });
   });
   // A corrected memory stays even when the document no longer says it.
@@ -243,8 +245,8 @@ function excerpt(text: string, max: number): string {
 }
 
 async function loadExisting(documentId: string): Promise<ExistingMemory[]> {
-  const rows = await prisma.$queryRaw<Array<{ id: string; type: string | null; title: string; content: string; badges: unknown; embedding: string | null; edited: boolean }>>`
-    SELECT id, type, title, content, badges, embedding::text AS embedding, (edited_at IS NOT NULL) AS edited
+  const rows = await prisma.$queryRaw<Array<{ id: string; type: string | null; title: string; content: string; badges: unknown; topic: string | null; embedding: string | null; edited: boolean }>>`
+    SELECT id, type, title, content, badges, topic, embedding::text AS embedding, (edited_at IS NOT NULL) AS edited
     FROM org_memories WHERE source_document_id = ${documentId}::uuid AND author_id IS NULL`;
   return rows.map((r) => ({ ...r, embedding: r.embedding ? (JSON.parse(r.embedding) as number[]) : null }));
 }
@@ -275,12 +277,11 @@ async function setEmbedding(id: string, vector: number[] | null) {
 export async function applySupersede(memoryId: string, vector: number[] | null): Promise<number> {
   const me = await prisma.orgMemory.findUnique({
     where: { id: memoryId },
-    select: { id: true, workspaceId: true, type: true, badges: true, projectId: true, sourceDocumentId: true, occurredAt: true, createdAt: true, status: true, visibility: true, editedAt: true },
+    select: { id: true, workspaceId: true, type: true, badges: true, topic: true, projectId: true, sourceDocumentId: true, occurredAt: true, createdAt: true, status: true, visibility: true, editedAt: true },
   });
   // Private memories never change what others see.
   if (!me || me.type !== "decision" || me.status === "archived" || me.visibility === "private") return 0;
-  const topic = topicOf(me.badges);
-  const topicBadge = topic ? JSON.stringify([`topic:${topic}`]) : null;
+  const topic = memoryTopic(me);
   const vec = vector ? toVectorLiteral(vector) : null;
 
   const candidates = await prisma.$queryRaw<Array<{ id: string; occurred_at: Date | null; created_at: Date; project_id: string | null }>>`
@@ -294,7 +295,7 @@ export async function applySupersede(memoryId: string, vector: number[] | null):
       AND m.edited_at IS NULL
       AND (m.source_document_id IS DISTINCT FROM ${me.sourceDocumentId}::uuid OR m.source_document_id IS NULL)
       AND (
-        ${topicBadge ? Prisma.sql`m.badges @> ${topicBadge}::jsonb` : Prisma.sql`FALSE`}
+        ${topic ? Prisma.sql`m.topic = ${topic}` : Prisma.sql`FALSE`}
         OR ${vec ? Prisma.sql`(m.embedding IS NOT NULL AND 1 - (m.embedding <=> ${vec}::vector) >= ${SUPERSEDE_SIMILARITY})` : Prisma.sql`FALSE`}
       )
     LIMIT 20`;
@@ -403,6 +404,7 @@ async function extractOne(doc: DocRow, stats: ExtractStats) {
         title: k.item.title,
         content: k.item.detail || k.item.title,
         badges: withTopic([k.item.type], k.item.topic),
+        topic: k.item.topic,
         confidence: k.item.confidence,
         occurredAt: occurred(k.item),
         projectId,
@@ -426,6 +428,7 @@ async function extractOne(doc: DocRow, stats: ExtractStats) {
         title: item.title,
         content: item.detail || item.title,
         badges: withTopic([item.type], item.topic),
+        topic: item.topic,
         sourceName: doc.source.name,
         sourceDocumentId: doc.id,
         occurredAt: occurred(item),

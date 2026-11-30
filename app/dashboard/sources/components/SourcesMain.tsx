@@ -38,8 +38,6 @@ const FILTER_MATCH: Record<Exclude<StatusFilter, "all">, DisplayStatus[]> = {
 
 const UPLOAD_ACCEPT = ".txt,.md,.csv,.json,.pdf,.doc,.docx";
 
-/** Connectors whose OAuth callback queues the first sync itself (enqueueSourceSync(…, "connect")). */
-const FIRST_SYNC_ON_CONNECT = new Set(["notion", "gmail", "google_calendar", "slack", "linear", "google_drive", "github"]);
 
 export default function SourcesMain() {
   const { hasPermission, isLoading: authLoading } = useAuth();
@@ -82,7 +80,7 @@ export default function SourcesMain() {
       // Every OAuth callback queues the first sync; watch so the status updates.
       watch(30000);
       void refresh();
-      if (sourceId && connector?.scope) {
+      if (sourceId && connector?.scope && connector.scopeBeforeFirstSync) {
         // Drive and GitHub wait a few minutes before their first sync so the scope can be chosen;
         // saving a choice starts it at once.
         const what = connector.scope === "repos" ? "repositories" : "folders";
@@ -90,7 +88,8 @@ export default function SourcesMain() {
         toast.success(`${name} connected`, {
           description: `Choose which ${what} to index and save to start the first sync now. Otherwise it starts in a few minutes with all ${what}.`,
         });
-      } else if (FIRST_SYNC_ON_CONNECT.has(provider)) {
+      } else if (connector) {
+        // Every catalog connector's callback queues the first sync (enqueueSourceSync(…, "connect")).
         toast.success(`${name} connected`, { description: "First sync started. Content appears here as it's indexed." });
       } else {
         toast.success(`${name} connected`, { description: "Choose Sync now on the source to start indexing." });
@@ -246,8 +245,8 @@ export default function SourcesMain() {
       label: "Last sync",
       value: formatRelative(lastSyncedAt),
       icon: <Clock />,
-      // Syncs run when someone starts them; there is no schedule yet.
-      hint: lastSyncedAt ? "Syncs run when started manually" : "No sync has finished yet",
+      // The scheduler syncs every source; webhooks and push channels add syncs between runs.
+      hint: lastSyncedAt ? "Syncs run on a schedule and on changes" : "No sync has finished yet",
     },
     {
       label: "Needs attention",

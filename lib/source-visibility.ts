@@ -7,8 +7,8 @@
  *   "roles"    members whose workspace role is listed in `config.sharedRoleIds`
  *   "private"  only the person who connected it
  * Legacy value "admins" (the old "Restricted" option) means "private".
- * When nothing is stored, personal sources (a mailbox, a calendar) are private and
- * workspace tools (Slack, Notion, Drive, GitHub, Linear, uploads) are shared with everyone,
+ * When nothing is stored, personal sources (a mailbox, a calendar, a WhatsApp business number) are
+ * private and workspace tools (Slack, Notion, Drive, GitHub, Linear, uploads…) are shared with everyone,
  * which is how they behaved before visibility existed.
  *
  * On top of that, the opt-in permission `sources:read_all` reads everything. No default
@@ -23,10 +23,15 @@ export const SOURCE_VISIBILITIES: readonly SourceVisibility[] = ["everyone", "ro
 export const PERSONAL_SOURCE_TYPES: readonly string[] = [
   "gmail",
   "google_calendar",
+  // Microsoft 365 (Wave 3b): a mailbox and a calendar.
+  "microsoft_outlook",
+  "microsoft_calendar",
+  // WhatsApp Business: customer chats on one person's business number.
+  "whatsapp",
+  // Legacy names kept so old rows stay private.
   "outlook",
   "outlook_mail",
   "outlook_calendar",
-  "microsoft_calendar",
 ];
 
 /** The permission that bypasses source visibility. Kept as a string so this file stays client-safe. */

@@ -14,6 +14,8 @@
  * PowerPoint, text, CSV) up to GMAIL_MAX_ATTACHMENT_BYTES (default 10 MB) are their own documents,
  * with ids under the thread so they are removed with it. A mailbox is private: every document is
  * restricted to the mailbox owner's address.
+ * Push (CON-05): with GMAIL_PUBSUB_TOPIC set, each sync keeps a users.watch on the mailbox
+ * (gmail-push.ts); Pub/Sub delivers changes to /api/webhooks/gmail, which queues a hinted sync.
  */
 
 import { google, type gmail_v1 } from "googleapis";
@@ -33,6 +35,7 @@ import {
   type GmailMessage,
 } from "./gmail-utils";
 import { authorizedGoogleClient, googleCall, GoogleReconnectError, mapPool, mergeSyncCursor, shortError } from "./google-auth";
+import { ensureGmailWatch } from "./gmail-push";
 
 const PRODUCT = "Gmail" as const;
 
@@ -442,13 +445,19 @@ export const syncGmail: ConnectorSync = async (sourceId: string, ctx: ConnectorS
     !Number.isFinite(fullSyncedAt) ||
     Date.now() - fullSyncedAt > FULL_RESYNC_MS;
 
+  let result: ConnectorSyncResult | null = null;
   if (!fullDue) {
     try {
-      return await incrementalSync(newRun(true), cursor);
+      result = await incrementalSync(newRun(true), cursor);
     } catch (err) {
       if (!(err instanceof HistoryTooOld)) throw err;
       console.info(`[Gmail] Source ${sourceId}: history too old, running a full sync.`);
     }
   }
-  return fullSync(newRun(false), profile.historyId ?? null);
+  result ??= await fullSync(newRun(false), profile.historyId ?? null);
+
+  // Push (Pub/Sub users.watch) when GMAIL_PUBSUB_TOPIC is set; webhook runs carry a { provider:
+  // "gmail", historyId } hint and read the change feed like any incremental run. Never throws.
+  await ensureGmailWatch(gmail, source, mailbox);
+  return result;
 };

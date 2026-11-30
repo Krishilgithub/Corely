@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { connectorFor, oauthErrorMessage, providerKey, providerName } from "./catalog";
+import { connectorFor, oauthErrorMessage, providerKey, providerName, type OAuthErrorMessage } from "./catalog";
 
 const RESULT_PARAMS = ["connected", "success", "error", "provider", "sourceId"];
 
@@ -13,7 +13,7 @@ const RESULT_PARAMS = ["connected", "success", "error", "provider", "sourceId"];
  *   plan_limit  the workspace's plan allows no more sources (lib/billing/limits.ts)
  * Anything else goes to the catalog's oauthErrorMessage.
  */
-export function connectErrorMessage(code: string, provider: string | null): { title: string; description: string } {
+export function connectErrorMessage(code: string, provider: string | null): OAuthErrorMessage {
   const name = providerName(provider);
   if (code === "forbidden") {
     return {
@@ -33,7 +33,7 @@ export function connectErrorMessage(code: string, provider: string | null): { ti
 }
 
 /** Retrying the same connect cannot fix these. */
-const NOT_RETRYABLE = new Set(["not_configured", "user_not_found", "forbidden", "plan_limit"]);
+const NOT_RETRYABLE = new Set(["not_configured", "user_not_found", "forbidden", "plan_limit", "admin_consent_required"]);
 
 /**
  * Reads the result an OAuth callback put in the URL
@@ -59,15 +59,22 @@ export function useOAuthResult(onConnected: (provider: string, sourceId: string 
       onConnected(providerKey(connected), params.get("sourceId"));
     } else if (error) {
       const provider = providerKey(params.get("provider"));
-      const { title, description } = connectErrorMessage(error, provider);
+      const { title, description, action: next } = connectErrorMessage(error, provider);
       const connector = connectorFor(provider);
       // Retrying cannot fix a server without credentials, a mismatched session, a missing
-      // permission or a full plan.
+      // permission, a full plan or a tenant that needs its admin's approval.
       const retryable = connector && !NOT_RETRYABLE.has(error);
       toast.error(title, {
         description,
-        duration: 12000,
-        action: retryable
+        duration: next ? 20000 : 12000,
+        action: next
+          ? {
+              label: next.label,
+              onClick: () => {
+                window.location.href = next.href;
+              },
+            }
+          : retryable
           ? {
               label: "Try again",
               onClick: () => {

@@ -155,6 +155,52 @@ export async function listDrives(client: GraphClient, config: Record<string, unk
   return { drives: list.slice(0, maxDrives()), notes };
 }
 
+// ── SharePoint site picker (GET /api/sources/:id/sites) ─────────────────────
+
+export interface SharePointSiteOption {
+  id: string;
+  name: string;
+  webUrl: string | null;
+  /** The connected person follows the site in SharePoint (synced by default). */
+  followed: boolean;
+}
+
+/** Most sites the picker lists (followed sites first, then search results). */
+export const MAX_SITE_OPTIONS = 500;
+
+/**
+ * SharePoint sites the connected account can read, for the site picker: the sites it follows, plus
+ * the sites Graph's site search finds (`search=*` lists every site the person can see; a query
+ * narrows it). Personal OneDrive sites are left out: the personal drive is synced anyway.
+ */
+export async function listSharePointSites(client: GraphClient, query = ""): Promise<{ sites: SharePointSiteOption[]; truncated: boolean }> {
+  type GraphSite = { id?: string; displayName?: string | null; name?: string | null; webUrl?: string | null; isPersonalSite?: boolean };
+  const byId = new Map<string, SharePointSiteOption>();
+  const add = (site: GraphSite, followed: boolean) => {
+    if (!site.id || site.isPersonalSite || /\/personal\//i.test(site.webUrl ?? "")) return;
+    const prev = byId.get(site.id);
+    byId.set(site.id, {
+      id: site.id,
+      name: site.displayName || site.name || prev?.name || site.webUrl || site.id,
+      webUrl: site.webUrl ?? prev?.webUrl ?? null,
+      followed: followed || !!prev?.followed,
+    });
+  };
+  try {
+    for (const s of await client.collect<GraphSite>("/me/followedSites?$select=id,displayName,name,webUrl", { max: 200 })) add(s, true);
+  } catch (err) {
+    if (err instanceof MicrosoftReconnectError) throw err;
+    if (!(isNotFound(err) || isForbidden(err))) throw err;
+  }
+  const q = query.trim().replace(/["\\]/g, " ").slice(0, 100) || "*";
+  const found = await client.collect<GraphSite>(`/sites?search=${encodeURIComponent(q)}&$select=id,displayName,name,webUrl,isPersonalSite`, {
+    max: MAX_SITE_OPTIONS + 1,
+  });
+  for (const s of found) add(s, false);
+  const sites = [...byId.values()].sort((a, b) => Number(b.followed) - Number(a.followed) || a.name.localeCompare(b.name));
+  return { sites: sites.slice(0, MAX_SITE_OPTIONS), truncated: found.length > MAX_SITE_OPTIONS || sites.length > MAX_SITE_OPTIONS };
+}
+
 // ── Run state ────────────────────────────────────────────────────────────────
 
 interface DriveRun {
@@ -362,7 +408,8 @@ export const syncMicrosoftOnedrive: ConnectorSync = async (sourceId: string, ctx
     sourceId,
     runId: ctx.runId,
     acl: { ownerEmail, ownerId: me.id },
-    groups: groupExpansionEnabled() ? new GroupExpander(client) : null,
+    // Group members go to external_group_members (W4: retrieval resolves external_group principals).
+    groups: groupExpansionEnabled() ? new GroupExpander(client, 5000, { workspaceId: source.workspaceId }) : null,
     incremental,
     failed: new Set(),
     failures: 0,

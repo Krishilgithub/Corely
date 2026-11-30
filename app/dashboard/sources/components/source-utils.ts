@@ -1,5 +1,6 @@
 import { resolveSourceVisibility } from "@/lib/source-visibility";
 import type { StatusTone } from "@/components/ui/status-badge";
+import { CONNECTOR_TYPES, providerDisplayName } from "./catalog";
 
 /** A source row as GET /api/sources returns it. */
 export interface Source {
@@ -28,11 +29,15 @@ export interface Source {
   canChangeVisibility?: boolean;
 }
 
-/** Source types that have a sync connector (see app/api/sources/[sourceId]/sync). */
-export const SYNCABLE_TYPES = ["google_drive", "notion", "gmail", "github", "slack", "linear"] as const;
+/**
+ * Source types that have a sync connector (see app/api/sources/[sourceId]/sync): every connectable
+ * tool in the catalog. Derived, so a new connector can't be left out (catalog.test.ts checks it
+ * against lib/jobs/connectors.ts).
+ */
+export const SYNCABLE_TYPES: readonly string[] = CONNECTOR_TYPES;
 
 export function isSyncable(type: string) {
-  return (SYNCABLE_TYPES as readonly string[]).includes(type);
+  return SYNCABLE_TYPES.includes(type);
 }
 
 /** The sync route lets a new sync start once a running one has been silent this long. */
@@ -83,16 +88,9 @@ export function displayStatus(s: Source): DisplayStatus {
 
 /** Readable name for a source type, e.g. "manual_upload" becomes "Manual upload". */
 export function sourceTypeLabel(type: string) {
-  const known: Record<string, string> = {
-    google_drive: "Google Drive",
-    gmail: "Gmail",
-    github: "GitHub",
-    slack: "Slack",
-    notion: "Notion",
-    linear: "Linear",
-    manual_upload: "Manual upload",
-  };
-  if (known[type]) return known[type];
+  if (type === "manual_upload") return "Manual upload";
+  const known = providerDisplayName(type);
+  if (known) return known;
   const t = type.replace(/_/g, " ");
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
@@ -102,6 +100,14 @@ export function sourceAccount(s: Source) {
   const c = s.config ?? {};
   const v = c.email ?? c.ownerEmail ?? c.login;
   return typeof v === "string" && v ? v : sourceTypeLabel(s.type);
+}
+
+/**
+ * True when Corely stopped learning memories from this source (Source.config.memoryExtraction = "off",
+ * the key lib/memory/admin.ts setExtraction writes). Search and answers still use it.
+ */
+export function isLearningPaused(s: Pick<Source, "config">): boolean {
+  return s.config?.memoryExtraction === "off";
 }
 
 export function formatCount(n: number) {

@@ -5,38 +5,39 @@ import { Check, Info, Lock } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { useIsCompact } from "@/lib/mobile";
 
-/**
- * Permission names and plain labels for the browser.
- * Keep in sync with Permissions in lib/rbac.ts (that file imports the
- * database client, so it cannot be imported here). The server checks every
- * value against the real list.
- */
-export const PERMISSION_OPTIONS: { value: string; label: string }[] = [
-  { value: "memory:read", label: "View memory" },
-  { value: "memory:write", label: "Edit memory" },
-  { value: "insights:read", label: "View insights" },
-  { value: "insights:write", label: "Edit insights" },
-  { value: "teams:read", label: "View teams" },
-  { value: "teams:manage", label: "Manage teams, members and roles" },
-  { value: "sources:read", label: "View sources" },
-  { value: "sources:write", label: "Connect and manage sources" },
-  { value: "sources:manage", label: "Administer every source (without reading it)" },
-  { value: "sources:read_all", label: "Read every source, including private mailboxes" },
-  { value: "projects:read", label: "View projects and workflows" },
-  { value: "projects:manage", label: "Manage projects and workflows" },
-  { value: "members:manage", label: "Invite, deactivate and remove members" },
-  { value: "settings:manage", label: "Manage workspace settings, SSO and security" },
-  { value: "audit:read", label: "View the audit log" },
-  { value: "apikeys:manage", label: "Manage API keys" },
-  { value: "billing:manage", label: "Manage billing and plans" },
-];
+// Permission names, plain labels and groups live in a plain .ts file so tests can import them.
+import { PERMISSION_GROUPS, PERMISSION_OPTIONS, permissionLabel, sortPermissions, type PermissionOption } from "./permission-options";
+export { PERMISSION_GROUPS, PERMISSION_OPTIONS, permissionLabel, sortPermissions, type PermissionOption };
 
 export const MANAGE_MEMBERS = "teams:manage";
 /** Sign-in policy: SSO, domains, SCIM, "Require two-factor". */
 export const MANAGE_SETTINGS = "settings:manage";
 
-export function permissionLabel(value: string): string {
-  return PERMISSION_OPTIONS.find((p) => p.value === value)?.label ?? value;
+/** The roles editor's permission checkboxes, one titled group per area. */
+export function PermissionChecklist({ value, onChange }: { value: string[]; onChange: (next: string[]) => void }) {
+  return (
+    <div className="settings-checkbox-list" style={{ gap: 16 }}>
+      {PERMISSION_GROUPS.map((group) => (
+        <div key={group.title} role="group" aria-label={group.title} className="settings-checkbox-list">
+          <p className="type-caption" style={{ fontWeight: 600 }}>{group.title}</p>
+          {group.permissions.map((perm) => (
+            <label key={perm.value} className="settings-checkbox" style={perm.hint ? { alignItems: "flex-start" } : undefined}>
+              <input
+                type="checkbox"
+                checked={value.includes(perm.value)}
+                style={perm.hint ? { marginTop: 3 } : undefined}
+                onChange={(e) => onChange(e.target.checked ? [...value, perm.value] : value.filter((p) => p !== perm.value))}
+              />
+              <span>
+                {perm.label}
+                {perm.hint && <span className="settings-row-desc" style={{ display: "block" }}>{perm.hint}</span>}
+              </span>
+            </label>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** "Mar 4, 2026" */

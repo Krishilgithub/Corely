@@ -17,5 +17,6 @@ export const CONNECTORS: Connector[] = [
     description: "Accounts, contacts, opportunities, cases, leads, tasks, events, notes and Knowledge; private records visible to their owner",
     connectPath: "/api/sources/salesforce/connect",
     reconnectUpdatesInPlace: true,
+    alternateConnects: [{ label: "Connect a sandbox org", href: "/api/sources/salesforce/connect?environment=sandbox" }],
   },
 ];

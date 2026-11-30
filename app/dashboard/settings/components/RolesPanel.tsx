@@ -9,7 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { ErrorState } from "@/components/ui/feedback";
 import { ListGroup, ListRow } from "@/components/ui/list-group";
 import { useConfirm } from "@/components/ui/confirm";
-import { FieldError, PERMISSION_OPTIONS, permissionLabel } from "./shared";
+import { FieldError, PermissionChecklist, permissionLabel, sortPermissions } from "./shared";
 
 export interface WorkspaceRole {
   id: string;
@@ -172,22 +172,7 @@ export default function RolesPanel({
         </div>
         <fieldset className="settings-fieldset" aria-describedby={permsError ? "role-perms-error" : undefined}>
           <legend className="settings-row-label">Permissions</legend>
-          <div className="settings-checkbox-list">
-            {PERMISSION_OPTIONS.map((perm) => (
-              <label key={perm.value} className="settings-checkbox">
-                <input
-                  type="checkbox"
-                  checked={permissions.includes(perm.value)}
-                  onChange={(e) =>
-                    setPermissions((prev) =>
-                      e.target.checked ? [...prev, perm.value] : prev.filter((p) => p !== perm.value)
-                    )
-                  }
-                />
-                <span>{perm.label}</span>
-              </label>
-            ))}
-          </div>
+          <PermissionChecklist value={permissions} onChange={setPermissions} />
           <FieldError id="role-perms-error" message={permsError} />
         </fieldset>
       </form>
@@ -238,7 +223,7 @@ export default function RolesPanel({
                 {viewing.permissions.length === 0 ? (
                   <ListRow label="No permissions" />
                 ) : (
-                  viewing.permissions.map((p) => (
+                  sortPermissions(viewing.permissions).map((p) => (
                     <ListRow key={p} icon={Check} tone="green" label={permissionLabel(p)} />
                   ))
                 )}
@@ -310,7 +295,7 @@ export default function RolesPanel({
                   {role.permissions.length === 0 ? (
                     <li className="type-caption">No permissions</li>
                   ) : (
-                    role.permissions.map((p) => (
+                    sortPermissions(role.permissions).map((p) => (
                       <li key={p} className="ui-badge ui-badge--neutral">{permissionLabel(p)}</li>
                     ))
                   )}

@@ -1,4 +1,7 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { SYNCABLE_SOURCE_TYPES } from "./jobs/connectors";
 import { calculateTemporalConfidence, DECAY_PER_DAY, DEFAULT_DECAY_PER_DAY, decayRateFor, freshnessReferenceDate } from "./freshness";
 
 const DAY = 86_400_000;
@@ -18,6 +21,39 @@ describe("freshness decay by content kind", () => {
 
   it("has a rate for every kind the connectors produce", () => {
     for (const t of connectorTypes) expect(DECAY_PER_DAY[t], t).toBeTypeOf("number");
+  });
+
+  it("has a rate for every fileType literal any connector writes, and every source type (drift guard)", () => {
+    const dir = path.resolve(__dirname, "../modules/sources/connectors");
+    const found = new Set<string>();
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.endsWith(".ts") || name.endsWith(".test.ts") || name.includes("harness")) continue;
+      const text = fs.readFileSync(path.join(dir, name), "utf8");
+      for (const line of text.split("\n")) {
+        const at = line.search(/\bfileType:\s*(?:"|[\w.]+\s*(?:===|\?))/);
+        if (at < 0) continue;
+        for (const m of line.slice(at).matchAll(/"([a-z][a-z0-9_]*)"/g)) {
+          if (!["blogpost"].includes(m[1])) found.add(m[1]);
+        }
+      }
+      // Salesforce maps objects to file types in a table.
+      if (name === "salesforce-render.ts") for (const m of text.matchAll(/"(salesforce_[a-z]+)"/g)) found.add(m[1]);
+    }
+    // The parsers' file kinds (OneDrive, Dropbox, Box, Outlook/Gmail attachments, Confluence attachments).
+    for (const kind of ["pdf", "docx", "xlsx", "pptx", "text", "csv"]) found.add(kind);
+    expect(found.has("confluence_page") && found.has("jira_issue") && found.has("salesforce_case")).toBe(true);
+    const missing = [...found].filter((t) => DECAY_PER_DAY[t] === undefined);
+    expect(missing, `add these to DECAY_PER_DAY in lib/freshness.ts: ${missing.join(", ")}`).toEqual([]);
+    const missingSources = SYNCABLE_SOURCE_TYPES.filter((t) => DECAY_PER_DAY[t] === undefined);
+    expect(missingSources).toEqual([]);
+  });
+
+  it("support and CRM activity age like email; their reference articles like docs", () => {
+    expect(decayRateFor("teams_chat")).toBe(decayRateFor("slack_channel"));
+    expect(decayRateFor("email_thread")).toBe(decayRateFor("gmail_thread"));
+    expect(decayRateFor("zendesk_ticket")).toBeGreaterThan(decayRateFor("jira_issue"));
+    expect(decayRateFor("zendesk_article")).toBe(decayRateFor("confluence_page"));
+    expect(decayRateFor("salesforce_task")).toBeGreaterThan(decayRateFor("salesforce_account"));
   });
 
   it("chat ages fastest, email and events next, reference docs slowest", () => {

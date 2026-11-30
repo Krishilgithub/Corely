@@ -6,12 +6,13 @@ import { projectRouteError, getWorkspaceProject } from "@/lib/projects";
 import { getVisibleSourceIds } from "@/lib/source-access";
 import { refreshProjectTags } from "@/lib/project-matching";
 import { logAudit } from "@/lib/audit";
+import { LINKABLE_SCOPE_TYPES } from "@/lib/document-scope";
 
 export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-const SCOPE_TYPES = ["source", "channel", "page", "folder", "repo", "linear_team", "linear_project"];
+const SCOPE_TYPES = LINKABLE_SCOPE_TYPES;
 
 // GET /api/projects/:id/links
 export async function GET(_req: Request, { params }: Ctx) {

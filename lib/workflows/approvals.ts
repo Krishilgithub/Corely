@@ -21,7 +21,8 @@ import { listWorkspaceMembers } from "@/lib/memberships";
 import { getAction, validateActionInput } from "@/lib/actions/registry";
 import { loadActor } from "@/lib/actions/actor";
 import type { ActionActor, AnyActionDefinition } from "@/lib/actions/types";
-import { boundJson, errorText, finishRun, LIMITS, readRunInput, resumeRun, runActionWithRetries } from "./engine";
+import { approvalIdempotencyKey, needsAttentionMessage } from "@/lib/actions/idempotency";
+import { boundJson, errorText, finishRun, LIMITS, markNeedsAttention, needsHumanCheck, readRunInput, resumeRun, runActionWithRetries } from "./engine";
 
 export const APPROVALS_EXPIRE_JOB = "approvals.expire";
 export const APPROVAL_TTL_MS = (Number(process.env.WORKFLOW_APPROVAL_TTL_HOURS) || 72) * 3600_000;
@@ -244,11 +245,15 @@ async function executeApproved(approval: Approval, action: AnyActionDefinition, 
   let workflowId: string | null = null;
   let stepTimeout = LIMITS.defaultStepTimeoutSeconds;
   let continueOnError = false;
+  let run: { id: string; workspaceId: string; createdById: string | null; workflow: { id: string; title: string; createdById: string | null } } | null = null;
+  let stepRef: { key: string; name?: string } = { key: approval.stepId ?? "step" };
   if (approval.runId) {
-    const run = await prisma.workflowRun.findUnique({ where: { id: approval.runId }, include: { workflow: { select: { id: true, createdById: true } }, steps: { where: { id: approval.stepId ?? "" } } } });
-    workflowId = run?.workflow.id ?? null;
-    actor = run ? await loadActor(approval.workspaceId, run.workflow.createdById ?? run.createdById) : null;
-    const stepDef = run ? readRunInput(run.input).steps.find((s) => s.key === run.steps[0]?.stepKey) : undefined;
+    const found = await prisma.workflowRun.findUnique({ where: { id: approval.runId }, include: { workflow: { select: { id: true, title: true, createdById: true } }, steps: { where: { id: approval.stepId ?? "" } } } });
+    run = found;
+    workflowId = found?.workflow.id ?? null;
+    actor = found ? await loadActor(approval.workspaceId, found.workflow.createdById ?? found.createdById) : null;
+    const stepDef = found ? readRunInput(found.input).steps.find((s) => s.key === found.steps[0]?.stepKey) : undefined;
+    if (stepDef) stepRef = { key: stepDef.key, name: stepDef.name };
     stepTimeout = stepDef?.timeoutSeconds ?? stepTimeout;
     continueOnError = Boolean(stepDef?.continueOnError);
   } else {
@@ -257,27 +262,36 @@ async function executeApproved(approval: Approval, action: AnyActionDefinition, 
 
   let result: Record<string, unknown> | undefined;
   let error: string | undefined;
+  /** The call failed in a way that doesn't say whether the tool acted (at most once: never repeat it blindly). */
+  let uncertain = false;
   if (!actor) {
     error = "The person this action runs as is no longer an active member of the workspace.";
   } else {
+    // Record the attempt before calling the tool, with the key passed to providers that dedupe on it.
+    const idempotencyKey = approvalIdempotencyKey(approval.id);
+    await prisma.approval.update({ where: { id: approval.id }, data: { result: { attempt: { key: idempotencyKey, startedAt: new Date().toISOString() } } } });
     try {
       result = await runActionWithRetries(action, {
         workspaceId: approval.workspaceId,
         actor,
         runId: approval.runId,
         workflowId,
+        idempotencyKey,
         input: payload,
         timeoutSeconds: stepTimeout,
         retries: 1,
       });
     } catch (err) {
       error = errorText(err);
+      uncertain = needsHumanCheck(err, action, payload);
     }
   }
+  const why = `The call failed in a way that doesn't tell us whether it worked (${(error ?? "").slice(0, 200)}).`;
+  const shownError = error && uncertain ? needsAttentionMessage(action, why) : error;
 
   await prisma.approval.update({
     where: { id: approval.id },
-    data: { status: error ? "failed" : "executed", result: boundJson(error ? { error } : result) },
+    data: { status: error ? "failed" : "executed", result: boundJson(error ? { error: shownError, ...(uncertain ? { mayHaveRun: true } : {}) } : result) },
   });
   await logAudit({
     workspaceId: approval.workspaceId,
@@ -289,7 +303,10 @@ async function executeApproved(approval: Approval, action: AnyActionDefinition, 
     metadata: { actionType: action.type, runId: approval.runId, actorId: actor?.id ?? null },
   });
 
-  if (approval.runId && approval.stepId) {
+  if (approval.runId && approval.stepId && uncertain && run) {
+    // The step waits for a person to check the tool and mark it done or retry it (engine.resolveStepAttention).
+    await markNeedsAttention(run, run.workflow, approval.stepId, stepRef, action, why);
+  } else if (approval.runId && approval.stepId) {
     await prisma.workflowRunStep.updateMany({
       where: { id: approval.stepId, status: "waiting_approval" },
       data: error
@@ -305,7 +322,7 @@ async function executeApproved(approval: Approval, action: AnyActionDefinition, 
   }
   await emitEvent("approval.decided", { approvalId: approval.id, status: error ? "failed" : "executed", actionType: approval.actionType }, { workspaceId: approval.workspaceId });
   const final = await prisma.approval.findUniqueOrThrow({ where: { id: approval.id } });
-  return { approval: final, result, error };
+  return { approval: final, result, error: shownError };
 }
 
 /** Start a just-queued job right after the response (like the manual sync route). */

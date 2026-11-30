@@ -18,7 +18,7 @@ import { appUrl } from "@/lib/app-url";
 import { safeEqual } from "@/lib/webhooks/verify";
 import { HttpError } from "@/lib/retry";
 import { unionList } from "./github-linear-sync-hints";
-import type { ZendeskClient } from "./zendesk-client";
+import { zendeskClientForSource, type ZendeskClient } from "./zendesk-client";
 
 /** Deliveries signed more than this far from now are refused (replay). */
 export const ZENDESK_WEBHOOK_TOLERANCE_MS = 10 * 60_000;
@@ -208,5 +208,41 @@ export async function ensureZendeskWebhooks(client: ZendeskClient, sourceId: str
         ? "Live updates need a Zendesk admin to connect: Corely syncs on a schedule instead."
         : `Live updates could not be set up (${err instanceof Error ? err.message.slice(0, 160) : "unknown error"}); Corely syncs on a schedule instead.`;
     return { status: "unavailable", error, checkedAt: new Date(now).toISOString() };
+  }
+}
+
+/**
+ * Remove the ticket trigger and the webhooks Corely created in the Zendesk account, for when the
+ * source is disconnected (DELETE /api/sources/:id). Best effort and never throws: 404 means already
+ * gone. Run it before the source row (and its tokens) is deleted.
+ */
+export async function removeZendeskWebhooks(
+  source: { id: string; config: unknown },
+  clientFor: (sourceId: string) => Promise<ZendeskClient> = zendeskClientForSource
+): Promise<"removed" | "none" | "failed"> {
+  const state = readZendeskWebhookState(source.config);
+  const paths = [
+    // The trigger first: it calls the tickets webhook, which Zendesk won't delete while a trigger uses it.
+    state?.triggerId ? `/api/v2/triggers/${encodeURIComponent(state.triggerId)}` : null,
+    state?.ticketsWebhookId ? `/api/v2/webhooks/${encodeURIComponent(state.ticketsWebhookId)}` : null,
+    state?.articlesWebhookId ? `/api/v2/webhooks/${encodeURIComponent(state.articlesWebhookId)}` : null,
+  ].filter((p): p is string => !!p);
+  if (paths.length === 0) return "none";
+  try {
+    const client = await clientFor(source.id);
+    let ok = true;
+    for (const path of paths) {
+      try {
+        await client.delete(path);
+      } catch (err) {
+        if (err instanceof HttpError && err.status === 404) continue;
+        ok = false;
+        console.warn("[Zendesk] Could not remove", path.split("/").slice(0, 4).join("/"), err instanceof Error ? err.message : err);
+      }
+    }
+    return ok ? "removed" : "failed";
+  } catch (err) {
+    console.warn("[Zendesk] Webhook clean-up failed:", err instanceof Error ? err.message : err);
+    return "failed";
   }
 }

@@ -7,11 +7,22 @@ import { prisma } from "@/lib/db";
 import { emitEvent } from "@/lib/events";
 import { generateEmbedding, isEmbeddingConfigured, toVectorLiteral } from "@/lib/embeddings";
 import { applySupersede } from "./extract";
+import { TOPIC_PREFIX } from "./types";
 
 export async function afterMemorySaved(
   memory: { id: string; workspaceId: string; type: string | null; category: string; title: string; content: string; projectId: string | null },
   options: { created: boolean; userId?: string | null; /** false: re-embed only (admin corrections set status themselves). */ supersede?: boolean }
 ): Promise<{ embedded: boolean }> {
+  // Manual saves and edits (app/api/memory) write the topic as a badge; keep the topic column, which
+  // supersede and decision history use, in step with it (no topic badge = no topic).
+  await prisma.$executeRaw`
+    UPDATE org_memories SET topic = (
+      SELECT substring(b FROM ${TOPIC_PREFIX.length + 1})
+      FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(org_memories.badges) = 'array' THEN org_memories.badges ELSE '[]'::jsonb END) AS b
+      WHERE b LIKE ${`${TOPIC_PREFIX}%`}
+      LIMIT 1
+    )
+    WHERE id = ${memory.id}::uuid`;
   let vector: number[] | null = null;
   if (isEmbeddingConfigured()) {
     try {

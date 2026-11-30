@@ -28,7 +28,9 @@ import {
   driveFormat,
   folderRootsOf,
   handleDriveWatchRenew,
+  runDriveSync,
   syncGoogleDrive,
+  type DriveListing,
 } from "./google-drive";
 
 const ctx = { runId: "run-1", trigger: "schedule" as const };
@@ -234,6 +236,118 @@ describe("syncGoogleDrive: full sync", () => {
     googleFakes.authError = invalidGrantError();
     await expect(syncGoogleDrive("src-1", ctx)).rejects.toThrow(/^Reconnect Google: .*Google Drive/);
     expect(upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("syncGoogleDrive: large first sync continues in follow-up runs (budget)", () => {
+  /** A budget that runs out once `files` files have started (each file starts with a document lookup). */
+  function budgetAfter(files: number) {
+    let started = 0;
+    const lookup = fakeDb.prisma.document.findUnique;
+    const original = lookup.getMockImplementation()!;
+    lookup.mockImplementation(async (args: Parameters<typeof original>[0]) => {
+      started++;
+      return original(args);
+    });
+    const realNow = Date.now.bind(Date);
+    const spy = vi.spyOn(Date, "now").mockImplementation(() => (started >= files ? realNow() + 10 * 60_000 : realNow()));
+    return () => {
+      spy.mockRestore();
+      lookup.mockImplementation(original);
+    };
+  }
+
+  it("stops at the budget, saves its position, queues a continuation; the next run resumes and purges from the first run's start", async () => {
+    fakeDb.state.source = source();
+    fakeDb.state.runs.set("run-1", new Date("2026-11-30T10:00:00Z"));
+    fakeDb.state.runs.set("run-2", new Date("2026-11-30T10:05:00Z"));
+    // Seen in run 1 (kept), never seen (purged).
+    fakeDb.state.docs.set("old-seen", { externalId: "old-seen", lastSeenAt: new Date("2026-11-30T10:00:00Z") });
+    fakeDb.state.docs.set("gone", { externalId: "gone", lastSeenAt: new Date("2026-11-01T00:00:00Z") });
+    const drive = fakeDrive();
+    drive.drives.list.mockResolvedValue({ data: { drives: [{ id: "sd-1", name: "Eng" }] } });
+    drive.files.list.mockImplementation(async (params: { corpora?: string; pageToken?: string }) => {
+      if (params.corpora === "user" && !params.pageToken) return { data: { files: [file("f1"), file("f2")], nextPageToken: "p2" } };
+      if (params.corpora === "user") return { data: { files: [file("f3"), file("f4")] } };
+      return { data: { files: [file("f5", { driveId: "sd-1" })] } };
+    });
+    const continueLater = vi.fn(async () => {});
+
+    // Run 1: the budget runs out after three files (inside the second page).
+    const restore = budgetAfter(3);
+    const first = await runDriveSync("src-1", ctx, { continueLater });
+    restore();
+    expect(first).toMatchObject({ status: "partial", error: expect.stringMatching(/continues automatically/) });
+    expect(continueLater).toHaveBeenCalledWith(expect.objectContaining({ id: "src-1", workspaceId: "ws-1" }));
+    expect(purge).not.toHaveBeenCalled();
+    const saved = (fakeDb.state.source!.syncCursor as { fullListing: DriveListing; pageToken?: string }).fullListing;
+    expect(saved).toMatchObject({ scopeKey: "all", startToken: "start-100", stage: 0, pageToken: "p2", sharedDriveIds: ["sd-1"], runs: 1 });
+    expect(saved.startedAt).toBe("2026-11-30T10:00:00.000Z");
+    // No incremental token yet: the listing isn't finished.
+    expect((fakeDb.state.source!.syncCursor as Record<string, unknown>).pageToken).toBeUndefined();
+
+    // Run 2 (the continuation): re-reads the interrupted page, finishes the Shared Drive, purges.
+    upsert.mockClear();
+    drive.changes.getStartPageToken.mockClear();
+    const second = await runDriveSync("src-1", { ...ctx, runId: "run-2" }, { continueLater });
+    expect(second).toEqual({});
+    expect(drive.changes.getStartPageToken).not.toHaveBeenCalled();
+    expect(upsert.mock.calls.map(c => c[0].externalId).sort()).toEqual(["f3", "f4", "f5"]);
+    expect(drive.files.list.mock.calls.filter(c => (c[0] as { pageToken?: string }).pageToken === undefined && (c[0] as { corpora?: string }).corpora === "user")).toHaveLength(1);
+    expect(purge).not.toHaveBeenCalled();
+    expect(del).toHaveBeenCalledWith({ runId: "run-2", sourceId: "src-1", externalIds: ["gone"] });
+    const cursor = fakeDb.state.source!.syncCursor as Record<string, unknown>;
+    expect(cursor).toMatchObject({ pageToken: "start-100", scopeKey: "all" });
+    expect(cursor.fullListing).toBeUndefined();
+    expect(cursor.fullSyncedAt).toBeTypeOf("string");
+    expect(continueLater).toHaveBeenCalledTimes(1);
+  });
+
+  it("resumes a folder walk where it stopped, without listing finished folders again", async () => {
+    fakeDb.state.source = source({ config: { email: "owner@acme.test", folderIds: ["root-a"], folderNames: ["Projects"] } });
+    fakeDb.state.runs.set("run-1", new Date("2026-11-30T10:00:00Z"));
+    const drive = fakeDrive();
+    drive.files.list.mockImplementation(async (params: { q: string }) => {
+      if (params.q.startsWith("'root-a'")) return { data: { files: [{ id: "sub", mimeType: "application/vnd.google-apps.folder" }, file("a1")] } };
+      if (params.q.startsWith("'sub'")) return { data: { files: [file("s1"), file("s2")] } };
+      return { data: { files: [] } };
+    });
+    const restore = budgetAfter(2);
+    const first = await runDriveSync("src-1", ctx, { continueLater: async () => {} });
+    restore();
+    expect(first.status).toBe("partial");
+    const saved = (fakeDb.state.source!.syncCursor as { fullListing: DriveListing }).fullListing;
+    expect(saved.visited).toEqual(["root-a"]);
+    expect(saved.queue).toEqual([["sub", "root-a"]]);
+
+    drive.files.list.mockClear();
+    upsert.mockClear();
+    await runDriveSync("src-1", { ...ctx, runId: "run-2" }, { continueLater: async () => {} });
+    expect(drive.files.list.mock.calls.map(c => (c[0] as { q: string }).q.split(" ")[0])).toEqual(["'sub'"]);
+    expect(upsert.mock.calls.map(c => c[0].externalId).sort()).toEqual(["s1", "s2"]);
+    expect((upsert.mock.calls[0][0].metadata as { scopes: unknown[] }).scopes).toContainEqual({ type: "folder", id: "root-a", name: "Projects" });
+  });
+
+  it("drops a saved listing when the folder scope changed, and starts over", async () => {
+    const stale: DriveListing = { scopeKey: "old-folder", startToken: "t0", startedAt: null, complete: true, stage: 0, runs: 1 };
+    fakeDb.state.source = source({ syncCursor: { fullListing: stale } });
+    const drive = fakeDrive();
+    drive.files.list.mockResolvedValue({ data: { files: [file("f1")] } });
+    await runDriveSync("src-1", ctx, { continueLater: async () => {} });
+    expect(drive.changes.getStartPageToken).toHaveBeenCalled();
+    expect(purge).toHaveBeenCalledWith({ runId: "run-1", sourceId: "src-1" });
+    expect((fakeDb.state.source!.syncCursor as Record<string, unknown>).fullListing).toBeUndefined();
+  });
+
+  it("keeps the position when a run fails part-way, so the retry doesn't start over", async () => {
+    fakeDb.state.source = source();
+    const drive = fakeDrive();
+    drive.files.list.mockImplementation(async (params: { pageToken?: string }) => {
+      if (!params.pageToken) return { data: { files: [file("f1")], nextPageToken: "p2" } };
+      throw Object.assign(new Error("backend"), { status: 500, response: { status: 500, data: {} } });
+    });
+    await expect(runDriveSync("src-1", ctx, { continueLater: async () => {} })).rejects.toThrow();
+    expect((fakeDb.state.source!.syncCursor as { fullListing: DriveListing }).fullListing).toMatchObject({ pageToken: "p2", stage: 0 });
   });
 });
 

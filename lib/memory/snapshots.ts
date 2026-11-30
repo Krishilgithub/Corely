@@ -8,7 +8,7 @@
  */
 import { prisma } from "@/lib/db";
 import { everyoneMemoryWhere, everyoneSourceIds } from "./access";
-import { topicOf } from "./types";
+import { memoryTopic } from "./types";
 
 export const SNAPSHOT_MAX_ITEMS = 5000;
 
@@ -38,7 +38,7 @@ export async function captureMemory(workspaceId: string, now = new Date()): Prom
     where: { AND: [everyoneMemoryWhere(workspaceId, sources), { status: { not: "archived" } }] },
     orderBy: { createdAt: "asc" },
     take: SNAPSHOT_MAX_ITEMS + 1,
-    select: { id: true, type: true, category: true, title: true, content: true, status: true, badges: true, projectId: true, sourceDocumentId: true, occurredAt: true },
+    select: { id: true, type: true, category: true, title: true, content: true, status: true, badges: true, topic: true, projectId: true, sourceDocumentId: true, occurredAt: true },
   });
   const items = rows.slice(0, SNAPSHOT_MAX_ITEMS).map((m) => ({
     id: m.id,
@@ -46,7 +46,7 @@ export async function captureMemory(workspaceId: string, now = new Date()): Prom
     title: m.title,
     content: m.content,
     status: m.status,
-    topic: topicOf(m.badges),
+    topic: memoryTopic(m),
     projectId: m.projectId,
     sourceDocumentId: m.sourceDocumentId,
     occurredAt: m.occurredAt ? m.occurredAt.toISOString() : null,

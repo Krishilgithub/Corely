@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "./db";
-import type { ScopeType } from "./document-scope";
+import { metadataScopeCondition, type ScopeType } from "./document-scope";
 import { generateEmbedding, isEmbeddingConfigured, toVectorLiteral } from "./embeddings";
 import { aiAllowance } from "./memory/budget";
 import { CLASSIFIER_MODEL, structuredCall, untrustedBlock } from "./memory/llm";
@@ -123,12 +123,14 @@ async function documentsInScope(workspaceId: string, link: LinkRow, onlyIds?: st
       .map(d => d.id);
   }
 
+  // Asana projects, Jira projects and Confluence spaces live in the documents' own metadata keys.
   const containment = JSON.stringify([{ type, id: link.scopeId }]);
+  const inScope = metadataScopeCondition(type, link.scopeId) ?? Prisma.sql`metadata->'scopes' @> ${containment}::jsonb`;
   const rows = await prisma.$queryRaw<Array<{ id: string }>>`
     SELECT id FROM documents
     WHERE workspace_id = ${workspaceId}::uuid
       AND source_id = ${link.sourceId}::uuid
-      AND metadata->'scopes' @> ${containment}::jsonb ${idFilter}`;
+      AND ${inScope} ${idFilter}`;
   return rows.map(r => r.id);
 }
 

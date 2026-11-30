@@ -25,6 +25,20 @@ describe("resolveSourceVisibility", () => {
     expect(resolveSourceVisibility({ type: "notion", config: {} })).toBe("everyone");
     expect(resolveSourceVisibility({ type: "manual_upload", config: { permissions: "nonsense" } })).toBe("everyone");
   });
+  it("treats Outlook, Outlook Calendar and WhatsApp like Gmail: private until the owner shares them", () => {
+    for (const type of ["microsoft_outlook", "microsoft_calendar", "whatsapp", "google_calendar"]) {
+      expect(resolveSourceVisibility({ type, config: {} })).toBe("private");
+      expect(canReadSource(colleague, { userId: "owner", type, config: {} })).toBe(false);
+      expect(canReadSource(admin, { userId: "owner", type, config: {} })).toBe(false);
+      expect(canChangeSourceVisibility(admin, { userId: "owner", type, config: {} })).toBe(false);
+      expect(canChangeSourceVisibility(owner, { userId: "owner", type, config: {} })).toBe(true);
+      // Shared on purpose by its owner: then everyone reads it.
+      expect(canReadSource(colleague, { userId: "owner", type, config: { permissions: "everyone" } })).toBe(true);
+    }
+    // Workspace tools from Microsoft 365 stay shared by default.
+    expect(resolveSourceVisibility({ type: "microsoft_teams", config: {} })).toBe("everyone");
+    expect(resolveSourceVisibility({ type: "microsoft_onedrive", config: {} })).toBe("everyone");
+  });
 });
 
 describe("canReadSource", () => {

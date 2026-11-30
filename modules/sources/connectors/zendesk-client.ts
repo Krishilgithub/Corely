@@ -104,6 +104,8 @@ export interface ZendeskClient {
   get<T>(pathOrUrl: string): Promise<T>;
   post<T>(path: string, body: unknown): Promise<T>;
   put<T>(path: string, body: unknown): Promise<T>;
+  /** DELETE (Zendesk answers 204 No Content). */
+  delete(path: string): Promise<void>;
 }
 
 /** Build a client from a plain token (used by the callback before a source exists, and by tests). */
@@ -172,6 +174,9 @@ export function zendeskClient(subdomain: string, getToken: () => Promise<string>
     get: <T>(pathOrUrl: string) => call<T>("GET", pathOrUrl),
     post: <T>(path: string, body: unknown) => call<T>("POST", path, body),
     put: <T>(path: string, body: unknown) => call<T>("PUT", path, body),
+    delete: async (path: string) => {
+      await call<unknown>("DELETE", path);
+    },
   };
 }
 

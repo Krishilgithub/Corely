@@ -29,6 +29,13 @@ export const CONNECTORS: Connector[] = [
     description: "Channel threads and chats, visible to their members. Channel messages need your Microsoft 365 admin's approval",
     connectPath: "/api/sources/microsoft/connect?product=teams",
     reconnectUpdatesInPlace: true,
+    alternateConnects: [
+      {
+        label: "Approve for my organization",
+        href: "/api/sources/microsoft/admin-consent?product=teams",
+        description: "Microsoft 365 admins only",
+      },
+    ],
   },
   {
     type: "microsoft_onedrive",
@@ -37,5 +44,6 @@ export const CONNECTORS: Connector[] = [
     description: "Word, Excel, PowerPoint, PDF and text files from your OneDrive and the SharePoint sites you follow, with their sharing",
     connectPath: "/api/sources/microsoft/connect?product=onedrive",
     reconnectUpdatesInPlace: true,
+    scope: "sites",
   },
 ];

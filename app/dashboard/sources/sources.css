@@ -265,7 +265,9 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .src-provider__desc { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-tertiary); }
-.src-provider__extra { display: flex; padding-left: 52px; }
+.src-provider__extra { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 52px; }
+.src-provider__extra-note { color: var(--text-tertiary); font-weight: 400; margin-left: 4px; }
+.src-provider__extra-note::before { content: "· "; }
 
 /* Planned integrations: plain, non-interactive list */
 .src-planned { padding-top: 16px; border-top: 1px solid var(--hairline); }
@@ -286,7 +288,14 @@
 
 /* ── Source settings dialog: option cards and scope picker ── */
 .src-settings { display: flex; flex-direction: column; gap: 16px; }
-.src-settings__source { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.src-settings__source { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+
+/* "Learn from this source" (Source.config.memoryExtraction) */
+.src-learning { border-top: 1px solid var(--hairline); padding-top: 14px; }
+.src-learning__row { display: flex; align-items: center; gap: 12px; }
+.src-learning__row .ui-switch { flex-shrink: 0; }
+.src-learning__text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.src-source__badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .src-option-list { display: flex; flex-direction: column; gap: 10px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .src-legend-title { padding: 0; margin-bottom: 2px; }
 .src-scope-picker { display: flex; flex-direction: column; gap: 10px; }

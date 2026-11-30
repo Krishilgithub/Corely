@@ -194,6 +194,8 @@ const updateDealStage = defineAction({
   description: "Change a HubSpot deal's stage (by stage name or ID, within the deal's pipeline).",
   external: true,
   requiresApproval: true,
+  // Sets a value: running it twice has the same effect as once.
+  idempotent: true,
   askable: true,
   input: z.object({
     dealId: recordId.meta({ title: "Deal ID" }),

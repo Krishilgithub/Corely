@@ -21,7 +21,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { haptic } from "@/lib/mobile";
 import { connectorFor } from "./catalog";
 import type { SourceActions } from "./SourceItem";
-import { DISPLAY_STATUS, displayStatus, formatRelative, isSyncable, sourceAccount, visibilityLabel, type Source } from "./source-utils";
+import { DISPLAY_STATUS, displayStatus, formatRelative, isLearningPaused, isSyncable, sourceAccount, visibilityLabel, type Source } from "./source-utils";
 
 /**
  * Phone version of a source: one card-like row with logo, name, status, items and last sync.
@@ -47,7 +47,8 @@ export function SourceCompactRow({
   const busy = status === "syncing" || syncStarting;
   const items = `${source.itemsIndexed.toLocaleString()} item${source.itemsIndexed === 1 ? "" : "s"}`;
   // The badge already says the status, so the facts line only adds when the last sync finished.
-  const facts = status !== "uploads" && status !== "never" && source.lastSyncedAt ? `${items} · ${formatRelative(source.lastSyncedAt)}` : items;
+  const synced = status !== "uploads" && status !== "never" && source.lastSyncedAt ? `${items} · ${formatRelative(source.lastSyncedAt)}` : items;
+  const facts = isLearningPaused(source) ? `${synced} · Learning paused` : synced;
 
   return (
     <li className="src-m-row">

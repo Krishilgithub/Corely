@@ -43,9 +43,21 @@ export interface Connector {
    * The other callbacks create a new source each time.
    */
   reconnectUpdatesInPlace: boolean;
-  /** Provider-specific scope picker in the source settings. */
-  scope?: "folders" | "repos";
+  /**
+   * Provider-specific scope picker in the source settings: Drive folders, GitHub repositories,
+   * SharePoint sites (OneDrive & SharePoint) or extra Google calendars.
+   */
+  scope?: ScopeKind;
+  /**
+   * The first sync waits a few minutes after connect so the scope can be chosen first (Drive and
+   * GitHub). The Sources page opens the scope picker right after connecting these.
+   */
+  scopeBeforeFirstSync?: boolean;
+  /** Other ways to connect, shown under the main button (e.g. a Salesforce sandbox). */
+  alternateConnects?: { label: string; href: string; description?: string }[];
 }
+
+export type ScopeKind = "folders" | "repos" | "sites" | "calendars";
 
 const CORE_CONNECTORS: Connector[] = [
   {
@@ -79,6 +91,7 @@ const CORE_CONNECTORS: Connector[] = [
     description: "Events from 90 days back to 180 days ahead, visible to their attendees",
     connectPath: "/api/sources/google-calendar/connect",
     reconnectUpdatesInPlace: false,
+    scope: "calendars",
   },
   {
     type: "github",
@@ -88,6 +101,7 @@ const CORE_CONNECTORS: Connector[] = [
     connectPath: "/api/sources/github/connect",
     reconnectUpdatesInPlace: false,
     scope: "repos",
+    scopeBeforeFirstSync: true,
   },
   {
     type: "linear",
@@ -105,6 +119,7 @@ const CORE_CONNECTORS: Connector[] = [
     connectPath: "/api/sources/google-drive/connect",
     reconnectUpdatesInPlace: false,
     scope: "folders",
+    scopeBeforeFirstSync: true,
   },
 ];
 
@@ -113,6 +128,28 @@ export const CONNECTORS: Connector[] = [...CORE_CONNECTORS, ...ATLASSIAN, ...CRM
 
 export function connectorFor(type: string | null | undefined) {
   return CONNECTORS.find((c) => c.type === type);
+}
+
+/**
+ * Every source type that can be connected. Each one has a sync connector (lib/jobs/connectors.ts;
+ * catalog.test.ts keeps the two lists equal) and its OAuth callback queues the first sync.
+ */
+export const CONNECTOR_TYPES: readonly string[] = CONNECTORS.map((c) => c.type);
+
+/**
+ * Accounts that several products share. Identities (Profile → Connected accounts) and OAuth errors
+ * raised before the product is known use these names.
+ */
+const ACCOUNT_NAMES: Record<string, string> = {
+  google: "Google",
+  microsoft: "Microsoft 365",
+  atlassian: "Atlassian",
+};
+
+/** A readable name for a source type or account provider, or null when unknown. */
+export function providerDisplayName(raw: string | null | undefined): string | null {
+  const key = providerKey(raw);
+  return connectorFor(key)?.name ?? ACCOUNT_NAMES[key] ?? null;
 }
 
 /** Tools on the roadmap. Shown read-only: there is no connector for them yet. */
@@ -147,15 +184,34 @@ export function providerKey(raw: string | null | undefined) {
 }
 
 export function providerName(raw: string | null | undefined) {
-  const key = providerKey(raw);
-  return connectorFor(key)?.name ?? "the tool";
+  return providerDisplayName(raw) ?? "the tool";
+}
+
+/** The Microsoft product a source type belongs to, for the admin-consent link (microsoft_teams → teams). */
+const MICROSOFT_PRODUCT_OF: Record<string, string> = {
+  microsoft_outlook: "outlook",
+  microsoft_calendar: "calendar",
+  microsoft_teams: "teams",
+  microsoft_onedrive: "onedrive",
+};
+
+/** Where a Microsoft 365 tenant admin approves Corely for the whole organization. */
+export function microsoftAdminConsentPath(provider: string | null | undefined): string {
+  return `/api/sources/microsoft/admin-consent?product=${MICROSOFT_PRODUCT_OF[providerKey(provider)] ?? "teams"}`;
+}
+
+export interface OAuthErrorMessage {
+  title: string;
+  description: string;
+  /** A next step that is not "try again" (e.g. the admin-consent link). */
+  action?: { label: string; href: string };
 }
 
 /**
  * Readable messages for the `error` codes the OAuth callbacks redirect with
  * (/dashboard/sources?error=<code>&provider=<provider>).
  */
-export function oauthErrorMessage(code: string, provider: string | null): { title: string; description: string } {
+export function oauthErrorMessage(code: string, provider: string | null): OAuthErrorMessage {
   const name = providerName(provider);
   switch (code) {
     case "access_denied":
@@ -197,12 +253,29 @@ export function oauthErrorMessage(code: string, provider: string | null): { titl
     case "scope_denied":
       return {
         title: `${name} needs read access`,
-        description: `Some permissions were unticked on Google's consent screen, so Corely can't read ${name}. Connect again and leave every box ticked.`,
+        description: `Some permissions were not granted on the consent screen, so Corely can't read ${name}. Connect again and leave every permission ticked.`,
       };
     case "forbidden":
       return {
         title: `You can't connect ${name}`,
         description: "Connecting sources needs the sources permission in this workspace. Ask an admin.",
+      };
+    case "admin_consent_required":
+      return {
+        title: `${name} needs your Microsoft 365 admin's approval`,
+        description:
+          "Ask your Microsoft 365 admin to approve Corely for your organization, then connect again. An admin can approve it with the button here, or under the Microsoft product in Add a source.",
+        action: { label: "Approve as admin", href: microsoftAdminConsentPath(provider) },
+      };
+    case "no_site":
+      return {
+        title: `No ${name} site found`,
+        description: `The Atlassian account you signed in with has no ${name} site Corely can read. Sign in with an account that belongs to your company's site, or ask a site admin to give you access, then connect again.`,
+      };
+    case "connect_failed":
+      return {
+        title: `Couldn't connect ${name}`,
+        description: "Something went wrong while connecting. Try again in a moment.",
       };
     case "user_not_found":
       return {

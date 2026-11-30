@@ -11,9 +11,15 @@
  *   2. has its config rendered with `{{ }}` (trigger payload + earlier step outputs) and validated
  *      against the action's zod schema;
  *   3. pauses the run behind an Approval when the step (or the action's default) requires one;
- *   4. otherwise runs with a timeout, retrying transient errors (429/5xx/network) twice in process;
- *      if still transient, the step goes back to pending and the job retries later with backoff
- *      (completed steps are not repeated).
+ *   4. otherwise records an attempt on the step (status running, output.attempt with its idempotency
+ *      key) and runs with a timeout, retrying transient errors twice in process; if still transient,
+ *      the step goes back to pending and the job retries later with backoff (completed steps are not
+ *      repeated).
+ * At most once (lib/actions/idempotency.ts): an external action that is not idempotent is retried only
+ * when the error proves the tool did not act. If the call may have happened (timeout, dropped
+ * connection, 5xx, or a worker that crashed mid-call and left the step `running`), the step becomes
+ * `needs_attention` and the run pauses in `needs_attention` until a person checks the tool and marks
+ * the step done or retries it (resolveStepAttention).
  * Every action runs AS the workflow owner (loadActor): their sources, document ACLs and tool accounts.
  * A run is canceled between steps if someone cancels it. Runs per workspace are capped.
  */
@@ -27,6 +33,7 @@ import { isTransientError } from "@/lib/retry";
 import { getAction, validateActionInput } from "@/lib/actions/registry";
 import { loadActor } from "@/lib/actions/actor";
 import { PermanentActionError, type ActionActor, type AnyActionDefinition } from "@/lib/actions/types";
+import { isIdempotentFor, mayHaveExecuted, needsAttentionMessage, provablyNotExecuted, stepIdempotencyKey, toolNameFor } from "@/lib/actions/idempotency";
 import { renderValue, type TemplateContext } from "./template";
 import { readDefinition, type WorkflowStep } from "./definition";
 import { createStepApproval } from "./approvals";
@@ -35,7 +42,8 @@ export const WORKFLOW_RUN_JOB = "workflows.run";
 export const RUN_TRIGGERS = ["manual", "schedule", "event", "chat", "workflow"] as const;
 export type RunTrigger = (typeof RUN_TRIGGERS)[number];
 
-export const ACTIVE_RUN_STATUSES = ["queued", "running", "waiting_approval"];
+/** needs_attention: paused because an external call may or may not have happened (see header). */
+export const ACTIVE_RUN_STATUSES = ["queued", "running", "waiting_approval", "needs_attention"];
 export const FINISHED_RUN_STATUSES = ["succeeded", "failed", "canceled"];
 
 export const LIMITS = {
@@ -174,7 +182,16 @@ export async function resumeRun(runId: string, workspaceId: string): Promise<str
 
 async function runAction(
   action: AnyActionDefinition,
-  args: { workspaceId: string; actor: ActionActor; runId: string | null; workflowId: string | null; input: Record<string, unknown>; timeoutSeconds: number }
+  args: {
+    workspaceId: string;
+    actor: ActionActor;
+    runId: string | null;
+    workflowId: string | null;
+    input: Record<string, unknown>;
+    timeoutSeconds: number;
+    /** Passed to the action as ctx.idempotencyKey (stable across retries of the same step). */
+    idempotencyKey?: string;
+  }
 ): Promise<Record<string, unknown>> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -186,7 +203,10 @@ async function runAction(
   });
   try {
     return await Promise.race([
-      action.run({ workspaceId: args.workspaceId, actor: args.actor, runId: args.runId, workflowId: args.workflowId, signal: controller.signal }, args.input),
+      action.run(
+        { workspaceId: args.workspaceId, actor: args.actor, runId: args.runId, workflowId: args.workflowId, signal: controller.signal, ...(args.idempotencyKey ? { idempotencyKey: args.idempotencyKey } : {}) },
+        args.input
+      ),
       timeout,
     ]);
   } finally {
@@ -194,11 +214,21 @@ async function runAction(
   }
 }
 
-/** Is this error worth retrying? Timeouts are retried only for actions that don't act outside Corely. */
-export function isRetryable(err: unknown, action: AnyActionDefinition): boolean {
+/**
+ * Is this error worth retrying? An external action that is not idempotent (for this input) is retried
+ * only when the tool certainly did not act (429, 503, never connected). Others: transient errors and
+ * timeouts.
+ */
+export function isRetryable(err: unknown, action: AnyActionDefinition, input?: unknown): boolean {
   if (err instanceof PermanentActionError) return false;
-  if (err instanceof StepTimeoutError) return !action.external;
+  if (action.external && !isIdempotentFor(action, input)) return provablyNotExecuted(err);
+  if (err instanceof StepTimeoutError) return true;
   return isTransientError(err);
+}
+
+/** Did a failed call of this action possibly take effect in a way we must not repeat blindly? */
+export function needsHumanCheck(err: unknown, action: AnyActionDefinition, input?: unknown): boolean {
+  return action.external && !isIdempotentFor(action, input) && mayHaveExecuted(err);
 }
 
 /** Run an action with in-process retries for transient errors. Throws the last error. */
@@ -212,7 +242,7 @@ export async function runActionWithRetries(
     try {
       return await runAction(action, args);
     } catch (err) {
-      if (attempt >= retries || !isRetryable(err, action)) throw err;
+      if (attempt >= retries || !isRetryable(err, action, args.input)) throw err;
       await sleep(Math.min(8000, 1000 * 2 ** attempt));
     }
   }
@@ -282,9 +312,24 @@ export async function executeRun(runId: string, options: ExecuteOptions = {}): P
       return { status: "failed" };
     }
 
+    if (row.status === "needs_attention") {
+      // Waiting for a person (resolveStepAttention moves it on).
+      await pauseForAttention(run.id);
+      return { status: "needs_attention" };
+    }
+
     // Stop between steps if the run was canceled meanwhile.
     const current = await prisma.workflowRun.findUnique({ where: { id: run.id }, select: { status: true } });
     if (current?.status !== "running") return { status: current?.status ?? "missing" };
+
+    if (row.status === "running") {
+      // A previous attempt stopped mid-step (worker crash or lost lock): its call may have reached the tool.
+      const previous = getAction(step.type);
+      if (previous && previous.external && !isIdempotentFor(previous, row.input)) {
+        await markNeedsAttention(run, workflow, row.id, step, previous, "The worker running this step stopped before Corely heard back.");
+        return { status: "needs_attention" };
+      }
+    }
 
     if (step.when) {
       const cond = outputs[step.when.step] as { result?: unknown } | undefined;
@@ -325,7 +370,20 @@ export async function executeRun(runId: string, options: ExecuteOptions = {}): P
       return { status: "waiting_approval" };
     }
 
-    await prisma.workflowRunStep.update({ where: { id: row.id }, data: { status: "running", input: boundJson(valid.value), startedAt: new Date(), error: null } });
+    // Record the attempt BEFORE calling the tool: a retry that finds the step still running knows the
+    // call may have started (see the recovery check above).
+    const idempotencyKey = stepIdempotencyKey(row.id);
+    const attemptNumber = previousAttempt(row.output) + 1;
+    await prisma.workflowRunStep.update({
+      where: { id: row.id },
+      data: {
+        status: "running",
+        input: boundJson(valid.value),
+        startedAt: new Date(),
+        error: null,
+        output: { attempt: { key: idempotencyKey, number: attemptNumber, startedAt: new Date().toISOString() } },
+      },
+    });
     let output: Record<string, unknown>;
     try {
       output = await runActionWithRetries(action, {
@@ -333,6 +391,7 @@ export async function executeRun(runId: string, options: ExecuteOptions = {}): P
         actor,
         runId: run.id,
         workflowId: workflow.id,
+        idempotencyKey,
         input: valid.value,
         timeoutSeconds: step.timeoutSeconds ?? LIMITS.defaultStepTimeoutSeconds,
         retries: step.retries ?? LIMITS.inProcessRetries,
@@ -342,10 +401,14 @@ export async function executeRun(runId: string, options: ExecuteOptions = {}): P
       const message = errorText(err);
       const attempt = options.attempt ?? 1;
       const maxAttempts = options.maxAttempts ?? 1;
-      if (isRetryable(err, action) && attempt < maxAttempts) {
+      if (isRetryable(err, action, valid.value) && attempt < maxAttempts) {
         // Let the queue retry the run later with backoff; this step starts over then.
         await prisma.workflowRunStep.update({ where: { id: row.id }, data: { status: "pending", error: `Will retry: ${message}` } });
         throw err;
+      }
+      if (needsHumanCheck(err, action, valid.value)) {
+        await markNeedsAttention(run, workflow, row.id, step, action, `The call failed in a way that doesn't tell us whether it worked (${message.slice(0, 200)}).`);
+        return { status: "needs_attention" };
       }
       await failStep(row.id, message);
       if (step.continueOnError) {
@@ -370,6 +433,96 @@ export async function executeRun(runId: string, options: ExecuteOptions = {}): P
 
   await finishRun(run.id, "succeeded", { output: outputs });
   return { status: "succeeded" };
+}
+
+function previousAttempt(output: unknown): number {
+  const n = (output as { attempt?: { number?: unknown } } | null)?.attempt?.number;
+  return typeof n === "number" && Number.isFinite(n) ? n : 0;
+}
+
+async function pauseForAttention(runId: string) {
+  await prisma.workflowRun.updateMany({ where: { id: runId, status: { in: ["queued", "running", "waiting_approval"] } }, data: { status: "needs_attention" } });
+}
+
+/** Stop before repeating an external call that may already have happened, and ask a person to check. */
+export async function markNeedsAttention(
+  run: { id: string; workspaceId: string; createdById: string | null },
+  workflow: { id: string; title: string; createdById: string | null },
+  stepId: string,
+  step: Pick<WorkflowStep, "key" | "name">,
+  action: AnyActionDefinition,
+  why: string
+) {
+  const message = needsAttentionMessage(action, why);
+  await prisma.workflowRunStep.update({ where: { id: stepId }, data: { status: "needs_attention", error: message } });
+  await pauseForAttention(run.id);
+  await logAudit({
+    workspaceId: run.workspaceId,
+    userId: null,
+    action: "workflow.step_needs_attention",
+    targetType: "workflow_run",
+    targetId: run.id,
+    details: `${workflow.title}: step "${step.name || step.key}" (${action.type}) may have run; waiting for a person to check ${toolNameFor(action)}`,
+    metadata: { workflowId: workflow.id, stepId, actionType: action.type },
+  }).catch(() => undefined);
+  const ownerId = workflow.createdById ?? run.createdById;
+  if (ownerId) {
+    await createNotification({
+      workspaceId: run.workspaceId,
+      userId: ownerId,
+      title: `Check a workflow step: ${workflow.title}`,
+      message: message.slice(0, 300),
+      iconType: "AlertTriangle",
+      link: `/dashboard/workflows?workflow=${workflow.id}&run=${run.id}`,
+    });
+  }
+}
+
+export class StepAttentionError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "StepAttentionError";
+    this.status = status;
+  }
+}
+
+/**
+ * A person checked the tool for a `needs_attention` step: "done" records it as succeeded (it did
+ * happen) and continues the run with the next step; "retry" runs the step again (it did not happen).
+ * Returns the queued job id. Throws StepAttentionError (404/409) for the route.
+ */
+export async function resolveStepAttention(args: {
+  workspaceId: string;
+  runId: string;
+  stepId: string;
+  resolution: "done" | "retry";
+  user: { id: string; name: string | null; email: string };
+}): Promise<{ jobId: string }> {
+  const run = await prisma.workflowRun.findFirst({ where: { id: args.runId, workspaceId: args.workspaceId }, include: { steps: { where: { id: args.stepId } } } });
+  const step = run?.steps[0];
+  if (!run || !step) throw new StepAttentionError("Step not found", 404);
+  if (run.status !== "needs_attention" || step.status !== "needs_attention") throw new StepAttentionError("This step isn't waiting for a check.", 409);
+  const who = args.user.name || args.user.email;
+  const now = new Date();
+  const data: Prisma.WorkflowRunStepUpdateManyMutationInput =
+    args.resolution === "done"
+      ? { status: "succeeded", error: null, finishedAt: now, output: boundJson({ markedDone: true, markedDoneBy: who, attempt: (step.output as { attempt?: unknown } | null)?.attempt ?? null }) }
+      : { status: "pending", error: null, startedAt: null, output: boundJson({ retriedBy: who, attempt: (step.output as { attempt?: unknown } | null)?.attempt ?? null }) };
+  const moved = await prisma.workflowRunStep.updateMany({ where: { id: step.id, status: "needs_attention" }, data });
+  if (moved.count === 0) throw new StepAttentionError("Someone else already resolved this step.", 409);
+  await prisma.workflowRun.updateMany({ where: { id: run.id, status: "needs_attention" }, data: { status: "queued" } });
+  await logAudit({
+    workspaceId: args.workspaceId,
+    userId: args.user.id,
+    action: args.resolution === "done" ? "workflow.step_marked_done" : "workflow.step_retried",
+    targetType: "workflow_run",
+    targetId: run.id,
+    details: `${args.resolution === "done" ? "Marked as done" : "Retried"} step ${step.stepKey} (${step.type}) after checking the tool`,
+    metadata: { workflowId: run.workflowId, stepId: step.id, actionType: step.type },
+  });
+  const job = await enqueue(WORKFLOW_RUN_JOB, { runId: run.id }, { workspaceId: args.workspaceId, dedupeKey: `${WORKFLOW_RUN_JOB}:${run.id}`, maxAttempts: 4 });
+  return { jobId: job.id };
 }
 
 async function failStep(stepId: string, error: string) {

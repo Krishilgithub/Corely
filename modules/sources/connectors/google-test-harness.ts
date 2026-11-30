@@ -12,12 +12,15 @@ export interface FakeDoc {
   rawContent?: string | null;
   sourceUpdatedAt?: Date | null;
   indexStatus?: string;
+  lastSeenAt?: Date | null;
 }
 
 export function createFakeDb() {
   const state = {
     source: null as Record<string, unknown> | null,
     docs: new Map<string, FakeDoc>(),
+    /** SyncRun.startedAt by run id (Drive continuation reads the first run's start). */
+    runs: new Map<string, Date>(),
   };
   const prisma = {
     source: {
@@ -37,14 +40,24 @@ export function createFakeDb() {
           if (where.indexStatus && d.indexStatus !== where.indexStatus) return false;
           const ext = where.externalId as { startsWith?: string } | undefined;
           if (ext?.startsWith && !d.externalId.startsWith(ext.startsWith)) return false;
-          const or = where.OR as Array<{ externalId: string | { startsWith: string } }> | undefined;
+          const or = where.OR as Array<{ externalId?: string | { startsWith: string }; lastSeenAt?: null | { lt: Date } }> | undefined;
           if (or) {
-            return or.some(c =>
-              typeof c.externalId === "string" ? d.externalId === c.externalId : d.externalId.startsWith(c.externalId.startsWith)
-            );
+            return or.some(c => {
+              if ("lastSeenAt" in c) {
+                return c.lastSeenAt === null ? d.lastSeenAt == null : !!d.lastSeenAt && d.lastSeenAt < c.lastSeenAt!.lt;
+              }
+              if (c.externalId === undefined) return false;
+              return typeof c.externalId === "string" ? d.externalId === c.externalId : d.externalId.startsWith(c.externalId.startsWith);
+            });
           }
           return true;
         });
+      }),
+    },
+    syncRun: {
+      findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
+        const startedAt = state.runs.get(where.id);
+        return startedAt ? { startedAt } : null;
       }),
     },
     externalIdentity: {
@@ -108,6 +121,7 @@ export function googleapisMock() {
 export function resetFakes() {
   fakeDb.state.source = null;
   fakeDb.state.docs.clear();
+  fakeDb.state.runs.clear();
   googleFakes.drive = googleFakes.gmail = googleFakes.calendar = null;
   googleFakes.authError = null;
 }

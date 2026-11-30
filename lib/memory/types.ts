@@ -10,7 +10,10 @@
  *   question   an open question
  *
  * The topic of a memory ("pricing model", "auth provider") is what makes two decisions comparable.
- * There is no topic column, so it is stored as a badge "topic:<topic>" and hidden from the tag list.
+ * It lives in OrgMemory.topic (normalised with normalizeTopic), which dedupe and supersede use. It used to
+ * be stored only as a hidden badge "topic:<topic>"; prisma/sql/101_memory_topic.sql backfilled the column
+ * from those badges, and the badge is still written next to the column for readers outside lib/memory
+ * that call topicOf(badges). Read with memoryTopic(row): the column, else the badge.
  *
  * When a person corrects an extracted memory, the first edit adds a hidden badge "orig:<key>" (a hash of
  * the type and title Corely extracted, never the text itself), so re-extraction of the same document can
@@ -68,6 +71,11 @@ export function hiddenBadges(badges: unknown): string[] {
 export function originKeyOf(badges: unknown): string | null {
   const tag = asStrings(badges).find((b) => b.startsWith(ORIGIN_PREFIX));
   return tag ? tag.slice(ORIGIN_PREFIX.length) || null : null;
+}
+
+/** The topic of a memory row: the topic column, falling back to the legacy badge. */
+export function memoryTopic(row: { topic?: string | null; badges?: unknown }): string | null {
+  return normalizeTopic(row.topic ?? null) ?? topicOf(row.badges);
 }
 
 /** Replaces the topic badge (null removes it). Keeps every other badge, including hidden ones. */

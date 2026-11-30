@@ -37,6 +37,7 @@ const METHOD_LABEL: Record<string, string> = {
 const SCOPE_LABEL: Record<string, string> = {
   source: "Whole source", channel: "Channel", page: "Page tree", folder: "Folder",
   repo: "Repository", linear_team: "Team", linear_project: "Project",
+  asana_project: "Project", jira_project: "Project", confluence_space: "Space",
 };
 
 type DocPage = { items: DocRow[]; counts: Record<string, number>; total: number };

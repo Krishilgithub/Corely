@@ -13,3 +13,17 @@ export function driveWatchRenewDedupeKey(sourceId: string): string {
 export interface DriveWatchRenewPayload {
   sourceId: string;
 }
+
+/** Keeps a Gmail source's users.watch (Pub/Sub push) alive: renews it a day before it expires. */
+export const GMAIL_WATCH_RENEW_JOB = "google.gmail_watch_renew";
+
+export function gmailWatchRenewDedupeKey(sourceId: string): string {
+  return `${GMAIL_WATCH_RENEW_JOB}:${sourceId}`;
+}
+
+export interface GmailWatchRenewPayload {
+  sourceId: string;
+}
+
+/** Continues a large Drive full listing that stopped at its time budget (see google-drive.ts). */
+export const DRIVE_CONTINUE_JOB = "google.drive_continue";
