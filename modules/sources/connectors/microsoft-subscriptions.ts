@@ -55,6 +55,8 @@ export interface SubscriptionCursor {
   /** Resources the last sync asked for; the renewal job keeps exactly these alive. */
   graphResources?: string[];
   subscriptionError?: string;
+  /** Set by a lifecycle notification: renew every subscription now, not only those near expiry. */
+  subscriptionsReauthorize?: boolean;
 }
 
 /** Notifications need a public https URL Graph can reach. Off with MICROSOFT_GRAPH_NOTIFICATIONS=false. */
@@ -288,11 +290,13 @@ export async function handleSubscriptionsRenew(payload: SubscriptionsRenewPayloa
   const cursor = cursorOf<SubscriptionCursor>(source);
   const resources = cursor.graphResources ?? [];
   if (!resources.length || !notificationsEnabled()) return;
+  const force = opts.force || cursor.subscriptionsReauthorize === true;
+  if (cursor.subscriptionsReauthorize) await mergeSyncCursor(source.id, { subscriptionsReauthorize: undefined });
 
   let subs: StoredSubscription[];
   try {
     const client = await graphClientForSource(source);
-    ({ subscriptions: subs } = await ensureGraphSubscriptions(client, source, resources, opts));
+    ({ subscriptions: subs } = await ensureGraphSubscriptions(client, source, resources, { force }));
   } catch (err) {
     // A lost grant ends the chain; the next successful sync starts it again.
     if (err instanceof MicrosoftReconnectError || err instanceof MicrosoftConfigError || err instanceof MicrosoftAdminConsentError) return;
@@ -304,6 +308,7 @@ export async function handleSubscriptionsRenew(payload: SubscriptionsRenewPayloa
 
 /** Lifecycle event: renew/re-create now (reauthorizationRequired, subscriptionRemoved). */
 export async function requestSubscriptionRenewal(source: Pick<Source, "id" | "workspaceId">): Promise<void> {
+  await mergeSyncCursor(source.id, { subscriptionsReauthorize: true });
   await enqueue(SUBSCRIPTIONS_RENEW_JOB, { sourceId: source.id } satisfies SubscriptionsRenewPayload, {
     dedupeKey: subscriptionsRenewDedupeKey(source.id),
     workspaceId: source.workspaceId,

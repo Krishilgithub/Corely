@@ -16,6 +16,7 @@
  * visibility (`source`), and the source is created private to the person who connected it
  * (config.permissions "private"); they can share it with roles or everyone from the source settings.
  */
+import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { appUrl } from "@/lib/app-url";
@@ -47,7 +48,6 @@ import {
 } from "./whatsapp-messages";
 import { readWhatsappInbox, removeFromWhatsappInbox, whatsappConfig, whatsappVerifyTokenFor, type WhatsappSourceConfig } from "./whatsapp-webhooks";
 import { OutOfTime, budgetMs, continueLater, deadline } from "./zendesk-intercom-common";
-import { randomBytes } from "node:crypto";
 
 const DEFAULT_MEDIA_BYTES = 5 * 1024 * 1024;
 const MAX_MEDIA_TEXT = 50_000;
