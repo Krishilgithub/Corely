@@ -11,12 +11,18 @@
  *
  * The topic of a memory ("pricing model", "auth provider") is what makes two decisions comparable.
  * There is no topic column, so it is stored as a badge "topic:<topic>" and hidden from the tag list.
+ *
+ * When a person corrects an extracted memory, the first edit adds a hidden badge "orig:<key>" (a hash of
+ * the type and title Corely extracted, never the text itself), so re-extraction of the same document can
+ * still recognise the item and leave the corrected row alone (lib/memory/edits.ts, extract.ts).
  */
 
 export const MEMORY_TYPES = ["decision", "fact", "risk", "commitment", "milestone", "question"] as const;
 export type MemoryType = (typeof MEMORY_TYPES)[number];
 
 export const TOPIC_PREFIX = "topic:";
+export const ORIGIN_PREFIX = "orig:";
+const HIDDEN_PREFIXES = [TOPIC_PREFIX, ORIGIN_PREFIX];
 
 export function isMemoryType(value: unknown): value is MemoryType {
   return typeof value === "string" && (MEMORY_TYPES as readonly string[]).includes(value);
@@ -48,14 +54,54 @@ export function topicOf(badges: unknown): string | null {
   return tag ? normalizeTopic(tag.slice(TOPIC_PREFIX.length)) : null;
 }
 
-/** Badges people see (the topic badge is shown separately). */
+/** Badges people see (the topic badge is shown separately; the origin badge never). */
 export function visibleBadges(badges: unknown): string[] {
-  return asStrings(badges).filter((b) => !b.startsWith(TOPIC_PREFIX));
+  return asStrings(badges).filter((b) => !HIDDEN_PREFIXES.some((p) => b.startsWith(p)));
 }
 
-/** Replaces the topic badge (null removes it). */
+/** Hidden bookkeeping badges other than the topic (the origin key), to carry over when tags are replaced. */
+export function hiddenBadges(badges: unknown): string[] {
+  return asStrings(badges).filter((b) => b.startsWith(ORIGIN_PREFIX));
+}
+
+/** The origin key of a corrected extracted memory, or null. */
+export function originKeyOf(badges: unknown): string | null {
+  const tag = asStrings(badges).find((b) => b.startsWith(ORIGIN_PREFIX));
+  return tag ? tag.slice(ORIGIN_PREFIX.length) || null : null;
+}
+
+/** Replaces the topic badge (null removes it). Keeps every other badge, including hidden ones. */
 export function withTopic(badges: unknown, topic: string | null): string[] {
-  const rest = visibleBadges(badges);
+  const rest = asStrings(badges).filter((b) => !b.startsWith(TOPIC_PREFIX));
   const t = normalizeTopic(topic);
   return t ? [...rest, `${TOPIC_PREFIX}${t}`] : rest;
+}
+
+// ── Extraction opt-out (stored in Source.config) ─────────────────────────────
+// Document.metadata is rewritten by every sync, so per-document opt-outs live on the source too.
+
+/** Source.config key: "off" stops automatic memory extraction for the whole source. */
+export const EXTRACTION_CONFIG_KEY = "memoryExtraction";
+/** Source.config key: document ids of this source Corely must not learn from. */
+export const EXTRACTION_OFF_DOCS_KEY = "memoryExtractionOffDocuments";
+/** At most this many per-document opt-outs per source (beyond it, turn the whole source off). */
+export const MAX_EXTRACTION_OFF_DOCS = 2000;
+
+function configObject(config: unknown): Record<string, unknown> {
+  return config && typeof config === "object" && !Array.isArray(config) ? (config as Record<string, unknown>) : {};
+}
+
+/** True when automatic extraction is turned off for this whole source. */
+export function isSourceExtractionOff(config: unknown): boolean {
+  return configObject(config)[EXTRACTION_CONFIG_KEY] === "off";
+}
+
+/** Document ids of this source that Corely must not learn from. */
+export function extractionOffDocuments(config: unknown): string[] {
+  return asStrings(configObject(config)[EXTRACTION_OFF_DOCS_KEY]);
+}
+
+/** True when Corely must not extract memory from this document (source or document turned off). */
+export function isExtractionOff(config: unknown, documentId: string): boolean {
+  return isSourceExtractionOff(config) || extractionOffDocuments(config).includes(documentId);
 }

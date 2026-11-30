@@ -8,7 +8,8 @@ import { z } from "zod";
 import { logAudit } from "@/lib/audit";
 import { memoryReadWhere, memoryScopeFor, MEMORY_STATUSES } from "@/lib/memory/access";
 import { afterMemorySaved } from "@/lib/memory/manual";
-import { isMemoryType, normalizeTopic, topicOf, visibleBadges, withTopic } from "@/lib/memory/types";
+import { hiddenBadges, isMemoryType, normalizeTopic, topicOf, visibleBadges, withTopic } from "@/lib/memory/types";
+import { editStamp, withOriginBadge } from "@/lib/memory/edits";
 
 export const dynamic = 'force-dynamic';
 
@@ -227,13 +228,19 @@ export async function PATCH(request: NextRequest) {
       if (current.authorId !== user.id) return errorResponse("Only the person who saved this memory can change who sees it", 403);
     }
 
-    const data: Prisma.OrgMemoryUpdateInput = { ...rest, updatedAt: new Date() };
+    // A person's correction: automatic re-extraction never overwrites or supersedes it (lib/memory/edits.ts).
+    const data: Prisma.OrgMemoryUpdateInput = { ...rest, ...editStamp(user.id) };
     if (category) {
       data.category = category;
       data.type = isMemoryType(category) ? category : current.type;
     }
-    if (badges !== undefined || topic !== undefined) {
-      data.badges = withTopic(badges ?? visibleBadges(current.badges), topic !== undefined ? normalizeTopic(topic) : topicOf(current.badges));
+    const textChanged = rest.title !== undefined || topic !== undefined || category !== undefined;
+    if (badges !== undefined || textChanged) {
+      // Hidden bookkeeping badges (origin key) survive a new tag list.
+      const tags = [...(badges ?? visibleBadges(current.badges)), ...hiddenBadges(current.badges)];
+      const next = withTopic(tags, topic !== undefined ? normalizeTopic(topic) : topicOf(current.badges));
+      // Title, topic or type changes need the origin key so re-extraction still recognises the item.
+      data.badges = textChanged ? withOriginBadge(next, current) : next;
     }
     if (visibility) data.visibility = visibility;
     if (status) {

@@ -29,7 +29,7 @@ export const Permissions = {
   BILLING_MANAGE: "billing:manage",
 } as const;
 
-// Workflows and actions (AI-03, AI-18). Default roles hold them (Admin all three), and
+// Workflows and actions (AI-03, AI-18), and memory governance (memory:manage). Default roles hold them (Admin all three), and
 // prisma/sql/070_workflow_permissions.sql adds them to stored roles: workflows:manage +
 // workflows:run to roles holding projects:manage, all three to workspace-admin roles
 // (teams:manage / settings:manage). They are kept out of `Permissions` on purpose: the legacy
@@ -39,6 +39,11 @@ export const FeaturePermissions = {
   WORKFLOWS_MANAGE: "workflows:manage",
   WORKFLOWS_RUN: "workflows:run",
   WORKFLOWS_APPROVE: "workflows:approve",
+  // Memory governance: see and correct everything Corely remembers in the workspace (every
+  // manual and extracted memory except other people's private ones; content from documents the
+  // admin can't open stays redacted). Admin default role; prisma/sql/090_memory_admin.sql adds it
+  // to stored workspace-admin roles. See lib/memory/admin.ts.
+  MEMORY_MANAGE: "memory:manage",
 } as const;
 
 // Permissions no default role holds. A workspace admin adds them to a role on purpose.

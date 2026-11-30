@@ -156,8 +156,10 @@ export function adfToText(doc: unknown): string {
   if (doc == null) return "";
   if (typeof doc === "string") return doc.trim();
   if (typeof doc !== "object") return "";
-  const lines = block(doc as AdfNode, 0);
-  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const root = doc as AdfNode;
+  // Top-level blocks are separated by a blank line; lines inside a block (lists, tables) are not.
+  const parts = root.type === "doc" ? (root.content ?? []).map(n => block(n, 0).join("\n")) : [block(root, 0).join("\n")];
+  return parts.filter(p => p.trim()).join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 // ── Confluence storage format ────────────────────────────────────────────────
@@ -166,6 +168,8 @@ const NAMED_ENTITIES: Record<string, string> = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", hellip: "…",
   lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", bull: "•", middot: "·", copy: "©", reg: "®", trade: "™",
   rarr: "→", larr: "←", times: "×", deg: "°", euro: "€", pound: "£", laquo: "«", raquo: "»",
+  eacute: "é", egrave: "è", ecirc: "ê", aacute: "á", agrave: "à", acirc: "â", iacute: "í", oacute: "ó", uacute: "ú",
+  auml: "ä", ouml: "ö", uuml: "ü", Auml: "Ä", Ouml: "Ö", Uuml: "Ü", szlig: "ß", ccedil: "ç", ntilde: "ñ",
 };
 
 export function decodeEntities(text: string): string {
@@ -234,9 +238,10 @@ export function storageToText(xhtml: string | null | undefined): string {
   s = s.replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, level: string, inner: string) => `\n\n${"#".repeat(Number(level))} ${inner.replace(/<[^>]+>/g, "").trim()}\n\n`);
   s = s.replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi, (_, inner: string) => `\n${stash("```\n" + decodeEntities(inner.replace(/<[^>]+>/g, "")) + "\n```")}\n`);
   s = s.replace(/<(ul|ol)\b[^>]*>/gi, "\n").replace(/<\/(ul|ol)>/gi, "\n");
-  s = s.replace(/<li\b[^>]*>/gi, "\n- ").replace(/<\/li>/gi, "\n");
+  s = s.replace(/<li\b[^>]*>\s*(?:<p\b[^>]*>)?/gi, "\n- ").replace(/(?:<\/p>\s*)?<\/li>/gi, "\n");
+  // Cells first (a row's cells join with " | "), then rows (one line each).
+  s = s.replace(/<\/t[dh]>\s*<t[dh]\b[^>]*>(?:\s*<p\b[^>]*>)?/gi, " | ").replace(/<t[dh]\b[^>]*>/gi, "").replace(/<\/t[dh]>/gi, "");
   s = s.replace(/<tr\b[^>]*>/gi, "\n").replace(/<\/tr>/gi, "\n");
-  s = s.replace(/<\/t[dh]>\s*<t[dh]\b[^>]*>/gi, " | ").replace(/<t[dh]\b[^>]*>/gi, "").replace(/<\/t[dh]>/gi, "");
   s = s.replace(/<br\s*\/?>/gi, "\n").replace(/<hr\s*\/?>/gi, "\n---\n");
   s = s.replace(/<\/?(p|div|table|tbody|thead|blockquote|section|ac:layout|ac:layout-section|ac:layout-cell|ac:task-list|ac:rich-text-body)\b[^>]*>/gi, "\n");
   s = s.replace(/<[^>]+>/g, "");
@@ -249,6 +254,9 @@ export function storageToText(xhtml: string | null | undefined): string {
     .map(l => (l === "-" ? "" : l))
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
+    // Consecutive list items and table rows on consecutive lines.
+    .replace(/^(- .*|.* \| .*)\n\n(?=- |.* \| )/gm, "$1\n")
+    .replace(/^(- .*|.* \| .*)\n\n(?=- |.* \| )/gm, "$1\n")
     // Verbatim blocks (code, CDATA) go back in last so their indentation survives.
     .replace(/\u0000(\d+)\u0000/g, (_, i: string) => keep[Number(i)] ?? "")
     .trim();

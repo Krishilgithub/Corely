@@ -77,7 +77,7 @@ export async function GET(request: NextRequest) {
 
     let source: { id: string; workspaceId: string };
     if (existing) {
-      const config = { ...((existing.config ?? {}) as Record<string, unknown>), ...identity };
+      const config: Record<string, unknown> = { ...((existing.config ?? {}) as Record<string, unknown>), ...identity };
       // A new admin may be able to create the webhooks the previous one couldn't.
       if ((config.webhook as { status?: string } | undefined)?.status === "unavailable") delete config.webhook;
       source = await prisma.source.update({

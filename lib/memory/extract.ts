@@ -15,6 +15,12 @@
  *      newer one, so the Memory page can show the decision history per topic;
  *   8. emit `memory.created` for each new item.
  * Hand-written memories (authorId set) are never touched here.
+ *
+ * People's corrections win (memory governance, lib/memory/edits.ts): a row with `editedAt` set is never
+ * updated, removed or superseded by extraction. It still "uses up" the item it came from (matched by its
+ * hidden origin key, title, topic or embedding), so the uncorrected version is not added back next to it.
+ * Sources and documents an admin turned off (Source.config memoryExtraction / memoryExtractionOffDocuments,
+ * see ./types.ts) are skipped before any model call.
  */
 import { createHash } from "crypto";
 import { z } from "zod";
@@ -24,7 +30,8 @@ import { emitEvent } from "@/lib/events";
 import { EmbeddingConfigError, generateEmbeddings, isEmbeddingConfigured, toVectorLiteral } from "@/lib/embeddings";
 import { aiAllowance } from "./budget";
 import { CLASSIFIER_MODEL, MAIN_MODEL, structuredCall, untrustedBlock } from "./llm";
-import { MEMORY_TYPES, normalizeTitle, normalizeTopic, topicOf, withTopic, type MemoryType } from "./types";
+import { isExtractionOff, MEMORY_TYPES, normalizeTitle, normalizeTopic, originKeyOf, topicOf, withTopic, type MemoryType } from "./types";
+import { originKey } from "./edits";
 
 const CLASSIFY_CHARS = 6_000;
 /** The main model reads up to this much of a document (about 15k tokens). */
@@ -158,6 +165,8 @@ export interface ExistingMemory {
   content: string;
   badges: unknown;
   embedding: number[] | null;
+  /** A person corrected it (editedAt set): never changed or removed by extraction. */
+  edited?: boolean;
 }
 
 export interface ReconcilePlan {
@@ -166,18 +175,23 @@ export interface ReconcilePlan {
   remove: string[];
 }
 
-/** What to do with a document's previous memories given what it says now. */
+/**
+ * What to do with a document's previous memories given what it says now. Corrected (edited) rows are
+ * matched like the others, plus by their origin key, but are never changed or removed.
+ */
 export function planReconcile(existing: ExistingMemory[], items: ExtractedItem[], vectors: Array<number[] | null>): ReconcilePlan {
   const free = new Set(existing.map((e) => e.id));
   const plan: ReconcilePlan = { keep: [], create: [], remove: [] };
   items.forEach((item, idx) => {
+    const key = originKey(item.type, item.title);
     const match = existing.find(
       (e) =>
         free.has(e.id) &&
-        e.type === item.type &&
-        (normalizeTitle(e.title) === normalizeTitle(item.title) ||
-          (item.type === "decision" && item.topic !== null && topicOf(e.badges) === item.topic) ||
-          cosine(e.embedding, vectors[idx]) >= SAME_ITEM_SIMILARITY)
+        ((e.edited === true && originKeyOf(e.badges) === key) ||
+          (e.type === item.type &&
+            (normalizeTitle(e.title) === normalizeTitle(item.title) ||
+              (item.type === "decision" && item.topic !== null && topicOf(e.badges) === item.topic) ||
+              cosine(e.embedding, vectors[idx]) >= SAME_ITEM_SIMILARITY)))
     );
     if (!match) {
       plan.create.push(item);
@@ -185,10 +199,12 @@ export function planReconcile(existing: ExistingMemory[], items: ExtractedItem[]
     }
     free.delete(match.id);
     const changed =
-      match.title !== item.title || match.content !== (item.detail || item.title) || topicOf(match.badges) !== item.topic;
+      !match.edited &&
+      (match.title !== item.title || match.content !== (item.detail || item.title) || topicOf(match.badges) !== item.topic);
     plan.keep.push({ id: match.id, item, changed });
   });
-  plan.remove = [...free];
+  // A corrected memory stays even when the document no longer says it.
+  plan.remove = [...free].filter((id) => !existing.find((e) => e.id === id)?.edited);
   return plan;
 }
 
@@ -227,8 +243,8 @@ function excerpt(text: string, max: number): string {
 }
 
 async function loadExisting(documentId: string): Promise<ExistingMemory[]> {
-  const rows = await prisma.$queryRaw<Array<{ id: string; type: string | null; title: string; content: string; badges: unknown; embedding: string | null }>>`
-    SELECT id, type, title, content, badges, embedding::text AS embedding
+  const rows = await prisma.$queryRaw<Array<{ id: string; type: string | null; title: string; content: string; badges: unknown; embedding: string | null; edited: boolean }>>`
+    SELECT id, type, title, content, badges, embedding::text AS embedding, (edited_at IS NOT NULL) AS edited
     FROM org_memories WHERE source_document_id = ${documentId}::uuid AND author_id IS NULL`;
   return rows.map((r) => ({ ...r, embedding: r.embedding ? (JSON.parse(r.embedding) as number[]) : null }));
 }
@@ -253,12 +269,13 @@ async function setEmbedding(id: string, vector: number[] | null) {
 
 /**
  * Marks older decisions on the same topic as superseded by `memoryId` (or `memoryId` itself when a
- * newer one already exists). Returns how many rows changed status.
+ * newer one already exists). Returns how many rows changed status. Rows a person corrected
+ * (editedAt set) are never marked superseded here.
  */
 export async function applySupersede(memoryId: string, vector: number[] | null): Promise<number> {
   const me = await prisma.orgMemory.findUnique({
     where: { id: memoryId },
-    select: { id: true, workspaceId: true, type: true, badges: true, projectId: true, sourceDocumentId: true, occurredAt: true, createdAt: true, status: true, visibility: true },
+    select: { id: true, workspaceId: true, type: true, badges: true, projectId: true, sourceDocumentId: true, occurredAt: true, createdAt: true, status: true, visibility: true, editedAt: true },
   });
   // Private memories never change what others see.
   if (!me || me.type !== "decision" || me.status === "archived" || me.visibility === "private") return 0;
@@ -274,6 +291,7 @@ export async function applySupersede(memoryId: string, vector: number[] | null):
       AND m.type = 'decision'
       AND m.status = 'active'
       AND m.visibility <> 'private'
+      AND m.edited_at IS NULL
       AND (m.source_document_id IS DISTINCT FROM ${me.sourceDocumentId}::uuid OR m.source_document_id IS NULL)
       AND (
         ${topicBadge ? Prisma.sql`m.badges @> ${topicBadge}::jsonb` : Prisma.sql`FALSE`}
@@ -289,13 +307,15 @@ export async function applySupersede(memoryId: string, vector: number[] | null):
     const winner = newerOf({ id: me.id, occurredAt: me.occurredAt, createdAt: me.createdAt }, other);
     if (winner.id === me.id) {
       const r = await prisma.orgMemory.updateMany({
-        where: { id: c.id, status: "active" },
+        where: { id: c.id, status: "active", editedAt: null },
         data: { status: "superseded", supersededBy: me.id, updatedAt: new Date() },
       });
       changed += r.count;
     } else {
+      // A corrected decision is never replaced automatically: it stays in force next to the newer one.
+      if (me.editedAt) break;
       const r = await prisma.orgMemory.updateMany({
-        where: { id: me.id, status: "active" },
+        where: { id: me.id, status: "active", editedAt: null },
         data: { status: "superseded", supersededBy: c.id, updatedAt: new Date() },
       });
       changed += r.count;
@@ -313,7 +333,7 @@ interface DocRow {
   contentHash: string | null;
   updatedAt: Date;
   sourceUpdatedAt: Date | null;
-  source: { name: string; type: string };
+  source: { name: string; type: string; config: unknown };
   projects: Array<{ projectId: string; confidence: number }>;
 }
 
@@ -365,17 +385,20 @@ async function extractOne(doc: DocRow, stats: ExtractStats) {
   const vectorOf = (item: ExtractedItem) => vectors[items.indexOf(item)] ?? null;
 
   if (plan.remove.length) {
-    // Decisions the removed items had superseded become active again.
-    await prisma.orgMemory.updateMany({ where: { supersededBy: { in: plan.remove } }, data: { status: "active", supersededBy: null } });
-    await prisma.orgMemory.deleteMany({ where: { id: { in: plan.remove }, authorId: null } });
+    // Decisions the removed items had superseded become active again. A corrected row keeps the status a
+    // person gave it; only its link to the removed row goes.
+    await prisma.orgMemory.updateMany({ where: { supersededBy: { in: plan.remove }, editedAt: null }, data: { status: "active", supersededBy: null } });
+    await prisma.orgMemory.updateMany({ where: { supersededBy: { in: plan.remove } }, data: { supersededBy: null } });
+    await prisma.orgMemory.deleteMany({ where: { id: { in: plan.remove }, authorId: null, editedAt: null } });
     stats.removed += plan.remove.length;
   }
 
   const touched: Array<{ id: string; vector: number[] | null }> = [];
   for (const k of plan.keep) {
     if (!k.changed) continue;
-    await prisma.orgMemory.update({
-      where: { id: k.id },
+    const r = await prisma.orgMemory.updateMany({
+      // editedAt: a person may have corrected it while the model was running.
+      where: { id: k.id, editedAt: null },
       data: {
         title: k.item.title,
         content: k.item.detail || k.item.title,
@@ -386,6 +409,7 @@ async function extractOne(doc: DocRow, stats: ExtractStats) {
         updatedAt: new Date(),
       },
     });
+    if (r.count === 0) continue;
     await setEmbedding(k.id, vectorOf(k.item));
     touched.push({ id: k.id, vector: vectorOf(k.item) });
     stats.updated++;
@@ -448,11 +472,16 @@ export async function extractMemoriesForDocuments(workspaceId: string, documentI
       where: { id: ids[i], workspaceId },
       select: {
         id: true, workspaceId: true, title: true, rawContent: true, contentHash: true, updatedAt: true, sourceUpdatedAt: true,
-        source: { select: { name: true, type: true } },
+        source: { select: { name: true, type: true, config: true } },
         projects: { where: { status: "confirmed" }, select: { projectId: true, confidence: true } },
       },
     });
     if (!doc) continue;
+    // An admin turned learning off for this source or document: no model call, nothing changes.
+    if (isExtractionOff(doc.source.config, doc.id)) {
+      stats.skipped++;
+      continue;
+    }
     stats.processed++;
     try {
       await extractOne(doc, stats);

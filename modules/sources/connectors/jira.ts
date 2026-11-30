@@ -453,32 +453,34 @@ export async function runJiraSync(sourceId: string, ctx: ConnectorSyncContext, d
   };
 
   // ── Projects: documents, and access changes re-applied to their issues ──
-  cursor.projectAcl ??= {};
-  for (const p of projects) {
-    checkTime();
-    const a = await projectAccess(p.id, p.key);
-    const key = accessFingerprint(a);
-    if (cursor.projectAcl[p.id] && cursor.projectAcl[p.id] !== key) {
-      for (const doc of existing.values()) {
-        const meta = doc.metadata as { projectId?: string; securityLevelId?: string | null } | null;
-        if (meta?.projectId === p.id && !meta.securityLevelId) await applyDocumentAccess(prisma, doc.id, a);
+  const syncProjects = async () => {
+    cursor.projectAcl ??= {};
+    for (const p of projects) {
+      checkTime();
+      const a = await projectAccess(p.id, p.key);
+      const key = accessFingerprint(a);
+      if (cursor.projectAcl[p.id] && cursor.projectAcl[p.id] !== key) {
+        for (const doc of existing.values()) {
+          const meta = doc.metadata as { projectId?: string; securityLevelId?: string | null } | null;
+          if (meta?.projectId === p.id && !meta.securityLevelId) await applyDocumentAccess(prisma, doc.id, a);
+        }
       }
+      cursor.projectAcl[p.id] = key;
+      await upsertDocument({
+        runId,
+        sourceId: source.id,
+        externalId: jiraProjectId(p.id),
+        title: `Jira project: ${p.name} (${p.key})`,
+        url: client.siteUrl ? `${client.siteUrl}/browse/${p.key}` : null,
+        fileType: "jira_project",
+        content: jiraProjectText(p),
+        access: a,
+        metadata: { ...scopeMetadata(JIRA_PROVIDER, []), projectId: p.id, projectKey: p.key },
+      });
+      existing.delete(jiraProjectId(p.id)); // not a removal candidate below
     }
-    cursor.projectAcl[p.id] = key;
-    await upsertDocument({
-      runId,
-      sourceId: source.id,
-      externalId: jiraProjectId(p.id),
-      title: `Jira project: ${p.name} (${p.key})`,
-      url: client.siteUrl ? `${client.siteUrl}/browse/${p.key}` : null,
-      fileType: "jira_project",
-      content: jiraProjectText(p),
-      access: a,
-      metadata: { ...scopeMetadata(JIRA_PROVIDER, []), projectId: p.id, projectKey: p.key },
-    });
-    existing.delete(jiraProjectId(p.id)); // not a removal candidate below
-  }
-  await saveCursor();
+    await saveCursor();
+  };
 
   const handleIssue = async (issue: JiraIssue, force: boolean) => {
     const externalId = jiraIssueId(issue.id);
@@ -525,6 +527,8 @@ export async function runJiraSync(sourceId: string, ctx: ConnectorSyncContext, d
 
   let paused = false;
   try {
+    await syncProjects();
+
     // Hinted issues (webhooks) first, even if they look current; missing ones are gone.
     const hinted = [...new Set((hint?.issueIds ?? []).map(String).filter(id => /^\d+$/.test(id)))];
     for (let i = 0; i < hinted.length; i += 50) {

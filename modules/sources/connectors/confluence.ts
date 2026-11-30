@@ -473,33 +473,39 @@ export async function runConfluenceSync(sourceId: string, ctx: ConnectorSyncCont
   // ── Spaces ──
   const spaces = await v2All<Space>(client, "/wiki/api/v2/spaces", { limit: 250, status: "current", "description-format": "plain" });
   let forceAclCheck = false;
-  cursor.spaceAcl ??= {};
-  for (const s of spaces) {
-    checkTime();
-    const a = await access.forSpace(s.id, s.key);
-    const key = accessFingerprint(a);
-    if (cursor.spaceAcl[s.id] && cursor.spaceAcl[s.id] !== key) forceAclCheck = true;
-    cursor.spaceAcl[s.id] = key;
-    await upsertDocument({
-      runId,
-      sourceId: source.id,
-      externalId: confluenceSpaceId(s.id),
-      title: `Confluence space: ${s.name} (${s.key})`,
-      url: wiki && s._links?.webui ? `${wiki}${s._links.webui}` : wiki ? `${wiki}/spaces/${s.key}` : null,
-      fileType: "confluence_space",
-      content: [`Confluence space: ${s.name} (${s.key})`, s.type ? `Type: ${s.type}` : null, "", s.description?.plain?.value?.trim() || "No description."]
-        .filter(l => l !== null)
-        .join("\n"),
-      access: a,
-      metadata: { ...scopeMetadata(CONFLUENCE_PROVIDER, []), spaceId: s.id, spaceKey: s.key },
-    });
-  }
-  await saveCursor();
+  const syncSpaces = async () => {
+    cursor.spaceAcl ??= {};
+    for (const s of spaces) {
+      checkTime();
+      const a = await access.forSpace(s.id, s.key);
+      const key = accessFingerprint(a);
+      if (cursor.spaceAcl[s.id] && cursor.spaceAcl[s.id] !== key) forceAclCheck = true;
+      cursor.spaceAcl[s.id] = key;
+      await upsertDocument({
+        runId,
+        sourceId: source.id,
+        externalId: confluenceSpaceId(s.id),
+        title: `Confluence space: ${s.name} (${s.key})`,
+        url: wiki && s._links?.webui ? `${wiki}${s._links.webui}` : wiki ? `${wiki}/spaces/${s.key}` : null,
+        fileType: "confluence_space",
+        content: [`Confluence space: ${s.name} (${s.key})`, s.type ? `Type: ${s.type}` : null, "", s.description?.plain?.value?.trim() || "No description."]
+          .filter(l => l !== null)
+          .join("\n"),
+        access: a,
+        metadata: { ...scopeMetadata(CONFLUENCE_PROVIDER, []), spaceId: s.id, spaceKey: s.key },
+      });
+    }
+    await saveCursor();
+  };
+
+  /** A parsable attachment whose stored version differs (or `force`). */
+  const attachmentNeedsWork = (att: AttachmentItem, force: boolean) =>
+    Boolean(fileKind({ mimeType: att.mediaType, fileName: att.title })) &&
+    (force || att.versionNumber === undefined || versionOf(confluenceAttachmentId(att.id)) !== att.versionNumber);
 
   const handleAttachment = async (att: AttachmentItem, containerAccess: DocumentAccessInput, containerTitle: string | undefined, force: boolean) => {
     const externalId = confluenceAttachmentId(att.id);
-    if (!fileKind({ mimeType: att.mediaType, fileName: att.title })) return;
-    if (!force && att.versionNumber !== undefined && versionOf(externalId) === att.versionNumber) return;
+    if (!attachmentNeedsWork(att, force)) return;
     try {
       checkFileSize(att.fileSize);
       const res = await client.raw(`/wiki/rest/api/content/${encodeURIComponent(att.containerId)}/child/attachment/${encodeURIComponent(att.id)}/download`);
@@ -614,6 +620,7 @@ export async function runConfluenceSync(sourceId: string, ctx: ConnectorSyncCont
 
   let paused = false;
   try {
+    await syncSpaces();
     if (hint?.contentIds?.length) await refreshContent(hint.contentIds, true);
 
     // Incremental pass, oldest change first.
@@ -627,25 +634,20 @@ export async function runConfluenceSync(sourceId: string, ctx: ConnectorSyncCont
         if (isContent(c)) await handleContent(c, false);
         else if (c.type === "comment" && c.container?.id != null) dirty.add(String(c.container.id));
         else if (c.type === "attachment" && c.container?.id != null && (c.container.type === "page" || c.container.type === "blogpost")) {
-          const info = await containerInfo(String(c.container.id));
-          if (info) {
-            await handleAttachment(
-              {
-                id: c.id,
-                title: c.title,
-                mediaType: c.extensions?.mediaType,
-                fileSize: c.extensions?.fileSize,
-                versionNumber: c.version?.number,
-                when: c.version?.when,
-                containerId: String(c.container.id),
-                containerType: c.container.type,
-                webui: c._links?.webui,
-              },
-              info.access,
-              info.title,
-              false
-            );
-          }
+          const att: AttachmentItem = {
+            id: c.id,
+            title: c.title,
+            mediaType: c.extensions?.mediaType,
+            fileSize: c.extensions?.fileSize,
+            versionNumber: c.version?.number,
+            when: c.version?.when,
+            containerId: String(c.container.id),
+            containerType: c.container.type,
+            webui: c._links?.webui,
+          };
+          // Look the container up only for attachments we will actually index.
+          const info = attachmentNeedsWork(att, false) ? await containerInfo(att.containerId) : null;
+          if (info) await handleAttachment(att, info.access, info.title, false);
         }
         const when = c.version?.when ? new Date(c.version.when).toISOString() : undefined;
         if (when && (!max || when > max)) max = when;
