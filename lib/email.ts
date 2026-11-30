@@ -16,6 +16,7 @@
  */
 import nodemailer from "nodemailer";
 import { appUrl, DEFAULT_APP_URL } from "@/lib/app-url";
+import { brandLight } from "@/lib/theme/brand-tokens";
 
 export type EmailProviderName = "resend" | "smtp" | "log";
 type Env = Record<string, string | undefined>;
@@ -81,7 +82,7 @@ export function renderLayout(title: string, bodyHtml: string): string {
 }
 
 function button(label: string, href: string): string {
-  return `<a href="${escapeHtml(safeUrl(href))}" style="display:inline-block;padding:12px 24px;background-color:#d9480f;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;margin:16px 0;">${escapeHtml(label)}</a>`;
+  return `<a href="${escapeHtml(safeUrl(href))}" style="display:inline-block;padding:12px 24px;background-color:${brandLight.fill};color:${brandLight.fg};text-decoration:none;border-radius:6px;font-weight:600;margin:16px 0;">${escapeHtml(label)}</a>`;
 }
 
 export function passwordResetTemplate(resetLink: string): { subject: string; html: string; text: string } {

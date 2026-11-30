@@ -7,7 +7,7 @@ and etc libraries for making more professional". Domain: https://corely.krishila
 Corely is an enterprise knowledge product (connects Slack, Drive, Gmail, Notion, GitHub, Linear, Jira, HubSpot,
 Salesforce, Microsoft 365, Zendesk...; answers questions with citations; memory, insights, workflows, approvals).
 Audience: IT admins and team leads at large companies. The look should say "calm, precise, trustworthy, premium"
-(Linear / Vercel / Attio level of polish), with Corely's deep orange (#D9480F) as the one brand colour.
+(Linear / Vercel / Attio level of polish), with ONE brand colour: deep violet (primary, `--brand`), plus a sparing sky-blue secondary (`--brand-alt`) for gradients and the second chart series. Brand colours live ONLY in `brand.config.ts` → `npm run theme` → `app/theme.css`; never write a brand hex in a component or CSS file, use `var(--brand*)` / `var(--accent-*)`.
 
 ## Rules for every agent
 
@@ -25,7 +25,7 @@ Audience: IT admins and team leads at large companies. The look should say "calm
    `app/dashboard/components/mobile/*`). Check 1440×900 and 390×844, light and dark.
 6. Keep behaviour identical: same data, same API calls, same permissions, same honest empty/error states. This is a
    visual pass. Don't delete features; don't show fake numbers.
-7. Accessibility: contrast ≥ 4.5:1 for text (orange text on white = `--accent-text`), visible focus rings
+7. Accessibility: contrast ≥ 4.5:1 for text (brand text on white = `--accent-text`), visible focus rings
    (`--focus-ring`), hit targets ≥ 32 px desktop / 44 px phone, aria labels on icon buttons.
 8. Screenshots: `node scripts/qa/shot.js <path> <out.png> [width] [light|dark]` from /home/user/Corely (dev server
    on :3200 with seeded data, login admin@acme-qa.test). Save shots under your scratch dir, not the repo. Look at
@@ -42,7 +42,7 @@ Audience: IT admins and team leads at large companies. The look should say "calm
 - Page header pattern (`PageHeader`): optional eyebrow/breadcrumb, title, one-line description, actions on the right
   (secondary buttons then one primary).
 - Sidebar (Vyapar desktop lesson): grouped sections with small uppercase labels, 36 px items, active item = soft orange
-  tint (`--accent-soft`) + orange icon + 2-3 px left indicator, not a solid orange block. Workspace switcher at the
+  tint (`--accent-soft`) + brand icon + 2-3 px left indicator, not a solid orange block. Workspace switcher at the
   top; plan/usage card and user at the bottom.
 - Top bar: 60 px, translucent with backdrop blur, search field (Ctrl K) left, then a "New" primary menu, help, theme,
   alerts (dot badge), profile on the right.

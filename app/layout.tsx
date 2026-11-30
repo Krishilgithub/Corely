@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import "./theme.css";
 import "./globals.css";
 import "lenis/dist/lenis.css";
 import LenisProvider from "./components/LenisProvider";

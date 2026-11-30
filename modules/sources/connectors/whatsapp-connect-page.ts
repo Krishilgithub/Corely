@@ -12,6 +12,7 @@ import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth-server";
 import { Permissions } from "@/lib/rbac";
 import { sourcesRedirect } from "@/lib/oauth-state";
+import { brandDark, brandLight } from "@/lib/theme/brand-tokens";
 
 /** Signed in with sources:write? Otherwise the redirect to send (login, or Sources with ?error=forbidden). */
 export async function requireConnectUser(
@@ -72,8 +73,8 @@ export function escapeHtml(value: string | number | null | undefined): string {
 }
 
 const STYLES = `
-:root{--bg:#FAFAFA;--surface:#FFFFFF;--text:#171717;--muted:#525252;--faint:#737373;--border:#E5E5E5;--strong:#D4D4D4;--accent:#D9480F;--accent-hover:#BF3E0B;--accent-text:#B5390B;--wash:#FCEFE8;--err:#B42318;--err-wash:#FEF3F2;--ok:#067647;--ok-wash:#ECFDF3;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#0B0B0D;--surface:#131316;--text:#FAFAFA;--muted:#C9C9D1;--faint:#A1A1AA;--border:#242426;--strong:#3A3A42;--accent:#E8590C;--accent-hover:#F76707;--accent-text:#FF8A4C;--wash:rgba(232,89,12,.12);--err:#F97066;--err-wash:rgba(240,68,56,.12);--ok:#47CD89;--ok-wash:rgba(23,178,106,.12)}}
+:root{--bg:#FAFAFA;--surface:#FFFFFF;--text:#171717;--muted:#525252;--faint:#737373;--border:#E5E5E5;--strong:#D4D4D4;--accent:${brandLight.fill};--accent-hover:${brandLight.hover};--accent-text:${brandLight.text};--accent-fg:${brandLight.fg};--wash:${brandLight.soft};--err:#B42318;--err-wash:#FEF3F2;--ok:#067647;--ok-wash:#ECFDF3;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0B0B0D;--surface:#131316;--text:#FAFAFA;--muted:#C9C9D1;--faint:#A1A1AA;--border:#242426;--strong:#3A3A42;--accent:${brandDark.fill};--accent-hover:${brandDark.hover};--accent-text:${brandDark.text};--accent-fg:${brandDark.fg};--wash:${brandDark.wash};--err:#F97066;--err-wash:rgba(240,68,56,.12);--ok:#47CD89;--ok-wash:rgba(23,178,106,.12)}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:560px;margin:0 auto;padding:40px 16px 64px}
 .brand{font-weight:600;letter-spacing:-.01em;color:var(--muted);font-size:14px;margin-bottom:24px}
@@ -84,7 +85,7 @@ input{width:100%;font:inherit;color:var(--text);background:var(--surface);border
 input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
 .help{font-size:13px;color:var(--faint);margin-top:4px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-weight:500;font-size:14px;border-radius:8px;padding:9px 16px;border:1px solid var(--strong);background:var(--surface);color:var(--text);text-decoration:none;cursor:pointer;min-height:40px}
-.btn--primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn--primary:hover{background:var(--accent-hover)}
+.btn--primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}.btn--primary:hover{background:var(--accent-hover)}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .notice{border-radius:8px;padding:10px 12px;margin-top:16px;font-size:14px}
 .notice--info{background:var(--wash);color:var(--text)}.notice--error{background:var(--err-wash);color:var(--err)}.notice--success{background:var(--ok-wash);color:var(--ok)}

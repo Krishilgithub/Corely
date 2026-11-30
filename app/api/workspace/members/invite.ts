@@ -18,6 +18,7 @@ import { logAudit } from "@/lib/audit";
 import { assertWithinLimit } from "@/lib/billing/limits";
 import { addMembership, legacyRoleFor } from "@/lib/memberships";
 import { escapeHtml, inviteEmailHtml } from "@/app/api/teams/members/invite-email";
+import { brandLight } from "@/lib/theme/brand-tokens";
 
 export const inviteSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -49,10 +50,10 @@ function addedToWorkspaceHtml(input: { name: string; workspaceName: string; logi
   const loginUrl = escapeHtml(input.loginUrl);
   return `
       <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto; border: 1px solid #e4e4e7; border-radius: 8px;">
-        <h2 style="color: #d9480f;">You've been added to ${ws}</h2>
+        <h2 style="color: ${brandLight.text};">You've been added to ${ws}</h2>
         <p>Hi ${name},</p>
         <p>You now have access to the <strong>${ws}</strong> workspace on Corely. Sign in with your usual email and password, then pick the workspace from the switcher at the top of the page.</p>
-        <a href="${loginUrl}" style="display: inline-block; background-color: #d9480f; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; margin-top: 10px;">Open Corely</a>
+        <a href="${loginUrl}" style="display: inline-block; background-color: ${brandLight.fill}; color: ${brandLight.fg}; padding: 10px 20px; text-decoration: none; border-radius: 6px; margin-top: 10px;">Open Corely</a>
       </div>
     `;
 }

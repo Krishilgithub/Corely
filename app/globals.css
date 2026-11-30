@@ -16,7 +16,7 @@
     --card-foreground: 0 0% 9%;
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 9%;
-    --primary: 17 87% 45%;             /* #D9480F Corely orange (deep, professional) */
+    --primary: var(--brand-hsl);       /* brand primary (brand.config.ts → app/theme.css) */
     --primary-foreground: 0 0% 100%;
     --secondary: 0 0% 96%;
     --secondary-foreground: 0 0% 9%;
@@ -28,7 +28,7 @@
     --destructive-foreground: 0 0% 98%;
     --border: 0 0% 90%;                /* #E5E5E5 hairline */
     --input: 0 0% 90%;
-    --ring: 17 87% 45%;
+    --ring: var(--brand-hsl);
     --radius: 0.625rem;
 
     /* Semantic tokens (plain colours, use in CSS and inline styles) */
@@ -54,15 +54,15 @@
     --icon-secondary: #737373;
     --icon-disabled: #A3A3A3;
 
-    /* Primary: Corely orange. Use for primary buttons, the active nav item,
-       focus, the key chart series and one highlight per view. */
-    --accent-fill: #D9480F;
-    --accent-fill-hover: #BF3E0B;
-    --accent-fg: #FFFFFF;
-    --accent-wash: rgba(217, 72, 15, 0.08);
-    --accent-soft: #FCEFE8;            /* tinted fill for active / selected states */
-    --accent-text: #B5390B;            /* orange text that passes contrast on white (5.9:1) */
-    --accent-border: rgba(217, 72, 15, 0.32);
+    /* Primary brand colour. Use for primary buttons, the active nav item, focus, the key chart series and one
+       highlight per view. Values come from app/theme.css, generated from brand.config.ts (`npm run theme`). */
+    --accent-fill: var(--brand);
+    --accent-fill-hover: var(--brand-hover);
+    --accent-fg: var(--brand-fg);
+    --accent-wash: var(--brand-wash);
+    --accent-soft: var(--brand-soft);  /* tinted fill for active / selected states */
+    --accent-text: var(--brand-text);  /* brand text that passes 4.5:1 on the canvas */
+    --accent-border: var(--brand-border);
 
     --success: #16A34A;
     --success-soft: #DCFCE7;
@@ -74,18 +74,18 @@
     --info-soft: #E0F2FE;
 
     --overlay: rgba(0, 0, 0, 0.40);
-    --focus-ring: #D9480F;
+    --focus-ring: var(--brand-ring);
     --sidebar-bg: #FBFBFC;
     --topbar-bg: rgba(247, 247, 248, 0.78);
-    --logo-stone: #E8692E;
-    --logo-charcoal: #B83C0C;
+    --logo-stone: var(--brand-logo-a);
+    --logo-charcoal: var(--brand-logo-b);
 
     /* KPI / empty-state icon wells */
     --well-neutral: linear-gradient(180deg, #18181B 0%, #71717A 100%);
     --well-success: linear-gradient(180deg, #059669 0%, #34D399 100%);
     --well-warning: linear-gradient(180deg, #D97706 0%, #FBBF24 100%);
     --well-muted: linear-gradient(180deg, #71717A 0%, #A1A1AA 100%);
-    --well-accent: linear-gradient(180deg, #D9480F 0%, #EC7A42 100%);
+    --well-accent: linear-gradient(180deg, var(--brand-700) 0%, var(--brand-500) 100%);
 
     /* Typography: Geist only */
     --font-sans-stack: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
@@ -129,16 +129,16 @@
     --shadow-popover: 0 12px 28px -8px rgb(15 15 20 / 0.14), 0 4px 8px -4px rgb(15 15 20 / 0.06);
 
     /* Effects (components/ui/fx) */
-    --spotlight: rgba(217, 72, 15, 0.07);      /* cursor glow on SpotlightCard / StatTile */
-    --glow-a: #D9480F;                         /* GlowBorder conic stops */
-    --glow-b: #F59E5B;
-    --glow-c: rgba(217, 72, 15, 0);
-    --aurora-1: rgba(217, 72, 15, 0.16);
-    --aurora-2: rgba(245, 158, 91, 0.18);
-    --aurora-3: rgba(251, 191, 36, 0.10);
+    --spotlight: color-mix(in srgb, var(--brand) 7%, transparent);   /* cursor glow on SpotlightCard / StatTile */
+    --glow-a: var(--brand);                                          /* GlowBorder conic stops */
+    --glow-b: var(--brand-alt);
+    --glow-c: color-mix(in srgb, var(--brand) 0%, transparent);
+    --aurora-1: color-mix(in srgb, var(--brand) 16%, transparent);
+    --aurora-2: color-mix(in srgb, var(--brand-alt) 14%, transparent);
+    --aurora-3: color-mix(in srgb, var(--brand-400) 10%, transparent);
     --grid-line: rgba(15, 15, 20, 0.05);
     --grid-dot: rgba(15, 15, 20, 0.10);
-    --gradient-brand: linear-gradient(100deg, #B5390B 0%, #D9480F 45%, #E8692E 100%);
+    --gradient-brand: linear-gradient(100deg, var(--brand-800) 0%, var(--brand) 45%, var(--brand-alt-600) 100%);
     --skeleton-base: #EEEEF0;
     --skeleton-shine: rgba(255, 255, 255, 0.75);
 
@@ -156,7 +156,7 @@
     --card-foreground: 0 0% 98%;
     --popover: 240 4% 8%;
     --popover-foreground: 0 0% 98%;
-    --primary: 22 90% 48%;            /* orange stays the primary in dark mode */
+    --primary: var(--brand-hsl);       /* dark-mode brand fill from app/theme.css */
     --primary-foreground: 0 0% 100%;
     --secondary: 240 3% 12%;           /* #1E1E20 */
     --secondary-foreground: 0 0% 98%;
@@ -168,7 +168,7 @@
     --destructive-foreground: 240 4% 8%;
     --border: 240 3% 14%;              /* #242426 */
     --input: 240 3% 14%;
-    --ring: 25 100% 55%;
+    --ring: var(--brand-hsl);
 
     /* Layered dark surfaces: canvas < sidebar < surface < secondary < hover */
     --canvas: #0B0B0D;
@@ -193,13 +193,7 @@
     --icon-secondary: #A1A1AA;
     --icon-disabled: #52525B;
 
-    --accent-fill: #E8590C;
-    --accent-fill-hover: #F06A22;
-    --accent-fg: #FFFFFF;
-    --accent-wash: rgba(240, 106, 34, 0.10);
-    --accent-soft: rgba(240, 106, 34, 0.14);
-    --accent-text: #F7A872;            /* 8.9:1 on the dark canvas */
-    --accent-border: rgba(240, 106, 34, 0.40);
+    /* --accent-* and --logo-* resolve to the .dark values of --brand-* in app/theme.css. */
 
     --success: #4ADE80;
     --success-soft: rgba(22, 163, 74, 0.15);
@@ -213,9 +207,6 @@
     --overlay: rgba(0, 0, 0, 0.60);
     --sidebar-bg: #0E0E10;
     --topbar-bg: rgba(11, 11, 13, 0.72);
-    --logo-stone: #F07A3C;
-    --logo-charcoal: #E8590C;
-    --focus-ring: #F06A22;
 
     --well-neutral: linear-gradient(180deg, #3F3F46 0%, #71717A 100%);
     --well-muted: linear-gradient(180deg, #3F3F46 0%, #52525B 100%);
@@ -229,16 +220,13 @@
     --shadow-lg: 0 0 0 1px rgb(255 255 255 / 0.04), 0 28px 56px -16px rgb(0 0 0 / 0.8);
     --shadow-popover: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 16px 32px -8px rgba(0, 0, 0, 0.6);
 
-    --spotlight: rgba(240, 106, 34, 0.10);
-    --glow-a: #F06A22;
-    --glow-b: #FDBA74;
-    --glow-c: rgba(240, 106, 34, 0);
-    --aurora-1: rgba(232, 89, 12, 0.20);
-    --aurora-2: rgba(240, 106, 34, 0.12);
-    --aurora-3: rgba(251, 146, 60, 0.08);
+    --spotlight: color-mix(in srgb, var(--brand) 12%, transparent);
+    --aurora-1: color-mix(in srgb, var(--brand) 22%, transparent);
+    --aurora-2: color-mix(in srgb, var(--brand-alt) 12%, transparent);
+    --aurora-3: color-mix(in srgb, var(--brand-400) 8%, transparent);
     --grid-line: rgba(255, 255, 255, 0.04);
     --grid-dot: rgba(255, 255, 255, 0.08);
-    --gradient-brand: linear-gradient(100deg, #F7A872 0%, #F58A4B 45%, #FDBA74 100%);
+    --gradient-brand: linear-gradient(100deg, var(--brand-text) 0%, var(--brand-300) 45%, var(--brand-alt-text) 100%);
     --skeleton-base: #1A1A1F;
     --skeleton-shine: rgba(255, 255, 255, 0.05);
     color-scheme: dark;
@@ -364,9 +352,9 @@
   .ui-icon-well--success { background: var(--well-success); box-shadow: 0 0 0 1px rgba(5, 150, 105, 0.45), 0 2px 4px 0 rgba(5, 150, 105, 0.15), inset 0 1px 0 0 rgba(255, 255, 255, 0.2); }
   .ui-icon-well--warning { background: var(--well-warning); box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.45), 0 2px 4px 0 rgba(217, 119, 6, 0.15), inset 0 1px 0 0 rgba(255, 255, 255, 0.2); }
   .ui-icon-well--muted   { background: var(--well-muted); }
-  .ui-icon-well--accent  { background: var(--well-accent); box-shadow: 0 0 0 1px rgba(191, 62, 11, 0.5), 0 2px 4px 0 rgba(217, 72, 15, 0.2), inset 0 1px 0 0 rgba(255, 255, 255, 0.25); }
+  .ui-icon-well--accent  { background: var(--well-accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand-800) 50%, transparent), 0 2px 4px 0 color-mix(in srgb, var(--brand) 20%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.25); }
   /* KPI tiles always use the orange well, whatever tone a page passes. */
-  .ui-kpi .ui-icon-well { background: var(--well-accent); box-shadow: 0 0 0 1px rgba(191, 62, 11, 0.5), 0 2px 4px 0 rgba(217, 72, 15, 0.2), inset 0 1px 0 0 rgba(255, 255, 255, 0.25); }
+  .ui-kpi .ui-icon-well { background: var(--well-accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand-800) 50%, transparent), 0 2px 4px 0 color-mix(in srgb, var(--brand) 20%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.25); }
 
   /* ── Inputs ──────────────────────────────────────────────── */
   .ui-input {
@@ -604,7 +592,7 @@ body {
 .btn-primary:hover {
   background: var(--orange-hover);
   transform: translateY(-1px);
-  box-shadow: 0 8px 24px rgba(255, 92, 0, 0.35);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--brand) 35%, transparent);
 }
 
 .btn-primary:active {
@@ -654,7 +642,7 @@ body {
   right: -300px;
   width: 900px;
   height: 900px;
-  background: radial-gradient(ellipse at center, rgba(255, 92, 0, 0.06) 0%, transparent 70%);
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--brand) 6%, transparent) 0%, transparent 70%);
   pointer-events: none;
 }
 
@@ -665,7 +653,7 @@ body {
   left: -200px;
   width: 600px;
   height: 600px;
-  background: radial-gradient(ellipse at center, rgba(255, 92, 0, 0.04) 0%, transparent 70%);
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--brand) 4%, transparent) 0%, transparent 70%);
   pointer-events: none;
 }
 
@@ -697,7 +685,7 @@ body {
   align-items: center;
   gap: 8px;
   background: var(--orange-light);
-  border: 1px solid rgba(255, 92, 0, 0.15);
+  border: 1px solid color-mix(in srgb, var(--brand) 15%, transparent);
   border-radius: 100px;
   padding: 6px 14px;
   width: fit-content;
@@ -1095,7 +1083,7 @@ body {
   display: block;
   width: 64px;
   height: 64px;
-  background-image: radial-gradient(circle, #ff5c00 1.2px, transparent 1.2px);
+  background-image: radial-gradient(circle, var(--brand) 1.2px, transparent 1.2px);
   background-size: 10px 10px;
   opacity: 0.18;
 }
@@ -1325,7 +1313,7 @@ body {
 .prob-cta-btn:hover {
   background: var(--orange-hover);
   transform: translateY(-2px);
-  box-shadow: 0 10px 28px rgba(255, 92, 0, 0.35);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--brand) 35%, transparent);
 }
 
 .prob-cta-btn:active {
@@ -1393,8 +1381,8 @@ body {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 70% 50% at 50% 0%, rgba(255,92,0,0.04) 0%, transparent 70%),
-    radial-gradient(ellipse 40% 40% at 100% 100%, rgba(255,92,0,0.03) 0%, transparent 70%);
+    radial-gradient(ellipse 70% 50% at 50% 0%, color-mix(in srgb, var(--brand) 4%, transparent) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 40% at 100% 100%, color-mix(in srgb, var(--brand) 3%, transparent) 0%, transparent 70%);
   pointer-events: none;
 }
 
@@ -1431,7 +1419,7 @@ body {
   display: block;
   width: 48px;
   height: 1.5px;
-  background: linear-gradient(90deg, transparent, #ff5c00 60%, transparent);
+  background: linear-gradient(90deg, transparent, var(--brand) 60%, transparent);
   flex-shrink: 0;
 }
 
@@ -1503,8 +1491,8 @@ body {
   letter-spacing: 2.5px;
   text-transform: uppercase;
   color: var(--orange-primary);
-  background: rgba(255,92,0,0.07);
-  border: 1px solid rgba(255,92,0,0.18);
+  background: color-mix(in srgb, var(--brand) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 18%, transparent);
   border-radius: 100px;
   padding: 5px 16px;
 }
@@ -1538,18 +1526,18 @@ body {
   left: 0;
   right: 0;
   height: 2px;
-  background: linear-gradient(90deg, transparent, rgba(255,92,0,0.0), transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--brand) 0%, transparent), transparent);
   transition: background 0.3s ease;
 }
 
 .engine-card:hover {
-  border-color: rgba(255, 92, 0, 0.25);
-  box-shadow: 0 8px 32px rgba(255, 92, 0, 0.08);
+  border-color: color-mix(in srgb, var(--brand) 25%, transparent);
+  box-shadow: 0 8px 32px color-mix(in srgb, var(--brand) 8%, transparent);
   transform: translateY(-2px);
 }
 
 .engine-card:hover::before {
-  background: linear-gradient(90deg, transparent, rgba(255,92,0,0.6), transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--brand) 60%, transparent), transparent);
 }
 
 .engine-card--accent {
@@ -1562,7 +1550,7 @@ body {
   height: 52px;
   border-radius: 14px;
   background: var(--orange-light);
-  border: 1px solid rgba(255,92,0,0.12);
+  border: 1px solid color-mix(in srgb, var(--brand) 12%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1658,9 +1646,9 @@ body {
   align-items: center;
   gap: 10px;
   padding: 16px 28px;
-  border: 1.5px solid rgba(255,92,0,0.15);
+  border: 1.5px solid color-mix(in srgb, var(--brand) 15%, transparent);
   border-radius: 12px;
-  background: rgba(255,92,0,0.03);
+  background: color-mix(in srgb, var(--brand) 3%, transparent);
 }
 
 .how-tagline-text {
