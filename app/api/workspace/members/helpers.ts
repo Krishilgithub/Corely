@@ -1,43 +1,12 @@
-import { prisma } from "@/lib/db";
-import { hasAllPermissions, hasPermission, Permissions } from "@/lib/rbac";
+import { logAudit } from "@/lib/audit";
+import { LimitExceededError } from "@/lib/billing/limits";
 
-/** The user fields the member admin routes need to reason about roles. */
-type MemberLike = {
-  role: string;
-  roleId: string | null;
-  workspaceRole: { permissions: unknown } | null;
-};
+// Membership rules live in lib/memberships.ts; re-exported for the routes that import them from here.
+export { canManageMembers, countMemberManagers, legacyRoleFor } from "@/lib/memberships";
 
 /**
- * True when this user can manage members (holds teams:manage).
- * Legacy admins with no workspace role still count, matching lib/auth-server.ts.
- */
-export function canManageMembers(user: MemberLike): boolean {
-  if (user.role === "admin" && !user.roleId) return true;
-  return hasPermission(user.workspaceRole?.permissions, Permissions.TEAMS_MANAGE);
-}
-
-/**
- * Value for the legacy users.role column. Several routes still treat
- * role === "admin" as full access, so it must follow the workspace role:
- * only a role with every permission counts as "admin".
- */
-export function legacyRoleFor(permissions: unknown): "admin" | "member" {
-  return hasAllPermissions(permissions, Object.values(Permissions)) ? "admin" : "member";
-}
-
-/** Number of people in the workspace who can still manage members. */
-export async function countMemberManagers(workspaceId: string): Promise<number> {
-  const users = await prisma.user.findMany({
-    where: { workspaceId },
-    select: { role: true, roleId: true, workspaceRole: { select: { permissions: true } } },
-  });
-  return users.filter(canManageMembers).length;
-}
-
-/**
- * Writes an audit log row, the same way the password-change route does.
- * Never fails the request: a missing audit row must not undo the change.
+ * Writes an audit log row (through lib/audit.ts). Never fails the request: a missing audit row
+ * must not undo the change. Kept for the routes that already call it; new code calls logAudit.
  */
 export async function writeAuditLog(
   workspaceId: string,
@@ -45,22 +14,18 @@ export async function writeAuditLog(
   action: string,
   details: Record<string, unknown>
 ): Promise<void> {
-  try {
-    await prisma.auditLog.create({
-      data: {
-        workspaceId,
-        userId,
-        action,
-        details: JSON.stringify({ ...details, timestamp: new Date().toISOString() }),
-      },
-    });
-  } catch {
-    // Non-fatal
-  }
+  await logAudit({
+    workspaceId,
+    userId,
+    action,
+    details: JSON.stringify({ ...details, timestamp: new Date().toISOString() }),
+    metadata: details,
+  });
 }
 
-/** Maps the errors thrown by auth() / requirePermission() to HTTP status codes. */
+/** Maps the errors thrown by auth() / requirePermission() (and plan limits) to HTTP status codes. */
 export function authErrorStatus(error: unknown): { status: number; message: string } | null {
+  if (error instanceof LimitExceededError) return { status: 402, message: error.message };
   if (!(error instanceof Error)) return null;
   if (error.message === "Unauthorized" || error.message === "User not found") {
     return { status: 401, message: "Unauthorized" };

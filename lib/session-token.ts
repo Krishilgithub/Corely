@@ -37,11 +37,20 @@ if (!process.env.JWT_SECRET) {
 
 const key = new TextEncoder().encode(process.env.JWT_SECRET || DEV_ONLY_SECRET);
 
+/**
+ * "verify": password was right, a TOTP code is still needed. "enroll": the workspace requires MFA
+ * and the user must set it up first. Either way the session can only reach /login/mfa and the MFA
+ * routes until it is replaced by a full session (lib/mfa.ts).
+ */
+export type MfaPendingKind = "verify" | "enroll";
+
 export interface SessionClaims {
   sid: string;
   userId: string;
   workspaceId: string;
   email?: string;
+  /** Present only on a short-lived "MFA pending" session. */
+  mfa?: MfaPendingKind;
 }
 
 export async function signSessionToken(claims: SessionClaims, expiresAt: Date): Promise<string> {
@@ -76,6 +85,7 @@ export async function verifySessionToken(token: string | undefined | null): Prom
       userId: payload.userId,
       workspaceId: payload.workspaceId,
       email: typeof payload.email === "string" ? payload.email : undefined,
+      ...(payload.mfa === "verify" || payload.mfa === "enroll" ? { mfa: payload.mfa } : {}),
     };
   } catch {
     return null;

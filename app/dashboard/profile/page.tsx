@@ -12,6 +12,7 @@ import { useRefreshHandler } from "@/lib/mobile";
 import { useAuth } from "../../lib/auth-context";
 import { useTheme } from "../../../components/ThemeProvider";
 import { ConnectedAccounts } from "./ConnectedAccounts";
+import MfaSection from "./MfaSection";
 
 // Layout and form styles come from app/dashboard/settings/settings-layout.css,
 // so this page matches the Settings page.
@@ -20,7 +21,7 @@ type ProfileTab = "general" | "security";
 
 const TABS: { id: ProfileTab; label: string; icon: typeof User }[] = [
   { id: "general", label: "General", icon: User },
-  { id: "security", label: "Password", icon: Shield },
+  { id: "security", label: "Security", icon: Shield },
 ];
 
 interface ProfileData {
@@ -530,17 +531,18 @@ export default function ProfilePage() {
                     </div>
                   </form>
 
+                  <MfaSection />
+
                   <section className="ui-card settings-card settings-unavailable" aria-label="Not available yet">
                     <div className="settings-unavailable__body">
                       <span className="settings-row-icon" aria-hidden="true"><Shield size={16} /></span>
                       <div className="settings-unavailable__text">
                         <p className="settings-row-label">Not available yet</p>
                         <ul className="settings-unavailable__list">
-                          <li>Two-factor authentication</li>
                           <li>Deleting your own account</li>
                         </ul>
                         <p className="settings-row-desc">
-                          To leave this workspace, ask a workspace admin to remove you in Settings, Members.
+                          To leave a workspace, open the workspace switcher and choose Leave. A workspace admin can also remove you in Settings, Members.
                         </p>
                       </div>
                     </div>

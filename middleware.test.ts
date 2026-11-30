@@ -78,3 +78,16 @@ describe("safeNextPath", () => {
     }
   });
 });
+
+describe("middleware: MFA pending sessions", () => {
+  it("sends a session still waiting for its second factor to /login/mfa", async () => {
+    for (const mfa of ["verify", "enroll"] as const) {
+      const token = await signSessionToken({ sid: "s", userId: "u", workspaceId: "w", mfa }, new Date(Date.now() + 60_000));
+      const res = await middleware(req("/dashboard/sources", token));
+      expect(res.status).toBe(307);
+      const loc = new URL(res.headers.get("location")!);
+      expect(loc.pathname).toBe("/login/mfa");
+      expect(loc.searchParams.get("next")).toBe("/dashboard/sources");
+    }
+  });
+});

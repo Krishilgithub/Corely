@@ -671,3 +671,88 @@ a.auth-btn { text-decoration: none; }
   .auth-btn__arrow { transition: none; }
   .auth-btn:active { transform: none; }
 }
+
+/* ── Enterprise sign-in: SSO and two-factor (B5) ─────────── */
+.auth-btn--secondary {
+  margin-top: 0;
+  background: var(--surface);
+  color: var(--text-primary);
+  border: 1px solid var(--hairline);
+  box-shadow: none;
+}
+.auth-btn--secondary:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0;
+  color: var(--text-tertiary, var(--text-secondary));
+  font-size: 12px;
+  line-height: 16px;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--hairline);
+}
+.auth-input--code {
+  text-align: center;
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: 0.35em;
+  font-variant-numeric: tabular-nums;
+}
+.auth-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.auth-qr img {
+  width: 180px;
+  height: 180px;
+  border-radius: 12px;
+  background: #fff;
+  padding: 8px;
+  border: 1px solid var(--hairline);
+}
+.auth-secret {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 18px;
+  word-break: break-all;
+  color: var(--text-secondary);
+  background: var(--surface-hover);
+  border-radius: 8px;
+  padding: 8px 10px;
+  user-select: all;
+}
+.auth-codes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+  line-height: 20px;
+}
+.auth-codes li {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--surface-hover);
+  text-align: center;
+}
+.auth-note {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-secondary);
+  text-align: left;
+}

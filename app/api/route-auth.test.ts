@@ -26,6 +26,9 @@ const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as 
 
 /** Calls that prove the caller was authenticated or the request was verified. */
 const GUARD_CALLS = new Set([
+  // SCIM bearer token (lib/sso/scim.ts) and MFA-pending sessions (lib/auth-server.ts)
+  "requireScimToken",
+  "authAllowingMfaPending",
   // session
   "auth",
   "requirePermission",
@@ -66,6 +69,10 @@ const PUBLIC_ROUTES: Record<string, string> = {
   "auth/logout POST": "Clears the caller's own cookie; harmless without a session.",
   "health GET": "Uptime probe: returns status, version and DB latency only, no data.",
   "v1/openapi.json GET": "Public API description (OpenAPI 3.1); no workspace data.",
+  "auth/sso/lookup POST": "Says whether an email domain uses SSO; rate limited; no account data.",
+  "auth/sso/oidc/callback GET": "IdP redirect; guarded by the single-use browser-bound flow cookie (state/PKCE/nonce) and ID-token validation.",
+  "auth/sso/saml/[connectionId]/acs POST": "SAML ACS; guarded by signature/issuer/audience/recipient/InResponseTo/replay validation.",
+  "auth/sso/saml/[connectionId]/metadata GET": "SAML SP metadata; no secrets.",
 };
 
 /**

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useId, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Building2, Bell, ChevronDown, Search, Sun, Moon, Loader2, Settings, HelpCircle, LogOut, User } from "lucide-react";
+import { Bell, ChevronDown, Search, Sun, Moon, Loader2, Settings, HelpCircle, LogOut, User } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -12,6 +12,7 @@ import { apiFetch } from "@/lib/client-api";
 import { switchThemeWithTransition } from "@/lib/theme-transition";
 import { useIsCompact } from "@/lib/mobile";
 import HelpModal from "./HelpModal";
+import { DesktopWorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { openCommandPalette } from "./CommandPalette";
 import {
   type AppNotification,
@@ -226,11 +227,8 @@ function DesktopTopbar() {
   return (
     <header className="db-topbar">
       <div className="db-topbar-left">
-        {/* Workspace name. Each user has one workspace, so this is a label, not a switcher. */}
-        <div className="db-ws-btn db-ws-label" title={workspace?.name || "Workspace"}>
-          <Building2 size={16} aria-hidden="true" />
-          <span>{workspace?.name || "Workspace"}</span>
-        </div>
+        {/* Workspace switcher (ENT-31): switch, create or leave a workspace. */}
+        <DesktopWorkspaceSwitcher currentName={workspace?.name || "Workspace"} />
 
         {/* Opens the one command palette (also Cmd/Ctrl+K). */}
         <button

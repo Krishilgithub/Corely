@@ -5,6 +5,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { DefaultRoles } from "@/lib/rbac";
 import { startSession } from "@/lib/session";
+import { logAudit } from "@/lib/audit";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -34,9 +35,11 @@ export async function POST(request: NextRequest) {
 
     const { name, company, email, password } = result.data;
     
-    // Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
+    // Emails are globally unique (one account, many workspaces). Someone who already has an
+    // account creates more workspaces from the workspace switcher instead.
+    const existingUser = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } },
+      select: { id: true },
     });
 
     if (existingUser) {
@@ -86,6 +89,8 @@ export async function POST(request: NextRequest) {
           workspaceId: workspace.id,
           passwordChangedAt: new Date(),
           lastLoginAt: new Date(),
+          // ENT-31: every user is a member of their workspaces through a Membership row.
+          memberships: { create: { workspaceId: workspace.id, roleId: adminRole?.id ?? null, status: "active" } },
         },
         include: { workspace: true, workspaceRole: true },
       });
@@ -94,6 +99,15 @@ export async function POST(request: NextRequest) {
     });
 
     await startSession(user, request.headers);
+    await logAudit({
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      action: "auth.register",
+      details: "Created the account and the workspace",
+      targetType: "workspace",
+      targetId: user.workspaceId,
+      request,
+    });
 
     return successResponse({
       user: {

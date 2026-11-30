@@ -20,11 +20,20 @@ export const PERMISSION_OPTIONS: { value: string; label: string }[] = [
   { value: "teams:manage", label: "Manage teams, members and roles" },
   { value: "sources:read", label: "View sources" },
   { value: "sources:write", label: "Connect and manage sources" },
+  { value: "sources:manage", label: "Administer every source (without reading it)" },
+  { value: "sources:read_all", label: "Read every source, including private mailboxes" },
   { value: "projects:read", label: "View projects and workflows" },
   { value: "projects:manage", label: "Manage projects and workflows" },
+  { value: "members:manage", label: "Invite, deactivate and remove members" },
+  { value: "settings:manage", label: "Manage workspace settings, SSO and security" },
+  { value: "audit:read", label: "View the audit log" },
+  { value: "apikeys:manage", label: "Manage API keys" },
+  { value: "billing:manage", label: "Manage billing and plans" },
 ];
 
 export const MANAGE_MEMBERS = "teams:manage";
+/** Sign-in policy: SSO, domains, SCIM, "Require two-factor". */
+export const MANAGE_SETTINGS = "settings:manage";
 
 export function permissionLabel(value: string): string {
   return PERMISSION_OPTIONS.find((p) => p.value === value)?.label ?? value;

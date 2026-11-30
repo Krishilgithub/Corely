@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import {
   Bell,
   Brain,
-  Building2,
   ChevronRight,
   FolderKanban,
   HelpCircle,
@@ -25,6 +24,7 @@ import { COMPACT_QUERY, useRefreshHandler } from "@/lib/mobile";
 import { switchThemeWithTransition } from "@/lib/theme-transition";
 import { useAuth } from "../../lib/auth-context";
 import HelpModal from "../components/HelpModal";
+import { MobileWorkspaceRows } from "../components/WorkspaceSwitcher";
 import { refreshUnread, useUnreadCount } from "../components/mobile/unread";
 
 type Usage = { plan: string; docsIndexed: number; chatsThisMonth: number };
@@ -127,8 +127,9 @@ export default function MenuPage() {
         </ListGroup>
       )}
 
+      <MobileWorkspaceRows planHint={planHint} />
+
       <ListGroup title="Workspace">
-        <ListRow icon={Building2} tone="slate" label={workspace?.name || "Workspace"} hint={planHint} />
         {can("teams:read") && <ListRow href="/dashboard/teams" icon={Users} tone="blue" label="Teams" />}
         {can("projects:read") && <ListRow href="/dashboard/workflows" icon={Workflow} tone="teal" label="Automations" />}
         <ListRow

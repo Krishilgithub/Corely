@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { KeyRound, LogOut, Mail, Monitor, Smartphone, Tablet, type LucideIcon } from "lucide-react";
+import { Fingerprint, KeyRound, LogOut, Mail, Monitor, ShieldCheck, Smartphone, Tablet, type LucideIcon } from "lucide-react";
 import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { ListGroup, ListRow } from "@/components/ui/list-group";
-import { ErrorState } from "@/components/ui/feedback";
+import { ErrorState, Switch } from "@/components/ui/feedback";
 import { useConfirm } from "@/components/ui/confirm";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { formatDateTime, NotAvailableCard, SettingsSectionHead } from "./shared";
+import { formatDateTime, ReadOnlyNote, SettingsSectionHead } from "./shared";
 
 interface DeviceSession {
   id: string;
@@ -54,12 +54,12 @@ export default function SecurityTab() {
 
   return (
     <div className="settings-stack">
-      <SettingsSectionHead title="Security" description="How people sign in, and where you're signed in." />
+      <SettingsSectionHead title="Security" description="How people sign in, the workspace's sign-in policy, and where you're signed in." />
 
       {compact ? (
         <ListGroup
           title="Sign-in"
-          footer="Everyone signs in with their email address and password. Each person changes their own password on their profile."
+          footer="People sign in with their email and password (plus two-factor if they turned it on), or with SSO. Each person manages their own password and two-factor on their profile."
         >
           <ListRow icon={Mail} tone="blue" label="Email and password" value="On" />
           <ListRow icon={KeyRound} tone="slate" label="Change your password" href="/dashboard/profile?tab=security" />
@@ -72,29 +72,151 @@ export default function SecurityTab() {
               <div>
                 <p className="settings-row-label">Email and password sign-in</p>
                 <p className="settings-row-desc">
-                  Everyone signs in with their email address and password. Each person changes their own password on their profile.
-                  Changing or resetting a password signs out the other devices.
+                  People sign in with their email and password (plus a code from an authenticator app when two-factor is on), or with single sign-on.
+                  Each person manages their own password and two-factor on their profile. Changing or resetting a password signs out the other devices.
                 </p>
               </div>
             </div>
             <div className="settings-row-control">
               <Link href="/dashboard/profile?tab=security" className="ui-btn ui-btn--secondary">
-                Change your password
+                Password and two-factor
               </Link>
             </div>
           </div>
         </div>
       )}
 
-      <SignedInDevices />
+      <SignInPolicy />
 
-      <NotAvailableCard
-        items={[
-          "Single sign-on (SAML or OIDC)",
-          "SCIM user provisioning",
-          "Requiring two-factor authentication",
-        ]}
-      />
+      <SignedInDevices />
+    </div>
+  );
+}
+
+interface SecurityPolicy {
+  requireMfa: boolean;
+  canManage: boolean;
+  sso: { name: string; type: string; enforced: boolean } | null;
+  mfa: { enrolled: number; total: number } | null;
+}
+
+/** Workspace sign-in policy: "Require two-factor authentication" and the SSO status (ENT-07). */
+function SignInPolicy() {
+  const compact = useIsCompact();
+  const confirm = useConfirm();
+  const [policy, setPolicy] = useState<SecurityPolicy | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setPolicy(await apiFetch<SecurityPolicy>("/api/settings/security"));
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+  useRefreshHandler(() => load());
+
+  const toggle = async (next: boolean) => {
+    if (!policy) return;
+    if (next) {
+      const ok = await confirm({
+        title: "Require two-factor authentication?",
+        description: "Everyone who signs in with a password must set up an authenticator app on their next sign-in. People who sign in with SSO use your identity provider's MFA instead.",
+        confirmLabel: "Require it",
+      });
+      if (!ok) return;
+    }
+    setSaving(true);
+    try {
+      await apiFetch("/api/settings/security", { method: "PATCH", json: { requireMfa: next } });
+      setPolicy({ ...policy, requireMfa: next });
+      toast.success(next ? "Two-factor authentication is now required" : "Two-factor authentication is no longer required");
+    } catch (err) {
+      toast.error(errorMessage(err, "Couldn't change the setting."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (error) return <ErrorState title="Couldn't load the sign-in policy" message={error} onRetry={load} />;
+  if (!policy) return <div className="ui-skeleton" style={{ height: 120, borderRadius: 12 }} aria-busy="true" />;
+
+  const ssoValue = policy.sso ? (policy.sso.enforced ? "Required" : "On") : "Off";
+  const ssoHint = policy.sso
+    ? `${policy.sso.name} (${policy.sso.type.toUpperCase()})${policy.sso.enforced ? ": password sign-in is blocked for your verified domains" : ""}`
+    : "Let people sign in with Okta, Microsoft Entra ID or Google Workspace.";
+  const mfaHint = policy.mfa ? `${policy.mfa.enrolled} of ${policy.mfa.total} people have it on.` : undefined;
+
+  if (compact) {
+    return (
+      <ListGroup
+        title="Sign-in policy"
+        footer={policy.canManage ? "SSO sign-ins rely on your identity provider's MFA." : "Only workspace admins can change these."}
+      >
+        <div className="ui-list-row">
+          <span className="ui-list-row__main">
+            <span className="ui-list-row__text">
+              <span className="ui-list-row__label">Require two-factor</span>
+              {mfaHint && <span className="ui-list-row__hint">{mfaHint}</span>}
+            </span>
+            <span className="ui-list-row__value">
+              <Switch checked={policy.requireMfa} onCheckedChange={toggle} disabled={!policy.canManage || saving} label="Require two-factor authentication" />
+            </span>
+          </span>
+        </div>
+        <ListRow icon={Fingerprint} tone="blue" label="Single sign-on" hint={ssoHint} value={ssoValue} href={policy.canManage ? "/dashboard/settings/sso" : undefined} />
+        <ListRow icon={ShieldCheck} tone="green" label="Your two-factor" href="/dashboard/profile?tab=security" />
+      </ListGroup>
+    );
+  }
+
+  return (
+    <div className="ui-card settings-card">
+      <div className="ui-card-header">
+        <div className="settings-card-heading">
+          <p className="type-heading">Sign-in policy</p>
+          <p className="type-caption">Rules for everyone in this workspace.</p>
+        </div>
+      </div>
+      <div className="settings-row">
+        <div className="settings-row-left">
+          <div className="settings-row-icon" aria-hidden="true"><ShieldCheck size={16} /></div>
+          <div>
+            <p className="settings-row-label" id="require-mfa-label">Require two-factor authentication</p>
+            <p className="settings-row-desc">
+              People who sign in with a password must use an authenticator app; anyone without one sets it up on their next sign-in.
+              {mfaHint ? ` ${mfaHint}` : ""} SSO sign-ins rely on your identity provider&apos;s MFA.
+            </p>
+          </div>
+        </div>
+        <div className="settings-row-control">
+          <Switch checked={policy.requireMfa} onCheckedChange={toggle} disabled={!policy.canManage || saving} label="Require two-factor authentication" />
+        </div>
+      </div>
+      <div className="settings-row">
+        <div className="settings-row-left">
+          <div className="settings-row-icon" aria-hidden="true"><Fingerprint size={16} /></div>
+          <div>
+            <p className="settings-row-label">Single sign-on <StatusBadge tone={policy.sso ? "success" : "neutral"}>{ssoValue}</StatusBadge></p>
+            <p className="settings-row-desc">{ssoHint}</p>
+          </div>
+        </div>
+        {policy.canManage && (
+          <div className="settings-row-control">
+            <Link href="/dashboard/settings/sso" className="ui-btn ui-btn--secondary">Manage SSO</Link>
+          </div>
+        )}
+      </div>
+      {!policy.canManage && (
+        <div className="settings-card-body settings-card-body--tight">
+          <ReadOnlyNote>Only workspace admins can change the sign-in policy.</ReadOnlyNote>
+        </div>
+      )}
     </div>
   );
 }

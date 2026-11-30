@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useAuth } from "../lib/auth-context";
+import { postLoginPath } from "../lib/auth-context";
 import { apiFetch, errorMessage } from "@/lib/client-api";
-import { Loader2, ArrowLeft, ArrowRight, Eye, EyeOff, CheckCircle, AlertCircle } from "lucide-react";
+import { Loader2, ArrowLeft, ArrowRight, Eye, EyeOff, CheckCircle, AlertCircle, KeyRound } from "lucide-react";
 import Link from "next/link";
 import CorelyLogo from "@/components/icons/corely-logo";
 import { useIsCompact } from "@/lib/mobile";
@@ -45,13 +45,54 @@ function ErrorBanner({ error, id }: { error: string | null; id?: string }) {
   );
 }
 
+type SignInResult = { kind: "done"; next: string } | { kind: "sso"; message: string; ssoUrl: string };
+
+/** Adds the page's `next` to an SSO start URL, so SSO lands where the person was going. */
+function withNext(url: string): string {
+  if (typeof window === "undefined") return url;
+  const next = new URLSearchParams(window.location.search).get("next");
+  return next ? `${url}&next=${encodeURIComponent(next)}` : url;
+}
+
+/**
+ * Password sign-in. The server may answer: signed in; "two-factor code needed" (an MFA pending
+ * session, go to /login/mfa); or "your company uses SSO" (403 sso_required). Throws with a message
+ * that can be shown on the page.
+ */
+async function passwordSignIn(email: string, password: string): Promise<SignInResult> {
+  let res: Response;
+  try {
+    res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+  } catch {
+    throw new Error("Couldn't reach Corely. Check your connection and try again.");
+  }
+  const body = (await res.json().catch(() => null)) as
+    | { data?: { mfaRequired?: string; user?: unknown }; error?: string; code?: string; ssoUrl?: string }
+    | null;
+  const next = postLoginPath(window.location.search);
+  if (res.ok && body?.data?.mfaRequired) return { kind: "done", next: `/login/mfa?next=${encodeURIComponent(next)}` };
+  if (res.ok && body?.data?.user) return { kind: "done", next };
+  if (res.status === 403 && body?.code === "sso_required" && body.ssoUrl) {
+    return { kind: "sso", message: body.error || "Your company signs in with single sign-on.", ssoUrl: body.ssoUrl };
+  }
+  if (res.status === 401 || res.status === 400) throw new Error("That email and password don't match. Check them and try again.");
+  if (res.status === 429) throw new Error(body?.error || "Too many sign-in attempts. Wait 15 minutes and try again.");
+  if (res.status === 403) throw new Error(body?.error || "This account has been deactivated. Ask a workspace admin to restore it.");
+  throw new Error("Sign-in isn't working right now. Try again in a moment.");
+}
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { login } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Set when the email's company enforces single sign-on: where to continue.
+  const [ssoUrl, setSsoUrl] = useState<string | null>(null);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const compact = useIsCompact();
@@ -72,14 +113,31 @@ export default function LoginPage() {
       return;
     }
     setError(null);
+    setSsoUrl(null);
     setIsSubmitting(true);
     try {
-      await login(email, password);
+      const result = await passwordSignIn(email.trim(), password);
+      if (result.kind === "sso") {
+        setError(result.message);
+        setSsoUrl(result.ssoUrl);
+        return;
+      }
+      // A full page load, so the dashboard starts with the new session (and the right workspace).
+      window.location.assign(result.next);
     } catch (err) {
       setError(errorMessage(err, "Sign-in failed. Try again."));
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const ssoHref = () => {
+    const p = new URLSearchParams();
+    if (email.trim()) p.set("email", email.trim());
+    const next = new URLSearchParams(window.location.search).get("next");
+    if (next) p.set("next", next);
+    const q = p.toString();
+    return `/login/sso${q ? `?${q}` : ""}`;
   };
 
   const handleResetSubmit = async (e: React.FormEvent) => {
@@ -139,7 +197,7 @@ export default function LoginPage() {
                     className="auth-input"
                     placeholder="you@company.com"
                     value={email}
-                    onChange={(e) => { setEmail(e.target.value); setError(null); }}
+                    onChange={(e) => { setEmail(e.target.value); setError(null); setSsoUrl(null); }}
                     required
                     autoComplete="email"
                     enterKeyHint="next"
@@ -183,6 +241,13 @@ export default function LoginPage() {
 
                 {compact && <ErrorBanner error={error} id="login-error" />}
 
+                {ssoUrl ? (
+                  <a className="auth-btn" href={withNext(ssoUrl)}>
+                    <KeyRound size={16} aria-hidden="true" />
+                    <span>Continue with SSO</span>
+                    <ArrowRight size={16} className="auth-btn__arrow" />
+                  </a>
+                ) : (
                 <button
                   type="submit"
                   className="auth-btn"
@@ -199,6 +264,17 @@ export default function LoginPage() {
                       <ArrowRight size={16} className="auth-btn__arrow" />
                     </>
                   )}
+                </button>
+                )}
+
+                <div className="auth-divider" aria-hidden="true">or</div>
+                <button
+                  type="button"
+                  className="auth-btn auth-btn--secondary"
+                  onClick={() => window.location.assign(ssoHref())}
+                >
+                  <KeyRound size={16} aria-hidden="true" />
+                  <span>Sign in with SSO</span>
                 </button>
               </form>
             </div>

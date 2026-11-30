@@ -8,6 +8,14 @@
  * - revokeAllSessions(userId, { exceptSessionId }): password change (keep the current
  *   device), password reset and deactivation (everything).
  * - validateSession: used by auth() in lib/auth-server.ts.
+ * - beginSignIn: password and SSO sign-in. Decides whether the new session is a full one or a
+ *   short-lived "MFA pending" one (lib/mfa.ts, /login/mfa).
+ *
+ * Workspaces (ENT-31): a session belongs to one workspace (sessions.workspace_id). validateSession
+ * returns the user with workspaceId / workspace / roleId / workspaceRole / role taken from their
+ * Membership of that workspace, so every route that reads `user.workspaceId` or
+ * `user.workspaceRole` acts in the active workspace with the right role. Users with no membership
+ * rows at all (legacy) fall back to users.workspace_id / users.role_id.
  */
 import { cookies } from "next/headers";
 import type { Prisma } from "@prisma/client";
@@ -18,9 +26,15 @@ import {
   SESSION_TTL_SEC,
   signSessionToken,
   verifySessionToken,
+  type MfaPendingKind,
 } from "@/lib/session-token";
+import { legacyRoleFor } from "@/lib/memberships";
+import { workspaceRequiresMfa } from "@/lib/mfa";
 
 export { SESSION_COOKIE, SESSION_TTL_SEC } from "@/lib/session-token";
+
+/** How long an "MFA pending" session lasts: enough to open an authenticator app, no more. */
+export const MFA_PENDING_TTL_SEC = 10 * 60;
 
 /** lastSeenAt is written at most this often per session, to keep auth() cheap. */
 export const LAST_SEEN_INTERVAL_MS = 5 * 60 * 1000;
@@ -45,9 +59,10 @@ export function requestMeta(headers: Headers): RequestMeta {
 export async function createSession(
   user: { id: string; workspaceId: string; email: string },
   meta: RequestMeta = {},
-  options: { mfaVerified?: boolean; ttlSec?: number } = {}
+  options: { mfaVerified?: boolean; ttlSec?: number; mfaPending?: MfaPendingKind | null } = {}
 ): Promise<{ session: SessionRow; token: string }> {
-  const expiresAt = new Date(Date.now() + (options.ttlSec ?? SESSION_TTL_SEC) * 1000);
+  const ttl = options.mfaPending ? Math.min(options.ttlSec ?? MFA_PENDING_TTL_SEC, MFA_PENDING_TTL_SEC) : options.ttlSec ?? SESSION_TTL_SEC;
+  const expiresAt = new Date(Date.now() + ttl * 1000);
   const session = await prisma.session.create({
     data: {
       userId: user.id,
@@ -56,11 +71,17 @@ export async function createSession(
       lastSeenAt: new Date(),
       ip: meta.ip ?? null,
       userAgent: meta.userAgent ?? null,
-      mfaVerified: options.mfaVerified ?? false,
+      mfaVerified: options.mfaPending ? false : options.mfaVerified ?? false,
     },
   });
   const token = await signSessionToken(
-    { sid: session.id, userId: user.id, workspaceId: user.workspaceId, email: user.email },
+    {
+      sid: session.id,
+      userId: user.id,
+      workspaceId: user.workspaceId,
+      email: user.email,
+      ...(options.mfaPending ? { mfa: options.mfaPending } : {}),
+    },
     expiresAt
   );
   // Housekeeping: drop this user's sessions that ended more than 30 days ago.
@@ -98,7 +119,7 @@ export async function clearSessionCookie(): Promise<void> {
 export async function startSession(
   user: { id: string; workspaceId: string; email: string },
   headers: Headers,
-  options: { mfaVerified?: boolean } = {}
+  options: { mfaVerified?: boolean; mfaPending?: MfaPendingKind | null } = {}
 ): Promise<SessionRow> {
   const { session, token } = await createSession(user, requestMeta(headers), options);
   await setSessionCookie(token, session.expiresAt);
@@ -115,11 +136,30 @@ export async function currentSessionId(): Promise<string | null> {
 /**
  * Loads and checks the session behind a cookie token. Returns null when the
  * token is invalid, the row is missing, revoked or expired, the token doesn't
- * match the row, or the user is deactivated or no longer in that workspace.
+ * match the row, the user is deactivated, is no longer an active member of the
+ * session's workspace, or the session is still waiting for MFA.
  */
 export async function validateSession(
   token: string | undefined | null
 ): Promise<{ session: SessionRow; user: SessionUser } | null> {
+  const res = await loadSession(token);
+  if (!res || res.mfaPending) return null;
+  return { session: res.session, user: res.user };
+}
+
+/**
+ * Like validateSession, but also accepts an "MFA pending" session and says which kind it is.
+ * Only the MFA routes (app/api/auth/mfa/**) use this.
+ */
+export async function validateSessionAllowingMfaPending(
+  token: string | undefined | null
+): Promise<{ session: SessionRow; user: SessionUser; mfaPending: MfaPendingKind | null } | null> {
+  return loadSession(token);
+}
+
+async function loadSession(
+  token: string | undefined | null
+): Promise<{ session: SessionRow; user: SessionUser; mfaPending: MfaPendingKind | null } | null> {
   const claims = await verifySessionToken(token);
   if (!claims) return null;
 
@@ -131,12 +171,75 @@ export async function validateSession(
   const now = new Date();
   if (row.revokedAt || row.expiresAt <= now) return null;
   if (row.userId !== claims.userId || row.workspaceId !== claims.workspaceId) return null;
-  const { user, ...session } = row;
-  if (!user || user.status === "deactivated") return null;
-  if (user.workspaceId !== session.workspaceId) return null;
+  const { user: rawUser, ...session } = row;
+  if (!rawUser || rawUser.status === "deactivated") return null;
 
-  await touchSession(session, now);
-  return { session, user };
+  const user = await userInWorkspace(rawUser, session.workspaceId);
+  if (!user) return null;
+
+  let mfaPending: MfaPendingKind | null = null;
+  if (!session.mfaVerified) {
+    if (claims.mfa) mfaPending = claims.mfa;
+    // The user has MFA but this session never passed it (e.g. it predates enrolment on another
+    // device): not a valid session. Enrolling marks the enrolling session verified.
+    else if (rawUser.mfaEnabledAt) return null;
+  }
+
+  if (!mfaPending) await touchSession(session, now);
+  return { session, user, mfaPending };
+}
+
+/**
+ * The user as seen from inside one workspace: workspaceId, workspace, roleId, workspaceRole and the
+ * legacy role all come from their Membership of that workspace. Null when they are not an active
+ * member. Users with no membership rows at all (legacy) are members of their home workspace only.
+ */
+export async function userInWorkspace(user: SessionUser, workspaceId: string): Promise<SessionUser | null> {
+  const membership = await prisma.membership.findUnique({
+    where: { userId_workspaceId: { userId: user.id, workspaceId } },
+    include: { workspace: true, role: true },
+  });
+  if (membership) {
+    if (membership.status !== "active") return null;
+    const sameAsHome = membership.workspaceId === user.workspaceId && membership.roleId === user.roleId;
+    return {
+      ...user,
+      workspaceId: membership.workspaceId,
+      workspace: membership.workspace,
+      roleId: membership.roleId,
+      workspaceRole: membership.role,
+      role: sameAsHome ? user.role : membership.role ? legacyRoleFor(membership.role.permissions) : "member",
+    };
+  }
+  if (user.workspaceId !== workspaceId) return null;
+  const anyMembership = await prisma.membership.count({ where: { userId: user.id } });
+  return anyMembership === 0 ? user : null;
+}
+
+/**
+ * Starts a sign-in for a user whose first factor (password or SSO) succeeded, in `workspaceId`.
+ * - Password sign-in of a user with MFA turned on → "verify" pending session.
+ * - Password sign-in to a workspace that requires MFA, user not enrolled → "enroll" pending session.
+ * - SSO sign-ins count as MFA-verified: the identity provider owns the second factor.
+ * Sets the cookie and returns the session and what (if anything) is still pending.
+ */
+export async function beginSignIn(
+  user: { id: string; email: string; mfaEnabledAt: Date | null },
+  workspace: { id: string; settings: unknown },
+  headers: Headers,
+  options: { method: "password" | "sso" }
+): Promise<{ session: SessionRow; mfaPending: MfaPendingKind | null }> {
+  let mfaPending: MfaPendingKind | null = null;
+  if (options.method === "password") {
+    if (user.mfaEnabledAt) mfaPending = "verify";
+    else if (workspaceRequiresMfa(workspace.settings)) mfaPending = "enroll";
+  }
+  const session = await startSession(
+    { id: user.id, email: user.email, workspaceId: workspace.id },
+    headers,
+    mfaPending ? { mfaPending } : { mfaVerified: options.method === "sso" }
+  );
+  return { session, mfaPending };
 }
 
 /** Records activity, at most once every LAST_SEEN_INTERVAL_MS per session. */

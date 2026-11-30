@@ -31,3 +31,4 @@ One file per area, named `NN-area.md` (NN = wave, e.g. `10-auth-sessions.md`). U
 | [15-db-sync.md](15-db-sync.md) | Why `prisma db push` is banned and how `npm run db:sync` applies schema + SQL |
 
 Later waves add their own entries below as they land.
+| [24-enterprise-identity.md](24-enterprise-identity.md) | Memberships and workspace switching, deactivation, TOTP MFA, OIDC/SAML SSO, verified domains, SCIM |

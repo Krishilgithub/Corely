@@ -60,7 +60,7 @@ export async function POST(req: Request) {
       },
     });
 
-    await writeAuditLog(user.workspaceId, user.id, "role_created", {
+    await writeAuditLog(user.workspaceId, user.id, "role.create", {
       name: role.name,
       permissions: Array.from(new Set(permissions)),
     });
