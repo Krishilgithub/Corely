@@ -261,7 +261,7 @@ export async function runBoxSync(sourceId: string, ctx: ConnectorSyncContext, de
   if (!source) return;
   const { runId } = ctx;
   const client = await providerClientForSource(BOX_OAUTH, source.id, deps);
-  const checkTime = syncDeadline(deps.budgetMs);
+  const checkTime = syncDeadline(deps.budgetMs, deps.now);
   const skips = new SkipLog();
   const cursor = readBoxCursor(source.syncCursor);
   const hint = readBoxHint(ctx.hint);

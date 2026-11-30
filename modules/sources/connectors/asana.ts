@@ -465,257 +465,257 @@ export async function runAsanaSync(sourceId: string, ctx: ConnectorSyncContext, 
   if (!source) return;
   const { runId } = ctx;
   const client = await providerClientForSource(ASANA_OAUTH, source.id, deps);
-  const checkTime = syncDeadline(deps.budgetMs);
+  const checkTime = syncDeadline(deps.budgetMs, deps.now);
   const cursor = readAsanaCursor(source.syncCursor);
   const hint = readAsanaHint(ctx.hint);
   const saveCursor = async () => {
     await prisma.source.updateMany({ where: { id: source.id }, data: { syncCursor: cursor as object } });
   };
 
-  // Who connected (ExternalIdentity) and which workspaces to index.
-  const me = await fetchAsanaMe(client);
-  await recordAsanaIdentity(source.userId, me.gid, me.email);
-  const config = (source.config ?? {}) as Record<string, unknown>;
-  if (config.asanaUserGid !== me.gid || config.asanaEmail !== (me.email ?? null)) {
-    await mergeSourceConfig(source.id, { asanaUserGid: me.gid, asanaEmail: me.email ?? null });
-  }
-  const chosen = Array.isArray(config.asanaWorkspaceGids) ? new Set((config.asanaWorkspaceGids as unknown[]).map(String)) : null;
-  const workspaces = (me.workspaces ?? []).filter(w => !chosen || chosen.has(w.gid));
-
-  // ── Projects and their access ──
-  const projects = new Map<string, AsanaProject>();
-  for (const ws of workspaces) {
-    for (const p of await asanaAll<AsanaProject>(client, "/projects", { workspace: ws.gid, opt_fields: PROJECT_FIELDS }, checkTime)) {
-      projects.set(p.gid, { ...p, workspace: p.workspace ?? { gid: ws.gid, name: ws.name } });
+  let paused = false;
+  try {
+    // Who connected (ExternalIdentity) and which workspaces to index.
+    const me = await fetchAsanaMe(client);
+    await recordAsanaIdentity(source.userId, me.gid, me.email);
+    const config = (source.config ?? {}) as Record<string, unknown>;
+    if (config.asanaUserGid !== me.gid || config.asanaEmail !== (me.email ?? null)) {
+      await mergeSourceConfig(source.id, { asanaUserGid: me.gid, asanaEmail: me.email ?? null });
     }
-  }
-  const teamMembers = new Map<string, Promise<AsanaUserRef[]>>();
-  const membersOf = (teamGid: string) => {
-    let pending = teamMembers.get(teamGid);
-    if (!pending) {
-      pending = asanaAll<AsanaUserRef>(client, `/teams/${teamGid}/users`, { opt_fields: USER_FIELDS }).catch(err => {
-        // Without the team list we keep the project members only (narrower, never wider).
-        console.warn(`[Asana] Team ${teamGid} members unavailable: ${err instanceof Error ? err.message : err}`);
-        return [];
-      });
-      teamMembers.set(teamGid, pending);
-    }
-    return pending;
-  };
-  const projectAccess = new Map<string, DocumentAccessInput>();
-  for (const p of projects.values()) {
-    const needsTeam = (p.privacy_setting ?? (p.public ? "public_to_workspace" : "private_to_team")) === "private_to_team" && p.team?.gid;
-    projectAccess.set(p.gid, asanaProjectAccess(p, needsTeam ? await membersOf(p.team!.gid) : null));
-  }
-  const accessForProjects = (gids: string[]) => combineAsanaAccess(gids.map(g => projectAccess.get(g)).filter((a): a is DocumentAccessInput => !!a));
+    const chosen = Array.isArray(config.asanaWorkspaceGids) ? new Set((config.asanaWorkspaceGids as unknown[]).map(String)) : null;
+    const workspaces = (me.workspaces ?? []).filter(w => !chosen || chosen.has(w.gid));
 
-  const existing = new Map<string, ExistingDoc>(
-    (
-      await prisma.document.findMany({
-        where: { sourceId: source.id },
-        select: { id: true, externalId: true, sourceUpdatedAt: true, indexStatus: true, metadata: true },
-      })
-    ).map(d => [d.externalId, d])
-  );
-  const fresh = (externalId: string, updatedAt: string | null | undefined) => {
-    const d = existing.get(externalId);
-    return Boolean(updatedAt && d && d.indexStatus === "indexed" && d.sourceUpdatedAt && d.sourceUpdatedAt.getTime() === new Date(updatedAt).getTime());
-  };
-  const remove = async (externalIds: string[]) => {
-    const present = [...new Set(externalIds)].filter(id => existing.has(id));
-    if (present.length === 0) return;
-    await deleteDocuments({ runId, sourceId: source.id, externalIds: present });
-    for (const id of present) existing.delete(id);
-  };
-
-  // Access changes: re-apply to every document of a project whose members or privacy changed.
-  for (const [gid, access] of projectAccess) {
-    const key = accessFingerprint(access);
-    const state = (cursor.projects[gid] ??= {});
-    if (state.acl && state.acl !== key) {
-      for (const doc of existing.values()) {
-        const gids = metaProjects(doc.metadata);
-        if (gids.includes(gid)) await applyDocumentAccess(prisma, doc.id, accessForProjects(gids.filter(g => projects.has(g))));
+    // ── Projects and their access ──
+    const projects = new Map<string, AsanaProject>();
+    for (const ws of workspaces) {
+      for (const p of await asanaAll<AsanaProject>(client, "/projects", { workspace: ws.gid, opt_fields: PROJECT_FIELDS }, checkTime)) {
+        projects.set(p.gid, { ...p, workspace: p.workspace ?? { gid: ws.gid, name: ws.name } });
       }
     }
-    state.acl = key;
-  }
+    const teamMembers = new Map<string, Promise<AsanaUserRef[]>>();
+    const membersOf = (teamGid: string) => {
+      let pending = teamMembers.get(teamGid);
+      if (!pending) {
+        pending = asanaAll<AsanaUserRef>(client, `/teams/${teamGid}/users`, { opt_fields: USER_FIELDS }).catch(err => {
+          // Without the team list we keep the project members only (narrower, never wider).
+          console.warn(`[Asana] Team ${teamGid} members unavailable: ${err instanceof Error ? err.message : err}`);
+          return [];
+        });
+        teamMembers.set(teamGid, pending);
+      }
+      return pending;
+    };
+    const projectAccess = new Map<string, DocumentAccessInput>();
+    for (const p of projects.values()) {
+      const needsTeam = (p.privacy_setting ?? (p.public ? "public_to_workspace" : "private_to_team")) === "private_to_team" && p.team?.gid;
+      projectAccess.set(p.gid, asanaProjectAccess(p, needsTeam ? await membersOf(p.team!.gid) : null));
+    }
+    const accessForProjects = (gids: string[]) => combineAsanaAccess(gids.map(g => projectAccess.get(g)).filter((a): a is DocumentAccessInput => !!a));
 
-  // ── Writers ──
-  const writeProject = async (p: AsanaProject, force = false) => {
-    const externalId = asanaProjectId(p.gid);
-    if (!force && fresh(externalId, p.modified_at)) return false;
-    await upsertDocument({
-      runId,
-      sourceId: source.id,
-      externalId,
-      title: `Project: ${p.name}`,
-      url: p.permalink_url ?? null,
-      fileType: "asana_project",
-      content: asanaProjectText(p),
-      sourceUpdatedAt: p.modified_at ? new Date(p.modified_at) : null,
-      access: projectAccess.get(p.gid) ?? { mode: "source" },
-      metadata: { ...scopeMetadata(ASANA_PROVIDER, []), projectGids: [p.gid], workspaceGid: p.workspace?.gid ?? null, team: p.team?.name ?? null },
-    });
-    return true;
-  };
+    const existing = new Map<string, ExistingDoc>(
+      (
+        await prisma.document.findMany({
+          where: { sourceId: source.id },
+          select: { id: true, externalId: true, sourceUpdatedAt: true, indexStatus: true, metadata: true },
+        })
+      ).map(d => [d.externalId, d])
+    );
+    const fresh = (externalId: string, updatedAt: string | null | undefined) => {
+      const d = existing.get(externalId);
+      return Boolean(updatedAt && d && d.indexStatus === "indexed" && d.sourceUpdatedAt && d.sourceUpdatedAt.getTime() === new Date(updatedAt).getTime());
+    };
+    const remove = async (externalIds: string[]) => {
+      const present = [...new Set(externalIds)].filter(id => existing.has(id));
+      if (present.length === 0) return;
+      await deleteDocuments({ runId, sourceId: source.id, externalIds: present });
+      for (const id of present) existing.delete(id);
+    };
 
-  const writeStatusUpdates = async (p: AsanaProject) => {
-    const updates = await asanaAll<AsanaStatusUpdate>(client, "/status_updates", { parent: p.gid, opt_fields: STATUS_FIELDS }, checkTime);
-    const live = new Set<string>();
-    for (const u of updates) {
-      const externalId = asanaStatusId(p.gid, u.gid);
-      live.add(externalId);
-      const updatedAt = u.modified_at ?? u.created_at;
-      if (fresh(externalId, updatedAt)) continue;
+    // Access changes: re-apply to every document of a project whose members or privacy changed.
+    for (const [gid, access] of projectAccess) {
+      const key = accessFingerprint(access);
+      const state = (cursor.projects[gid] ??= {});
+      if (state.acl && state.acl !== key) {
+        for (const doc of existing.values()) {
+          const gids = metaProjects(doc.metadata);
+          if (gids.includes(gid)) await applyDocumentAccess(prisma, doc.id, accessForProjects(gids.filter(g => projects.has(g))));
+        }
+      }
+      state.acl = key;
+    }
+
+    // ── Writers ──
+    const writeProject = async (p: AsanaProject, force = false) => {
+      const externalId = asanaProjectId(p.gid);
+      if (!force && fresh(externalId, p.modified_at)) return false;
       await upsertDocument({
         runId,
         sourceId: source.id,
         externalId,
-        title: `Status update: ${p.name}${u.created_at ? ` (${day(u.created_at)})` : ""}`,
+        title: `Project: ${p.name}`,
         url: p.permalink_url ?? null,
-        fileType: "asana_status_update",
-        content: asanaStatusText(p.name, u),
-        sourceUpdatedAt: updatedAt ? new Date(updatedAt) : null,
+        fileType: "asana_project",
+        content: asanaProjectText(p),
+        sourceUpdatedAt: p.modified_at ? new Date(p.modified_at) : null,
         access: projectAccess.get(p.gid) ?? { mode: "source" },
-        metadata: { ...scopeMetadata(ASANA_PROVIDER, []), projectGids: [p.gid] },
+        metadata: { ...scopeMetadata(ASANA_PROVIDER, []), projectGids: [p.gid], workspaceGid: p.workspace?.gid ?? null, team: p.team?.name ?? null },
       });
-    }
-    await remove([...existing.keys()].filter(id => id.startsWith(statusPrefix(p.gid)) && !live.has(id)));
-  };
+      return true;
+    };
 
-  const fetchTask = async (gid: string): Promise<AsanaTask | null> => {
-    const res = await client.fetch(asanaUrl(`/tasks/${gid}`, { opt_fields: TASK_FIELDS }));
-    if (res.status === 404 || res.status === 403 || res.status === 410) {
-      await res.body?.cancel().catch(() => undefined);
-      return null;
-    }
-    const body = (await readJson(res)) as { data?: AsanaTask } | null;
-    if (!res.ok || !body?.data) throw new ProviderHttpError(`Asana task HTTP ${res.status}`, res.status, body);
-    return body.data;
-  };
+    const writeStatusUpdates = async (p: AsanaProject) => {
+      const updates = await asanaAll<AsanaStatusUpdate>(client, "/status_updates", { parent: p.gid, opt_fields: STATUS_FIELDS }, checkTime);
+      const live = new Set<string>();
+      for (const u of updates) {
+        const externalId = asanaStatusId(p.gid, u.gid);
+        live.add(externalId);
+        const updatedAt = u.modified_at ?? u.created_at;
+        if (fresh(externalId, updatedAt)) continue;
+        await upsertDocument({
+          runId,
+          sourceId: source.id,
+          externalId,
+          title: `Status update: ${p.name}${u.created_at ? ` (${day(u.created_at)})` : ""}`,
+          url: p.permalink_url ?? null,
+          fileType: "asana_status_update",
+          content: asanaStatusText(p.name, u),
+          sourceUpdatedAt: updatedAt ? new Date(updatedAt) : null,
+          access: projectAccess.get(p.gid) ?? { mode: "source" },
+          metadata: { ...scopeMetadata(ASANA_PROVIDER, []), projectGids: [p.gid] },
+        });
+      }
+      await remove([...existing.keys()].filter(id => id.startsWith(statusPrefix(p.gid)) && !live.has(id)));
+    };
 
-  /** Index a task we just read (or remove it when it no longer belongs here). */
-  const writeTask = async (task: AsanaTask, force: boolean): Promise<void> => {
-    const externalId = asanaTaskId(task.gid);
-    const memberProjects = (task.memberships ?? []).map(m => m.project?.gid).filter((g): g is string => !!g);
-    const indexed = memberProjects.filter(g => projects.has(g));
-    if (indexed.length === 0) {
-      // A subtask lives in its parent's text; a task only in projects we don't index is not ours.
-      if (task.parent?.gid || memberProjects.length > 0) return remove([externalId]);
-    }
-    if (!force && fresh(externalId, task.modified_at)) return;
-    const stories = await asanaAll<AsanaStory>(client, `/tasks/${task.gid}/stories`, { opt_fields: STORY_FIELDS });
-    const subtasks = task.num_subtasks === 0 ? [] : await asanaAll<AsanaSubtask>(client, `/tasks/${task.gid}/subtasks`, { opt_fields: SUBTASK_FIELDS });
-    const access = indexed.length ? accessForProjects(indexed) : asanaLooseTaskAccess(task, me);
-    const written = await upsertDocument({
-      runId,
-      sourceId: source.id,
-      externalId,
-      title: task.name || "Untitled task",
-      url: task.permalink_url ?? null,
-      fileType: "asana_task",
-      content: asanaTaskText(task, stories, subtasks),
-      sourceUpdatedAt: new Date(task.modified_at),
-      access,
-      metadata: {
-        ...scopeMetadata(ASANA_PROVIDER, []),
-        projectGids: indexed,
-        workspaceGid: task.workspace?.gid ?? null,
-        completed: Boolean(task.completed),
-        assignee: task.assignee?.name ?? null,
-        due: task.due_at ?? task.due_on ?? null,
-      },
-    });
-    existing.set(externalId, { id: written.documentId, sourceUpdatedAt: new Date(task.modified_at), indexStatus: "indexed", metadata: { projectGids: indexed } });
-  };
+    const fetchTask = async (gid: string): Promise<AsanaTask | null> => {
+      const res = await client.fetch(asanaUrl(`/tasks/${gid}`, { opt_fields: TASK_FIELDS }));
+      if (res.status === 404 || res.status === 403 || res.status === 410) {
+        await res.body?.cancel().catch(() => undefined);
+        return null;
+      }
+      const body = (await readJson(res)) as { data?: AsanaTask } | null;
+      if (!res.ok || !body?.data) throw new ProviderHttpError(`Asana task HTTP ${res.status}`, res.status, body);
+      return body.data;
+    };
 
-  const refreshTask = async (gid: string) => {
-    checkTime();
-    const task = await fetchTask(gid);
-    if (!task) return remove([asanaTaskId(gid)]);
-    if (task.parent?.gid && !(task.memberships ?? []).some(m => m.project?.gid && projects.has(m.project.gid))) {
-      // A subtask changed: its parent's document holds it.
-      const parent = await fetchTask(task.parent.gid);
-      if (parent) await writeTask(parent, true);
-      return remove([asanaTaskId(gid)]);
-    }
-    await writeTask(task, true);
-  };
+    /** Index a task we just read (or remove it when it no longer belongs here). */
+    const writeTask = async (task: AsanaTask, force: boolean): Promise<void> => {
+      const externalId = asanaTaskId(task.gid);
+      const memberProjects = (task.memberships ?? []).map(m => m.project?.gid).filter((g): g is string => !!g);
+      const indexed = memberProjects.filter(g => projects.has(g));
+      if (indexed.length === 0) {
+        // A subtask lives in its parent's text; a task only in projects we don't index is not ours.
+        if (task.parent?.gid || memberProjects.length > 0) return remove([externalId]);
+      }
+      if (!force && fresh(externalId, task.modified_at)) return;
+      const stories = await asanaAll<AsanaStory>(client, `/tasks/${task.gid}/stories`, { opt_fields: STORY_FIELDS });
+      const subtasks = task.num_subtasks === 0 ? [] : await asanaAll<AsanaSubtask>(client, `/tasks/${task.gid}/subtasks`, { opt_fields: SUBTASK_FIELDS });
+      const access = indexed.length ? accessForProjects(indexed) : asanaLooseTaskAccess(task, me);
+      const written = await upsertDocument({
+        runId,
+        sourceId: source.id,
+        externalId,
+        title: task.name || "Untitled task",
+        url: task.permalink_url ?? null,
+        fileType: "asana_task",
+        content: asanaTaskText(task, stories, subtasks),
+        sourceUpdatedAt: new Date(task.modified_at),
+        access,
+        metadata: {
+          ...scopeMetadata(ASANA_PROVIDER, []),
+          projectGids: indexed,
+          workspaceGid: task.workspace?.gid ?? null,
+          completed: Boolean(task.completed),
+          assignee: task.assignee?.name ?? null,
+          due: task.due_at ?? task.due_on ?? null,
+        },
+      });
+      existing.set(externalId, { id: written.documentId, sourceUpdatedAt: new Date(task.modified_at), indexStatus: "indexed", metadata: { projectGids: indexed } });
+    };
 
-  /** List a project's tasks (resumable), then compare ids with ours to find deletions. */
-  const listProject = async (p: AsanaProject, state: AsanaProjectState) => {
-    const resync = state.resync!;
-    for (;;) {
+    const refreshTask = async (gid: string) => {
       checkTime();
-      const page: Page<AsanaTask> = await client.json<Page<AsanaTask>>(
-        asanaUrl("/tasks", { project: p.gid, opt_fields: TASK_FIELDS, modified_since: resync.since, limit: 100, offset: resync.offset })
-      );
-      for (const task of page.data ?? []) {
+      const task = await fetchTask(gid);
+      if (!task) return remove([asanaTaskId(gid)]);
+      if (task.parent?.gid && !(task.memberships ?? []).some(m => m.project?.gid && projects.has(m.project.gid))) {
+        // A subtask changed: its parent's document holds it.
+        const parent = await fetchTask(task.parent.gid);
+        if (parent) await writeTask(parent, true);
+        return remove([asanaTaskId(gid)]);
+      }
+      await writeTask(task, true);
+    };
+
+    /** List a project's tasks (resumable), then compare ids with ours to find deletions. */
+    const listProject = async (p: AsanaProject, state: AsanaProjectState) => {
+      const resync = state.resync!;
+      for (;;) {
         checkTime();
-        await writeTask(task, false);
+        const page: Page<AsanaTask> = await client.json<Page<AsanaTask>>(
+          asanaUrl("/tasks", { project: p.gid, opt_fields: TASK_FIELDS, modified_since: resync.since, limit: 100, offset: resync.offset })
+        );
+        for (const task of page.data ?? []) {
+          checkTime();
+          await writeTask(task, false);
+        }
+        resync.offset = page.next_page?.offset ?? null;
+        await saveCursor();
+        if (!resync.offset) break;
       }
-      resync.offset = page.next_page?.offset ?? null;
+      // Deletions: our tasks of this project that Asana no longer lists there.
+      const live = new Set((await asanaAll<{ gid: string }>(client, "/tasks", { project: p.gid, opt_fields: "gid" }, checkTime)).map(t => t.gid));
+      const missing = [...existing.entries()]
+        .filter(([id, d]) => id.startsWith("asana-task-") && metaProjects(d.metadata).includes(p.gid) && !live.has(id.slice("asana-task-".length)))
+        .map(([id]) => id.slice("asana-task-".length));
+      for (const gid of missing) await refreshTask(gid);
+      await writeStatusUpdates(p);
+      state.syncedAt = resync.startedAt;
+      delete state.resync;
       await saveCursor();
-      if (!resync.offset) break;
-    }
-    // Deletions: our tasks of this project that Asana no longer lists there.
-    const live = new Set((await asanaAll<{ gid: string }>(client, "/tasks", { project: p.gid, opt_fields: "gid" }, checkTime)).map(t => t.gid));
-    const missing = [...existing.entries()]
-      .filter(([id, d]) => id.startsWith("asana-task-") && metaProjects(d.metadata).includes(p.gid) && !live.has(id.slice("asana-task-".length)))
-      .map(([id]) => id.slice("asana-task-".length));
-    for (const gid of missing) await refreshTask(gid);
-    await writeStatusUpdates(p);
-    state.syncedAt = resync.startedAt;
-    delete state.resync;
-    await saveCursor();
-  };
+    };
 
-  const syncProject = async (p: AsanaProject) => {
-    const state = (cursor.projects[p.gid] ??= {});
-    const projectChanged = await writeProject(p);
-    if (!state.resync) {
-      const result = await readAsanaEvents(client, p.gid, state.sync, checkTime);
-      if (result.kind === "gone") return; // no longer visible: handled with the removed projects next run
-      if (result.kind === "resync") {
-        state.resync = {
-          since: state.syncedAt ? new Date(Date.parse(state.syncedAt) - MODIFIED_SINCE_MARGIN_MS).toISOString() : null,
-          startedAt: new Date().toISOString(),
-        };
-        state.sync = result.sync;
-        await saveCursor();
-      } else {
-        const plan = planAsanaEvents(p.gid, result.events);
-        await remove([...plan.deletedTaskGids].map(asanaTaskId));
-        for (const gid of plan.taskGids) await refreshTask(gid);
-        if (plan.projectChanged) await writeProject(p, true);
-        if (plan.statusChanged || projectChanged) await writeStatusUpdates(p);
-        state.sync = result.sync;
-        state.syncedAt = new Date().toISOString();
-        await saveCursor();
-        return;
+    const syncProject = async (p: AsanaProject) => {
+      const state = (cursor.projects[p.gid] ??= {});
+      const projectChanged = await writeProject(p);
+      if (!state.resync) {
+        const result = await readAsanaEvents(client, p.gid, state.sync, checkTime);
+        if (result.kind === "gone") return; // no longer visible: handled with the removed projects next run
+        if (result.kind === "resync") {
+          state.resync = {
+            since: state.syncedAt ? new Date(Date.parse(state.syncedAt) - MODIFIED_SINCE_MARGIN_MS).toISOString() : null,
+            startedAt: new Date().toISOString(),
+          };
+          state.sync = result.sync;
+          await saveCursor();
+        } else {
+          const plan = planAsanaEvents(p.gid, result.events);
+          await remove([...plan.deletedTaskGids].map(asanaTaskId));
+          for (const gid of plan.taskGids) await refreshTask(gid);
+          if (plan.projectChanged) await writeProject(p, true);
+          if (plan.statusChanged || projectChanged) await writeStatusUpdates(p);
+          state.sync = result.sync;
+          state.syncedAt = new Date().toISOString();
+          await saveCursor();
+          return;
+        }
       }
-    }
-    await listProject(p, state);
-  };
+      await listProject(p, state);
+    };
 
-  const removeProject = async (gid: string) => {
-    const docs = [...existing.entries()].filter(([, d]) => metaProjects(d.metadata).includes(gid));
-    const others: string[] = [];
-    const drop: string[] = [asanaProjectId(gid)];
-    for (const [id, d] of docs) {
-      const rest = metaProjects(d.metadata).filter(g => g !== gid && projects.has(g));
-      if (id.startsWith("asana-task-") && rest.length) others.push(id.slice("asana-task-".length));
-      else drop.push(id);
-    }
-    await remove(drop);
-    for (const t of others) await refreshTask(t);
-    delete cursor.projects[gid];
-    await saveCursor();
-  };
+    const removeProject = async (gid: string) => {
+      const docs = [...existing.entries()].filter(([, d]) => metaProjects(d.metadata).includes(gid));
+      const others: string[] = [];
+      const drop: string[] = [asanaProjectId(gid)];
+      for (const [id, d] of docs) {
+        const rest = metaProjects(d.metadata).filter(g => g !== gid && projects.has(g));
+        if (id.startsWith("asana-task-") && rest.length) others.push(id.slice("asana-task-".length));
+        else drop.push(id);
+      }
+      await remove(drop);
+      for (const t of others) await refreshTask(t);
+      delete cursor.projects[gid];
+      await saveCursor();
+    };
 
-  let paused = false;
-  try {
     // Hinted tasks (from webhooks) first.
     for (const gid of new Set(hint?.taskGids ?? [])) await refreshTask(gid);
 

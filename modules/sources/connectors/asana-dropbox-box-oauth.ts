@@ -318,11 +318,11 @@ export class OutOfTime extends Error {
   }
 }
 
-export function syncDeadline(budgetMs?: number): () => void {
+export function syncDeadline(budgetMs?: number, now: () => number = Date.now): () => void {
   const budget = budgetMs ?? (Number(process.env.CONNECTOR_SYNC_BUDGET_MS) || DEFAULT_SYNC_BUDGET_MS);
-  const deadline = Date.now() + budget;
+  const deadline = now() + budget;
   return () => {
-    if (Date.now() > deadline) throw new OutOfTime();
+    if (now() > deadline) throw new OutOfTime();
   };
 }
 

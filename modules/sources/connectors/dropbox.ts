@@ -302,7 +302,7 @@ export async function runDropboxSync(sourceId: string, ctx: ConnectorSyncContext
   if (!source) return;
   const { runId } = ctx;
   const client = await providerClientForSource(DROPBOX_OAUTH, source.id, deps);
-  const checkTime = syncDeadline(deps.budgetMs);
+  const checkTime = syncDeadline(deps.budgetMs, deps.now);
   const skips = new SkipLog();
   const cursor = readDropboxCursor(source.syncCursor);
   const saveCursor = async () => {
@@ -388,9 +388,10 @@ export async function runDropboxSync(sourceId: string, ctx: ConnectorSyncContext
     for (const id of present) stored.delete(id);
   };
 
-  const removePath = async (pathLower: string) => {
+  const removePath = async (pathLower: string, keep: Set<string>) => {
     const ids = [...stored.entries()]
-      .filter(([, d]) => {
+      .filter(([id, d]) => {
+        if (keep.has(id)) return false;
         const p = pathOf(d);
         return p !== null && (p === pathLower || p.startsWith(`${pathLower}/`));
       })
@@ -473,15 +474,23 @@ export async function runDropboxSync(sourceId: string, ctx: ConnectorSyncContext
     }
   };
 
+  /**
+   * Deletions are applied after the page's files, and never to a file the page just wrote: a move
+   * arrives as "deleted <old path>" + the file at its new path, and the stored copy is reused.
+   */
   const processEntries = async (entries: DropboxEntry[], incremental: boolean) => {
+    const deletedPaths: string[] = [];
+    const written = new Set<string>();
     for (const entry of entries) {
       checkTime();
       if (entry[".tag"] === "deleted") {
-        if (incremental && entry.path_lower) await removePath(entry.path_lower);
+        if (incremental && entry.path_lower) deletedPaths.push(entry.path_lower);
       } else if (entry[".tag"] === "file" && entry.id) {
         await indexFile(entry);
+        written.add(dropboxDocId(entry.id));
       }
     }
+    for (const path of deletedPaths) await removePath(path, written);
   };
 
   const runStartedAt = (await prisma.syncRun.findUnique({ where: { id: runId }, select: { startedAt: true } }))?.startedAt ?? new Date();
