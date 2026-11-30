@@ -29,6 +29,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { chunkText } from "@/modules/ai/chunker";
 import { generateEmbeddings, EMBEDDING_MODEL, toVectorLiteral } from "@/lib/embeddings";
+import { emitEvent } from "@/lib/events";
 
 export type SyncTrigger = "manual" | "schedule" | "webhook" | "connect" | "upload" | "api";
 
@@ -155,7 +156,7 @@ export async function finishSyncRun(runId: string, input: FinishSyncRunInput): P
   const run = await prisma.syncRun.update({
     where: { id: runId },
     data: { status: input.status, finishedAt: now, error: truncateError(input.error) },
-    select: { sourceId: true, itemsFailed: true },
+    select: { sourceId: true, workspaceId: true, startedAt: true, itemsFailed: true, itemsAdded: true, itemsUpdated: true, itemsDeleted: true },
   });
 
   const source = await prisma.source.findUnique({
@@ -186,6 +187,23 @@ export async function finishSyncRun(runId: string, input: FinishSyncRunInput): P
       nextSyncAt: new Date(now.getTime() + interval * 60_000),
     },
   });
+
+  // Tell memory extraction, insights and workflows that this source changed (lib/events.ts).
+  if (!failed && run.itemsAdded + run.itemsUpdated + run.itemsDeleted > 0) {
+    await emitEvent(
+      "source.synced",
+      {
+        sourceId: source.id,
+        runId,
+        startedAt: run.startedAt.toISOString(),
+        status: input.status,
+        added: run.itemsAdded,
+        updated: run.itemsUpdated,
+        deleted: run.itemsDeleted,
+      },
+      { workspaceId: run.workspaceId, dedupeKey: `source.synced:${runId}` }
+    );
+  }
 }
 
 // ── Documents ────────────────────────────────────────────────────────────────

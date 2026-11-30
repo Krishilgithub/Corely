@@ -51,6 +51,9 @@ model Workspace {
   verifiedDomains      VerifiedDomain[]
   scimTokens           ScimToken[]
   dataExports          DataExport[]
+  workflowRuns         WorkflowRun[]
+  approvals            Approval[]
+  insights             Insight[]
 
   @@map("workspaces")
 }
@@ -174,8 +177,9 @@ model Document {
   indexError      String?   @map("index_error")
 
   // Wave 2: permissions mirrored from the source tool (CON-02)
-  aclMode String           @default("source") @map("acl_mode") // source = follow the source's visibility | restricted = only principals in DocumentAccess | public = anyone who can see the source
-  access  DocumentAccess[]
+  aclMode       String           @default("source") @map("acl_mode") // source = follow the source's visibility | restricted = only principals in DocumentAccess | public = anyone who can see the source
+  access        DocumentAccess[]
+  feedbackScore Float            @default(0) @map("feedback_score") // learning loop: helpful/unhelpful answers citing it
 
   @@unique([sourceId, externalId])
   @@map("documents")
@@ -194,6 +198,10 @@ model ChatSession {
   userId     String? @map("user_id") @db.Uuid
   visibility String  @default("private") // private | workspace
   user       User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  // Wave 3: conversations that started outside the web app (Slack/Teams bots, API)
+  channel          String  @default("web") // web | slack | teams | api
+  externalThreadId String? @map("external_thread_id")
 
   @@map("chat_sessions")
 }
@@ -287,6 +295,14 @@ model OrgMemory {
   project        Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   sourceDocument Document? @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
 
+  // Wave 3: authorship, lifecycle and retrieval (AI-09)
+  authorId     String?                      @map("author_id") @db.Uuid
+  status       String                       @default("active") // active | superseded | archived
+  supersededBy String?                      @map("superseded_by") @db.Uuid
+  visibility   String                       @default("workspace") // workspace | private
+  embedding    Unsupported("vector(1536)")? // HNSW index in prisma/sql
+  updatedAt    DateTime?                    @map("updated_at")
+
   @@index([projectId, occurredAt])
   @@map("org_memories")
 }
@@ -297,7 +313,10 @@ model MemorySnapshot {
   title       String
   createdAt   DateTime @default(now()) @map("created_at")
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  summary     String?
+  content     Json      @default("{}") // frozen list of memories at snapshot time
+  createdById String?   @map("created_by_id") @db.Uuid
 
   @@map("memory_snapshots")
 }
@@ -326,6 +345,14 @@ model Workflow {
 
   workspace  Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   activities WorkflowActivity[]
+
+  // Wave 3: executable definition (AI-03)
+  enabled     Boolean       @default(false)
+  trigger     Json          @default("{}") // { type: "manual" | "schedule" | "event", cron?, timezone?, event?, filter? }
+  definition  Json          @default("{}") // { steps: [{ key, type, config, requiresApproval? }] }
+  nextRunAt   DateTime?     @map("next_run_at")
+  createdById String?       @map("created_by_id") @db.Uuid
+  runs        WorkflowRun[]
 
   @@map("workflows")
 }
@@ -535,15 +562,15 @@ model Session {
 model OAuthState {
   id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
   stateHash   String    @unique @map("state_hash") // sha256 of the random state sent to the provider
-  userId      String    @map("user_id") @db.Uuid
-  workspaceId String    @map("workspace_id") @db.Uuid
+  userId      String?   @map("user_id") @db.Uuid
+  workspaceId String?   @map("workspace_id") @db.Uuid
   provider    String
   redirectTo  String?   @map("redirect_to")
   data        Json      @default("{}")
   createdAt   DateTime  @default(now()) @map("created_at")
   expiresAt   DateTime  @map("expires_at")
   consumedAt  DateTime? @map("consumed_at")
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("oauth_states")
 }
@@ -751,4 +778,97 @@ model DataExport {
   user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@map("data_exports")
+}
+
+// ════════════════ Wave 3 models ════════════════
+
+/// One execution of a workflow (AI-03).
+model WorkflowRun {
+  id          String            @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId String            @map("workspace_id") @db.Uuid
+  workflowId  String            @map("workflow_id") @db.Uuid
+  status      String            @default("queued") // queued | running | waiting_approval | succeeded | failed | canceled
+  trigger     String // manual | schedule | event | chat
+  input       Json              @default("{}")
+  output      Json              @default("{}")
+  error       String?
+  createdById String?           @map("created_by_id") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at")
+  startedAt   DateTime?         @map("started_at")
+  finishedAt  DateTime?         @map("finished_at")
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workflow    Workflow          @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  steps       WorkflowRunStep[]
+  approvals   Approval[]
+
+  @@index([workflowId, createdAt])
+  @@index([workspaceId, status])
+  @@map("workflow_runs")
+}
+
+/// One step inside a workflow run.
+model WorkflowRunStep {
+  id         String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  runId      String      @map("run_id") @db.Uuid
+  stepKey    String      @map("step_key")
+  type       String // e.g. ask, summarize, slack.post_message, linear.create_issue, email.send, http.request
+  status     String      @default("pending") // pending | running | waiting_approval | succeeded | failed | skipped
+  input      Json        @default("{}")
+  output     Json        @default("{}")
+  error      String?
+  startedAt  DateTime?   @map("started_at")
+  finishedAt DateTime?   @map("finished_at")
+  run        WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
+  @@map("workflow_run_steps")
+}
+
+/// A person must approve an action before Corely performs it (workflow steps and Ask actions).
+model Approval {
+  id            String       @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId   String       @map("workspace_id") @db.Uuid
+  runId         String?      @map("run_id") @db.Uuid
+  stepId        String?      @map("step_id") @db.Uuid
+  chatMessageId String?      @map("chat_message_id") @db.Uuid
+  actionType    String       @map("action_type") // e.g. slack.post_message
+  summary       String // what will happen, in plain words
+  payload       Json         @default("{}") // exact parameters that will be sent
+  status        String       @default("pending") // pending | approved | rejected | expired | executed | failed
+  requestedById String?      @map("requested_by_id") @db.Uuid
+  approverIds   Json         @default("[]") @map("approver_ids") // who may decide; empty = anyone with workflows:approve
+  decidedById   String?      @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime?    @map("decided_at")
+  reason        String?
+  result        Json         @default("{}")
+  expiresAt     DateTime?    @map("expires_at")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  workspace     Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  run           WorkflowRun? @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+  @@map("approvals")
+}
+
+/// Proactive, content-based insight (AI-05): blockers, risks, stale knowledge, decisions, trends.
+model Insight {
+  id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  kind        String // blocker | risk | stale | decision | trend | contradiction
+  title       String
+  body        String
+  severity    String    @default("medium") // low | medium | high | critical
+  evidence    Json      @default("[]") // [{ documentId, title, url, quote }]
+  projectId   String?   @map("project_id") @db.Uuid
+  fingerprint String // stable key so re-runs update instead of duplicating
+  status      String    @default("open") // open | resolved | dismissed
+  dismissedBy Json      @default("[]") @map("dismissed_by") // user ids who hid it for themselves
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  expiresAt   DateTime? @map("expires_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, fingerprint])
+  @@index([workspaceId, status, createdAt])
+  @@map("insights")
 }

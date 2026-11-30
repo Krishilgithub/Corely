@@ -4,6 +4,10 @@ import { register as registerSlackNotionJobs } from "./register/slack-notion";
 import { register as registerGitHubLinearJobs } from "./register/github-linear";
 import { register as registerComplianceJobs } from "./register/compliance";
 import { register as registerBillingJobs } from "./register/billing";
+import { register as registerWorkflowJobs } from "./register/workflows";
+import { register as registerMemoryInsightJobs } from "./register/memory-insights";
+import { register as registerBotJobs } from "./register/bots";
+import { dispatchEvent, EVENTS_DISPATCH_JOB } from "@/lib/events";
 import { handleSourceSync, handleProjectsRefresh, SOURCE_SYNC_JOB, PROJECTS_REFRESH_JOB, type SourceSyncPayload } from "./source-sync";
 import { schedulerTick, cleanupJobs, SCHEDULER_TICK_JOB, JOBS_CLEANUP_JOB } from "./scheduler";
 
@@ -31,4 +35,9 @@ export function registerBuiltInJobHandlers(): void {
   registerGitHubLinearJobs();
   registerComplianceJobs();
   registerBillingJobs();
+  registerWorkflowJobs();
+  registerMemoryInsightJobs();
+  registerBotJobs();
+  // Domain events fan out to the handlers the areas above registered (lib/events.ts).
+  registerJobHandler(EVENTS_DISPATCH_JOB, async (_payload, ctx) => dispatchEvent(ctx.job));
 }
