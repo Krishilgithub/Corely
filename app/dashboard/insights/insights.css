@@ -5,11 +5,11 @@
    ──────────────────────────────────────────────────────────────── */
 
 .in-container {
-  /* Donut slices: Critical (the key series) in the brand colour, the rest in
-     theme greys from strong to light (text/border tokens, so dark mode flips them). */
-  --in-pie-1: var(--accent-fill);
-  --in-pie-2: var(--text-secondary);
-  --in-pie-3: var(--text-tertiary);
+  /* Donut slices use the same severity colours as the priority badges:
+     Critical red, High red-amber, Medium amber, Low a neutral border tone. */
+  --in-pie-1: var(--error);
+  --in-pie-2: color-mix(in srgb, var(--error) 55%, var(--warning));
+  --in-pie-3: var(--warning);
   --in-pie-4: var(--border-strong);
   /* Second chart series: the secondary brand tint. */
   --in-series-2: var(--brand-alt);

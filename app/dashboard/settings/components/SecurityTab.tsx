@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Fingerprint, KeyRound, LogOut, Mail, Monitor, ShieldCheck, Smartphone, Tablet, type LucideIcon } from "lucide-react";
+import { ChevronDown, Fingerprint, KeyRound, LogOut, Mail, Monitor, ShieldCheck, Smartphone, Tablet, type LucideIcon } from "lucide-react";
 import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { ListGroup, ListRow } from "@/components/ui/list-group";
@@ -22,6 +22,9 @@ interface DeviceSession {
   createdAt: string;
   lastSeenAt: string | null;
 }
+
+/** Signed-in devices shown before "Show more". */
+const DEVICES_FOLDED = 6;
 
 const DEVICE_ICON: Record<DeviceSession["device"], LucideIcon> = {
   phone: Smartphone,
@@ -250,6 +253,11 @@ function SignedInDevices() {
   useRefreshHandler(() => load(true));
 
   const others = sessions.filter((s) => !s.current);
+  // Long lists (many browsers, many sign-ins) start folded; the current device always shows.
+  const [showAll, setShowAll] = useState(false);
+  const ordered = [...sessions.filter((s) => s.current), ...others];
+  const visible = showAll ? ordered : ordered.slice(0, DEVICES_FOLDED);
+  const hiddenCount = ordered.length - visible.length;
 
   const signOut = async (s: DeviceSession) => {
     const ok = await confirm({
@@ -312,7 +320,7 @@ function SignedInDevices() {
           title="Signed-in devices"
           footer="Tap a device to sign it out. Sign-ins last 24 hours."
         >
-          {sessions.map((s) => (
+          {visible.map((s) => (
             <ListRow
               key={s.id}
               icon={DEVICE_ICON[s.device]}
@@ -323,6 +331,9 @@ function SignedInDevices() {
               onClick={s.current || busyId ? undefined : () => void signOut(s)}
             />
           ))}
+          {hiddenCount > 0 && (
+            <ListRow icon={ChevronDown} tone="slate" label={`Show ${hiddenCount} more`} chevron={false} onClick={() => setShowAll(true)} />
+          )}
         </ListGroup>
         {others.length > 0 && (
           <ListGroup>
@@ -346,11 +357,19 @@ function SignedInDevices() {
         <div className="settings-card-heading">
           <p className="type-heading">Signed-in devices</p>
           <p className="type-caption">
-            Where your account is signed in now. Sign out anything you don&apos;t recognise, then change your password.
+            Where your account is signed in now ({sessions.length}). Sign out anything you don&apos;t recognise, then change your password.
           </p>
         </div>
+        <button
+          type="button"
+          className="ui-btn ui-btn--secondary ui-btn--sm settings-danger-outline"
+          onClick={signOutOthers}
+          disabled={others.length === 0 || busyId !== null}
+        >
+          <LogOut size={15} aria-hidden="true" /> {busyId === "others" ? "Signing out…" : "Sign out all other devices"}
+        </button>
       </div>
-      {sessions.map((s) => {
+      {visible.map((s) => {
         const Icon = DEVICE_ICON[s.device];
         return (
           <div key={s.id} className="settings-row">
@@ -377,16 +396,13 @@ function SignedInDevices() {
           </div>
         );
       })}
-      <div className="settings-card-footer">
-        <button
-          type="button"
-          className="ui-btn ui-btn--secondary"
-          onClick={signOutOthers}
-          disabled={others.length === 0 || busyId !== null}
-        >
-          {busyId === "others" ? "Signing out…" : "Sign out all other devices"}
-        </button>
-      </div>
+      {hiddenCount > 0 && (
+        <div className="settings-card-footer settings-card-footer--start">
+          <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={() => setShowAll(true)}>
+            <ChevronDown size={15} aria-hidden="true" /> Show {hiddenCount} more {hiddenCount === 1 ? "device" : "devices"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
