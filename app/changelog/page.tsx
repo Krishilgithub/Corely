@@ -12,6 +12,18 @@ export const metadata = {
 const LOGS = [
   {
     date: "November 2026",
+    title: "Enterprise sign-in, 21 connectors, workflows",
+    features: [
+      "Single sign-on with SAML 2.0 or OIDC, verified domains, SCIM 2.0 provisioning and two-factor sign-in, on every plan.",
+      "New connectors: Google Calendar, Jira, Confluence, HubSpot, Salesforce, Outlook, Outlook Calendar, Microsoft Teams, OneDrive & SharePoint, WhatsApp Business, Zendesk, Intercom, Asana, Dropbox and Box.",
+      "Answers respect each tool's sharing, down to single documents.",
+      "Organisational memory, insights and digests, workflows with approvals, and Corely in Slack and Microsoft Teams.",
+      "A tamper-evident audit log, retention settings, data export, erasure and a public API.",
+      "Plans and per-seat billing through Stripe, with a 14-day Team trial.",
+    ],
+  },
+  {
+    date: "November 2026",
     title: "Answers by Claude, and honest screens",
     features: [
       "Ask Corely answers and project memory extraction now use Anthropic's Claude. Search embeddings stay on OpenAI.",
@@ -46,7 +58,7 @@ export default function ChangelogPage() {
       {/* Timeline: the newest release gets the brand-coloured marker */}
       <div className="not-prose relative flex flex-col gap-12 ml-1.5 pl-8 border-l border-hairline">
         {LOGS.map((log, idx) => (
-          <section key={log.date} className="relative" aria-labelledby={`release-${idx}`}>
+          <section key={log.title} className="relative" aria-labelledby={`release-${idx}`}>
             <div
               className={`absolute -left-[39px] top-1 size-3 rounded-full ring-4 ring-canvas ${idx === 0 ? "bg-accent-fill" : "bg-border-strong"}`}
               aria-hidden="true"

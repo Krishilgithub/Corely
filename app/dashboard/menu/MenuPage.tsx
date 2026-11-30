@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import {
   Bell,
   Brain,
-  Building2,
+  CheckCircle2,
   ChevronRight,
   FolderKanban,
   HelpCircle,
@@ -25,7 +25,9 @@ import { COMPACT_QUERY, useRefreshHandler } from "@/lib/mobile";
 import { switchThemeWithTransition } from "@/lib/theme-transition";
 import { useAuth } from "../../lib/auth-context";
 import HelpModal from "../components/HelpModal";
+import { MobileWorkspaceRows } from "../components/WorkspaceSwitcher";
 import { refreshUnread, useUnreadCount } from "../components/mobile/unread";
+import { refreshPendingApprovals, usePendingApprovals } from "../approvals/use-pending-approvals";
 
 type Usage = { plan: string; docsIndexed: number; chatsThisMonth: number };
 type ThemeChoice = "light" | "dark" | "system";
@@ -47,6 +49,7 @@ export default function MenuPage() {
   const { user, workspace, logout, hasPermission } = useAuth();
   const { theme, setTheme } = useTheme();
   const unread = useUnreadCount();
+  const pendingApprovals = usePendingApprovals();
   const [usage, setUsage] = useState<Usage | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
 
@@ -73,7 +76,7 @@ export default function MenuPage() {
   useEffect(() => {
     void loadUsage();
   }, []);
-  useRefreshHandler(() => Promise.all([loadUsage(), refreshUnread()]));
+  useRefreshHandler(() => Promise.all([loadUsage(), refreshUnread(), refreshPendingApprovals()]));
 
   const chooseTheme = (next: ThemeChoice) => {
     const resolved =
@@ -127,10 +130,18 @@ export default function MenuPage() {
         </ListGroup>
       )}
 
+      <MobileWorkspaceRows planHint={planHint} />
+
       <ListGroup title="Workspace">
-        <ListRow icon={Building2} tone="slate" label={workspace?.name || "Workspace"} hint={planHint} />
         {can("teams:read") && <ListRow href="/dashboard/teams" icon={Users} tone="blue" label="Teams" />}
         {can("projects:read") && <ListRow href="/dashboard/workflows" icon={Workflow} tone="teal" label="Automations" />}
+        <ListRow
+          href="/dashboard/approvals"
+          icon={CheckCircle2}
+          tone="amber"
+          label="Approvals"
+          badge={pendingApprovals > 0 ? (pendingApprovals > 99 ? "99+" : pendingApprovals) : undefined}
+        />
         <ListRow
           href="/dashboard/notifications"
           icon={Bell}

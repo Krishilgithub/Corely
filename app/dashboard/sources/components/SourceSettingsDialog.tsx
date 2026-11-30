@@ -1,15 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Folder, GitBranch, Info, Lock, Search } from "lucide-react";
+import { BrainCircuit, CalendarDays, Folder, GitBranch, Globe, Info, Lock, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
-import { ErrorState } from "@/components/ui/feedback";
+import { ErrorState, Switch } from "@/components/ui/feedback";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { apiFetch, errorMessage } from "@/lib/client-api";
-import { connectorFor } from "./catalog";
-import { VISIBILITY, sourceAccount, sourceTypeLabel, visibilityOf, type Source, type Visibility } from "./source-utils";
+import { connectorFor, type ScopeKind } from "./catalog";
+import { VISIBILITY, isLearningPaused, sourceAccount, sourceTypeLabel, visibilityOf, type Source, type Visibility } from "./source-utils";
 
 interface DriveFolder {
   id: string;
@@ -23,22 +23,98 @@ interface Repo {
   private: boolean;
 }
 
-type ScopeItem = { id: string; name: string; hint?: string };
+interface SiteOption {
+  id: string;
+  name: string;
+  followed: boolean;
+}
+
+interface CalendarOption {
+  id: string;
+  name: string;
+  primary: boolean;
+  accessRole: string | null;
+}
+
+type ScopeItem = { id: string; name: string; hint?: string; private?: boolean };
+
+/** Wording and storage of each scope picker. `ids`/`names` are the Source.config keys saved through POST /config. */
+const SCOPE: Record<
+  ScopeKind,
+  { tab: string; plural: string; allTitle: string; allDesc: string; someTitle: string; someDesc: string; empty: string; loadError: string; ids: string; names?: string }
+> = {
+  folders: {
+    tab: "Folders",
+    plural: "folders",
+    allTitle: "Everything in this Google Drive",
+    allDesc: "All supported files the connected account can open.",
+    someTitle: "Only the folders I choose",
+    someDesc: "Index the folders you pick below, including their subfolders.",
+    empty: "This Google Drive has no folders.",
+    loadError: "Couldn't load your Drive folders.",
+    ids: "folderIds",
+    names: "folderNames",
+  },
+  repos: {
+    tab: "Repositories",
+    plural: "repositories",
+    allTitle: "Every repository this account can see",
+    allDesc: "READMEs, docs, issues, pull requests and releases from every repository the account owns, collaborates on or reaches through its organizations.",
+    someTitle: "Only the repositories I choose",
+    someDesc: "Index just the repositories you pick below. The list shows up to 1,000 of your most recently updated repositories; search to find one.",
+    empty: "This GitHub account has no repositories Corely can see.",
+    loadError: "Couldn't load your repositories.",
+    ids: "selectedRepos",
+  },
+  sites: {
+    tab: "SharePoint sites",
+    plural: "sites",
+    allTitle: "My OneDrive and the SharePoint sites I follow",
+    allDesc: "Files in your OneDrive plus the document libraries of every SharePoint site you follow.",
+    someTitle: "My OneDrive and the sites I choose",
+    someDesc: "Your OneDrive plus the document libraries of the SharePoint sites you pick below, followed or not.",
+    empty: "No SharePoint sites found for this account.",
+    loadError: "Couldn't load your SharePoint sites.",
+    ids: "siteIds",
+    names: "siteNames",
+  },
+  calendars: {
+    tab: "Calendars",
+    plural: "calendars",
+    allTitle: "Only my primary calendar",
+    allDesc: "Events from the main calendar of the connected Google account.",
+    someTitle: "The calendars I choose",
+    someDesc: "Events from each calendar you pick below, such as shared team calendars. Each event stays visible only to its organizer and attendees.",
+    empty: "This Google account has no other calendars.",
+    loadError: "Couldn't load your calendars.",
+    ids: "calendarIds",
+    names: "calendarNames",
+  },
+};
+
+const SCOPE_ICON: Record<ScopeKind, typeof Folder> = { folders: Folder, repos: GitBranch, sites: Globe, calendars: CalendarDays };
+type Role = { id: string; name: string };
+
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 type Tab = "access" | "scope";
 
 /**
- * Per-source settings: who can see the source (every type), and what to index
- * (Google Drive folders, GitHub repositories). Saves through
- * POST /api/sources/:id/config, sending only what changed.
+ * Per-source settings: who can see the source (everyone, chosen roles or only its owner),
+ * and what to index (Google Drive folders, GitHub repositories). Saves through
+ * POST /api/sources/:id/config, sending only what changed. What the caller may change comes
+ * from GET /api/sources (`listed`): canChangeVisibility for access, canManage for scope.
  */
 export function SourceSettingsDialog({
   sourceId,
+  listed,
   initialTab,
   onClose,
   onSaved,
 }: {
   /** The dialog is open while this is set. */
   sourceId: string | null;
+  /** The source's row from GET /api/sources (visibility, sharedRoleIds, canManage…). */
+  listed?: Source | null;
   initialTab: Tab;
   onClose: () => void;
   /** Called after a save. `syncStarted` is true when a new sync was kicked off. */
@@ -49,10 +125,18 @@ export function SourceSettingsDialog({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(initialTab);
 
-  const [visibility, setVisibility] = useState<Visibility>("admins");
+  const [visibility, setVisibility] = useState<Visibility>("private");
+  const [roleIds, setRoleIds] = useState<string[]>([]);
+  const [roles, setRoles] = useState<Role[] | null>(null);
+  const [rolesError, setRolesError] = useState<string | null>(null);
   const [scopeMode, setScopeMode] = useState<"all" | "selected">("all");
   const [selected, setSelected] = useState<string[]>([]);
-  const [initial, setInitial] = useState<{ visibility: Visibility; scopeMode: "all" | "selected"; selected: string[] } | null>(null);
+  const [initial, setInitial] = useState<{
+    visibility: Visibility;
+    roleIds: string[];
+    scopeMode: "all" | "selected";
+    selected: string[];
+  } | null>(null);
 
   const [items, setItems] = useState<ScopeItem[] | null>(null);
   const [itemsError, setItemsError] = useState<string | null>(null);
@@ -60,21 +144,46 @@ export function SourceSettingsDialog({
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const scopeKind = connectorFor(source?.type)?.scope;
+  const canManage = source?.canManage ?? true;
+  const canChangeAccess = source?.canChangeVisibility ?? canManage;
+  // Scope (folders / repositories) is part of administering the source.
+  const scopeKind = canManage ? connectorFor(source?.type)?.scope : undefined;
 
-  const loadItems = useCallback(async (id: string, kind: "folders" | "repos") => {
+  const loadRoles = useCallback(async () => {
+    setRolesError(null);
+    try {
+      const data = await apiFetch<Role[]>("/api/teams/roles");
+      setRoles((data ?? []).map((r) => ({ id: r.id, name: r.name })));
+    } catch (err) {
+      setRolesError(errorMessage(err, "Couldn't load the workspace roles."));
+    }
+  }, []);
+
+  const loadItems = useCallback(async (id: string, kind: ScopeKind) => {
     setItemsLoading(true);
     setItemsError(null);
     try {
       if (kind === "folders") {
         const data = await apiFetch<{ folders?: DriveFolder[] }>(`/api/sources/${id}/folders`);
         setItems((data?.folders ?? []).map((f) => ({ id: f.id, name: f.name })));
-      } else {
+      } else if (kind === "repos") {
         const repos = await apiFetch<Repo[]>(`/api/sources/${id}/github/repos`);
-        setItems((repos ?? []).map((r) => ({ id: r.fullName, name: r.fullName, hint: r.private ? "Private" : undefined })));
+        setItems((repos ?? []).map((r) => ({ id: r.fullName, name: r.fullName, hint: r.private ? "Private" : undefined, private: r.private })));
+      } else if (kind === "sites") {
+        const data = await apiFetch<{ sites?: SiteOption[] }>(`/api/sources/${id}/sites`);
+        setItems((data?.sites ?? []).map((site) => ({ id: site.id, name: site.name, hint: site.followed ? "Following" : undefined })));
+      } else {
+        const data = await apiFetch<{ calendars?: CalendarOption[] }>(`/api/sources/${id}/calendars`);
+        setItems(
+          (data?.calendars ?? []).map((c) => ({
+            id: c.id,
+            name: c.name,
+            hint: c.primary ? "Primary" : c.accessRole === "reader" ? "View only" : undefined,
+          }))
+        );
       }
     } catch (err) {
-      setItemsError(errorMessage(err, kind === "folders" ? "Couldn't load your Drive folders." : "Couldn't load your repositories."));
+      setItemsError(errorMessage(err, SCOPE[kind].loadError));
     } finally {
       setItemsLoading(false);
     }
@@ -87,29 +196,45 @@ export function SourceSettingsDialog({
       setItems(null);
       setQuery("");
       try {
-        const s = await apiFetch<Source>(`/api/sources/${id}/status`);
+        const status = await apiFetch<Source>(`/api/sources/${id}/status`);
+        // The list row carries the resolved visibility and what this person may do.
+        const s: Source = listed && listed.id === id
+          ? {
+              ...status,
+              visibility: listed.visibility,
+              sharedRoleIds: listed.sharedRoleIds,
+              canManage: listed.canManage,
+              canChangeVisibility: listed.canChangeVisibility,
+              ownerName: listed.ownerName,
+              isOwner: listed.isOwner,
+            }
+          : status;
         const config = s.config ?? {};
         const vis = visibilityOf(s);
+        const shared = s.sharedRoleIds ?? [];
         let ids: string[] = [];
-        const kind = connectorFor(s.type)?.scope;
-        if (kind === "folders") {
-          if (Array.isArray(config.folderIds)) ids = config.folderIds as string[];
-          else if (typeof config.folderId === "string") ids = [config.folderId];
-        } else if (kind === "repos" && Array.isArray(config.selectedRepos)) {
-          ids = config.selectedRepos as string[];
+        const kind = s.canManage === false ? undefined : connectorFor(s.type)?.scope;
+        if (kind === "folders" && !Array.isArray(config.folderIds) && typeof config.folderId === "string") {
+          ids = [config.folderId];
+        } else if (kind && Array.isArray(config[SCOPE[kind].ids])) {
+          ids = (config[SCOPE[kind].ids] as unknown[]).filter((x): x is string => typeof x === "string");
         }
         const mode = ids.length > 0 ? "selected" : "all";
         setSource(s);
         setVisibility(vis);
+        setRoleIds(shared);
         setScopeMode(mode);
         setSelected(ids);
-        setInitial({ visibility: vis, scopeMode: mode, selected: ids });
+        setInitial({ visibility: vis, roleIds: shared, scopeMode: mode, selected: ids });
         if (kind) void loadItems(id, kind);
+        if (s.canChangeVisibility !== false) void loadRoles();
       } catch (err) {
         setLoadError(errorMessage(err, "Couldn't load this source's settings."));
       }
     },
-    [loadItems]
+    // `listed` is read once per open; a refresh of the list must not reload the dialog.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [loadItems, loadRoles]
   );
 
   useEffect(() => {
@@ -118,9 +243,14 @@ export function SourceSettingsDialog({
     void load(sourceId);
   }, [sourceId, initialTab, load]);
 
-  const accessChanged = !!initial && visibility !== initial.visibility;
+  const accessChanged =
+    !!initial &&
+    canChangeAccess &&
+    (visibility !== initial.visibility || (visibility === "roles" && !sameSet(roleIds, initial.roleIds)));
+  const accessInvalid = canChangeAccess && visibility === "roles" && roleIds.length === 0;
   // A new Drive or GitHub source waits here for its scope; saving starts its first sync.
-  const firstSync = !!source && !!scopeKind && !source.lastSyncedAt && source.status !== "syncing";
+  const firstSync =
+    !!source && !!scopeKind && !!connectorFor(source.type)?.scopeBeforeFirstSync && !source.lastSyncedAt && source.status !== "syncing";
   const scopeChanged =
     !!initial &&
     !!scopeKind &&
@@ -136,21 +266,25 @@ export function SourceSettingsDialog({
   }, [items, query]);
 
   const toggle = (id: string) => setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const toggleRole = (id: string) => setRoleIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   const save = async () => {
     if (!source || !initial) return;
     const body: Record<string, unknown> = {};
-    if (accessChanged) body.permissions = visibility;
-    if (scopeChanged && scopeKind === "folders") {
-      const ids = scopeMode === "all" ? [] : selected;
-      // Folder names are stored for display; keep saved names for folders that did not load.
-      const savedIds = Array.isArray(source.config?.folderIds) ? (source.config!.folderIds as string[]) : [];
-      const savedNames = Array.isArray(source.config?.folderNames) ? (source.config!.folderNames as string[]) : [];
-      body.folderIds = ids;
-      body.folderNames = ids.map((id) => items?.find((i) => i.id === id)?.name ?? savedNames[savedIds.indexOf(id)] ?? id);
+    if (accessChanged) {
+      body.permissions = visibility;
+      if (visibility === "roles") body.sharedRoleIds = roleIds;
     }
-    if (scopeChanged && scopeKind === "repos") {
-      body.selectedRepos = scopeMode === "all" ? [] : selected;
+    if (scopeChanged && scopeKind) {
+      const { ids: idKey, names: nameKey } = SCOPE[scopeKind];
+      const ids = scopeMode === "all" ? [] : selected;
+      body[idKey] = ids;
+      if (nameKey) {
+        // Names are stored for display; keep saved names for items that did not load.
+        const savedIds = Array.isArray(source.config?.[idKey]) ? (source.config![idKey] as string[]) : [];
+        const savedNames = Array.isArray(source.config?.[nameKey]) ? (source.config![nameKey] as string[]) : [];
+        body[nameKey] = ids.map((id) => items?.find((i) => i.id === id)?.name ?? savedNames[savedIds.indexOf(id)] ?? id);
+      }
     }
 
     setSaving(true);
@@ -174,7 +308,7 @@ export function SourceSettingsDialog({
         });
       }
     } else {
-      toast.success(`Visibility set to ${VISIBILITY[visibility].label}`, { description: VISIBILITY[visibility].description });
+      toast.success(`Visibility set to ${VISIBILITY[visibility].title}`, { description: VISIBILITY[visibility].description });
     }
     setSaving(false);
     onSaved(syncStarted);
@@ -182,7 +316,34 @@ export function SourceSettingsDialog({
   };
 
   const typeName = source ? sourceTypeLabel(source.type) : "";
-  const scopeLabel = scopeKind === "repos" ? "repositories" : "folders";
+  const scopeText = scopeKind ? SCOPE[scopeKind] : null;
+  const scopeLabel = scopeText?.plural ?? "folders";
+  const ScopeIcon = scopeKind ? SCOPE_ICON[scopeKind] : Folder;
+  const paused = !!source && isLearningPaused(source);
+
+  // Learning is switched on its own (saved at once), apart from the Save button.
+  const [learningSaving, setLearningSaving] = useState(false);
+  const setLearning = async (on: boolean) => {
+    if (!source) return;
+    setLearningSaving(true);
+    try {
+      await apiFetch(`/api/sources/${source.id}/config`, { method: "POST", json: { memoryExtraction: on ? "on" : "off" } });
+      const config = { ...(source.config ?? {}) };
+      if (on) delete config.memoryExtraction;
+      else config.memoryExtraction = "off";
+      setSource({ ...source, config });
+      toast.success(on ? `Corely learns from ${source.name} again` : `Learning paused for ${source.name}`, {
+        description: on
+          ? "New and changed content can add memories again. Nothing from the pause is learned after the fact unless it changes."
+          : "Search and answers still use this source. Memories already learned stay until you forget them in Memory.",
+      });
+      onSaved(false);
+    } catch (err) {
+      toast.error("Couldn't change learning for this source", { description: errorMessage(err) });
+    } finally {
+      setLearningSaving(false);
+    }
+  };
 
   return (
     <Dialog
@@ -201,7 +362,7 @@ export function SourceSettingsDialog({
             type="button"
             className="ui-btn ui-btn--primary"
             onClick={save}
-            disabled={!source || saving || (!accessChanged && !scopeChanged) || scopeInvalid}
+            disabled={!source || saving || (!accessChanged && !scopeChanged) || scopeInvalid || accessInvalid}
             aria-busy={saving}
           >
             {saving ? "Saving…" : scopeChanged ? "Save and sync" : "Save changes"}
@@ -222,6 +383,11 @@ export function SourceSettingsDialog({
           <div className="src-settings__source">
             <SourceLogo type={source.type} size={18} tileSize={32} />
             <span className="type-body">{sourceAccount(source)}</span>
+            {paused && (
+              <span className="ui-badge ui-badge--warning" title="Corely doesn't learn memories from this source. Search and answers still use it.">
+                Learning paused
+              </span>
+            )}
           </div>
 
           {scopeKind && (
@@ -232,16 +398,24 @@ export function SourceSettingsDialog({
               onChange={setTab}
               segments={[
                 { value: "access", label: "Who can see it" },
-                { value: "scope", label: scopeKind === "repos" ? "Repositories" : "Folders" },
+                { value: "scope", label: SCOPE[scopeKind].tab },
               ]}
             />
           )}
 
           {tab === "access" && (
-            <fieldset className="src-option-list">
+            <fieldset className="src-option-list" disabled={!canChangeAccess}>
               <legend className="type-heading src-legend-title">Who can see this source</legend>
-              <p className="type-caption">Controls who gets answers from this source in Ask Corely and search.</p>
-              {(["everyone", "admins"] as Visibility[]).map((v) => (
+              <p className="type-caption">
+                Controls who gets answers from this source in Ask Corely and search.
+                {source.ownerName && !source.isOwner ? ` Connected by ${source.ownerName}.` : ""}
+              </p>
+              {!canChangeAccess && (
+                <p className="type-caption">
+                  Only the person who connected it, or an admin who can manage sources, can change this.
+                </p>
+              )}
+              {(["everyone", "roles", "private"] as Visibility[]).map((v) => (
                 <label key={v} className={`src-option ${visibility === v ? "is-selected" : ""}`}>
                   <input type="radio" name="src-visibility" value={v} checked={visibility === v} onChange={() => setVisibility(v)} />
                   <span className="src-option__text">
@@ -250,18 +424,79 @@ export function SourceSettingsDialog({
                   </span>
                 </label>
               ))}
+
+              {visibility === "roles" && (
+                <div className="src-scope-picker">
+                  {rolesError ? (
+                    <ErrorState compact title="Couldn't load roles" message={rolesError} onRetry={() => void loadRoles()} />
+                  ) : !roles ? (
+                    <div className="src-skeleton-list" aria-busy="true" aria-label="Loading roles">
+                      {[1, 2].map((i) => (
+                        <div key={i} className="ui-skeleton src-skeleton-line" />
+                      ))}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="src-picker" role="group" aria-label="Roles that can see this source">
+                        {roles.length === 0 ? (
+                          <p className="src-picker__empty type-caption">This workspace has no roles yet.</p>
+                        ) : (
+                          roles.map((role) => {
+                            const on = roleIds.includes(role.id);
+                            return (
+                              <label key={role.id} className={`src-picker__row ${on ? "is-selected" : ""}`}>
+                                <span className="src-picker__name">
+                                  <ShieldCheck size={16} aria-hidden="true" />
+                                  <span>{role.name}</span>
+                                </span>
+                                <input type="checkbox" className="src-checkbox" checked={on} onChange={() => toggleRole(role.id)} />
+                              </label>
+                            );
+                          })
+                        )}
+                      </div>
+                      <p className="type-caption" aria-live="polite">
+                        {roleIds.length === 0 ? "Choose at least one role." : `${roleIds.length} ${roleIds.length === 1 ? "role" : "roles"} selected.`}
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+
               <div className="src-note">
                 <Info aria-hidden="true" />
                 <p>
-                  Visibility applies to the whole source. Corely doesn&apos;t copy {typeName}&apos;s own sharing settings yet, so
-                  everything indexed from it is visible to whoever can see this source, even items that are private in {typeName}.
-                  {scopeKind ? ` Use the ${scopeKind === "repos" ? "Repositories" : "Folders"} tab to leave content out.` : ""}
+                  This applies to the whole source. Inside it, items that {typeName} reports as shared with specific people are only
+                  shown to those people, matched by their email or a connected account (Profile → Connected accounts). Manage
+                  documents shows each item&apos;s access.
+                  {scopeKind ? ` Use the ${SCOPE[scopeKind].tab} tab to choose what Corely indexes.` : ""}
                 </p>
               </div>
             </fieldset>
           )}
 
-          {tab === "scope" && scopeKind && (
+          {tab === "access" && canManage && (
+            <section className="src-learning" aria-labelledby="src-learning-title">
+              <div className="src-learning__row">
+                <span className={`ui-icon-well ui-icon-well--sm ${paused ? "ui-icon-well--muted" : "ui-icon-well--accent"}`} aria-hidden="true">
+                  <BrainCircuit />
+                </span>
+                <span className="src-learning__text">
+                  <label id="src-learning-title" htmlFor="src-learning-switch" className="type-body src-strong">
+                    Learn from this source
+                  </label>
+                  <span className="type-caption">
+                    {paused
+                      ? "Paused: Corely doesn't add memories from new or changed content here. Search and answers still use it."
+                      : "Corely adds decisions, facts and owners it finds here to the workspace memory, following this source's access."}
+                  </span>
+                </span>
+                <Switch id="src-learning-switch" checked={!paused} disabled={learningSaving} onCheckedChange={(on) => void setLearning(on)} />
+              </div>
+            </section>
+          )}
+
+          {tab === "scope" && scopeKind && scopeText && (
             <fieldset className="src-option-list">
               <legend className="type-heading src-legend-title">What Corely indexes</legend>
               {firstSync && (
@@ -270,23 +505,15 @@ export function SourceSettingsDialog({
               <label className={`src-option ${scopeMode === "all" ? "is-selected" : ""}`}>
                 <input type="radio" name="src-scope" value="all" checked={scopeMode === "all"} onChange={() => setScopeMode("all")} />
                 <span className="src-option__text">
-                  <span className="type-body src-strong">
-                    {scopeKind === "repos" ? "Your 30 most recently updated repositories" : "Everything in this Google Drive"}
-                  </span>
-                  <span className="type-caption">
-                    {scopeKind === "repos"
-                      ? "READMEs, issues and pull requests from the repositories you updated most recently."
-                      : "All supported files the connected account can open."}
-                  </span>
+                  <span className="type-body src-strong">{scopeText.allTitle}</span>
+                  <span className="type-caption">{scopeText.allDesc}</span>
                 </span>
               </label>
               <label className={`src-option ${scopeMode === "selected" ? "is-selected" : ""}`}>
                 <input type="radio" name="src-scope" value="selected" checked={scopeMode === "selected"} onChange={() => setScopeMode("selected")} />
                 <span className="src-option__text">
-                  <span className="type-body src-strong">Only the {scopeLabel} I choose</span>
-                  <span className="type-caption">
-                    {scopeKind === "repos" ? "Index just the repositories you pick below." : "Index the folders you pick below, including their subfolders."}
-                  </span>
+                  <span className="type-body src-strong">{scopeText.someTitle}</span>
+                  <span className="type-caption">{scopeText.someDesc}</span>
                 </span>
               </label>
 
@@ -321,11 +548,7 @@ export function SourceSettingsDialog({
                       <div className="src-picker" role="group" aria-label={`Choose ${scopeLabel}`}>
                         {filteredItems.length === 0 ? (
                           <p className="src-picker__empty type-caption">
-                            {query.trim()
-                              ? `No ${scopeLabel} match “${query}”.`
-                              : scopeKind === "repos"
-                              ? "This GitHub account has no repositories Corely can see."
-                              : "This Google Drive has no folders."}
+                            {query.trim() ? `No ${scopeLabel} match “${query}”.` : scopeText.empty}
                           </p>
                         ) : (
                           filteredItems.map((item) => {
@@ -333,11 +556,11 @@ export function SourceSettingsDialog({
                             return (
                               <label key={item.id} className={`src-picker__row ${on ? "is-selected" : ""}`}>
                                 <span className="src-picker__name">
-                                  {scopeKind === "repos" ? <GitBranch size={16} aria-hidden="true" /> : <Folder size={16} aria-hidden="true" />}
+                                  <ScopeIcon size={16} aria-hidden="true" />
                                   <span>{item.name}</span>
                                   {item.hint && (
                                     <span className="src-picker__hint">
-                                      <Lock size={12} aria-hidden="true" /> {item.hint}
+                                      {item.private && <Lock size={12} aria-hidden="true" />} {item.hint}
                                     </span>
                                   )}
                                 </span>
@@ -359,8 +582,9 @@ export function SourceSettingsDialog({
               <div className="src-note">
                 <Info aria-hidden="true" />
                 <p>
-                  Saving a new scope starts a sync. Documents already indexed from {scopeLabel} you leave out stay in Corely until
-                  you delete them in Manage documents.
+                  {scopeKind === "sites" || scopeKind === "calendars"
+                    ? `Saving a new choice starts a full sync. Documents from ${scopeLabel} you leave out are removed from Corely.`
+                    : `Saving a new scope starts a sync. Documents already indexed from ${scopeLabel} you leave out stay in Corely until you delete them in Manage documents.`}
                 </p>
               </div>
             </fieldset>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Lock, Search, UserCog, UserMinus, UserPlus, Users } from "lucide-react";
+import { Lock, Search, ShieldCheck, UserCheck, UserCog, UserMinus, UserPlus, UserX, Users } from "lucide-react";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
 import { ErrorState } from "@/components/ui/feedback";
@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/select";
 import { Dialog } from "@/components/ui/dialog";
 import { ListGroup, ListRow } from "@/components/ui/list-group";
 import { useConfirm } from "@/components/ui/confirm";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { useAuth } from "@/app/lib/auth-context";
 import RolesPanel, { type WorkspaceRole } from "./RolesPanel";
 import InviteMemberDialog from "./InviteMemberDialog";
@@ -26,6 +27,9 @@ interface Member {
   roleId: string | null;
   roleName: string;
   canManageMembers: boolean;
+  /** "deactivated" members can't sign in to this workspace (ENT-09). */
+  status: "active" | "invited" | "deactivated";
+  mfaEnabled: boolean;
   joinedAt: string;
   isCurrentUser: boolean;
 }
@@ -122,6 +126,7 @@ export default function MembersTab() {
   }, [members, query]);
 
   const memberCounts = useMemo(() => {
+    // Deactivated people still count against their role (they keep it when reactivated).
     if (!canManage || membersError || membersLoading) return null;
     const counts: Record<string, number> = {};
     roles.forEach((r) => (counts[r.id] = 0));
@@ -177,7 +182,7 @@ export default function MembersTab() {
     const who = member.name || member.email;
     const ok = await confirm({
       title: `Remove ${who} from the workspace?`,
-      description: `${who}'s account is deleted and they can no longer sign in. They are also taken out of every team. This can't be undone.`,
+      description: `${who} loses access to this workspace and is taken out of its teams. If this was their only workspace, their account is deactivated. You can invite them again later.`,
       confirmLabel: "Remove member",
       tone: "danger",
     });
@@ -189,6 +194,30 @@ export default function MembersTab() {
       toast.success(`Removed ${who} from the workspace`);
     } catch (err) {
       toast.error(errorMessage(err, "Couldn't remove this member. Try again."));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /** Deactivate (signs them out of this workspace and blocks sign-in) or reactivate a member. */
+  const setStatus = async (member: Member, next: "active" | "deactivated") => {
+    const who = member.name || member.email;
+    if (next === "deactivated") {
+      const ok = await confirm({
+        title: `Deactivate ${who}?`,
+        description: `${who} is signed out of this workspace right away and can't use it until someone reactivates them. Their data, teams and sources stay as they are.`,
+        confirmLabel: "Deactivate",
+        tone: "danger",
+      });
+      if (!ok) return;
+    }
+    setBusyId(member.id);
+    try {
+      await apiFetch(`/api/workspace/members/${member.id}`, { method: "PATCH", json: { status: next } });
+      setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, status: next } : m)));
+      toast.success(next === "deactivated" ? `Deactivated ${who}` : `Reactivated ${who}`);
+    } catch (err) {
+      toast.error(errorMessage(err, next === "deactivated" ? "Couldn't deactivate this member." : "Couldn't reactivate this member."));
     } finally {
       setBusyId(null);
     }
@@ -237,6 +266,11 @@ export default function MembersTab() {
       memberCounts={memberCounts}
       canManage={canManage}
       onCreated={(role) => setRoles((prev) => [...prev, role])}
+      onUpdated={(role) => {
+        setRoles((prev) => prev.map((r) => (r.id === role.id ? role : r)));
+        setMembers((prev) => prev.map((m) => (m.roleId === role.id ? { ...m, roleName: role.name, canManageMembers: role.permissions.includes(MANAGE_MEMBERS) } : m)));
+      }}
+      onDeleted={(id) => setRoles((prev) => prev.filter((r) => r.id !== id))}
     />
   );
 
@@ -289,7 +323,7 @@ export default function MembersTab() {
             ) : (
               <ListGroup
                 title={query ? `${filtered.length} of ${members.length} people` : `${members.length} ${members.length === 1 ? "person" : "people"}`}
-                footer="You can't remove yourself or the last person who can manage members. People who connected sources must have them disconnected first."
+                footer="Deactivated people can't sign in to this workspace. You can't deactivate or remove yourself or the last person who can manage members, and people who connected sources must disconnect them before removal."
               >
                 {filtered.map((m) => (
                   <button
@@ -308,10 +342,17 @@ export default function MembersTab() {
                           {m.isCurrentUser && <span className="ui-badge ui-badge--neutral settings-you">You</span>}
                         </span>
                         <span className="ui-list-row__hint">{m.email}</span>
-                        <span className="ui-list-row__hint">Joined {formatDate(m.joinedAt)}</span>
+                        <span className="ui-list-row__hint">
+                          {m.status === "deactivated" ? "Deactivated" : `Joined ${formatDate(m.joinedAt)}`}
+                          {m.mfaEnabled ? " · 2FA on" : ""}
+                        </span>
                       </span>
                       <span className="ui-list-row__value">
-                        <span className="ui-badge ui-badge--neutral">{m.roleName}</span>
+                        {m.status === "deactivated" ? (
+                          <span className="ui-badge ui-badge--warning">Deactivated</span>
+                        ) : (
+                          <span className="ui-badge ui-badge--neutral">{m.roleName}</span>
+                        )}
                       </span>
                     </span>
                   </button>
@@ -349,6 +390,19 @@ export default function MembersTab() {
                     label="Change role"
                     value={sheetMember.roleName}
                     onClick={() => setSheetMode("roles")}
+                  />
+                )}
+                {!sheetMember.isCurrentUser && (
+                  <ListRow
+                    icon={sheetMember.status === "deactivated" ? UserCheck : UserX}
+                    tone={sheetMember.status === "deactivated" ? "green" : "amber"}
+                    label={sheetMember.status === "deactivated" ? "Reactivate" : "Deactivate"}
+                    chevron={false}
+                    onClick={() => {
+                      const m = sheetMember;
+                      closeSheet();
+                      afterSheetCloses(() => setStatus(m, m.status === "deactivated" ? "active" : "deactivated"));
+                    }}
                   />
                 )}
                 {!sheetMember.isCurrentUser && (
@@ -459,6 +513,7 @@ export default function MembersTab() {
                       <tr>
                         <th scope="col">Member</th>
                         <th scope="col">Role</th>
+                        <th scope="col">Status</th>
                         <th scope="col">Joined</th>
                         <th scope="col"><span className="sr-only">Actions</span></th>
                       </tr>
@@ -494,6 +549,20 @@ export default function MembersTab() {
                               <span className="ui-badge ui-badge--neutral">{m.roleName}</span>
                             )}
                           </td>
+                          <td>
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                              {m.status === "deactivated" ? (
+                                <StatusBadge tone="warning">Deactivated</StatusBadge>
+                              ) : (
+                                <StatusBadge tone="success">Active</StatusBadge>
+                              )}
+                              {m.mfaEnabled && (
+                                <span className="ui-badge ui-badge--info" title="Two-factor authentication is on" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                                  <ShieldCheck size={12} aria-hidden="true" /> 2FA
+                                </span>
+                              )}
+                            </span>
+                          </td>
                           <td className="settings-table-muted">
                             <time dateTime={m.joinedAt}>{formatDate(m.joinedAt)}</time>
                           </td>
@@ -501,12 +570,25 @@ export default function MembersTab() {
                             {!m.isCurrentUser && (
                               <button
                                 type="button"
-                                className="ui-btn ui-btn--ghost ui-btn--sm settings-danger-ghost"
+                                className="ui-icon-btn settings-member-action"
+                                title={m.status === "deactivated" ? "Reactivate" : "Deactivate"}
+                                onClick={() => setStatus(m, m.status === "deactivated" ? "active" : "deactivated")}
+                                disabled={busyId === m.id}
+                              >
+                                {m.status === "deactivated" ? <UserCheck size={16} aria-hidden="true" /> : <UserX size={16} aria-hidden="true" />}
+                                <span className="sr-only">{m.status === "deactivated" ? "Reactivate" : "Deactivate"} {m.name || m.email}</span>
+                              </button>
+                            )}
+                            {!m.isCurrentUser && (
+                              <button
+                                type="button"
+                                className="ui-icon-btn settings-member-action settings-danger-ghost"
+                                title="Remove from workspace"
                                 onClick={() => remove(m)}
                                 disabled={busyId === m.id}
                               >
                                 <UserMinus size={16} aria-hidden="true" />
-                                <span>Remove<span className="sr-only"> {m.name || m.email}</span></span>
+                                <span className="sr-only">Remove {m.name || m.email}</span>
                               </button>
                             )}
                           </td>
@@ -517,7 +599,7 @@ export default function MembersTab() {
                 </div>
               )}
               <p className="settings-table-note type-caption">
-                You can&apos;t remove yourself or the last person who can manage members. People who connected sources must have them disconnected first.
+                Deactivated people are signed out and can&apos;t use this workspace until reactivated. You can&apos;t deactivate or remove yourself or the last person who can manage members; people who connected sources must disconnect them before removal.
               </p>
             </>
           )}

@@ -33,6 +33,27 @@ model Workspace {
   auditLogs          AuditLog[]
   notifications      Notification[]
   projects           Project[]
+  sessions           Session[]
+  jobs               Job[]
+  syncRuns           SyncRun[]
+  llmUsage           LlmUsage[]
+
+  // Wave 2: lifecycle, billing and identity
+  deletionRequestedAt  DateTime?        @map("deletion_requested_at")
+  deletionScheduledFor DateTime?        @map("deletion_scheduled_for")
+  stripeCustomerId     String?          @unique @map("stripe_customer_id")
+  stripeSubscriptionId String?          @unique @map("stripe_subscription_id")
+  planStatus           String           @default("active") @map("plan_status") // active | trialing | past_due | canceled
+  currentPeriodEnd     DateTime?        @map("current_period_end")
+  seatLimit            Int?             @map("seat_limit")
+  memberships          Membership[]
+  ssoConnections       SsoConnection[]
+  verifiedDomains      VerifiedDomain[]
+  scimTokens           ScimToken[]
+  dataExports          DataExport[]
+  workflowRuns         WorkflowRun[]
+  approvals            Approval[]
+  insights             Insight[]
 
   @@map("workspaces")
 }
@@ -45,79 +66,120 @@ model WorkspaceRole {
   permissions Json     @default("[]") // Array of permission strings
   createdAt   DateTime @default(now()) @map("created_at")
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  users     User[]
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  users       User[]
+  memberships Membership[]
 
   @@map("workspace_roles")
 }
 
 model User {
-  id            String         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  workspaceId   String         @map("workspace_id") @db.Uuid
-  email         String         @unique
-  passwordHash  String?        @map("password_hash")
-  name          String?
-  avatarUrl     String?        @map("avatar_url")
-  role          String         @default("member")
+  id               String         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId      String         @map("workspace_id") @db.Uuid
+  email            String         @unique
+  passwordHash     String?        @map("password_hash")
+  name             String?
+  avatarUrl        String?        @map("avatar_url")
+  role             String         @default("member")
   roleId           String?        @map("role_id") @db.Uuid
   preferences      Json           @default("{}")
   resetToken       String?        @map("reset_token")
   resetTokenExpiry DateTime?      @map("reset_token_expiry")
   createdAt        DateTime       @default(now()) @map("created_at")
-  sources       Source[]
-  teams         Team[]
-  auditLogs     AuditLog[]
-  notifications Notification[]
-  ownedProjects Project[]      @relation("ProjectOwner")
-  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  workspaceRole WorkspaceRole? @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  sources          Source[]
+  teams            Team[]
+  auditLogs        AuditLog[]
+  notifications    Notification[]
+  ownedProjects    Project[]      @relation("ProjectOwner")
+  workspace        Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceRole    WorkspaceRole? @relation(fields: [roleId], references: [id], onDelete: SetNull)
+
+  // Wave 1: sessions, lockout, lifecycle
+  status            String             @default("active") // active | deactivated
+  passwordChangedAt DateTime?          @map("password_changed_at")
+  failedLoginCount  Int                @default(0) @map("failed_login_count")
+  lockedUntil       DateTime?          @map("locked_until")
+  lastLoginAt       DateTime?          @map("last_login_at")
+  sessions          Session[]
+  oauthStates       OAuthState[]
+  chatSessions      ChatSession[]
+  notificationReads NotificationRead[]
+  llmUsage          LlmUsage[]
+
+  // Wave 2: enterprise identity
+  externalId         String?            @map("external_id") // SCIM / IdP subject
+  mfaSecretEnc       String?            @map("mfa_secret_enc") // TOTP secret, encrypted with lib/crypto
+  mfaEnabledAt       DateTime?          @map("mfa_enabled_at")
+  mfaRecoveryCodes   Json               @default("[]") @map("mfa_recovery_codes") // sha256 hashes, single use
+  deactivatedAt      DateTime?          @map("deactivated_at")
+  memberships        Membership[]
+  externalIdentities ExternalIdentity[]
+  dataExports        DataExport[]
 
   @@map("users")
 }
 
 model Source {
-  id           String     @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  workspaceId  String     @map("workspace_id") @db.Uuid
-  userId       String     @map("user_id") @db.Uuid
+  id           String              @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId  String              @map("workspace_id") @db.Uuid
+  userId       String              @map("user_id") @db.Uuid
   type         String
   name         String
-  status       String     @default("idle")
-  errorMessage String?    @map("error_message")
-  accessToken  String?    @map("access_token")
-  refreshToken String?    @map("refresh_token")
-  tokenExpiry  DateTime?  @map("token_expiry")
-  lastSyncedAt DateTime?  @map("last_synced_at")
-  itemsIndexed Int        @default(0) @map("items_indexed")
-  config       Json       @default("{}")
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
+  status       String              @default("idle")
+  errorMessage String?             @map("error_message")
+  accessToken  String?             @map("access_token")
+  refreshToken String?             @map("refresh_token")
+  tokenExpiry  DateTime?           @map("token_expiry")
+  lastSyncedAt DateTime?           @map("last_synced_at")
+  itemsIndexed Int                 @default(0) @map("items_indexed")
+  config       Json                @default("{}")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
   documents    Document[]
   projectLinks ProjectSourceLink[]
-  user         User       @relation(fields: [userId], references: [id])
-  workspace    Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user         User                @relation(fields: [userId], references: [id])
+  workspace    Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  // Wave 1: scheduling and incremental sync
+  syncCursor          Json      @default("{}") @map("sync_cursor") // provider cursor: Drive pageToken, Gmail historyId, Slack ts…
+  scheduleEnabled     Boolean   @default(true) @map("schedule_enabled")
+  syncIntervalMinutes Int       @default(60) @map("sync_interval_minutes")
+  nextSyncAt          DateTime? @map("next_sync_at")
+  syncRuns            SyncRun[]
 
   @@map("sources")
 }
 
 model Document {
-  id          String          @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  workspaceId String          @map("workspace_id") @db.Uuid
-  sourceId    String          @map("source_id") @db.Uuid
-  externalId  String          @map("external_id")
+  id          String            @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId String            @map("workspace_id") @db.Uuid
+  sourceId    String            @map("source_id") @db.Uuid
+  externalId  String            @map("external_id")
   title       String
-  fileType    String?         @map("file_type")
+  fileType    String?           @map("file_type")
   url         String?
-  rawContent  String?         @map("raw_content")
-  indexedAt   DateTime?       @map("indexed_at")
-  updatedAt   DateTime        @updatedAt @map("updated_at")
-  contentHash String?         @map("content_hash")
+  rawContent  String?           @map("raw_content")
+  indexedAt   DateTime?         @map("indexed_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+  contentHash String?           @map("content_hash")
   // Where the document lives in its tool (channel, repo, folder…). See lib/document-scope.ts.
-  metadata    Json            @default("{}")
+  metadata    Json              @default("{}")
   chunks      DocumentChunk[]
   projects    DocumentProject[]
   memories    OrgMemory[]
-  source      Source          @relation(fields: [sourceId], references: [id], onDelete: Cascade)
-  workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  source      Source            @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  // Wave 1: freshness and indexing state
+  sourceUpdatedAt DateTime? @map("source_updated_at") // last modified in the source tool (not index time)
+  lastSeenAt      DateTime? @map("last_seen_at") // last sync run that saw it; unseen docs get purged
+  indexStatus     String    @default("pending") @map("index_status") // pending | indexed | failed
+  indexError      String?   @map("index_error")
+
+  // Wave 2: permissions mirrored from the source tool (CON-02)
+  aclMode       String           @default("source") @map("acl_mode") // source = follow the source's visibility | restricted = only principals in DocumentAccess | public = anyone who can see the source
+  access        DocumentAccess[]
+  feedbackScore Float            @default(0) @map("feedback_score") // learning loop: helpful/unhelpful answers citing it
 
   @@unique([sourceId, externalId])
   @@map("documents")
@@ -132,37 +194,50 @@ model ChatSession {
   messages    ChatMessage[]
   workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
+  // Wave 1: chats belong to the person who started them
+  userId     String? @map("user_id") @db.Uuid
+  visibility String  @default("private") // private | workspace
+  user       User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  // Wave 3: conversations that started outside the web app (Slack/Teams bots, API)
+  channel          String  @default("web") // web | slack | teams | api
+  externalThreadId String? @map("external_thread_id")
+
   @@map("chat_sessions")
 }
 
 model ChatMessage {
-  id        String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  sessionId String      @map("session_id") @db.Uuid
-  sender    String
-  text      String
-  sources   Json?
-  feedback  String?
-  createdAt DateTime    @default(now()) @map("created_at")
-  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  id             String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  sessionId      String      @map("session_id") @db.Uuid
+  sender         String
+  text           String
+  sources        Json?
+  feedback       String?
+  createdAt      DateTime    @default(now()) @map("created_at")
+  session        ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  feedbackReason String?     @map("feedback_reason")
 
   @@map("chat_messages")
 }
 
 model DocumentChunk {
-  id          String                 @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  workspaceId String                 @map("workspace_id") @db.Uuid
-  documentId  String                 @map("document_id") @db.Uuid
-  sourceId    String                 @map("source_id") @db.Uuid
+  id          String                       @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId String                       @map("workspace_id") @db.Uuid
+  documentId  String                       @map("document_id") @db.Uuid
+  sourceId    String                       @map("source_id") @db.Uuid
   content     String
-  chunkIndex  Int                    @map("chunk_index")
-  tokenCount  Int?                   @map("token_count")
-  metadata    Json                   @default("{}")
-  createdAt   DateTime               @default(now()) @map("created_at")
-  embedding   Unsupported("vector")?
-  document    Document               @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  workspace   Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  chunkIndex  Int                          @map("chunk_index")
+  tokenCount  Int?                         @map("token_count")
+  metadata    Json                         @default("{}")
+  createdAt   DateTime                     @default(now()) @map("created_at")
+  embedding   Unsupported("vector(1536)")? // HNSW index lives in prisma/sql/010_jobs.sql (a btree index can't hold 1536-dim vectors)
+  document    Document                     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  workspace   Workspace                    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  @@index([embedding], map: "idx_chunks_embedding")
+  // Wave 1: chunk-level freshness and embedding provenance
+  sourceUpdatedAt DateTime? @map("source_updated_at") // e.g. a Slack message's own timestamp
+  embeddingModel  String?   @map("embedding_model")
+
   @@map("document_chunks")
 }
 
@@ -220,6 +295,19 @@ model OrgMemory {
   project        Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   sourceDocument Document? @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
 
+  // Wave 3: authorship, lifecycle and retrieval (AI-09)
+  authorId     String?                      @map("author_id") @db.Uuid
+  status       String                       @default("active") // active | superseded | archived
+  supersededBy String?                      @map("superseded_by") @db.Uuid
+  visibility   String                       @default("workspace") // workspace | private
+  embedding    Unsupported("vector(1536)")? // HNSW index in prisma/sql
+  updatedAt    DateTime?                    @map("updated_at")
+
+  // Admin memory governance: a person's correction always wins over automatic re-extraction
+  editedById String?   @map("edited_by_id") @db.Uuid
+  editedAt   DateTime? @map("edited_at")
+  topic      String? // normalised topic key used for dedupe and supersede (was stored in badges)
+
   @@index([projectId, occurredAt])
   @@map("org_memories")
 }
@@ -230,7 +318,10 @@ model MemorySnapshot {
   title       String
   createdAt   DateTime @default(now()) @map("created_at")
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  summary     String?
+  content     Json      @default("{}") // frozen list of memories at snapshot time
+  createdById String?   @map("created_by_id") @db.Uuid
 
   @@map("memory_snapshots")
 }
@@ -260,15 +351,23 @@ model Workflow {
   workspace  Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   activities WorkflowActivity[]
 
+  // Wave 3: executable definition (AI-03)
+  enabled     Boolean       @default(false)
+  trigger     Json          @default("{}") // { type: "manual" | "schedule" | "event", cron?, timezone?, event?, filter? }
+  definition  Json          @default("{}") // { steps: [{ key, type, config, requiresApproval? }] }
+  nextRunAt   DateTime?     @map("next_run_at")
+  createdById String?       @map("created_by_id") @db.Uuid
+  runs        WorkflowRun[]
+
   @@map("workflows")
 }
 
 model WorkflowActivity {
-  id            String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  workspaceId   String @map("workspace_id") @db.Uuid
-  workflowId    String @map("workflow_id") @db.Uuid
-  workflowTitle String @map("workflow_title")
-  status        String @default("success") // success, running, failed
+  id            String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId   String   @map("workspace_id") @db.Uuid
+  workflowId    String   @map("workflow_id") @db.Uuid
+  workflowTitle String   @map("workflow_title")
+  status        String   @default("success") // success, running, failed
   timestamp     DateTime @default(now()) @map("timestamp")
 
   createdAt DateTime @default(now()) @map("created_at")
@@ -280,15 +379,22 @@ model WorkflowActivity {
 }
 
 model ApiKey {
-  id          String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  workspaceId String   @map("workspace_id") @db.Uuid
+  id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
   name        String
-  keyHash     String   @map("key_hash")
+  keyHash     String    @map("key_hash")
   hint        String
   lastUsedAt  DateTime? @map("last_used_at")
-  createdAt   DateTime @default(now()) @map("created_at")
-  
-  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  // Wave 2: scoped keys for the public API
+  keyPrefix   String?   @map("key_prefix") // first characters shown in the UI, e.g. "ck_live_3f9a"
+  scopes      Json      @default("[]") // e.g. ["ask", "search", "documents:read"]
+  createdById String?   @map("created_by_id") @db.Uuid
+  expiresAt   DateTime? @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
 
   @@map("api_keys")
 }
@@ -302,8 +408,16 @@ model AuditLog {
   ipAddress   String?  @map("ip_address")
   createdAt   DateTime @default(now()) @map("created_at")
 
-  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  // Wave 1/2: richer, tamper-evident audit trail
+  userAgent  String? @map("user_agent")
+  targetType String? @map("target_type")
+  targetId   String? @map("target_id")
+  metadata   Json    @default("{}")
+  prevHash   String? @map("prev_hash")
+  hash       String?
 
   @@map("audit_logs")
 }
@@ -331,9 +445,10 @@ model Team {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  users     User[]
-  projects  Project[]
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  users      User[]
+  projects   Project[]
+  externalId String?   @map("external_id") // SCIM group id
 
   @@map("teams")
 }
@@ -344,11 +459,11 @@ model Project {
   id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
   workspaceId String    @map("workspace_id") @db.Uuid
   name        String
-  key         String?   // short code, e.g. "ATL"
+  key         String? // short code, e.g. "ATL"
   description String?
   aliases     Json      @default("[]") // other names and code names (array of strings)
   status      String    @default("active") // planning | active | on_hold | completed | archived
-  phase       String?   // discovery | build | beta | launch | maintenance
+  phase       String? // discovery | build | beta | launch | maintenance
   ownerId     String?   @map("owner_id") @db.Uuid
   teamId      String?   @map("team_id") @db.Uuid
   startDate   DateTime? @map("start_date")
@@ -391,15 +506,15 @@ model ProjectSourceLink {
 
 // Which documents belong to which project, and how we know.
 model DocumentProject {
-  documentId String   @map("document_id") @db.Uuid
-  projectId  String   @map("project_id") @db.Uuid
-  method     String   // linked | rule | ai | manual
-  confidence Float    @default(1)
-  status     String   @default("confirmed") // suggested | confirmed | rejected
+  documentId    String   @map("document_id") @db.Uuid
+  projectId     String   @map("project_id") @db.Uuid
+  method        String // linked | rule | ai | manual
+  confidence    Float    @default(1)
+  status        String   @default("confirmed") // suggested | confirmed | rejected
   // Content hash of the document when its project memory was last extracted.
-  extractedHash String? @map("extracted_hash")
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  extractedHash String?  @map("extracted_hash")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
   document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
   project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -420,8 +535,360 @@ model Notification {
   link        String?
   createdAt   DateTime @default(now()) @map("created_at")
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reads     NotificationRead[]
 
   @@map("notifications")
+}
+
+// ════════════════ Wave 1 models ════════════════
+
+/// One signed-in browser/device. The session JWT carries this id (`sid`); revoking it signs that device out.
+model Session {
+  id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+  expiresAt   DateTime  @map("expires_at")
+  lastSeenAt  DateTime? @map("last_seen_at")
+  revokedAt   DateTime? @map("revoked_at")
+  userAgent   String?   @map("user_agent")
+  ip          String?
+  mfaVerified Boolean   @default(false) @map("mfa_verified")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Single-use OAuth `state` for connector sign-in, bound to the user who started it.
+model OAuthState {
+  id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  stateHash   String    @unique @map("state_hash") // sha256 of the random state sent to the provider
+  userId      String?   @map("user_id") @db.Uuid
+  workspaceId String?   @map("workspace_id") @db.Uuid
+  provider    String
+  redirectTo  String?   @map("redirect_to")
+  data        Json      @default("{}")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  expiresAt   DateTime  @map("expires_at")
+  consumedAt  DateTime? @map("consumed_at")
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("oauth_states")
+}
+
+/// Fixed-window rate-limit counters (works on serverless without Redis).
+model RateLimitBucket {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime @map("reset_at")
+
+  @@map("rate_limits")
+}
+
+/// Per-user read state, so a broadcast notification read by one person stays unread for others.
+model NotificationRead {
+  userId         String       @map("user_id") @db.Uuid
+  notificationId String       @map("notification_id") @db.Uuid
+  readAt         DateTime     @default(now()) @map("read_at")
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@id([userId, notificationId])
+  @@map("notification_reads")
+}
+
+/// Postgres-backed job queue: processed by /api/cron/run (Vercel Cron or pg_cron) and by workers/index.ts.
+model Job {
+  id          String     @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId String?    @map("workspace_id") @db.Uuid
+  type        String // e.g. source.sync, memory.extract, digest.weekly, retention.sweep
+  payload     Json       @default("{}")
+  status      String     @default("queued") // queued | running | succeeded | failed | dead
+  runAt       DateTime   @default(now()) @map("run_at")
+  attempts    Int        @default(0)
+  maxAttempts Int        @default(5) @map("max_attempts")
+  lockedAt    DateTime?  @map("locked_at")
+  lockedBy    String?    @map("locked_by")
+  lastError   String?    @map("last_error")
+  dedupeKey   String?    @unique @map("dedupe_key")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+  finishedAt  DateTime?  @map("finished_at")
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([status, runAt])
+  @@map("jobs")
+}
+
+/// One sync of one source: what triggered it and what changed.
+model SyncRun {
+  id           String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId  String    @map("workspace_id") @db.Uuid
+  sourceId     String    @map("source_id") @db.Uuid
+  trigger      String // manual | schedule | webhook | connect
+  status       String    @default("running") // running | succeeded | partial | failed
+  startedAt    DateTime  @default(now()) @map("started_at")
+  finishedAt   DateTime? @map("finished_at")
+  itemsSeen    Int       @default(0) @map("items_seen")
+  itemsAdded   Int       @default(0) @map("items_added")
+  itemsUpdated Int       @default(0) @map("items_updated")
+  itemsDeleted Int       @default(0) @map("items_deleted")
+  itemsFailed  Int       @default(0) @map("items_failed")
+  error        String?
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  source       Source    @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([sourceId, startedAt])
+  @@map("sync_runs")
+}
+
+/// Every LLM / embedding call, for cost tracking and per-workspace budgets.
+model LlmUsage {
+  id           String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId  String    @map("workspace_id") @db.Uuid
+  userId       String?   @map("user_id") @db.Uuid
+  feature      String // ask | search | memory | insights | workflow | embedding | rerank
+  model        String
+  inputTokens  Int       @default(0) @map("input_tokens")
+  outputTokens Int       @default(0) @map("output_tokens")
+  costUsd      Float     @default(0) @map("cost_usd")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user         User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@map("llm_usage")
+}
+
+// ════════════════ Wave 2 models ════════════════
+
+/// A user's membership of a workspace (ENT-31). Session.workspaceId selects the active one;
+/// User.workspaceId stays as the user's home workspace for compatibility.
+model Membership {
+  id          String         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  userId      String         @map("user_id") @db.Uuid
+  workspaceId String         @map("workspace_id") @db.Uuid
+  roleId      String?        @map("role_id") @db.Uuid
+  status      String         @default("active") // active | invited | deactivated
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  role        WorkspaceRole? @relation(fields: [roleId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+  @@map("memberships")
+}
+
+/// SSO configuration for a workspace (ENT-07): OIDC (Okta, Entra ID, Google Workspace…) or SAML 2.0.
+model SsoConnection {
+  id              String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId     String    @map("workspace_id") @db.Uuid
+  type            String // oidc | saml
+  name            String
+  enabled         Boolean   @default(false)
+  enforce         Boolean   @default(false) // block password sign-in for the workspace's verified domains
+  jitProvisioning Boolean   @default(true) @map("jit_provisioning")
+  defaultRoleId   String?   @map("default_role_id") @db.Uuid
+  // OIDC
+  issuer          String?
+  clientId        String?   @map("client_id")
+  clientSecretEnc String?   @map("client_secret_enc")
+  // SAML
+  samlEntityId    String?   @map("saml_entity_id")
+  samlSsoUrl      String?   @map("saml_sso_url")
+  samlCertificate String?   @map("saml_certificate")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("sso_connections")
+}
+
+/// Email domains a workspace has proven it owns (DNS TXT), used for SSO routing and enforcement.
+model VerifiedDomain {
+  id                String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId       String    @map("workspace_id") @db.Uuid
+  domain            String    @unique
+  verificationToken String    @map("verification_token")
+  verifiedAt        DateTime? @map("verified_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("verified_domains")
+}
+
+/// Bearer tokens for the SCIM 2.0 provisioning API (only the sha256 is stored).
+model ScimToken {
+  id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  name        String
+  tokenHash   String    @unique @map("token_hash")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  lastUsedAt  DateTime? @map("last_used_at")
+  revokedAt   DateTime? @map("revoked_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("scim_tokens")
+}
+
+/// A Corely user's account in a connected tool (email/handle/id), used to match source permissions (CON-02).
+model ExternalIdentity {
+  id         String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  provider   String // google | slack | github | notion | linear | microsoft | atlassian | …
+  externalId String   @map("external_id")
+  email      String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, externalId])
+  @@index([userId])
+  @@map("external_identities")
+}
+
+/// Who may see a document according to the source tool (CON-02). Used when Document.aclMode = "restricted".
+model DocumentAccess {
+  documentId    String   @map("document_id") @db.Uuid
+  principalType String   @map("principal_type") // email | domain | external_user | external_group | anyone_in_workspace
+  principalId   String   @map("principal_id") // lower-cased email, domain, provider user/group id, or "*"
+  provider      String   @default("")
+  createdAt     DateTime @default(now()) @map("created_at")
+  document      Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, principalType, principalId])
+  @@index([principalType, principalId])
+  @@map("document_access")
+}
+
+/// A data export requested by a user or admin (ENT-18).
+model DataExport {
+  id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  userId      String?   @map("user_id") @db.Uuid
+  scope       String // user | workspace
+  status      String    @default("queued") // queued | running | ready | failed | expired
+  storagePath String?   @map("storage_path")
+  sizeBytes   Int?      @map("size_bytes")
+  error       String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  expiresAt   DateTime? @map("expires_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("data_exports")
+}
+
+// ════════════════ Wave 3 models ════════════════
+
+/// One execution of a workflow (AI-03).
+model WorkflowRun {
+  id          String            @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId String            @map("workspace_id") @db.Uuid
+  workflowId  String            @map("workflow_id") @db.Uuid
+  status      String            @default("queued") // queued | running | waiting_approval | succeeded | failed | canceled
+  trigger     String // manual | schedule | event | chat
+  input       Json              @default("{}")
+  output      Json              @default("{}")
+  error       String?
+  createdById String?           @map("created_by_id") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at")
+  startedAt   DateTime?         @map("started_at")
+  finishedAt  DateTime?         @map("finished_at")
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workflow    Workflow          @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  steps       WorkflowRunStep[]
+  approvals   Approval[]
+
+  @@index([workflowId, createdAt])
+  @@index([workspaceId, status])
+  @@map("workflow_runs")
+}
+
+/// One step inside a workflow run.
+model WorkflowRunStep {
+  id         String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  runId      String      @map("run_id") @db.Uuid
+  stepKey    String      @map("step_key")
+  type       String // e.g. ask, summarize, slack.post_message, linear.create_issue, email.send, http.request
+  status     String      @default("pending") // pending | running | waiting_approval | succeeded | failed | skipped
+  input      Json        @default("{}")
+  output     Json        @default("{}")
+  error      String?
+  startedAt  DateTime?   @map("started_at")
+  finishedAt DateTime?   @map("finished_at")
+  run        WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
+  @@map("workflow_run_steps")
+}
+
+/// A person must approve an action before Corely performs it (workflow steps and Ask actions).
+model Approval {
+  id            String       @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId   String       @map("workspace_id") @db.Uuid
+  runId         String?      @map("run_id") @db.Uuid
+  stepId        String?      @map("step_id") @db.Uuid
+  chatMessageId String?      @map("chat_message_id") @db.Uuid
+  actionType    String       @map("action_type") // e.g. slack.post_message
+  summary       String // what will happen, in plain words
+  payload       Json         @default("{}") // exact parameters that will be sent
+  status        String       @default("pending") // pending | approved | rejected | expired | executed | failed
+  requestedById String?      @map("requested_by_id") @db.Uuid
+  approverIds   Json         @default("[]") @map("approver_ids") // who may decide; empty = anyone with workflows:approve
+  decidedById   String?      @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime?    @map("decided_at")
+  reason        String?
+  result        Json         @default("{}")
+  expiresAt     DateTime?    @map("expires_at")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  workspace     Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  run           WorkflowRun? @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+  @@map("approvals")
+}
+
+/// Proactive, content-based insight (AI-05): blockers, risks, stale knowledge, decisions, trends.
+model Insight {
+  id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  kind        String // blocker | risk | stale | decision | trend | contradiction
+  title       String
+  body        String
+  severity    String    @default("medium") // low | medium | high | critical
+  evidence    Json      @default("[]") // [{ documentId, title, url, quote }]
+  projectId   String?   @map("project_id") @db.Uuid
+  fingerprint String // stable key so re-runs update instead of duplicating
+  status      String    @default("open") // open | resolved | dismissed
+  dismissedBy Json      @default("[]") @map("dismissed_by") // user ids who hid it for themselves
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  expiresAt   DateTime? @map("expires_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, fingerprint])
+  @@index([workspaceId, status, createdAt])
+  @@map("insights")
+}
+
+/// Members of a group in a connected tool (Google Group, Entra group, Slack user group…), so documents
+/// shared with a group (DocumentAccess principalType external_group) match the right Corely users.
+model ExternalGroupMember {
+  provider    String
+  groupId     String   @map("group_id")
+  memberId    String   @map("member_id") // provider user id, or lower-cased email when memberType = "email"
+  memberType  String   @default("external_user") @map("member_type") // external_user | email
+  workspaceId String   @map("workspace_id") @db.Uuid
+  syncedAt    DateTime @default(now()) @map("synced_at")
+
+  @@id([workspaceId, provider, groupId, memberId])
+  @@index([workspaceId, provider, memberId])
+  @@map("external_group_members")
 }

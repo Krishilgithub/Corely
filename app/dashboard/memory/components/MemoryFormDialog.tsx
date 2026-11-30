@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { TagInput } from "@/components/ui/tag-input";
+import { Switch } from "@/components/ui/feedback";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import type { MemoryItem } from "../types";
 import { EDITABLE_CATEGORIES, categoryMeta } from "./categories";
@@ -32,6 +33,8 @@ export function MemoryFormDialog({
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [tags, setTags] = useState<string[]>([]);
+  const [topic, setTopic] = useState("");
+  const [isPrivate, setIsPrivate] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
 
@@ -41,6 +44,8 @@ export function MemoryFormDialog({
     setTitle(memory?.title ?? "");
     setContent(memory?.content ?? "");
     setTags(memory?.badges ?? []);
+    setTopic(memory?.topic ?? "");
+    setIsPrivate(memory?.visibility === "private");
     setErrors({});
     setSaving(false);
   }, [open, memory]);
@@ -66,7 +71,16 @@ export function MemoryFormDialog({
 
     setSaving(true);
     try {
-      const payload = { category, title: title.trim(), content: content.trim(), badges: tags };
+      // Only the author can change who sees a memory.
+      const canSetPrivacy = !editing || memory!.mine;
+      const payload = {
+        category,
+        title: title.trim(),
+        content: content.trim(),
+        badges: tags,
+        topic: topic.trim() || null,
+        ...(canSetPrivacy ? { visibility: isPrivate ? "private" : "workspace" } : {}),
+      };
       if (editing) {
         await apiFetch(`/api/memory?id=${encodeURIComponent(memory!.id)}`, { method: "PATCH", json: payload });
         toast.success("Memory updated");
@@ -156,9 +170,36 @@ export function MemoryFormDialog({
         </div>
 
         <div className="mem-form-group">
+          <label className="mem-form-label" htmlFor="mem-topic">Topic <span className="mem-form-optional">(optional)</span></label>
+          <input
+            id="mem-topic"
+            type="text"
+            className="ui-input"
+            placeholder="e.g. pricing model"
+            value={topic}
+            maxLength={60}
+            aria-describedby="mem-topic-hint"
+            onChange={(e) => setTopic(e.target.value)}
+          />
+          <span id="mem-topic-hint" className="mem-form-hint">
+            A newer decision on the same topic replaces older ones, and the older ones stay in the history.
+          </span>
+        </div>
+
+        <div className="mem-form-group">
           <label className="mem-form-label" htmlFor="mem-tags">Tags <span className="mem-form-optional">(optional)</span></label>
           <TagInput id="mem-tags" value={tags} onChange={setTags} max={10} placeholder="Type a tag, then press Enter" />
         </div>
+
+        {(!editing || memory!.mine) && (
+          <div className="mem-form-switch-row">
+            <div>
+              <label className="mem-form-label" htmlFor="mem-private">Only me</label>
+              <span className="mem-form-hint">Hidden from everyone else. Corely uses it only in your own answers.</span>
+            </div>
+            <Switch id="mem-private" checked={isPrivate} onCheckedChange={setIsPrivate} />
+          </div>
+        )}
       </form>
     </Dialog>
   );

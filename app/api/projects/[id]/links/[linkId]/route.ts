@@ -4,6 +4,7 @@ import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { projectRouteError, getWorkspaceProject } from "@/lib/projects";
 import { refreshProjectTags } from "@/lib/project-matching";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,7 @@ export async function DELETE(_req: Request, { params }: Ctx) {
 
     await prisma.projectSourceLink.delete({ where: { id: linkId } });
     const result = await refreshProjectTags(id);
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "project.link_remove", targetType: "project", targetId: id, details: JSON.stringify({ linkId, sourceId: link.sourceId }), request: _req });
     return successResponse({ id: linkId, tags: result });
   } catch (error) {
     return projectRouteError(error, "DELETE /api/projects/[id]/links/[linkId]");

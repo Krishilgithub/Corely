@@ -1,0 +1,29 @@
+/* Help & shortcuts dialog (HelpModal.tsx): refinements over the db-help-* rules. */
+.hm-help { display: flex; flex-direction: column; gap: 22px; }
+.hm-help .db-help-section-title {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.hm-help .db-help-list { border-radius: var(--radius-lg, 14px); background: var(--surface-secondary); }
+.hm-help .db-help-row { padding: 11px 14px; border-bottom-color: var(--hairline); }
+.hm-help .db-help-row dt { font-size: 13.5px; line-height: 19px; color: var(--text-secondary); }
+.hm-help .db-help-keys .ui-kbd { min-width: 24px; justify-content: center; background: var(--surface); }
+.hm-help .db-help-resource {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg, 14px);
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+.hm-help .db-help-resource:hover { border-color: var(--accent-border); background: var(--accent-soft); }
+.hm-help .db-help-resource:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.hm-help .db-help-resource .db-row-icon svg { width: 16px; height: 16px; }
+.hm-help-resource-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hm-help-chevron { width: 16px; height: 16px; flex-shrink: 0; color: var(--icon-secondary); transition: transform 150ms ease-out; }
+.hm-help .db-help-resource:hover .hm-help-chevron { color: var(--accent-text); transform: translateX(2px); }
+@media (prefers-reduced-motion: reduce) {
+  .hm-help .db-help-resource:hover .hm-help-chevron { transform: none; }
+}

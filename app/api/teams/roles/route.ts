@@ -1,30 +1,23 @@
 import { auth, requirePermission } from "@/lib/auth-server";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-response";
-import { createDefaultRolesForWorkspace, Permissions } from "@/lib/rbac";
+import { isKnownPermission, Permissions } from "@/lib/rbac";
 import { writeAuditLog } from "@/app/api/workspace/members/helpers";
 
 export async function GET() {
   try {
     const { workspace } = await auth();
 
-    let roles = await prisma.workspaceRole.findMany({
+    // Reading never writes: default roles are created with the workspace (register) and by
+    // migrations, not by whoever happens to open this list first (ENT-27).
+    const roles = await prisma.workspaceRole.findMany({
       where: { workspaceId: workspace.id },
       orderBy: { createdAt: "asc" },
     });
 
-    // Auto-seed default roles if none exist for this workspace
-    if (roles.length === 0) {
-      await createDefaultRolesForWorkspace(workspace.id);
-      roles = await prisma.workspaceRole.findMany({
-        where: { workspaceId: workspace.id },
-        orderBy: { createdAt: "asc" },
-      });
-    }
-
     return successResponse(roles);
   } catch (error) {
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
+    if (error instanceof Error && (error.message === "Unauthorized" || error.message === "User not found")) return errorResponse("Unauthorized", 401);
     console.error("GET /api/teams/roles error:", error);
     return errorResponse("Internal Server Error", 500);
   }
@@ -40,13 +33,13 @@ export async function POST(req: Request) {
       return errorResponse("Role name is required", 400);
     }
 
-    // Accept only permissions the app knows about, and at least one, so the role is usable.
-    const known = Object.values(Permissions) as string[];
-    const permissions: string[] = Array.isArray(data.permissions) ? data.permissions : [];
+    // Accept only permissions the app knows about (including opt-in ones such as
+    // sources:read_all), and at least one, so the role is usable.
+    const permissions: unknown[] = Array.isArray(data.permissions) ? data.permissions : [];
     if (permissions.length === 0) {
       return errorResponse("Pick at least one permission for the role", 400);
     }
-    if (permissions.some(p => typeof p !== "string" || !known.includes(p))) {
+    if (!permissions.every(isKnownPermission)) {
       return errorResponse("Unknown permission in the list", 400);
     }
 
@@ -67,7 +60,7 @@ export async function POST(req: Request) {
       },
     });
 
-    await writeAuditLog(user.workspaceId, user.id, "role_created", {
+    await writeAuditLog(user.workspaceId, user.id, "role.create", {
       name: role.name,
       permissions: Array.from(new Set(permissions)),
     });

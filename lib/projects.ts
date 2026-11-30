@@ -20,6 +20,23 @@ export function projectRouteError(error: unknown, label: string) {
 
 const invalid = (msg: string) => new Error(`Invalid: ${msg}`);
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * True when the user is an active member of the workspace: an active Membership, or (for users
+ * created before memberships existed and who have none) the workspace is their home workspace.
+ */
+export async function isActiveMember(workspaceId: string, userId: string): Promise<boolean> {
+  if (!UUID_RE.test(userId)) return false;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { workspaceId: true, status: true, memberships: { select: { workspaceId: true, status: true } } },
+  });
+  if (!user || user.status === "deactivated") return false;
+  if (user.memberships.length === 0) return user.workspaceId === workspaceId;
+  return user.memberships.some(m => m.workspaceId === workspaceId && m.status === "active");
+}
+
 function optionalDate(v: unknown, field: string): Date | null | undefined {
   if (v === undefined) return undefined;
   if (v === null || v === "") return null;
@@ -82,8 +99,7 @@ export async function parseProjectInput(body: Record<string, unknown>, workspace
 
   if (body.ownerId !== undefined) {
     if (body.ownerId) {
-      const owner = await prisma.user.findFirst({ where: { id: String(body.ownerId), workspaceId }, select: { id: true } });
-      if (!owner) throw invalid("Owner must be a member of this workspace");
+      if (!(await isActiveMember(workspaceId, String(body.ownerId)))) throw invalid("Owner must be a member of this workspace");
     }
     data.ownerId = (body.ownerId as string) || null;
   }

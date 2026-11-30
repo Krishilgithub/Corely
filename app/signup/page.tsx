@@ -9,6 +9,8 @@ import Link from "next/link";
 import CorelyLogo from "@/components/icons/corely-logo";
 import { useIsCompact } from "@/lib/mobile";
 import { advanceOnEnter, emailInputProps, keepSubmitInView } from "../login/phone-form";
+import { Turnstile, useCaptchaSiteKey } from "../login/turnstile";
+import { AuthLayout } from "../login/auth-layout";
 import "../login/login.css";
 
 // Colours are status tokens, so the meter works in light and dark mode.
@@ -27,6 +29,29 @@ function getPasswordStrength(password: string): { score: number; label: string; 
   return { score: 4, label: "Strong", color: "var(--success)" };
 }
 
+/**
+ * Sign-up with the human check (only used when CAPTCHA is configured; otherwise useAuth().register).
+ * The session cookie is set by the response, so a full page load opens the new workspace.
+ */
+async function registerWithCaptcha(input: { name: string; company: string; email: string; password: string; captchaToken: string }): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch("/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+  } catch {
+    throw new Error("Couldn't reach Corely. Check your connection and try again.");
+  }
+  if (res.ok) {
+    window.location.assign("/dashboard");
+    return;
+  }
+  const body = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
+  if (body?.code === "captcha_required") throw new Error(body.error || "Confirm you're human, then try again.");
+  if (res.status === 409) throw new Error("An account with this email already exists. Sign in instead, or reset your password.");
+  if (res.status === 400) throw new Error("Check the form: every field is required and the password needs at least 8 characters.");
+  if (res.status === 429) throw new Error(body?.error || "Too many sign-ups from this network. Try again in an hour.");
+  throw new Error("We couldn't create your workspace right now. Try again in a moment.");
+}
+
 export default function SignupPage() {
   const [name, setName] = useState("");
   const [company, setCompany] = useState("");
@@ -37,6 +62,9 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const { register } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const captchaOn = useCaptchaSiteKey() !== null;
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const compact = useIsCompact();
 
@@ -54,13 +82,19 @@ export default function SignupPage() {
     }
     if (password.length < 8) { setError("Use a password with at least 8 characters."); return; }
     if (!tosAccepted) { setError("Accept the Terms of Service and Privacy Policy to continue."); return; }
+    if (captchaOn && !captchaToken) { setError("Confirm you're human, then create your workspace."); return; }
 
     setError(null);
     setIsSubmitting(true);
     try {
-      await register(name.trim(), company.trim(), email, password);
+      if (captchaOn && captchaToken) {
+        await registerWithCaptcha({ name: name.trim(), company: company.trim(), email: email.trim(), password, captchaToken });
+      } else {
+        await register(name.trim(), company.trim(), email, password);
+      }
     } catch (err) {
       setError(errorMessage(err, "We couldn't create your workspace. Try again."));
+      if (captchaOn) setCaptchaReset((n) => n + 1); // tokens are single use
     } finally {
       setIsSubmitting(false);
     }
@@ -88,12 +122,13 @@ export default function SignupPage() {
   );
 
   return (
-    <div className="auth-page">
-      <div className="auth-glow" aria-hidden="true" />
-      <Link href="/" className="auth-back-link">
-        <ArrowLeft size={16} /> Back to Home
-      </Link>
-
+    <AuthLayout
+      back={
+        <Link href="/" className="auth-back-link">
+          <ArrowLeft size={16} /> Back to Home
+        </Link>
+      }
+    >
       <div className="auth-shell">
         <Link href="/" className="auth-brand">
           <span className="auth-logo-tile">
@@ -189,6 +224,8 @@ export default function SignupPage() {
               </span>
             </label>
 
+            <Turnstile action="signup" onToken={setCaptchaToken} resetKey={captchaReset} />
+
             {compact && errorBanner}
 
             <button
@@ -215,6 +252,6 @@ export default function SignupPage() {
           Already have an account? <Link href="/login">Sign in</Link>
         </p>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

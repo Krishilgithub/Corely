@@ -5,12 +5,14 @@ import { successResponse } from "@/lib/api-response";
 import { projectRouteError, getWorkspaceProject } from "@/lib/projects";
 import { getVisibleSourceIds } from "@/lib/source-access";
 import { refreshProjectTags } from "@/lib/project-matching";
+import { logAudit } from "@/lib/audit";
+import { LINKABLE_SCOPE_TYPES } from "@/lib/document-scope";
 
 export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-const SCOPE_TYPES = ["source", "channel", "page", "folder", "repo", "linear_team", "linear_project"];
+const SCOPE_TYPES = LINKABLE_SCOPE_TYPES;
 
 // GET /api/projects/:id/links
 export async function GET(_req: Request, { params }: Ctx) {
@@ -63,6 +65,7 @@ export async function POST(req: Request, { params }: Ctx) {
     await prisma.project.update({ where: { id }, data: { updatedAt: new Date() } });
 
     const result = await refreshProjectTags(id);
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "project.link_add", targetType: "project", targetId: id, details: JSON.stringify({ sourceId, items: scopes.length }), request: req });
     return successResponse({ linked: scopes.length, tags: result }, 201);
   } catch (error) {
     return projectRouteError(error, "POST /api/projects/[id]/links");

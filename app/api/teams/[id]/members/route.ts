@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth-server";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { Permissions } from "@/lib/rbac";
-import { writeAuditLog } from "@/app/api/workspace/members/helpers";
+import { activeMemberWhere, writeAuditLog } from "@/app/api/workspace/members/helpers";
 
 const addSchema = z.object({
   userIds: z.array(z.string().uuid()).min(1, "Pick at least one person").max(100),
@@ -13,7 +13,7 @@ const addSchema = z.object({
 /**
  * POST /api/teams/:id/members  { userIds: string[] }
  * Adds existing workspace members to a team. Needs teams:manage.
- * Every person must belong to the caller's workspace.
+ * Every person must be an active member of the caller's workspace (Membership, not users.workspace_id).
  */
 export async function POST(
   request: NextRequest,
@@ -38,7 +38,7 @@ export async function POST(
 
     const requested = Array.from(new Set(parsed.data.userIds));
     const people = await prisma.user.findMany({
-      where: { id: { in: requested }, workspaceId: user.workspaceId },
+      where: { AND: [{ id: { in: requested } }, activeMemberWhere(user.workspaceId)] },
       select: { id: true, email: true },
     });
     if (people.length !== requested.length) {
@@ -62,7 +62,7 @@ export async function POST(
         teamId: id,
         teamName: team.name,
         memberEmails: toAdd.map((p) => p.email),
-      });
+      }, { targetType: "team", targetId: id, request });
     }
 
     return successResponse({ added: toAdd.length });
@@ -70,7 +70,7 @@ export async function POST(
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") {
       return errorResponse("Forbidden", 403);
     }
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
+    if (error instanceof Error && (error.message === "Unauthorized" || error.message === "User not found")) return errorResponse("Unauthorized", 401);
     console.error("POST /api/teams/[id]/members error:", error);
     return errorResponse("Internal server error", 500);
   }

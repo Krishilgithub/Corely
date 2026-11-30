@@ -7,14 +7,18 @@ import AskCorelyBox from "./components/home/AskCorelyBox";
 import GettingStarted from "./components/home/GettingStarted";
 import RecentQuestionsPanel from "./components/home/RecentQuestionsPanel";
 import SourcesPanel from "./components/home/SourcesPanel";
+import HomeInsightsCard from "./components/home/HomeInsightsCard";
 import MobileHome from "./components/home/MobileHome";
 import { useRefreshHandler } from "@/lib/mobile";
 import { Calendar, ChevronDown, Check } from "lucide-react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { PageHeader } from "@/components/ui/page-header";
 import { ErrorState } from "@/components/ui/feedback";
+import { AuroraBackground, GradientText } from "@/components/ui/fx";
+import { formatHomeDate } from "./components/home/ask-suggestions";
+import "./components/home/home.css";
 // Type-only import: dashboard-data.ts is server code (it imports Prisma).
 import type { DashboardData } from "./dashboard-data";
 
@@ -35,6 +39,48 @@ function useGreeting() {
   const [greeting, setGreeting] = useState("Welcome");
   useEffect(() => setGreeting(getTimeGreeting()), []);
   return greeting;
+}
+
+// Today's date for the hero eyebrow, also after mount (the viewer's clock and locale).
+function useToday() {
+  const [today, setToday] = useState<string | null>(null);
+  useEffect(() => setToday(formatHomeDate(new Date())), []);
+  return today;
+}
+
+// Desktop hero: date, greeting with the name in the brand gradient, one line, the date range
+// menu, then the Ask Corely box, over a soft aurora.
+function HomeHero({
+  title,
+  name,
+  subtitle,
+  actions,
+  children,
+}: {
+  title: string;
+  name: string;
+  subtitle: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  const today = useToday();
+  return (
+    <section className="hm-hero">
+      <AuroraBackground variant="both" focus="top-right" />
+      <PageHeader
+        className="hm-hero-header"
+        eyebrow={<span className="hm-date">{today ?? "\u00a0"}</span>}
+        title={
+          <>
+            {title} <GradientText>{name}</GradientText>
+          </>
+        }
+        subtitle={subtitle}
+        actions={actions}
+      />
+      {children}
+    </section>
+  );
 }
 
 // Date range menu in the page header. It filters the two tiles that say so.
@@ -181,12 +227,14 @@ export default function DashboardClient({
   if (noSources) {
     return (
       <main className="db-content">
-        <div className="db-home-desk">
-          <PageHeader
-            title={<>Welcome to Corely, {firstName}</>}
+        <div className="db-home-desk hm-desk">
+          <HomeHero
+            title="Welcome to Corely,"
+            name={firstName}
             subtitle="Connect the tools your team already uses, sync them, and ask questions across all of them."
-          />
-          <GettingStarted steps={onboarding} collapsible={false} />
+          >
+            <GettingStarted steps={onboarding} collapsible={false} />
+          </HomeHero>
           {askBox}
           {initialData.activity.length > 0 && <ActivityFeedPanel data={initialData.activity} />}
         </div>
@@ -197,21 +245,23 @@ export default function DashboardClient({
 
   return (
     <main className="db-content">
-      <div className="db-home-desk">
-        <PageHeader
-          title={<>{greeting}, {firstName}</>}
+      <div className="db-home-desk hm-desk">
+        <HomeHero
+          title={`${greeting},`}
+          name={firstName}
           subtitle="Ask a question, check your sources, and see what changed across your workspace."
           actions={<DateRangeMenu dateRange={dateRange} />}
-        />
-
-        {askBox}
+        >
+          {askBox}
+        </HomeHero>
 
         <GettingStarted steps={onboarding} />
 
         <StatsCards data={stats} dateWindow={initialData.dateWindow} />
 
-        <div className="db-main-grid db-home-grid">
+        <div className="hm-grid">
           {initialData.insights && <InsightsPanel data={initialData.insights} total={initialData.insightsTotal} />}
+          {initialData.insights && <HomeInsightsCard variant="panel" />}
           <ActivityFeedPanel data={initialData.activity} />
           <RecentQuestionsPanel data={initialData.recentQuestions} />
           {initialData.sources && <SourcesPanel data={initialData.sources} />}

@@ -1,14 +1,17 @@
+import { Suspense } from "react";
 import WorkflowsLayout from "./components/WorkflowsLayout";
 
 export const metadata = {
   title: "Automations — Corely",
-  description: "Plan the workflows your team wants to automate. Workflows are saved definitions and do not run yet.",
+  description: "Workflows that run on a schedule or when something happens, with approvals before Corely acts in your tools.",
 };
 
 export default function WorkflowsPage() {
   return (
     <main className="db-content">
-      <WorkflowsLayout />
+      <Suspense fallback={null}>
+        <WorkflowsLayout />
+      </Suspense>
     </main>
   );
 }

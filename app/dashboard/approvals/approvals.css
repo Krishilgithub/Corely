@@ -1,0 +1,77 @@
+/* Approvals inbox and Ask proposal cards (AI-03 / AI-18). */
+.apv { display: flex; flex-direction: column; gap: 20px; max-width: 920px; }
+.apv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.apv-skel { height: 168px; border-radius: var(--radius-lg); }
+
+/* Decision card: what, who and when on top; the exact payload; the decision bar at the bottom. */
+.apv-card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; overflow: hidden; }
+.apv-card[data-status="pending"] { box-shadow: var(--shadow-xs); }
+.apv-card[data-status="pending"]::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--warning);
+}
+.apv-card--focus { box-shadow: 0 0 0 2px var(--accent-border), var(--shadow-md); }
+.apv-card__head { display: flex; gap: 14px; align-items: flex-start; }
+.apv-card__head > .ui-badge { flex-shrink: 0; margin-top: 2px; }
+/* Shared with the Ask Corely proposal card (ActionProposalCard). */
+.apv-card__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.apv-card__title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.apv-card__summary { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-primary); overflow-wrap: anywhere; }
+.apv-card__actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+/* Inbox card versions. */
+.apv-card .apv-card__text { gap: 3px; }
+.apv-card .apv-card__title { font-size: 12px; line-height: 16px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-tertiary); }
+.apv-card .apv-card__summary { font-size: 16px; line-height: 23px; font-weight: 600; letter-spacing: -0.01em; }
+
+.apv-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; padding-left: 46px; }
+.apv-meta__item { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
+.apv-meta__item > svg { width: 14px; height: 14px; color: var(--icon-secondary); flex-shrink: 0; }
+.apv-meta__item--warn { color: var(--warning); font-weight: 500; }
+.apv-meta__link { color: var(--text-primary); font-weight: 500; text-decoration: none; border-bottom: 1px solid var(--hairline); }
+.apv-meta__link:hover { color: var(--accent-text); border-color: var(--accent-border); }
+
+.apv-reason { margin: 0 0 0 46px; padding: 8px 12px; border-radius: 10px; background: var(--surface-secondary); font-size: 13px; line-height: 19px; color: var(--text-secondary); font-style: italic; }
+.apv-card > .wf-field-error { margin-left: 46px; }
+.apv-result-link { align-self: flex-start; margin-left: 46px; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--accent-text); text-decoration: none; }
+.apv-result-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+.apv-payload-wrap { display: flex; flex-direction: column; gap: 8px; margin-left: 46px; }
+.apv-card > .apv-card__actions {
+  align-items: center;
+  margin: 4px -20px -18px; padding: 12px 20px; border-top: 1px solid var(--hairline-soft); background: var(--surface-sunken);
+}
+.apv-card__consequence { flex: 1 1 260px; margin: 0; font-size: 12.5px; line-height: 18px; color: var(--text-tertiary); }
+.apv-icon {
+  width: 32px; height: 32px; flex-shrink: 0; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent-soft); color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+.apv-toggle {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; cursor: pointer;
+  font-size: 13px; font-weight: 500; color: var(--text-secondary);
+}
+.apv-toggle:hover { color: var(--text-primary); }
+.apv-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+.apv-payload { margin: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 10px; background: var(--surface-secondary); border: 1px solid var(--hairline-soft); }
+.apv-payload__row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; font-size: 13px; line-height: 18px; }
+.apv-payload__row dt { color: var(--text-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.apv-payload__row dd { margin: 0; color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; }
+
+/* Ask Corely proposal card */
+.apv-proposal { margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); }
+.apv-proposal__head { display: flex; gap: 10px; align-items: flex-start; }
+.apv-proposal__label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; color: var(--text-tertiary); }
+.apv-tool-activity { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-tertiary); margin-top: 8px; }
+
+@media (max-width: 640px) {
+  .apv-payload__row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .apv-card__actions > .ui-btn { flex: 1; }
+  .apv-card > .apv-card__actions > .ui-btn { min-height: 44px; }
+  .apv-card { padding: 16px; }
+  .apv-card > .apv-card__actions { margin: 4px -16px -16px; padding: 12px 16px; }
+  .apv-meta, .apv-payload-wrap { padding-left: 0; margin-left: 0; }
+  .apv-reason, .apv-result-link, .apv-card > .wf-field-error { margin-left: 0; }
+  .apv-card .apv-card__summary { font-size: 15px; line-height: 21px; }
+}
+@media (max-width: 1024px) {
+  /* Phones reach Automations from the menu; keep the header to the title and filter. */
+  .apv .ui-page-header__actions { display: none; }
+}

@@ -2,6 +2,7 @@ import { requirePermission } from "@/lib/auth-server";
 import { prisma } from "@/lib/db";
 import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
+import { logAudit } from "@/lib/audit";
 
 
 
@@ -70,6 +71,7 @@ export async function POST(req: Request) {
       },
     });
 
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "team.create", targetType: "team", targetId: team.id, details: JSON.stringify({ teamName: team.name }), request: req });
     return successResponse({ id: team.id, name: team.name, focus: team.focus, createdAt: team.createdAt, members: 0, users: [] });
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);

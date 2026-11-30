@@ -1,12 +1,15 @@
 import type { Config } from "tailwindcss";
+import type { PluginAPI } from "tailwindcss/types/config";
+import tailwindAnimate from "tailwindcss-animate";
+import typography from "@tailwindcss/typography";
 // @ts-expect-error - No types for this internal Tailwind utility
 import flattenColorPalette from "tailwindcss/lib/util/flattenColorPalette";
 
 // Plugin to add each Tailwind color as a global CSS variable, e.g. var(--gray-200).
-function addVariablesForColors({ addBase, theme }: any) {
-  let allColors = flattenColorPalette(theme("colors"));
-  let newVars = Object.fromEntries(
-    Object.entries(allColors).map(([key, val]) => [`--${key}`, val])
+function addVariablesForColors({ addBase, theme }: Pick<PluginAPI, "addBase" | "theme">) {
+  const allColors = flattenColorPalette(theme("colors"));
+  const newVars: Record<string, string> = Object.fromEntries(
+    Object.entries(allColors as Record<string, string>).map(([key, val]) => [`--${key}`, val])
   );
 
   addBase({
@@ -41,10 +44,17 @@ const config: Config = {
         body: ["14px", { lineHeight: "20px" }],
         caption: ["12px", { lineHeight: "16px", letterSpacing: "0.01em" }],
         metric: ["28px", { lineHeight: "32px", letterSpacing: "-0.02em" }],
+        section: ["15px", { lineHeight: "22px", letterSpacing: "-0.01em" }],
+        meta: ["12.5px", { lineHeight: "18px" }],
       },
       boxShadow: {
         "2xs": "0 1px 0 0 rgb(0 0 0 / 0.05)",
         "3xs": "0 1px 0 0 rgb(0 0 0 / 0.03)",
+        // Wave 5 token scale (app/globals.css), theme-aware: shadow-elev-sm … shadow-elev-lg
+        "elev-xs": "var(--shadow-xs)",
+        "elev-sm": "var(--shadow-sm)",
+        "elev-md": "var(--shadow-md)",
+        "elev-lg": "var(--shadow-lg)",
       },
       scale: {
         "98": "0.98",
@@ -55,13 +65,15 @@ const config: Config = {
           DEFAULT: "var(--surface)",
           secondary: "var(--surface-secondary)",
           hover: "var(--surface-hover)",
+          raised: "var(--surface-raised)",
+          sunken: "var(--surface-sunken)",
         },
         "text-primary": "var(--text-primary)",
         "text-secondary": "var(--text-secondary)",
         "text-tertiary": "var(--text-tertiary)",
         "text-disabled": "var(--text-disabled)",
         "text-inverse": "var(--text-inverse)",
-        hairline: "var(--hairline)",
+        hairline: { DEFAULT: "var(--hairline)", soft: "var(--hairline-soft)" },
         "border-strong": "var(--border-strong)",
         divider: "var(--divider)",
         "icon-primary": "var(--icon-primary)",
@@ -116,6 +128,8 @@ const config: Config = {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+        card: "var(--radius-lg)",
+        hero: "var(--radius-xl)",
       },
       keyframes: {
         "accordion-down": {
@@ -143,8 +157,8 @@ const config: Config = {
     },
   },
   plugins: [
-    require("tailwindcss-animate"),
-    require("@tailwindcss/typography"),
+    tailwindAnimate,
+    typography,
     addVariablesForColors,
   ],
 };

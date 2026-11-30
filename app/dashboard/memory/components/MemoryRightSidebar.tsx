@@ -4,16 +4,18 @@ import Link from "next/link";
 import { ArrowRight, Database, Sparkles } from "lucide-react";
 import { MemoryStats, SourceChartData } from "../types";
 import { CATEGORY_ORDER, categoryMeta } from "./categories";
+import { MemorySnapshots } from "./MemorySnapshots";
 
 interface MemoryRightSidebarProps {
   stats: MemoryStats | null;
   sourceChartData: SourceChartData[];
+  canWrite: boolean;
 }
 
 // Width of a category bar as a share of all memory items.
 const share = (count: number, total: number) => `${total > 0 ? (count / total) * 100 : 0}%`;
 
-export function MemoryRightSidebar({ stats, sourceChartData }: MemoryRightSidebarProps) {
+export function MemoryRightSidebar({ stats, sourceChartData, canWrite }: MemoryRightSidebarProps) {
   const total = stats?.total ?? 0;
   const insights = stats?.byCategory.insight ?? 0;
   const categories = CATEGORY_ORDER.filter((c) => (stats?.byCategory[c] ?? 0) > 0 || ["decision", "discussion", "knowledge", "insight"].includes(c));
@@ -28,7 +30,7 @@ export function MemoryRightSidebar({ stats, sourceChartData }: MemoryRightSideba
             <span className="mem-insights-banner-title">Looking for synced documents?</span>
           </div>
           <p className="mem-insights-banner-desc">
-            Memory holds the decisions, facts and notes your team saved, and what Corely pulled out of project documents.
+            Memory holds the decisions, facts and notes your team saved, and what Corely pulled out of your documents.
             The documents themselves are listed under Sources.
           </p>
           <Link href="/dashboard/sources" className="ui-btn ui-btn--secondary ui-btn--sm">
@@ -63,6 +65,8 @@ export function MemoryRightSidebar({ stats, sourceChartData }: MemoryRightSideba
           })}
         </div>
       </div>
+
+      <MemorySnapshots canWrite={canWrite} />
 
       <div className="ui-card mem-sidebar-card">
         <div className="mem-sidebar-card-header">
@@ -118,8 +122,8 @@ export function MemoryRightSidebar({ stats, sourceChartData }: MemoryRightSideba
           </div>
           <p className="mem-insights-banner-desc">
             {insights > 0
-              ? `${insights.toLocaleString()} insight ${insights === 1 ? "entry is" : "entries are"} saved in memory.`
-              : "Open Insights to see what Corely found in your synced data."}
+              ? `${insights.toLocaleString()} insight ${insights === 1 ? "entry is" : "entries are"} saved in memory. Insights also lists the blockers, risks and stale knowledge Corely found.`
+              : "Open Insights for the blockers, risks and stale knowledge Corely found in your synced data."}
           </p>
           <Link href="/dashboard/insights" className="ui-btn ui-btn--secondary ui-btn--sm">
             See insights <ArrowRight />

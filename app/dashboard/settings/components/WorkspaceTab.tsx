@@ -15,6 +15,7 @@ import {
   SettingsSectionHead,
   SettingsSkeleton,
 } from "./shared";
+import BotsSection from "./BotsSection";
 
 interface SettingsPayload {
   workspace: { id: string; name: string; slug: string; plan: string };
@@ -206,6 +207,7 @@ export default function WorkspaceTab() {
           />
         </>
       )}
+      <BotsSection />
     </div>
   );
 }

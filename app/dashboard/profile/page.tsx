@@ -11,6 +11,9 @@ import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useRefreshHandler } from "@/lib/mobile";
 import { useAuth } from "../../lib/auth-context";
 import { useTheme } from "../../../components/ThemeProvider";
+import { ConnectedAccounts } from "./ConnectedAccounts";
+import MfaSection from "./MfaSection";
+import DigestPreferences from "./DigestPreferences";
 
 // Layout and form styles come from app/dashboard/settings/settings-layout.css,
 // so this page matches the Settings page.
@@ -19,7 +22,7 @@ type ProfileTab = "general" | "security";
 
 const TABS: { id: ProfileTab; label: string; icon: typeof User }[] = [
   { id: "general", label: "General", icon: User },
-  { id: "security", label: "Password", icon: Shield },
+  { id: "security", label: "Security", icon: Shield },
 ];
 
 interface ProfileData {
@@ -228,7 +231,11 @@ export default function ProfilePage() {
         <div className="settings-sidebar-header profile-identity">
           <Avatar url={saved.avatarUrl} name={displayName} email={user?.email} />
           <div className="profile-identity-text">
-            <h1 className="type-title">{displayName || "Your profile"}</h1>
+            <p className="type-eyebrow profile-identity-eyebrow">Your profile</p>
+            <div className="profile-identity-name">
+              <h1 className="type-title">{displayName || "Your profile"}</h1>
+              {user?.roleName && <span className="ui-badge ui-badge--accent profile-identity-role">{user.roleName}</span>}
+            </div>
             <p className="type-caption">
               {[saved.title, user?.email].filter(Boolean).join(" · ") || "Your personal account settings."}
             </p>
@@ -255,7 +262,8 @@ export default function ProfilePage() {
                   onKeyDown={onTabKeyDown}
                   className={`settings-nav-item ${selected ? "active" : ""}`}
                 >
-                  <Icon size={16} className="settings-nav-icon" aria-hidden="true" /> {tab.label}
+                  <Icon size={16} strokeWidth={1.9} className="settings-nav-icon" aria-hidden="true" />
+                  <span className="settings-nav-label">{tab.label}</span>
                 </button>
               );
             })}
@@ -439,6 +447,9 @@ export default function ProfilePage() {
                       </div>
                     </div>
                   </div>
+
+                  <ConnectedAccounts />
+                  <DigestPreferences />
                 </>
               )}
 
@@ -527,17 +538,18 @@ export default function ProfilePage() {
                     </div>
                   </form>
 
+                  <MfaSection />
+
                   <section className="ui-card settings-card settings-unavailable" aria-label="Not available yet">
                     <div className="settings-unavailable__body">
                       <span className="settings-row-icon" aria-hidden="true"><Shield size={16} /></span>
                       <div className="settings-unavailable__text">
                         <p className="settings-row-label">Not available yet</p>
                         <ul className="settings-unavailable__list">
-                          <li>Two-factor authentication</li>
                           <li>Deleting your own account</li>
                         </ul>
                         <p className="settings-row-desc">
-                          To leave this workspace, ask a workspace admin to remove you in Settings, Members.
+                          To leave a workspace, open the workspace switcher and choose Leave. A workspace admin can also remove you in Settings, Members.
                         </p>
                       </div>
                     </div>

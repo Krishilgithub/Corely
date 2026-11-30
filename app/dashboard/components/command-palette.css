@@ -10,6 +10,8 @@
 .ui-dialog.cmdk-palette {
   max-width: 640px;
   overflow: hidden;
+  border-radius: var(--radius-xl, 16px);
+  box-shadow: var(--shadow-lg);
 }
 
 .cmdk-palette .ui-dialog__header {
@@ -42,7 +44,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 6px 20px 12px;
+  padding: 8px 20px 14px;
   border-bottom: 1px solid var(--hairline);
 }
 .cmdk-input-icon {
@@ -54,8 +56,9 @@
   flex: 1;
   min-width: 0;
   padding: 6px 0;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 17px;
+  line-height: 26px;
+  letter-spacing: -0.01em;
   font-family: inherit;
   font-weight: 500;
   color: var(--text-primary);
@@ -94,17 +97,17 @@
 }
 
 .cmdk-palette [cmdk-group-heading] {
-  padding: 10px 12px 6px;
-  font-size: 12px;
+  padding: 12px 12px 6px;
+  font-size: 11px;
   line-height: 16px;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
 }
 
 .cmdk-palette [cmdk-item] {
-  padding: 10px 12px;
+  padding: 9px 12px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -117,12 +120,12 @@
   transition: background-color 150ms ease-out;
   scroll-margin: 6px;
 }
-.cmdk-palette [cmdk-item][data-selected="true"] {
-  background: var(--surface-hover);
-  box-shadow: inset 2px 0 0 var(--accent-fill);
-}
 .cmdk-palette [cmdk-item]:hover {
   background: var(--surface-hover);
+}
+.cmdk-palette [cmdk-item][data-selected="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 
 .cmdk-item-icon {
@@ -132,15 +135,19 @@
   width: 28px;
   height: 28px;
   flex-shrink: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   border: 1px solid var(--hairline);
   background: var(--surface-secondary);
   color: var(--icon-secondary);
+  transition: color 150ms ease-out, border-color 150ms ease-out, background-color 150ms ease-out;
 }
 .cmdk-palette [cmdk-item][data-selected="true"] .cmdk-item-icon {
   background: var(--surface);
-  color: var(--icon-primary);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
 }
+/* A source logo keeps its own colours. */
+.cmdk-palette [cmdk-item][data-selected="true"] .cmdk-item-icon--logo { color: inherit; }
 
 .cmdk-item-label {
   min-width: 0;
@@ -227,3 +234,6 @@
   .cmdk-list { max-height: calc(100dvh - 200px); }
   .cmdk-footer { display: none; }
 }
+
+/* Notion and Linear marks are black; keep them visible on the dark palette. */
+.dark .cmdk-palette .ui-source-logo--bare img:is([src*="notion"], [src*="linear"]) { filter: invert(1); }

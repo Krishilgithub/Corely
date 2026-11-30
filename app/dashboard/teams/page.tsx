@@ -27,6 +27,9 @@ import { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "../components/DataTable";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { StatTile } from "@/components/ui/stat-tile";
+import { trackSpotlight } from "@/components/ui/fx";
+import { AvatarStack } from "./components/AvatarStack";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
@@ -34,6 +37,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState, Pagination } from "@/components/ui/feedback";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { UrlParamSync } from "../components/UrlParamSync";
 import "./teams.css";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -69,22 +73,11 @@ const initialsOf = (name?: string) => {
   return (words[0][0] + words[1][0]).toUpperCase();
 };
 
-/** Neutral initials tile that stands for a team. 8px squircle, never round. */
+/** Initials tile that stands for a team. A squircle, never round (people are round). */
 const TeamTile = ({ name, size }: { name?: string; size?: "sm" | "lg" | "xl" }) => (
   <span className={`tm-tile${size ? ` tm-tile--${size}` : ""}`} aria-hidden="true">
     {initialsOf(name)}
   </span>
-);
-
-/** KPI tile: icon well, big number, label. */
-const StatTile = ({ icon, value, label, accent = false }: { icon: React.ReactNode; value: React.ReactNode; label: string; accent?: boolean }) => (
-  <div className="ui-kpi">
-    <span className={`ui-icon-well${accent ? " ui-icon-well--accent" : ""}`}>{icon}</span>
-    <div className="tm-kpi-text">
-      <span className="type-metric">{value}</span>
-      <span className="type-caption">{label}</span>
-    </div>
-  </div>
 );
 
 /** Loading placeholder that works in light and dark mode. */
@@ -93,6 +86,9 @@ const Skel = ({ w = "100%", h = 16, r = 6 }: { w?: number | string; h?: number |
 );
 
 const ITEMS_PER_PAGE = 8;
+// ?members=none lists the teams with no members (the "Teams with no members" tile links to it).
+type MembersFilter = "all" | "none";
+const MEMBERS_FILTERS: MembersFilter[] = ["all", "none"];
 
 export default function TeamsPage() {
   const { hasPermission, isLoading: authLoading } = useAuth();
@@ -108,6 +104,7 @@ export default function TeamsPage() {
   // Layout, search, pagination
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [searchQuery, setSearchQuery] = useState("");
+  const [membersFilter, setMembersFilter] = useState<MembersFilter>("all");
   const [currentPage, setCurrentPage] = useState(1);
 
   // Add team dialog
@@ -281,9 +278,17 @@ export default function TeamsPage() {
 
   const filteredTeams = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return teams;
-    return teams.filter((t) => t.name.toLowerCase().includes(q) || (t.focus || "").toLowerCase().includes(q));
-  }, [teams, searchQuery]);
+    return teams.filter(
+      (t) =>
+        (membersFilter === "all" || t.members === 0) &&
+        (!q || t.name.toLowerCase().includes(q) || (t.focus || "").toLowerCase().includes(q))
+    );
+  }, [teams, searchQuery, membersFilter]);
+
+  // A new filter starts from the first page.
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [membersFilter]);
 
   const paginatedTeams = filteredTeams.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
@@ -312,20 +317,25 @@ export default function TeamsPage() {
       {
         accessorKey: "members",
         header: "Members",
-        cell: ({ row }) => <div className="tm-num">{row.original.members}</div>,
-        size: 120,
+        cell: ({ row }) => (
+          <div className="tm-members-cell">
+            {row.original.users?.length ? <AvatarStack people={row.original.users} max={4} size="sm" /> : <span className="tm-text-muted">No members yet</span>}
+            {row.original.users?.length ? <span className="tm-num">{row.original.members}</span> : null}
+          </div>
+        ),
+        size: 180,
       },
       {
         accessorKey: "focus",
         header: "Key focus",
-        cell: ({ row }) => <StatusBadge tone="neutral">{row.original.focus}</StatusBadge>,
+        cell: ({ row }) => (row.original.focus ? <StatusBadge tone="neutral">{row.original.focus}</StatusBadge> : <span className="tm-text-muted">Not set</span>),
         size: 160,
       },
       {
         accessorKey: "createdAt",
         header: "Created",
         cell: ({ row }) => (
-          <div className="tm-text-muted">{row.original.createdAt ? new Date(row.original.createdAt).toLocaleDateString() : "—"}</div>
+          <div className="tm-text-muted">{row.original.createdAt ? new Date(row.original.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—"}</div>
         ),
         size: 140,
       },
@@ -403,7 +413,11 @@ export default function TeamsPage() {
     if (filteredTeams.length === 0) {
       return (
         <div className="ui-card">
-          <EmptyState compact icon={<Users />} title="No teams match your search" description="Try a different name or focus." />
+          {membersFilter === "none" && !searchQuery.trim() ? (
+            <EmptyState compact icon={<Users />} title="Every team has members" description="No team is empty right now." />
+          ) : (
+            <EmptyState compact icon={<Users />} title="No teams match" description="Try a different name, focus or members filter." />
+          )}
         </div>
       );
     }
@@ -436,18 +450,20 @@ export default function TeamsPage() {
           <ul className="tm-card-grid">
             {paginatedTeams.map((row) => (
               <li key={row.id}>
-                <Link href={`/dashboard/teams/${row.id}`} className="tm-team-card">
+                <Link href={`/dashboard/teams/${row.id}`} className="tm-team-card fx-spotlight fx-spotlight--border" onPointerMove={trackSpotlight}>
                   <span className="tm-team-card__head">
                     <TeamTile name={row.name} size="lg" />
-                    <span style={{ minWidth: 0 }}>
+                    <span style={{ minWidth: 0, flex: 1 }}>
                       <span className="type-heading tm-block">{row.name}</span>
                       <span className="tm-team-desc">
                         {row.members} member{row.members === 1 ? "" : "s"}
                       </span>
                     </span>
+                    <ChevronRight size={16} className="tm-team-card__go" aria-hidden="true" />
                   </span>
                   <span className="tm-team-card__foot">
-                    <StatusBadge tone="neutral">{row.focus}</StatusBadge>
+                    {row.users?.length ? <AvatarStack people={row.users} max={5} /> : <span className="tm-text-muted">No members yet</span>}
+                    {row.focus && <StatusBadge tone="neutral">{row.focus}</StatusBadge>}
                   </span>
                 </Link>
               </li>
@@ -525,12 +541,32 @@ export default function TeamsPage() {
         </>
       )}
 
+      <UrlParamSync name="members" value={membersFilter} onChange={setMembersFilter} values={MEMBERS_FILTERS} defaultValue="all" />
+
       {/* ── Stat Cards ── */}
       {!loadError && (
         <div className="tm-stats-grid">
-          <StatTile icon={<Users />} value={loading ? "—" : teams.length} label="Teams" accent />
-          <StatTile icon={<Users />} value={loading ? "—" : peopleInTeams} label="People in teams" />
-          <StatTile icon={<UserX />} value={loading ? "—" : emptyTeams} label="Teams with no members" />
+          <StatTile icon={<Users />} value={teams.length} loading={loading} label="Teams" note="In this workspace" href="/dashboard/teams" />
+          {/* People are listed in Settings → Members, which only people who manage members can open. */}
+          <StatTile
+            icon={<UserPlus />}
+            well="neutral"
+            value={peopleInTeams}
+            loading={loading}
+            label="People in teams"
+            note="Each person counted once"
+            href={canManage ? "/dashboard/settings/members" : undefined}
+          />
+          <StatTile
+            icon={<UserX />}
+            well={emptyTeams > 0 ? "warning" : "neutral"}
+            value={emptyTeams}
+            loading={loading}
+            label="Teams with no members"
+            note={emptyTeams > 0 ? "Add people from the team's page" : "Every team has people"}
+            noteTone={emptyTeams > 0 ? "warning" : "neutral"}
+            href="/dashboard/teams?members=none"
+          />
         </div>
       )}
 
@@ -545,6 +581,16 @@ export default function TeamsPage() {
             },
             placeholder: "Search teams",
           }}
+          filters={[
+            {
+              id: "members",
+              label: "Members",
+              options: [{ value: "none", label: "No members" }],
+              value: membersFilter,
+              onChange: (v) => setMembersFilter(v === "none" ? "none" : "all"),
+              emptyValue: "all",
+            },
+          ]}
           actions={compact ? undefined : (
             <SegmentedControl
               label="View"

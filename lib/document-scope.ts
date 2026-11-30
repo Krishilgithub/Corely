@@ -1,5 +1,5 @@
 import { prisma } from "./db";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 /**
  * Where a document lives inside its tool. Projects link to these scopes
@@ -13,7 +13,53 @@ export type ScopeType =
   | "repo"             // GitHub repository (owner/name)
   | "linear_team"      // Linear team
   | "linear_project"   // Linear project
+  | "asana_project"    // Asana project (metadata.projectGids)
+  | "jira_project"     // Jira project (metadata.projectId)
+  | "confluence_space" // Confluence space (metadata.spaceId)
   | "source";          // a whole source (every document in it); used for links only
+
+/**
+ * Scopes read from a document's own metadata keys instead of `metadata.scopes`. The Wave 3b
+ * connectors (Asana, Jira, Confluence) store the project or space on every document they write;
+ * the overview document (`overviewFileType`) gives the scope its name.
+ */
+export const METADATA_SCOPES = {
+  asana_project: { sourceType: "asana", key: "projectGids", array: true, overviewFileType: "asana_project", namePrefix: "Project: ", label: "Project" },
+  jira_project: { sourceType: "jira", key: "projectId", array: false, overviewFileType: "jira_project", namePrefix: "Jira project: ", label: "Project" },
+  confluence_space: { sourceType: "confluence", key: "spaceId", array: false, overviewFileType: "confluence_space", namePrefix: "Confluence space: ", label: "Space" },
+} as const;
+
+export type MetadataScopeType = keyof typeof METADATA_SCOPES;
+
+export function isMetadataScope(type: string): type is MetadataScopeType {
+  return Object.prototype.hasOwnProperty.call(METADATA_SCOPES, type);
+}
+
+/** Every scope type a project may link to (POST /api/projects/:id/links validates against it). */
+export const LINKABLE_SCOPE_TYPES: readonly string[] = [
+  "source",
+  "channel",
+  "page",
+  "folder",
+  "repo",
+  "linear_team",
+  "linear_project",
+  ...Object.keys(METADATA_SCOPES),
+];
+
+/**
+ * SQL condition (on `documents`, unaliased) for "this document is inside the metadata scope", or
+ * null for scopes kept in `metadata.scopes`. Ids are compared as text, so a numeric id written by an
+ * older API version still matches.
+ */
+export function metadataScopeCondition(type: string, id: string): Prisma.Sql | null {
+  if (!isMetadataScope(type)) return null;
+  const scope = METADATA_SCOPES[type];
+  if (scope.array) {
+    return Prisma.sql`(jsonb_typeof(metadata->${scope.key}::text) = 'array' AND metadata->${scope.key}::text @> jsonb_build_array(${id}::text))`;
+  }
+  return Prisma.sql`(metadata->>${scope.key}::text) = ${id}`;
+}
 
 export type DocumentScope = { type: ScopeType; id: string; name?: string };
 

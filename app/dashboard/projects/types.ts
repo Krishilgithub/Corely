@@ -85,3 +85,25 @@ export function personName(u: { name: string | null; email: string } | null | un
   if (!u) return "No owner";
   return u.name || u.email;
 }
+
+export type ProjectTimeline =
+  | { kind: "none" }
+  | { kind: "target"; target: Date; overdue: boolean }
+  | { kind: "range"; start: Date; target: Date; pct: number; overdue: boolean };
+
+/**
+ * Where a project is between its start and target dates. This is time elapsed, not work done:
+ * the UI must label it that way. Returns "none" when there's no target date.
+ */
+export function projectTimeline(p: { startDate: string | null; targetDate: string | null; status: ProjectStatus }, now = new Date()): ProjectTimeline {
+  if (!p.targetDate) return { kind: "none" };
+  const target = new Date(p.targetDate);
+  if (Number.isNaN(target.getTime())) return { kind: "none" };
+  const done = p.status === "completed" || p.status === "archived";
+  const overdue = !done && now.getTime() > target.getTime();
+  const start = p.startDate ? new Date(p.startDate) : null;
+  if (!start || Number.isNaN(start.getTime()) || start.getTime() >= target.getTime()) return { kind: "target", target, overdue };
+  const span = target.getTime() - start.getTime();
+  const pct = done ? 100 : Math.round(Math.min(1, Math.max(0, (now.getTime() - start.getTime()) / span)) * 100);
+  return { kind: "range", start, target, pct, overdue };
+}

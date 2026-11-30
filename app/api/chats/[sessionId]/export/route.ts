@@ -2,31 +2,33 @@ import { NextRequest } from "next/server";
 import { auth } from "@/lib/auth-server";
 import { prisma } from "@/lib/db";
 import { errorResponse } from "@/lib/api-response";
+import { findReadableChat, chatPermissionsFor } from "@/lib/chat-access";
+import { getVisibleSourceIds } from "@/lib/source-access";
+import { readableCitedDocuments, redactCitations } from "../../redact";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/chats/[sessionId]/export
- * Returns a Markdown file with the full conversation transcript.
+ * Returns a Markdown file with the full conversation transcript. Only for conversations the
+ * caller may read (lib/chat-access.ts); citations of sources or documents they can't open are redacted.
  */
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   try {
-    const { workspace } = await auth();
+    const { user, workspace } = await auth();
     const { sessionId } = await params;
 
-    const session = await prisma.chatSession.findFirst({
-      where: { id: sessionId, workspaceId: workspace.id },
-      include: {
-        messages: {
-          orderBy: { createdAt: "asc" },
-        },
-      },
-    });
-
-    if (!session) return errorResponse("Session not found", 404);
+    const chat = await findReadableChat(user, sessionId);
+    if (!chat) return errorResponse("Session not found", 404);
+    const messages = await prisma.chatMessage.findMany({ where: { sessionId: chat.id }, orderBy: { createdAt: "asc" } });
+    const session = { ...chat, messages };
+    const [visibleIds, readableDocs] = await Promise.all([getVisibleSourceIds(user), readableCitedDocuments(user, messages)]);
+    const visible = new Set(visibleIds);
+    const { isOwner } = chatPermissionsFor(user, chat);
 
     const lines: string[] = [
       `# ${session.title}`,
@@ -49,7 +51,7 @@ export async function GET(
 
       // Append sources if present and is a Corely message
       if (msg.sender === "corely" && msg.sources) {
-        const sources = msg.sources as Array<{ title?: string; url?: string; type?: string; confidenceScore?: number }>;
+        const sources = redactCitations(msg.sources, visible, isOwner, readableDocs) as Array<{ title?: string; url?: string; type?: string; confidenceScore?: number }>;
         if (Array.isArray(sources) && sources.length > 0) {
           lines.push(`> **Sources used:** ${sources.map(s => s.title || "Unnamed").join(", ")}`);
           lines.push(``);
@@ -66,8 +68,17 @@ export async function GET(
     }
 
     const markdown = lines.join("\n");
-    const filename = `corely-chat-${session.title.slice(0, 30).replace(/[^a-zA-Z0-9]/g, "-")}.md`;
+    const filename = `corely-chat-${session.title.slice(0, 30).replace(/[^a-zA-Z0-9]/g, "-") || "conversation"}.md`;
 
+    await logAudit({
+      workspaceId: workspace.id,
+      userId: user.id,
+      action: "chat.export",
+      targetType: "chat",
+      targetId: chat.id,
+      details: JSON.stringify({ format: "markdown", owner: isOwner }),
+      request: _req,
+    });
     return new Response(markdown, {
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",
@@ -76,7 +87,7 @@ export async function GET(
       },
     });
   } catch (error) {
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
+    if (error instanceof Error && (error.message === "Unauthorized" || error.message === "User not found")) return errorResponse("Unauthorized", 401);
     console.error("GET /api/chats/[sessionId]/export error:", error);
     return errorResponse("Internal Server Error", 500);
   }

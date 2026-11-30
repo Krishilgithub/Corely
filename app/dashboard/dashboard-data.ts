@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/db";
 import { generateDynamicInsights, type Insight } from "@/lib/insights-generator";
 import { hasPermission, Permissions } from "@/lib/rbac";
+import { canManageSource, getVisibleSourceIds } from "@/lib/source-access";
+import { chatReadWhere } from "@/lib/chat-access";
+import { sanitizeNotificationText } from "@/app/api/notifications/sanitize";
+import { activeMemberWhere } from "@/app/api/workspace/members/helpers";
 
 // Server-only helper. It builds everything the dashboard home shows from real
 // database rows. Both app/dashboard/page.tsx and GET /api/dashboard use it.
@@ -44,7 +48,7 @@ export interface OnboardingStep {
   allowed: boolean;
 }
 
-// A question someone in the workspace asked, newest first.
+// A question from a conversation the user can open (their own or a shared one), newest first.
 export interface RecentQuestion {
   id: string;
   text: string;
@@ -113,15 +117,54 @@ function rangeStart(range: DateRange): Date {
   return new Date(0);
 }
 
+/** The user's role id in this workspace: their membership's, else users.role_id when it is their home. */
+async function roleInWorkspace(userId: string, workspaceId: string): Promise<string | null> {
+  const [membership, user] = await Promise.all([
+    prisma.membership.findUnique({ where: { userId_workspaceId: { userId, workspaceId } }, select: { roleId: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { roleId: true, workspaceId: true } }),
+  ]);
+  if (membership) return membership.roleId;
+  return user?.workspaceId === workspaceId ? user.roleId : null;
+}
+
+/** Up to 3 people who joined this workspace since `since`: when their membership began (legacy users: account creation). */
+async function recentJoins(workspaceId: string, since: Date) {
+  const [memberships, legacy] = await Promise.all([
+    prisma.membership.findMany({
+      where: { workspaceId, status: "active", createdAt: { gte: since }, user: { status: { not: "deactivated" } } },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: { createdAt: true, user: { select: { id: true, name: true, email: true } } },
+    }),
+    prisma.user.findMany({
+      where: { workspaceId, memberships: { none: {} }, status: { not: "deactivated" }, createdAt: { gte: since } },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: { id: true, name: true, email: true, createdAt: true },
+    }),
+  ]);
+  return [...memberships.map((m) => ({ ...m.user, createdAt: m.createdAt })), ...legacy]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, 3);
+}
+
 export async function getDashboardData(opts: {
   userId: string;
   userName: string | null;
   workspaceId: string;
   // The user's role permissions (WorkspaceRole.permissions). Decides which panels load.
   permissions: unknown;
+  // The user's workspace role id, for sources shared with a role. Looked up when omitted.
+  roleId?: string | null;
   dateRange: DateRange;
 }) {
   const { userId, userName, workspaceId, permissions, dateRange } = opts;
+  // The role in THIS workspace: the membership's, or users.role_id for a legacy home-workspace user.
+  const roleId = opts.roleId !== undefined ? opts.roleId : await roleInWorkspace(userId, workspaceId);
+  const accessUser = { id: userId, workspaceId, roleId, workspaceRole: { permissions } };
+  // Document counts, source names and questions only come from what this user may read.
+  const visible = await getVisibleSourceIds(accessUser);
+  const chatScope = chatReadWhere(accessUser);
   const gteDate = rangeStart(dateRange);
   const weekAgo = new Date(Date.now() - 7 * DAY_MS);
   const monthAgo = new Date(Date.now() - 30 * DAY_MS);
@@ -148,17 +191,17 @@ export async function getDashboardData(opts: {
     newMembers,
     recentQuestionRows,
   ] = await Promise.all([
-    prisma.document.count({ where: { workspaceId } }),
-    prisma.document.count({ where: { workspaceId, indexedAt: { gte: gteDate } } }),
-    prisma.chatSession.count({ where: { workspaceId, createdAt: { gte: gteDate } } }),
-    prisma.chatMessage.count({ where: { session: { workspaceId }, sender: "user", createdAt: { gte: gteDate } } }),
-    prisma.chatMessage.count({ where: { session: { workspaceId }, sender: "user" } }),
-    prisma.user.count({ where: { workspaceId } }),
+    prisma.document.count({ where: { workspaceId, sourceId: { in: visible } } }),
+    prisma.document.count({ where: { workspaceId, sourceId: { in: visible }, indexedAt: { gte: gteDate } } }),
+    prisma.chatSession.count({ where: { AND: [chatScope, { createdAt: { gte: gteDate } }] } }),
+    prisma.chatMessage.count({ where: { session: chatScope, sender: "user", createdAt: { gte: gteDate } } }),
+    prisma.chatMessage.count({ where: { session: chatScope, sender: "user" } }),
+    prisma.user.count({ where: activeMemberWhere(workspaceId) }),
     prisma.project.count({ where: { workspaceId } }),
     prisma.source.findMany({
       where: { workspaceId },
       orderBy: { createdAt: "asc" },
-      select: { id: true, name: true, type: true, status: true, lastSyncedAt: true, itemsIndexed: true },
+      select: { id: true, name: true, type: true, status: true, lastSyncedAt: true, itemsIndexed: true, userId: true, config: true },
     }),
     // Only workspace-wide notices and the ones meant for this user.
     prisma.notification.findMany({
@@ -169,38 +212,38 @@ export async function getDashboardData(opts: {
     }),
     prisma.document.groupBy({
       by: ["sourceId"],
-      where: { workspaceId, indexedAt: { gte: weekAgo } },
+      where: { workspaceId, sourceId: { in: visible }, indexedAt: { gte: weekAgo } },
       _count: { _all: true },
       _max: { indexedAt: true },
     }),
-    prisma.user.findMany({
-      where: { workspaceId, createdAt: { gte: monthAgo } },
-      orderBy: { createdAt: "desc" },
-      take: 3,
-      select: { id: true, name: true, email: true, createdAt: true },
-    }),
-    // Chats are shared across the workspace (the Ask sidebar lists them all too).
+    recentJoins(workspaceId, monthAgo),
+    // Only conversations this user may open: their own and ones shared with the workspace.
     prisma.chatMessage.findMany({
-      where: { session: { workspaceId }, sender: "user" },
+      where: { session: chatScope, sender: "user" },
       orderBy: { createdAt: "desc" },
       take: 5,
       select: { id: true, text: true, createdAt: true, sessionId: true, session: { select: { title: true } } },
     }),
   ]);
 
+  // Home lists the sources this user may read, plus the ones they administer.
+  const visibleSet = new Set(visible);
+  const reader = { id: userId, roleId, permissions };
+  const shownSources = sources.filter((s) => visibleSet.has(s.id) || canManageSource(reader, s));
+
   // Connectors write lowercase ("error"), so compare without case.
-  const errorSources = sources.filter((s) => (s.status || "").toLowerCase() === "error").length;
+  const errorSources = shownSources.filter((s) => (s.status || "").toLowerCase() === "error").length;
   const hasFinishedSync = sources.some((s) => s.lastSyncedAt) || totalDocuments > 0;
 
   // ── Activity feed: real events only ──
-  const sourceById = new Map(sources.map((s) => [s.id, s]));
+  const sourceById = new Map(shownSources.map((s) => [s.id, s]));
   const activity: ActivityItem[] = [];
 
   for (const n of notifications) {
     activity.push({
       id: `notif-${n.id}`,
-      title: n.title,
-      desc: n.message,
+      title: sanitizeNotificationText(n.title),
+      desc: sanitizeNotificationText(n.message),
       time: n.createdAt.toISOString(),
       iconType: n.iconType,
       href: notificationHref(n.link, n.iconType),
@@ -288,7 +331,7 @@ export async function getDashboardData(opts: {
   }));
 
   const homeSources: HomeSource[] | null = can.readSources
-    ? sources.map((s) => ({
+    ? shownSources.map((s) => ({
         id: s.id,
         name: s.name,
         type: s.type,
@@ -308,14 +351,14 @@ export async function getDashboardData(opts: {
     stats: {
       documentsIndexed: totalDocuments,
       documentsInRange: docsInRange,
-      sourcesConnected: sources.length,
+      sourcesConnected: shownSources.length,
       sourcesWithErrors: errorSources,
       // Questions = messages people sent to Corely. Chats = chat sessions started.
       questionsInRange,
       chatsInRange,
     },
     onboarding,
-    suggestedQuestions: suggestedQuestions(sources.map((s) => s.type)),
+    suggestedQuestions: suggestedQuestions(shownSources.filter((s) => visibleSet.has(s.id)).map((s) => s.type)),
     sources: homeSources,
     recentQuestions,
     insights: allInsights ? allInsights.slice(0, 4) : null,

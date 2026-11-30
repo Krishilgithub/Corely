@@ -16,6 +16,7 @@ import {
   Users,
   Settings2,
   Info,
+  Lightbulb,
   MoreHorizontal,
   type LucideIcon,
 } from "lucide-react";
@@ -23,11 +24,12 @@ import Link from "next/link";
 import { PieChart, Pie, Cell, LineChart, Line, CartesianGrid, XAxis, YAxis, ResponsiveContainer, Tooltip } from "recharts";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
-import { KpiTile } from "@/components/ui/kpi-tile";
+import { StatTile } from "@/components/ui/stat-tile";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { ErrorState, LoadMore } from "@/components/ui/feedback";
 import { Dialog } from "@/components/ui/dialog";
@@ -35,13 +37,17 @@ import { ListGroup, ListRow } from "@/components/ui/list-group";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useRefreshHandler } from "@/lib/mobile";
 import { TopBarActions } from "../components/mobile/TopBarActions";
+import { UrlParamSync } from "../components/UrlParamSync";
 import type { Insight } from "@/lib/insights-generator";
 import { SIGNAL_ICONS, priorityTone } from "../components/InsightsPanel";
 import { formatTimeAgo } from "../components/time-ago";
+import { useAuth } from "../../lib/auth-context";
+import { ContentInsights } from "./components/ContentInsights";
 import "./insights.css";
 
-// Insights are workspace signals: rule-based checks run on real rows each
-// time this page loads (lib/insights-generator.ts). No AI, no history.
+// Two views. "Found in your content": proactive, evidence-backed insights Corely
+// generates after syncs and nightly (lib/insights, persisted). "Workspace health":
+// rule-based checks run on real rows each time they load (lib/insights-generator.ts).
 
 interface TimelinePoint {
   date: string;
@@ -60,7 +66,14 @@ interface InsightsResponse {
 const CATEGORIES = ["Sources", "Knowledge", "Usage", "People", "Setup"] as const;
 const PRIORITIES = ["Critical", "High", "Medium", "Low"] as const;
 const ALL = "All";
+// Priority filter value for "Critical, high or medium" (what the "Need action" tile counts).
+const NEED_ACTION = "action";
 const PAGE_SIZE = 10;
+// Address values: ?view=health, and in that view ?category= ?priority= ?about= (the KPI tiles link to them).
+const VIEWS = ["content", "health"] as const;
+const CATEGORY_VALUES = [ALL, ...CATEGORIES];
+const PRIORITY_VALUES = [ALL, NEED_ACTION, ...PRIORITIES];
+const HEALTH = "/dashboard/insights?view=health";
 
 const CATEGORY_ICONS: Record<string, LucideIcon> = {
   Sources: Plug,
@@ -105,6 +118,9 @@ function csvCell(value: string) {
 }
 
 export default function InsightsPage() {
+  const { hasPermission } = useAuth();
+  // ?view=health opens the rule-based checks (links from Home's workspace signals); UrlParamSync below.
+  const [view, setView] = useState<"content" | "health">("content");
   const [data, setData] = useState<InsightsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -187,7 +203,7 @@ export default function InsightsPage() {
     const q = searchQuery.trim().toLowerCase();
     return insights.filter((item) => {
       if (category !== ALL && item.category !== category) return false;
-      if (selectedPriority !== ALL && item.priority !== selectedPriority) return false;
+      if (selectedPriority === NEED_ACTION ? item.priority === "Low" : selectedPriority !== ALL && item.priority !== selectedPriority) return false;
       if (selectedSource !== ALL && item.source !== selectedSource) return false;
       if (q && !item.title.toLowerCase().includes(q) && !item.description.toLowerCase().includes(q)) return false;
       return true;
@@ -231,7 +247,7 @@ export default function InsightsPage() {
   return (
     <main className="db-content in-container">
       {/* Phones: the two page actions live behind a ⋯ button in the top bar. */}
-      <TopBarActions>
+      {view === "health" && <TopBarActions>
         <button
           type="button"
           className="mtb-icon-btn press"
@@ -241,7 +257,7 @@ export default function InsightsPage() {
         >
           <MoreHorizontal size={20} aria-hidden="true" />
         </button>
-      </TopBarActions>
+      </TopBarActions>}
       <Dialog open={actionsOpen} onClose={() => setActionsOpen(false)} title="Insights" size="sm">
         <ListGroup>
           <ListRow
@@ -274,11 +290,16 @@ export default function InsightsPage() {
       </Dialog>
 
       <PageHeader
+        eyebrow="Knowledge"
         title="Insights"
-        subtitle="Workspace signals: rule-based checks on your sources, documents, questions and members. They run again each time this page loads."
+        subtitle={
+          view === "content"
+            ? "Blockers, risks, contradicting decisions and stale knowledge Corely found across your tools, with the sources it found them in."
+            : "Workspace health: rule-based checks on your sources, documents, questions and members. They run again each time this page loads."
+        }
         className="in-header"
         actions={
-          <>
+          view === "health" && <>
             <button
               type="button"
               className="ui-btn ui-btn--secondary"
@@ -300,9 +321,31 @@ export default function InsightsPage() {
             </button>
           </>
         }
-      />
+      >
+        <AnimatedTabs
+          label="Insights view"
+          className="in-view-tabs"
+          items={[
+            { value: "content", label: "Found in your content", icon: <Lightbulb aria-hidden="true" /> },
+            { value: "health", label: "Workspace health", icon: <Activity aria-hidden="true" /> },
+          ]}
+          value={view}
+          onChange={(v) => setView(v)}
+        />
+      </PageHeader>
 
-      {error && !data ? (
+      <UrlParamSync name="view" value={view} onChange={setView} values={VIEWS} defaultValue="content" />
+      {view === "health" && (
+        <>
+          <UrlParamSync name="category" value={category} onChange={setCategory} values={CATEGORY_VALUES} defaultValue={ALL} />
+          <UrlParamSync name="priority" value={selectedPriority} onChange={setSelectedPriority} values={PRIORITY_VALUES} defaultValue={ALL} />
+          <UrlParamSync name="about" value={selectedSource} onChange={setSelectedSource} defaultValue={ALL} />
+        </>
+      )}
+
+      {view === "content" ? (
+        <ContentInsights canWrite={hasPermission("insights:write")} />
+      ) : error && !data ? (
         <ErrorState title="We couldn't run the workspace checks" message={error} onRetry={() => load()} />
       ) : (
         <>
@@ -312,16 +355,19 @@ export default function InsightsPage() {
 
           {/* ── KPI tiles ── */}
           <div className="in-stats-grid" aria-busy={firstLoad}>
-            {firstLoad ? (
-              [0, 1, 2, 3].map((i) => <div key={i} className="ui-skeleton in-kpi-skeleton" />)
-            ) : (
-              <>
-                <KpiTile className="in-kpi--key" icon={<ListChecks />} value={stats.needAction} label="Need action" />
-                <KpiTile icon={<AlertOctagon />} value={stats.critical} label="Critical" />
-                <KpiTile icon={<Plug />} value={stats.sourceIssues} label="Source issues" />
-                <KpiTile icon={<Activity />} value={stats.total} label="All signals" />
-              </>
-            )}
+            <StatTile well="accent" icon={<ListChecks />} value={stats.needAction} label="Need action" note="Critical, high or medium" loading={firstLoad} href={`${HEALTH}&priority=${NEED_ACTION}`} />
+            <StatTile
+              well="neutral"
+              icon={<AlertOctagon />}
+              value={stats.critical}
+              label="Critical"
+              note={stats.critical > 0 ? "Fix these first" : "None right now"}
+              noteTone={stats.critical > 0 ? "error" : "success"}
+              loading={firstLoad}
+              href={`${HEALTH}&priority=Critical`}
+            />
+            <StatTile well="neutral" icon={<Plug />} value={stats.sourceIssues} label="Source issues" note="Sync and connection checks" loading={firstLoad} href={`${HEALTH}&category=Sources&priority=${NEED_ACTION}`} />
+            <StatTile well="neutral" icon={<Activity />} value={stats.total} label="All signals" note="From this run of the checks" loading={firstLoad} href={HEALTH} />
           </div>
 
           {/* ── Category tabs + filters ── */}
@@ -345,7 +391,7 @@ export default function InsightsPage() {
                 {
                   id: "priority",
                   label: "Priority",
-                  options: PRIORITIES.map((v) => ({ value: v, label: v })),
+                  options: [{ value: NEED_ACTION, label: "Need action (critical, high or medium)" }, ...PRIORITIES.map((v) => ({ value: v, label: v }))],
                   value: selectedPriority,
                   onChange: setSelectedPriority,
                   emptyValue: ALL,
@@ -547,10 +593,10 @@ export default function InsightsPage() {
                             type="monotone"
                             name="chats"
                             dataKey="chats"
-                            stroke="var(--in-pie-3)"
+                            stroke="var(--in-series-2)"
                             strokeWidth={2}
                             dot={false}
-                            activeDot={{ r: 4, fill: "var(--in-pie-3)", stroke: "var(--surface)", strokeWidth: 2 }}
+                            activeDot={{ r: 4, fill: "var(--in-series-2)", stroke: "var(--surface)", strokeWidth: 2 }}
                           />
                         </LineChart>
                       </ResponsiveContainer>

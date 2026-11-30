@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
+import { safeNextPath } from "@/lib/safe-next";
 
 interface User {
   id: string;
@@ -66,6 +67,11 @@ async function postJson(url: string, body: unknown): Promise<{ ok: boolean; stat
   };
 }
 
+/** Where to go after signing in: the page's safe `next` param, else the dashboard. */
+export function postLoginPath(search: string): string {
+  return safeNextPath(new URLSearchParams(search).get("next")) ?? "/dashboard";
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -100,7 +106,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // Redirect unauthenticated users from protected routes
     if (!isLoading && !user && pathname?.startsWith("/dashboard")) {
-      router.push("/login");
+      const here = `${window.location.pathname}${window.location.search}`;
+      router.push(`/login?next=${encodeURIComponent(here)}`);
     }
   }, [user, isLoading, pathname, router]);
 
@@ -125,14 +132,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ? "That email and password don't match. Check them and try again."
           : res.status === 429
             ? res.error || "Too many sign-in attempts. Wait 15 minutes and try again."
-            : res.status === 0
+            : res.status === 403
+              ? res.error || "This account has been deactivated. Ask a workspace admin to restore it."
+              : res.status === 0
               ? "Couldn't reach Corely. Check your connection and try again."
               : "Sign-in isn't working right now. Try again in a moment.",
         res.status
       );
     }
     applySession(res.data as { user: User; workspace?: Workspace | null });
-    router.push("/dashboard");
+    router.push(postLoginPath(window.location.search));
   };
 
   /** Creates the account and workspace. Throws an AuthError with an inline-ready message. */

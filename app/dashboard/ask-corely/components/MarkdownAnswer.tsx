@@ -5,8 +5,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 // GitHub-style Markdown: tables, strikethrough, task lists and plain URLs.
 import remarkGfm from "remark-gfm";
 import { Citation, safeHttpUrl, type SourceInfo } from "./citations";
-
-const CITE_PREFIX = "#source-";
+import { answerUrlTransform, CITE_PREFIX } from "./markdown-safety";
 
 /**
  * Turns the model's [1], [2] and [1, 3] markers into internal links that the
@@ -46,8 +45,9 @@ function AnswerLink({ href, children }: { href?: string; children?: ReactNode })
 /**
  * Model output is untrusted, so:
  * - images are never loaded (an image URL can carry data out of the page);
- * - only http(s) links become links, and they open in a new tab without a referrer;
- * - raw HTML is not rendered (react-markdown's default).
+ * - only http(s) links become links, and they open in a new tab without a referrer
+ *   (answerUrlTransform filters URLs first, AnswerLink checks again);
+ * - raw HTML is dropped (skipHtml).
  */
 const COMPONENTS: Components = {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -67,7 +67,7 @@ function MarkdownAnswerInner({ text, sources }: { text: string; sources: SourceI
   return (
     <SourcesContext.Provider value={sources}>
       <div className="ac-md">
-        <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={COMPONENTS}>
+        <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={COMPONENTS} urlTransform={answerUrlTransform} skipHtml>
           {linkCitations(text)}
         </ReactMarkdown>
       </div>

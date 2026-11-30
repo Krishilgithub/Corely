@@ -3,7 +3,8 @@
    in the original order, so the cascade is unchanged.
    Colours come only from tokens in app/globals.css, so light and dark mode both work. */
 
-/* ── Page layout: main column + right rail ────────────────── */
+/* ── Page layout: header + KPIs full width, then list + right rail ── */
+.src-page { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .src-page-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
@@ -13,7 +14,7 @@
 .src-main {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
   min-width: 0;
   /* Lets the source rows react to the width of this column, not the window. */
   container-type: inline-size;
@@ -26,8 +27,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
-.src-kpi { min-height: 0; justify-content: flex-start; }
-.src-kpi__values { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.src-kpi.ui-stat { min-height: 124px; }
 .src-kpi__hint {
   display: flex; align-items: center; gap: 6px;
   font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-tertiary);
@@ -147,20 +147,53 @@
 .src-more-btn:hover { border-color: var(--hairline); }
 .src-more-btn svg { width: 16px; height: 16px; }
 
-/* Card mode (grid view) */
+/* Card mode (grid view):
+     logo · name / account          status pill  ⋯
+     [error, when the last sync failed]
+     Indexed      Last synced       Who can see it
+     [ Sync now ]                                         */
 .src-source--card {
-  grid-template-columns: minmax(0, 1fr) auto;
-  padding: 16px;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.35fr) minmax(0, 1fr) auto;
+  /* Cards in a row share its height: the facts stay under the header, the button at the bottom. */
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-areas:
+    "id id status more"
+    "err err err err"
+    "count synced access access"
+    "sync sync sync sync";
+  row-gap: 0;
+  column-gap: 12px;
+  padding: 18px 18px 16px;
   background: var(--surface);
   border: 1px solid var(--hairline);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
+  transition: border-color var(--dur-fast) ease-out, box-shadow var(--dur) var(--ease-out);
 }
-.src-source--card:hover { border-color: var(--border-strong); }
-.src-source--card .src-source__error,
-.src-source--card .src-source__meta,
-.src-source--card .src-source__sync { grid-column: 1 / -1; }
-.src-source--card .src-source__meta { padding-top: 12px; border-top: 1px solid var(--hairline); }
-.src-source--card .src-source__sync { justify-self: stretch; }
+.src-source--card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+.src-source--card[data-status="error"],
+.src-source--card[data-status="stalled"] { border-color: color-mix(in srgb, var(--error) 32%, var(--hairline)); }
+.src-source--card .src-source__id { grid-area: id; align-self: start; }
+.src-source--card .src-source__more { grid-area: more; align-self: start; margin: -4px -6px 0 0; }
+.src-source--card .src-source__meta { display: contents; }
+.src-source--card .src-source__status { grid-area: status; justify-self: end; align-self: start; margin-top: 2px; }
+.src-source--card .src-source__status .src-source__label {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.src-source--card .src-source__error { grid-area: err; margin-top: 14px; }
+.src-source--card .src-source__count { grid-area: count; }
+.src-source--card .src-source__synced { grid-area: synced; }
+.src-source--card .src-source__access { grid-area: access; }
+.src-source--card .src-source__count,
+.src-source--card .src-source__synced,
+.src-source--card .src-source__access {
+  flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; align-self: start;
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hairline-soft, var(--hairline));
+}
+.src-source--card .src-source__label { font-size: 11.5px; line-height: 16px; letter-spacing: 0.02em; text-transform: uppercase; }
+.src-source--card .src-source__value { font-size: 18px; line-height: 24px; letter-spacing: -0.01em; }
+.src-source--card .src-source__caption { font-size: 13px; line-height: 24px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.src-source--card .src-source__sync { grid-area: sync; justify-self: stretch; margin-top: 16px; }
 .src-source--card .src-source__sync .ui-btn { width: 100%; }
 
 /* Row mode (list view): one line per source, columns line up with the head */
@@ -190,7 +223,6 @@
 
 /* Narrow main column: rows stack into two lines (name + actions, then the facts) */
 @container src-main (max-width: 860px) {
-  .src-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .src-list-head { display: none; }
   .src-source--row { grid-template-columns: minmax(0, 1fr) auto auto; border-top: 1px solid var(--hairline); }
   .src-source--row:first-child { border-top: none; }
@@ -211,13 +243,12 @@
   .src-source--row .src-source__sync { grid-column: 1 / -1; grid-row: 3; }
   .src-source--row .src-source__error { grid-row: 4; }
   .src-grid { grid-template-columns: minmax(0, 1fr); }
-  .src-kpi-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 .src-list-footer { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-tertiary); }
-.src-empty-box { border: 1px dashed var(--border-strong); border-radius: 16px; background: var(--surface); }
-.src-skeleton-list { display: flex; flex-direction: column; gap: 8px; }
-.src-skeleton-row { height: 64px; border-radius: 12px; }
+.src-empty-box { border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); }
+.src-skeleton-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.src-skeleton-row { height: 196px; border-radius: var(--radius-lg); }
 .src-skeleton-line { height: 44px; border-radius: 8px; }
 
 /* Read-only explanation for people without sources:write */
@@ -228,7 +259,6 @@
   font-size: 13px; line-height: 20px; color: var(--text-secondary);
 }
 .src-readonly svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; color: var(--icon-secondary); }
-.src-kpi__label { color: var(--text-secondary); }
 
 /* ── Dialog content (dialogs use components/ui/dialog.tsx) ── */
 .src-strong { color: var(--text-primary); font-weight: 600; }
@@ -236,36 +266,60 @@
 .src-nowrap { white-space: nowrap; }
 
 /* ── Add-source catalog ────────────────────────────────────── */
-.src-connect { display: flex; flex-direction: column; gap: 20px; }
-.src-connect__section { display: flex; flex-direction: column; gap: 10px; }
+.src-connect { display: flex; flex-direction: column; gap: 24px; }
+.src-connect__section { display: flex; flex-direction: column; gap: 12px; }
 .src-connect__section h3 { margin: 0; }
 .src-connect__foot { margin-right: auto; }
+/* Category heading: LABEL  (count) ───────── */
+.src-connect__cat { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.src-connect__cat .type-eyebrow { color: var(--text-secondary); }
+.src-connect__cat-count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 6px;
+  border-radius: 9999px; background: var(--surface-secondary); border: 1px solid var(--hairline);
+  font-size: 11px; line-height: 1; font-weight: 600; color: var(--text-tertiary);
+}
+.src-connect__cat-rule { flex: 1; height: 1px; background: var(--hairline); }
 
 .src-provider-grid {
   list-style: none; margin: 0; padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
+/* One tile per tool: logo (and "Connected") on top, name, a line of what it indexes, Connect. */
 .src-provider {
-  display: flex; flex-direction: column; gap: 10px;
-  padding: 16px; border-radius: 12px;
+  display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  padding: 16px; border-radius: var(--radius-lg);
   background: var(--surface); border: 1px solid var(--hairline);
-  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+  transition: border-color var(--dur-fast) ease-out, box-shadow var(--dur) var(--ease-out), transform var(--dur) var(--ease-out);
 }
-.src-provider:hover { border-color: var(--border-strong); }
+.src-provider:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
 .src-provider:focus-within { border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-wash); }
-.src-provider__cta { flex-shrink: 0; }
-.src-provider__top { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.src-provider__text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.src-provider.is-connected { background: linear-gradient(180deg, var(--surface-secondary), var(--surface) 64px); }
+.src-provider__top {
+  display: grid; grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: "logo badge" "text text" "cta cta";
+  align-items: center; gap: 12px; min-width: 0; flex: 1;
+}
+.src-provider__top > .ui-source-logo { grid-area: logo; }
+.src-provider__badge { grid-area: badge; justify-self: end; }
+.src-provider__text { grid-area: text; align-self: start; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .src-provider__name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
 .src-provider__name {
-  flex-shrink: 0; max-width: 100%;
+  max-width: 100%;
   font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-primary);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.src-provider__desc { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-tertiary); }
-.src-provider__extra { display: flex; padding-left: 52px; }
+.src-provider__desc {
+  font-size: 12.5px; line-height: 18px; font-weight: 400; color: var(--text-tertiary);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.src-provider__cta { grid-area: cta; align-self: end; width: 100%; justify-content: center; }
+.src-provider__extra { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding-top: 8px; border-top: 1px solid var(--hairline-soft); }
+.src-provider__extra .ui-btn { height: auto; min-height: 28px; padding-left: 6px; padding-right: 6px; white-space: normal; text-align: left; }
+.src-provider__alt { display: inline-flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.src-provider__alt .type-caption { padding-left: 6px; }
 
 /* Planned integrations: plain, non-interactive list */
 .src-planned { padding-top: 16px; border-top: 1px solid var(--hairline); }
@@ -286,7 +340,14 @@
 
 /* ── Source settings dialog: option cards and scope picker ── */
 .src-settings { display: flex; flex-direction: column; gap: 16px; }
-.src-settings__source { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.src-settings__source { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+
+/* "Learn from this source" (Source.config.memoryExtraction) */
+.src-learning { border-top: 1px solid var(--hairline); padding-top: 14px; }
+.src-learning__row { display: flex; align-items: center; gap: 12px; }
+.src-learning__row .ui-switch { flex-shrink: 0; }
+.src-learning__text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.src-source__badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .src-option-list { display: flex; flex-direction: column; gap: 10px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .src-legend-title { padding: 0; margin-bottom: 2px; }
 .src-scope-picker { display: flex; flex-direction: column; gap: 10px; }
@@ -399,6 +460,12 @@
 .src-legend-item { display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
 .src-legend-item strong { min-width: 16px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .src-legend-dot { width: 8px; height: 8px; border-radius: 9999px; flex-shrink: 0; }
+/* Each legend row links to the list filtered to that status. */
+.src-legend-link {
+  margin: -4px -8px; padding: 4px 8px; border-radius: 8px;
+  text-decoration: none; transition: background-color var(--dur-fast, 120ms) ease-out, color var(--dur-fast, 120ms) ease-out;
+}
+.src-legend-link:hover { background: var(--surface-hover); color: var(--text-primary); }
 
 /* Status ring: synced in the accent, failures in the error colour, the rest neutral tokens. */
 .src-rail {
@@ -455,9 +522,6 @@
 }
 @media (max-width: 640px) {
   .src-kpi-grid { grid-template-columns: minmax(0, 1fr); }
-  .src-provider__extra { padding-left: 0; }
-  .src-provider__top { flex-wrap: wrap; }
-  .src-provider__cta { margin-left: 52px; }
 }
 
 /* ── Phones and small tablets (≤1024px, see lib/mobile.ts) ──────────────────
@@ -467,21 +531,17 @@
 @media (max-width: 1024px) {
   .src-main { gap: 16px; }
   .src-hide-compact { display: none !important; }
-  .src-add-btn { width: 100%; min-height: 44px; }
+  .src-page .ui-page-header__actions { width: 100%; }
+  .src-add-btn { width: 100%; min-height: 44px; justify-content: center; }
 
-  /* KPI tiles: a compact 2×2 grid, the icon tucked into the corner. */
+  /* KPI tiles: a compact 2×2 grid. */
+  .src-page { gap: 16px; }
   .src-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px; }
-  .src-kpi.ui-kpi { position: relative; min-height: 0; padding: 14px; gap: 0; border-radius: 14px; }
-  .src-kpi .ui-icon-well { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; border-radius: 8px; }
-  .src-kpi .ui-icon-well svg { width: 15px; height: 15px; }
-  .src-kpi__values { gap: 2px; }
-  .src-kpi .type-metric { font-size: 22px; line-height: 28px; padding-right: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .src-kpi__label { font-size: 13px; line-height: 17px; }
-  .src-kpi__hint {
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-    margin-top: 4px; font-size: 12px; line-height: 16px;
-  }
-  .src-kpi__hint .ui-dot { display: inline-block; margin-right: 4px; vertical-align: middle; }
+  .src-kpi.ui-stat { min-height: 0; padding: 14px; gap: 10px; border-radius: 14px; }
+  .src-kpi .ui-stat__value { font-size: 22px; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .src-kpi .ui-stat__label { white-space: normal; }
+  .src-kpi .ui-stat__note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .src-kpi .ui-stat__note .ui-dot { display: inline-block; margin-right: 4px; vertical-align: middle; }
 
   /* Filters: the status chips scroll sideways, search takes the full width, no grid/list toggle. */
   /* Search on top, then the status chips scroll sideways with the "Type" chip pinned at the end. */
@@ -553,12 +613,15 @@
   .src-connect-dialog .src-provider { padding: 14px; }
   /* Provider card: logo | name + Connect on the first line, the description full width beneath. */
   .src-connect-dialog .src-provider__top {
-    display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; align-items: center;
+    display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: none; grid-template-rows: none;
+    column-gap: 12px; row-gap: 4px; align-items: center;
   }
   .src-connect-dialog .src-provider__top > .ui-source-logo { grid-column: 1; grid-row: 1 / span 2; align-self: start; }
   .src-connect-dialog .src-provider__text { display: contents; }
   .src-connect-dialog .src-provider__name-row { grid-column: 2; grid-row: 1; }
-  .src-connect-dialog .src-provider__cta { grid-column: 3; grid-row: 1; margin-left: 0; min-height: 40px; }
+  .src-connect-dialog .src-provider__cta { grid-column: 3; grid-row: 1; margin-left: 0; min-height: 40px; width: auto; }
+  .src-connect-dialog .src-provider__badge { grid-column: 2 / -1; grid-row: 3; justify-self: start; margin-top: 4px; }
+  .src-connect-dialog .src-provider__desc { -webkit-line-clamp: 4; }
   .src-connect-dialog .src-provider__desc { grid-column: 2 / -1; grid-row: 2; font-size: 13px; line-height: 18px; }
   .src-connect-dialog .src-provider__extra { padding-left: 0; }
   .src-connect-dialog .src-provider__extra .ui-btn { white-space: normal; text-align: left; height: auto; }

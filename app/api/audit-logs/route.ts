@@ -1,24 +1,24 @@
 import { NextRequest } from "next/server";
-import { auth } from "@/lib/auth-server";
+import { requirePermission } from "@/lib/auth-server";
+import { Permissions } from "@/lib/rbac";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-response";
+import { authFailure } from "@/lib/compliance/http";
+import { readRetention } from "@/lib/compliance/retention";
+import { auditFiltersFrom, auditWhere } from "./query";
 
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/audit-logs
- * Returns workspace audit logs, newest first (admin only).
- * Query: limit (1-100, default 25), offset (rows to skip) or page (1-based),
- * action and userId filters. Always scoped to the caller's workspace.
+ * GET /api/audit-logs (audit:read)
+ * Workspace audit log, newest first. Query: limit (1-100, default 25), offset or page (1-based),
+ * action, userId (actor), from / to (yyyy-mm-dd, inclusive, or ISO). Always scoped to the caller's
+ * workspace. Also returns the action and actor lists for the filter menus and the retention period.
  */
 export async function GET(req: NextRequest) {
   try {
-    const { user, workspace } = await auth();
-
-    // Only admins can view audit logs
-    if (user.role !== "admin") {
-      return errorResponse("Only workspace admins can view the audit log.", 403);
-    }
+    const user = await requirePermission(Permissions.AUDIT_READ);
+    const workspaceId = user.workspaceId;
 
     const { searchParams } = new URL(req.url);
     const toInt = (v: string | null, fallback: number) => {
@@ -26,46 +26,55 @@ export async function GET(req: NextRequest) {
       return Number.isFinite(n) ? n : fallback;
     };
     const limit = Math.min(100, Math.max(1, toInt(searchParams.get("limit"), 25)));
-    // Either ?offset=N or the older ?page=N (1-based). offset wins when both are sent.
     const offsetParam = searchParams.get("offset");
     const skip = offsetParam !== null
       ? Math.max(0, toInt(offsetParam, 0))
       : (Math.max(1, toInt(searchParams.get("page"), 1)) - 1) * limit;
     const page = Math.floor(skip / limit) + 1;
-    const action = searchParams.get("action") || undefined;
-    const userId = searchParams.get("userId") || undefined;
+    const where = auditWhere(workspaceId, auditFiltersFrom(searchParams));
 
-    const where = {
-      workspaceId: workspace.id,
-      ...(action ? { action } : {}),
-      ...(userId ? { userId } : {}),
-    };
-
-    const [logs, total, actionRows] = await Promise.all([
+    const [logs, total, actionRows, actorRows, workspace] = await Promise.all([
       prisma.auditLog.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip,
         take: limit,
-        include: {
-          user: {
-            select: { id: true, name: true, email: true, role: true },
-          },
+        select: {
+          id: true,
+          action: true,
+          details: true,
+          createdAt: true,
+          ipAddress: true,
+          userAgent: true,
+          targetType: true,
+          targetId: true,
+          hash: true,
+          user: { select: { id: true, name: true, email: true } },
         },
       }),
       prisma.auditLog.count({ where }),
-      // Every action name used in this workspace, for the filter menu.
       prisma.auditLog.findMany({
-        where: { workspaceId: workspace.id },
+        where: { workspaceId },
         distinct: ["action"],
         select: { action: true },
         orderBy: { action: "asc" },
       }),
+      prisma.auditLog.findMany({
+        where: { workspaceId, userId: { not: null } },
+        distinct: ["userId"],
+        select: { user: { select: { id: true, name: true, email: true } } },
+      }),
+      prisma.workspace.findUnique({ where: { id: workspaceId }, select: { settings: true } }),
     ]);
 
     return successResponse({
       logs,
       actions: actionRows.map((r) => r.action),
+      actors: actorRows
+        .map((r) => r.user)
+        .filter((u): u is NonNullable<typeof u> => !!u)
+        .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email)),
+      retentionDays: readRetention(workspace?.settings).auditLogDays,
       pagination: {
         page,
         limit,
@@ -75,8 +84,9 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (error) {
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
-    console.error("GET /api/audit-logs error:", error);
+    const denied = authFailure(error, "Only members with audit access can view the audit log.");
+    if (denied) return denied;
+    console.error("GET /api/audit-logs error:", error instanceof Error ? error.name : "error");
     return errorResponse("Internal Server Error", 500);
   }
 }

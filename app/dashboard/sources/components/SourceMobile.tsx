@@ -21,7 +21,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { haptic } from "@/lib/mobile";
 import { connectorFor } from "./catalog";
 import type { SourceActions } from "./SourceItem";
-import { DISPLAY_STATUS, displayStatus, formatRelative, isSyncable, sourceAccount, type Source } from "./source-utils";
+import { DISPLAY_STATUS, displayStatus, formatRelative, isLearningPaused, isSyncable, sourceAccount, visibilityLabel, type Source } from "./source-utils";
 
 /**
  * Phone version of a source: one card-like row with logo, name, status, items and last sync.
@@ -47,7 +47,8 @@ export function SourceCompactRow({
   const busy = status === "syncing" || syncStarting;
   const items = `${source.itemsIndexed.toLocaleString()} item${source.itemsIndexed === 1 ? "" : "s"}`;
   // The badge already says the status, so the facts line only adds when the last sync finished.
-  const facts = status !== "uploads" && status !== "never" && source.lastSyncedAt ? `${items} · ${formatRelative(source.lastSyncedAt)}` : items;
+  const synced = status !== "uploads" && status !== "never" && source.lastSyncedAt ? `${items} · ${formatRelative(source.lastSyncedAt)}` : items;
+  const facts = isLearningPaused(source) ? `${synced} · Learning paused` : synced;
 
   return (
     <li className="src-m-row">
@@ -114,6 +115,9 @@ export function SourceActionSheet({
   actions: SourceActions;
   onClose: () => void;
 }) {
+  // Per source: the server says what this person may do with it (GET /api/sources).
+  const manage = canWrite && (source?.canManage ?? true);
+  const changeAccess = source?.canChangeVisibility ?? manage;
   const status = source ? displayStatus(source) : "never";
   const meta = DISPLAY_STATUS[status];
   const connector = source ? connectorFor(source.type) : undefined;
@@ -151,7 +155,7 @@ export function SourceActionSheet({
           )}
 
           <ListGroup>
-            {canWrite && syncable && (
+            {manage && syncable && (
               <ListRow
                 icon={RefreshCw}
                 tone="accent"
@@ -161,15 +165,16 @@ export function SourceActionSheet({
                 chevron={false}
               />
             )}
-            {canWrite && isUploads && (
+            {manage && isUploads && (
               <ListRow icon={Upload} tone="blue" label="Upload file" chevron={false} onClick={run(actions.onUpload)} />
             )}
-            {canWrite && (
+            {(manage || changeAccess) && (
               <ListRow
                 icon={Settings2}
                 tone="slate"
                 label="Settings"
-                hint={connector?.scope ? "Who can see it and what to index" : "Who can see it"}
+                value={visibilityLabel(source)}
+                hint={connector?.scope && manage ? "Who can see it and what to index" : "Who can see it"}
                 onClick={run(() => actions.onSettings(source, "access"))}
               />
             )}
@@ -177,14 +182,14 @@ export function SourceActionSheet({
             <ListRow
               icon={FileText}
               tone="blue"
-              label={canWrite ? "Manage documents" : "View documents"}
+              label={manage ? "Manage documents" : "View documents"}
               value={source.itemsIndexed.toLocaleString()}
               onClick={run(() => actions.onDocuments(source))}
             />
-            {canWrite && source.type === "google_drive" && (
+            {manage && source.type === "google_drive" && (
               <ListRow icon={Copy} tone="teal" label="Add another folder" onClick={run(() => actions.onDuplicate(source))} />
             )}
-            {canWrite && failed && connector && (
+            {manage && failed && connector && (
               <ListRow
                 icon={PlugZap}
                 tone="amber"
@@ -195,7 +200,7 @@ export function SourceActionSheet({
             )}
           </ListGroup>
 
-          {canWrite && (
+          {manage && (
             <ListGroup>
               <ListRow
                 icon={isUploads ? Trash2 : Unplug}

@@ -36,6 +36,7 @@ import { haptic } from "@/lib/mobile";
 import type { DashboardData, HomeInsight, HomeSource, OnboardingStep } from "../../dashboard-data";
 import { SIGNAL_ICONS, priorityTone } from "../InsightsPanel";
 import { formatTimeAgo } from "../time-ago";
+import HomeInsightsCard from "./HomeInsightsCard";
 import "./mobile-home.css";
 
 /*
@@ -391,7 +392,7 @@ function Signals({ data, total }: { data: HomeInsight[]; total: number }) {
           );
         })
       )}
-      <SeeAll href="/dashboard/insights">{total > data.length ? `See all ${total} signals` : "See all signals"}</SeeAll>
+      <SeeAll href="/dashboard/insights?view=health">{total > data.length ? `See all ${total} signals` : "See all signals"}</SeeAll>
     </ListGroup>
   );
 }
@@ -517,6 +518,7 @@ export default function MobileHome({
       {ask}
       <Overview data={data} dateRange={dateRange} />
       <Checklist steps={onboarding} />
+      {data.insights && <HomeInsightsCard variant="list" />}
       {data.insights && <Signals data={data.insights} total={data.insightsTotal} />}
       <Questions data={data.recentQuestions} />
       {data.sources && data.sources.length > 0 && <Sources data={data.sources} />}

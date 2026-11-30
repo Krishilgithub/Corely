@@ -1,0 +1,84 @@
+/* ═══════════════════════════════════════════════════════════
+   Marketing pages (landing, pricing, inner pages). Tokens only: every
+   colour comes from app/globals.css / app/theme.css, so light and dark
+   mode and the brand colour follow the theme.
+   ═══════════════════════════════════════════════════════════ */
+
+/* App window frame around the hero product preview */
+.landing-window {
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+/* Icon well: brand gradient tile with a white line icon */
+.landing-icon-well {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--well-accent);
+  color: var(--brand-fg);
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in srgb, var(--brand-fg) 28%, transparent),
+    0 6px 14px -6px color-mix(in srgb, var(--brand) 55%, transparent);
+}
+.landing-icon-well svg {
+  width: 19px;
+  height: 19px;
+}
+.landing-icon-well--sm {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.landing-icon-well--sm svg {
+  width: 16px;
+  height: 16px;
+}
+.landing-icon-well--lg {
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+}
+.landing-icon-well--lg svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* How it works: step number badge on the icon well */
+.landing-step {
+  display: inline-flex;
+  padding: 6px;
+  border-radius: 24px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+.landing-step__n {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Long-form inner pages: soft brand wash behind the title block */
+.landing-page-head {
+  position: relative;
+  overflow: hidden;
+}

@@ -9,11 +9,15 @@ import { useConfirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/feedback";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
+import type { WellTone } from "@/components/ui/kpi-tile";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatTile, type StatTone } from "@/components/ui/stat-tile";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useRefreshHandler } from "@/lib/mobile";
 import { TopBarActions } from "../../components/mobile/TopBarActions";
+import { UrlParamSync } from "../../components/UrlParamSync";
 
 import { connectorFor } from "./catalog";
 import { ConnectDialog } from "./ConnectDialog";
@@ -23,11 +27,14 @@ import { SourceItem, type SourceActions } from "./SourceItem";
 import { SourceActionSheet, SourceCompactRow, UploadSheet } from "./SourceMobile";
 import { SourceSettingsDialog } from "./SourceSettingsDialog";
 import { useSources } from "./SourcesData";
+import SourcesRightSidebar from "./SourcesRightSidebar";
 import SyncHistoryModal from "./SyncHistoryModal";
-import { displayStatus, formatCount, formatRelative, sourceTypeLabel, type DisplayStatus, type Source } from "./source-utils";
+import { displayStatus, formatRelative, sourceTypeLabel, type DisplayStatus, type Source } from "./source-utils";
 import { useOAuthResult } from "./useOAuthResult";
 
-type StatusFilter = "all" | "synced" | "syncing" | "failed" | "never";
+export type StatusFilter = "all" | "synced" | "syncing" | "failed" | "never";
+const STATUS_FILTERS: StatusFilter[] = ["all", "synced", "syncing", "failed", "never"];
+const VIEW_MODES = ["grid", "list"] as const;
 
 const FILTER_MATCH: Record<Exclude<StatusFilter, "all">, DisplayStatus[]> = {
   synced: ["synced"],
@@ -37,6 +44,7 @@ const FILTER_MATCH: Record<Exclude<StatusFilter, "all">, DisplayStatus[]> = {
 };
 
 const UPLOAD_ACCEPT = ".txt,.md,.csv,.json,.pdf,.doc,.docx";
+
 
 export default function SourcesMain() {
   const { hasPermission, isLoading: authLoading } = useAuth();
@@ -76,18 +84,22 @@ export default function SourcesMain() {
     (provider: string, sourceId: string | null) => {
       const connector = connectorFor(provider);
       const name = connector?.name ?? "Source";
-      // Notion and Gmail start syncing in the callback; watch so the status updates.
+      // Every OAuth callback queues the first sync; watch so the status updates.
       watch(30000);
       void refresh();
-      if (sourceId && connector?.scope) {
+      if (sourceId && connector?.scope && connector.scopeBeforeFirstSync) {
+        // Drive and GitHub wait a few minutes before their first sync so the scope can be chosen;
+        // saving a choice starts it at once.
+        const what = connector.scope === "repos" ? "repositories" : "folders";
         setSettings({ id: sourceId, tab: "scope" });
         toast.success(`${name} connected`, {
-          description: `Choose which ${connector.scope === "repos" ? "repositories" : "folders"} to index, then save to start the first sync.`,
+          description: `Choose which ${what} to index and save to start the first sync now. Otherwise it starts in a few minutes with all ${what}.`,
         });
-      } else if (provider === "notion" || provider === "gmail") {
-        toast.success(`${name} connected`, { description: "The first sync has started. Content appears here as it's indexed." });
+      } else if (connector) {
+        // Every catalog connector's callback queues the first sync (enqueueSourceSync(…, "connect")).
+        toast.success(`${name} connected`, { description: "First sync started. Content appears here as it's indexed." });
       } else {
-        toast.success(`${name} connected`, { description: "Choose Run first sync on the source to start indexing." });
+        toast.success(`${name} connected`, { description: "Choose Sync now on the source to start indexing." });
       }
     },
     [refresh, watch]
@@ -138,7 +150,7 @@ export default function SourcesMain() {
       title: isUploads ? "Delete all uploaded files?" : `Disconnect ${source.name}?`,
       description: isUploads
         ? `This removes ${items} and their search index from Corely. This can't be undone.`
-        : `This removes ${items} and their search index from Corely, and deletes the access tokens Corely stored. Memories and past answers that cited it are kept. To revoke access completely, also remove Corely in ${sourceTypeLabel(source.type)}'s settings.`,
+        : `This removes ${items}, their search index and the memories learned from them, and deletes the access tokens Corely stored. Past answers stay, but their citations of it no longer open. To revoke access completely, also remove Corely in ${sourceTypeLabel(source.type)}'s settings.`,
       confirmLabel: isUploads ? "Delete uploads" : "Disconnect source",
       tone: "danger",
     });
@@ -217,12 +229,22 @@ export default function SourcesMain() {
     .filter(({ source }) => source.name.toLowerCase().includes(searchQuery.trim().toLowerCase()))
     .map(({ source }) => source);
 
-  const kpis: { label: string; value: ReactNode; icon: ReactNode; hint: string; hintTone?: "success" | "warning" | "error"; accent?: boolean }[] = [
+  // /dashboard/sources?status=…&view=… — the KPI tiles and the overview rail link to the list filtered
+  // to what they count (UrlParamSync applies it, also while the page is open). Keeps the chosen view.
+  const listHref = (status: StatusFilter, view: "grid" | "list" = viewMode) => {
+    const params = new URLSearchParams();
+    if (status !== "all") params.set("status", status);
+    if (view !== "grid") params.set("view", view);
+    const qs = params.toString();
+    return `/dashboard/sources${qs ? `?${qs}` : ""}`;
+  };
+
+  const kpis: { label: string; value: number | ReactNode; icon: ReactNode; note: string; noteTone?: StatTone; well: WellTone; href: string }[] = [
     {
       label: "Connected sources",
       value: sources.length,
       icon: <Database />,
-      hint:
+      note:
         failedCount > 0
           ? `${failedCount} need${failedCount === 1 ? "s" : ""} attention`
           : syncingCount > 0
@@ -232,23 +254,29 @@ export default function SourcesMain() {
           : sources.length > 0
           ? "No sync errors"
           : "None connected yet",
-      hintTone: failedCount > 0 ? "error" : syncingCount > 0 ? "warning" : sources.length > 0 && neverCount === 0 ? "success" : undefined,
-      accent: true,
+      noteTone: failedCount > 0 ? "error" : syncingCount > 0 ? "warning" : sources.length > 0 && neverCount === 0 ? "success" : undefined,
+      well: "accent",
+      href: listHref("all"),
     },
-    { label: "Documents indexed", value: formatCount(totalIndexed), icon: <FileText />, hint: "Across all sources" },
+    // The list view has an "Indexed" and a "Last synced" column for every source.
+    { label: "Documents indexed", value: totalIndexed, icon: <FileText />, note: "Across all sources", well: "neutral", href: listHref("all", "list") },
     {
       label: "Last sync",
       value: formatRelative(lastSyncedAt),
       icon: <Clock />,
-      // Syncs run when someone starts them; there is no schedule yet.
-      hint: lastSyncedAt ? "Syncs run when started manually" : "No sync has finished yet",
+      // The scheduler syncs every source; webhooks and push channels add syncs between runs.
+      note: lastSyncedAt ? "Scheduled and on changes" : "No sync has finished yet",
+      well: "neutral",
+      href: listHref("all", "list"),
     },
     {
       label: "Needs attention",
       value: failedCount,
       icon: <AlertTriangle />,
-      hint: failedCount > 0 ? "Failed or stalled syncs" : "No sync errors",
-      hintTone: failedCount > 0 ? "error" : undefined,
+      note: failedCount > 0 ? "Failed or stalled syncs" : "No sync errors",
+      noteTone: failedCount > 0 ? "error" : "success",
+      well: failedCount > 0 ? "warning" : "muted",
+      href: listHref("failed"),
     },
   ];
 
@@ -261,7 +289,7 @@ export default function SourcesMain() {
   const rowMode = viewMode === "list";
 
   return (
-    <div className="src-main">
+    <div className="src-page">
       <input
         ref={uploadInput}
         type="file"
@@ -273,34 +301,35 @@ export default function SourcesMain() {
       />
 
       {/* ── Header ─────────────────────────────────────────── */}
-      <div className="ui-page-header">
-        <div className="ui-page-header__text">
-          <h1 className="type-title">Sources</h1>
-          <p className="type-subtitle">Connect your tools, choose who can see them, and keep their content in sync.</p>
-        </div>
-        <div className="ui-page-header__actions">
-          <button
-            type="button"
-            className="ui-icon-btn src-hide-compact"
-            onClick={() => void refresh()}
-            disabled={refreshing}
-            title="Refresh"
-            aria-label="Refresh sources"
-          >
-            <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} aria-hidden="true" />
-          </button>
-          {canWrite && (
-            <>
-              <button type="button" className="ui-btn ui-btn--secondary src-hide-compact" onClick={openUpload}>
-                <Upload aria-hidden="true" /> Upload file
-              </button>
-              <button type="button" className="ui-btn ui-btn--primary src-add-btn" onClick={() => setConnectOpen(true)}>
-                <Plus aria-hidden="true" /> Add source
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Knowledge"
+        title="Sources"
+        description="Connect your tools, choose who can see them, and keep their content in sync."
+        actions={
+          <>
+            <button
+              type="button"
+              className="ui-icon-btn src-hide-compact"
+              onClick={() => void refresh()}
+              disabled={refreshing}
+              title="Refresh"
+              aria-label="Refresh sources"
+            >
+              <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} aria-hidden="true" />
+            </button>
+            {canWrite && (
+              <>
+                <button type="button" className="ui-btn ui-btn--secondary src-hide-compact" onClick={openUpload}>
+                  <Upload aria-hidden="true" /> Upload file
+                </button>
+                <button type="button" className="ui-btn ui-btn--primary src-add-btn" onClick={() => setConnectOpen(true)}>
+                  <Plus aria-hidden="true" /> Add source
+                </button>
+              </>
+            )}
+          </>
+        }
+      />
 
       {/* Phones: refresh and upload sit in the top bar. */}
       <TopBarActions>
@@ -333,162 +362,171 @@ export default function SourcesMain() {
       {/* ── KPI tiles ─────────────────────────────────────── */}
       <div className="src-kpi-grid">
         {kpis.map((k) => (
-          <div key={k.label} className="ui-kpi src-kpi">
-            <span className={`ui-icon-well${k.accent ? " ui-icon-well--accent" : ""}`} aria-hidden="true">
-              {k.icon}
-            </span>
-            <div className="src-kpi__values">
-              <span className="type-metric">{loaded ? k.value : "—"}</span>
-              <span className="type-caption src-kpi__label">{k.label}</span>
-              {loaded && (
-                <span className={`src-kpi__hint${k.hintTone ? ` src-kpi__hint--${k.hintTone}` : ""}`}>
-                  {k.hintTone && <span className="ui-dot" aria-hidden="true" />}
-                  {k.hint}
-                </span>
-              )}
-            </div>
-          </div>
+          <StatTile
+            key={k.label}
+            className="src-kpi"
+            icon={k.icon}
+            well={k.well}
+            label={k.label}
+            value={loaded ? k.value : "—"}
+            note={loaded ? k.note : undefined}
+            noteTone={k.noteTone}
+            loading={!loaded && loading}
+            href={k.href}
+          />
         ))}
       </div>
 
-      {/* ── Filter bar ───────────────────────────────────── */}
-      <FilterToolbar
-        leading={
-          <SegmentedControl
-            label="Filter by status"
-            value={statusFilter}
-            onChange={setStatusFilter}
-            segments={[
-              { value: "all", label: "All", count: sources.length },
-              { value: "synced", label: "Synced", count: syncedCount },
-              { value: "syncing", label: "Syncing", count: syncingCount },
-              { value: "failed", label: "Failed", count: failedCount },
-              { value: "never", label: "Never synced", count: neverCount },
-            ]}
-          />
-        }
-        search={{ value: searchQuery, onChange: setSearchQuery, placeholder: "Search sources" }}
-        filters={[
-          {
-            id: "type",
-            label: "Type",
-            emptyValue: "all",
-            value: typeFilter,
-            onChange: setTypeFilter,
-            options: [{ value: "all", label: "All types" }, ...typeOptions],
-          },
-        ]}
-        actions={
-          <SegmentedControl
-            label="View"
-            value={viewMode}
-            onChange={setViewMode}
-            segments={[
-              { value: "grid", label: <span className="sr-only">Grid view</span>, icon: <LayoutGrid size={16} aria-hidden="true" /> },
-              { value: "list", label: <span className="sr-only">List view</span>, icon: <List size={16} aria-hidden="true" /> },
-            ]}
-          />
-        }
-      />
-
-      {/* ── Source list ──────────────────────────────────── */}
-      <h2 className="sr-only">Connected sources</h2>
-
-      {!loaded && loading && (
-        <div className="src-skeleton-list" aria-busy="true" aria-label="Loading sources">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="ui-skeleton src-skeleton-row" />
-          ))}
-        </div>
-      )}
-
-      {!loaded && !loading && error && (
-        <ErrorState title="Couldn't load your sources" message={error} onRetry={() => void refresh()} />
-      )}
-
-      {loaded && error && (
-        <ErrorState compact title="Couldn't refresh sources" message={`${error} Showing the last list that loaded.`} onRetry={() => void refresh()} />
-      )}
-
-      {loaded && sources.length === 0 && (
-        <div className="src-empty-box">
-          <EmptyState
-            icon={<Link2 />}
-            title="No sources connected yet"
-            description={
-              canWrite
-                ? "Connect a tool or upload a file to start indexing your company's knowledge."
-                : "Ask a workspace admin to connect your team's tools."
+      {/* List on the left, overview rail on the right (below on narrower screens). */}
+      <div className="src-page-grid">
+        <div className="src-main">
+          {/* ── Filter bar ───────────────────────────────────── */}
+          <FilterToolbar
+            leading={
+              <SegmentedControl
+                label="Filter by status"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                segments={[
+                  { value: "all", label: "All", count: sources.length },
+                  { value: "synced", label: "Synced", count: syncedCount },
+                  { value: "syncing", label: "Syncing", count: syncingCount },
+                  { value: "failed", label: "Failed", count: failedCount },
+                  { value: "never", label: "Never synced", count: neverCount },
+                ]}
+              />
             }
-            action={
-              canWrite ? (
-                <button type="button" className="ui-btn ui-btn--primary" onClick={() => setConnectOpen(true)}>
-                  <Plus aria-hidden="true" /> Add source
-                </button>
-              ) : undefined
+            search={{ value: searchQuery, onChange: setSearchQuery, placeholder: "Search sources" }}
+            filters={[
+              {
+                id: "type",
+                label: "Type",
+                emptyValue: "all",
+                value: typeFilter,
+                onChange: setTypeFilter,
+                options: [{ value: "all", label: "All types" }, ...typeOptions],
+              },
+            ]}
+            actions={
+              <SegmentedControl
+                label="View"
+                value={viewMode}
+                onChange={setViewMode}
+                segments={[
+                  { value: "grid", label: <span className="sr-only">Grid view</span>, icon: <LayoutGrid size={16} aria-hidden="true" /> },
+                  { value: "list", label: <span className="sr-only">List view</span>, icon: <List size={16} aria-hidden="true" /> },
+                ]}
+              />
             }
           />
-        </div>
-      )}
 
-      {loaded && sources.length > 0 && filtered.length === 0 && (
-        <div className="src-empty-box">
-          <EmptyState compact icon={<Search />} title="No sources match these filters" description="Try another status, type or search term." />
-        </div>
-      )}
+          {/* ── Source list ──────────────────────────────────── */}
+          <h2 className="sr-only">Connected sources</h2>
 
-      {/* Phones: one tappable row per source; the ⋯ button opens the action sheet. */}
-      {loaded && filtered.length > 0 && (
-        <ul className="src-m-list" aria-label="Connected sources">
-          {filtered.map((s) => (
-            <SourceCompactRow
-              key={s.id}
-              source={s}
-              canWrite={canWrite}
-              syncStarting={syncStarting.has(s.id)}
-              onOpen={(src) => (canWrite ? setSettings({ id: src.id, tab: "access" }) : setDocsSource(src))}
-              onMore={setSheetSource}
-            />
-          ))}
-        </ul>
-      )}
-
-      {loaded && filtered.length > 0 && (
-        rowMode ? (
-          <div className="src-list src-hide-compact">
-            <div className="src-list-head" aria-hidden="true">
-              <span className="type-label">Source</span>
-              <span className="type-label">Status</span>
-              <span className="type-label">Indexed</span>
-              <span className="type-label">Last synced</span>
-              <span className="type-label">Who can see it</span>
-              <span className="src-list-head__actions" />
+          {!loaded && loading && (
+            <div className="src-skeleton-list" aria-busy="true" aria-label="Loading sources">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="ui-skeleton src-skeleton-row" />
+              ))}
             </div>
-            <ul className="src-list__items">
+          )}
+
+          {!loaded && !loading && error && (
+            <ErrorState title="Couldn't load your sources" message={error} onRetry={() => void refresh()} />
+          )}
+
+          {loaded && error && (
+            <ErrorState compact title="Couldn't refresh sources" message={`${error} Showing the last list that loaded.`} onRetry={() => void refresh()} />
+          )}
+
+          {loaded && sources.length === 0 && (
+            <div className="src-empty-box">
+              <EmptyState
+                icon={<Link2 />}
+                title="No sources connected yet"
+                description={
+                  canWrite
+                    ? "Connect a tool or upload a file to start indexing your company's knowledge."
+                    : "Ask a workspace admin to connect your team's tools."
+                }
+                action={
+                  canWrite ? (
+                    <button type="button" className="ui-btn ui-btn--primary" onClick={() => setConnectOpen(true)}>
+                      <Plus aria-hidden="true" /> Add source
+                    </button>
+                  ) : undefined
+                }
+              />
+            </div>
+          )}
+
+          {loaded && sources.length > 0 && filtered.length === 0 && (
+            <div className="src-empty-box">
+              <EmptyState compact icon={<Search />} title="No sources match these filters" description="Try another status, type or search term." />
+            </div>
+          )}
+
+          {/* Phones: one tappable row per source; the ⋯ button opens the action sheet. */}
+          {loaded && filtered.length > 0 && (
+            <ul className="src-m-list" aria-label="Connected sources">
               {filtered.map((s) => (
-                <SourceItem key={s.id} source={s} mode="row" canWrite={canWrite} syncStarting={syncStarting.has(s.id)} actions={actions} />
+                <SourceCompactRow
+                  key={s.id}
+                  source={s}
+                  canWrite={canWrite}
+                  syncStarting={syncStarting.has(s.id)}
+                  onOpen={(src) =>
+                    (canWrite && src.canManage !== false) || src.canChangeVisibility
+                      ? setSettings({ id: src.id, tab: "access" })
+                      : setDocsSource(src)
+                  }
+                  onMore={setSheetSource}
+                />
               ))}
             </ul>
-          </div>
-        ) : (
-          <ul className="src-grid src-hide-compact">
-            {filtered.map((s) => (
-              <SourceItem key={s.id} source={s} mode="card" canWrite={canWrite} syncStarting={syncStarting.has(s.id)} actions={actions} />
-            ))}
-          </ul>
-        )
-      )}
+          )}
 
-      {loaded && filtered.length > 0 && (
-        <p className="src-list-footer" aria-live="polite">
-          Showing {filtered.length} of {sources.length} source{sources.length !== 1 ? "s" : ""}
-        </p>
-      )}
+          {loaded && filtered.length > 0 && (
+            rowMode ? (
+              <div className="src-list src-hide-compact">
+                <div className="src-list-head" aria-hidden="true">
+                  <span className="type-label">Source</span>
+                  <span className="type-label">Status</span>
+                  <span className="type-label">Indexed</span>
+                  <span className="type-label">Last synced</span>
+                  <span className="type-label">Who can see it</span>
+                  <span className="src-list-head__actions" />
+                </div>
+                <ul className="src-list__items">
+                  {filtered.map((s) => (
+                    <SourceItem key={s.id} source={s} mode="row" canWrite={canWrite} syncStarting={syncStarting.has(s.id)} actions={actions} />
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <ul className="src-grid src-hide-compact">
+                {filtered.map((s) => (
+                  <SourceItem key={s.id} source={s} mode="card" canWrite={canWrite} syncStarting={syncStarting.has(s.id)} actions={actions} />
+                ))}
+              </ul>
+            )
+          )}
+
+          {loaded && filtered.length > 0 && (
+            <p className="src-list-footer" aria-live="polite">
+              Showing {filtered.length} of {sources.length} source{sources.length !== 1 ? "s" : ""}
+            </p>
+          )}
+        </div>
+        <SourcesRightSidebar statusHref={(status) => listHref(status)} />
+      </div>
 
       {/* ── Dialogs ──────────────────────────────────────── */}
       <Suspense fallback={null}>
         <DeepLink params={["add", "upload"]} onOpen={openDeepLink} />
       </Suspense>
+      <UrlParamSync name="status" value={statusFilter} onChange={setStatusFilter} values={STATUS_FILTERS} defaultValue="all" />
+      <UrlParamSync name="view" value={viewMode} onChange={setViewMode} values={VIEW_MODES} defaultValue="grid" />
       {canWrite && <UploadSheet open={uploadSheetOpen} onClose={() => setUploadSheetOpen(false)} onChoose={openUpload} />}
       <SourceActionSheet
         source={sheetSource ? sources.find((s) => s.id === sheetSource.id) ?? sheetSource : null}
@@ -507,7 +545,8 @@ export default function SourcesMain() {
         />
       )}
       <SourceSettingsDialog
-        sourceId={canWrite ? settings?.id ?? null : null}
+        sourceId={settings?.id ?? null}
+        listed={settings ? sources.find((s) => s.id === settings.id) ?? null : null}
         initialTab={settings?.tab ?? "access"}
         onClose={() => setSettings(null)}
         onSaved={(syncStarted) => {
@@ -515,7 +554,7 @@ export default function SourcesMain() {
           void refresh();
         }}
       />
-      <ManageDocumentsDialog source={docsSource} canWrite={canWrite} onClose={() => setDocsSource(null)} onChanged={() => void refresh()} />
+      <ManageDocumentsDialog source={docsSource} canWrite={canWrite && docsSource?.canManage !== false} onClose={() => setDocsSource(null)} onChanged={() => void refresh()} />
       <SyncHistoryModal sourceId={historyId} onClose={() => setHistoryId(null)} />
     </div>
   );

@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import {
+  attachmentExternalId,
   buildGmailThreadDocument,
+  collectAttachments,
+  isIndexableMessage,
+  threadIdOfExternalId,
   decodeBase64Url,
   extractHeader,
   extractMessageText,
@@ -77,4 +81,34 @@ test("buildGmailThreadDocument normalizes messages into one cited thread documen
   assert.match(doc.rawContent, /Subject: Renewal pricing approval/);
   assert.match(doc.rawContent, /finance@example.com/);
   assert.match(doc.rawContent, /Approved at \$120k annual\./);
+});
+
+test("collectAttachments finds named parts (nested), keeps the stable partId, and the body ignores them", () => {
+  const message = {
+    id: "m1",
+    internalDate: "1700000000000",
+    payload: {
+      mimeType: "multipart/mixed",
+      parts: [
+        { partId: "0", mimeType: "text/plain", body: { data: Buffer.from("Hello team").toString("base64url") } },
+        { partId: "1", mimeType: "text/plain", filename: "notes.txt", body: { data: Buffer.from("secret notes").toString("base64url"), size: 12 } },
+        { partId: "2", mimeType: "multipart/mixed", parts: [{ partId: "2.1", mimeType: "application/pdf", filename: "deck.pdf", body: { attachmentId: "A", size: 900 } }] },
+      ],
+    },
+  };
+  const attachments = collectAttachments(message);
+  assert.deepEqual(attachments.map((a) => [a.partId, a.filename, a.attachmentId, Boolean(a.inlineData)]), [
+    ["1", "notes.txt", null, true],
+    ["2.1", "deck.pdf", "A", false],
+  ]);
+  assert.equal(extractMessageText(message.payload), "Hello team");
+  assert.equal(threadIdOfExternalId(attachmentExternalId("t1", "m1", "2.1")), "t1");
+  assert.equal(threadIdOfExternalId("t1"), "t1");
+});
+
+test("isIndexableMessage drops trash, spam and drafts", () => {
+  assert.equal(isIndexableMessage({ labelIds: ["INBOX"] }), true);
+  assert.equal(isIndexableMessage({ labelIds: ["TRASH"] }), false);
+  assert.equal(isIndexableMessage({ labelIds: ["SPAM"] }), false);
+  assert.equal(isIndexableMessage({ labelIds: ["DRAFT"] }), false);
 });

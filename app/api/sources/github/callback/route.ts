@@ -1,145 +1,149 @@
 /**
- * GET /api/sources/github/callback
- * GitHub redirects here after the user completes the OAuth consent flow.
- * We exchange the authorization code for a permanent access token, save the
- * source to the database, then trigger a background sync.
+ * GET /api/sources/github/callback — end of the GitHub OAuth flow.
+ *
+ * Exchanges the code, records who connected (ExternalIdentity: GitHub login + primary email, used to
+ * match restricted documents to Corely users), creates the source (or refreshes the token of this
+ * user's existing source for the same GitHub account) with a per-source webhook secret, and queues
+ * the first sync a few minutes out so the repository picker can be saved first.
  */
-
-import { NextResponse, NextRequest } from 'next/server';
+import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { encrypt } from "@/lib/crypto";
-import { decrypt } from "@/lib/auth-server";
+import { appUrl } from "@/lib/app-url";
+import { logAudit } from "@/lib/audit";
+import { fetchWithRetry } from "@/lib/retry";
+import { verifyOAuthCallback, sourcesRedirect } from "@/lib/oauth-state";
+import { assertWithinLimit, LimitExceededError } from "@/lib/billing/limits";
+import { enqueueSourceSync } from "@/lib/jobs/source-sync";
+import { recordGitHubIdentity } from "@/modules/sources/connectors/github";
+import { newWebhookSecret } from "@/modules/sources/connectors/github-webhooks";
+import { parseOAuthScopes } from "@/modules/sources/connectors/github-client";
 
 export const dynamic = "force-dynamic";
 
+const PROVIDER = "github";
+/** Time to pick repositories before the first sync starts (it reads the selection when it runs). */
+const FIRST_SYNC_DELAY_MS = 3 * 60_000;
+const GITHUB_HEADERS = { Accept: "application/vnd.github+json", "User-Agent": "Corely", "X-GitHub-Api-Version": "2022-11-28" };
+
 export async function GET(request: NextRequest) {
-  const protocol = request.headers.get("x-forwarded-proto") || (request.nextUrl.protocol === "http:" ? "http" : "https");
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || request.nextUrl.host;
-  const origin = process.env.NEXT_PUBLIC_APP_URL || `${protocol}://${host}`;
-  const { searchParams } = request.nextUrl;
-  const code = searchParams.get("code");
-  const stateRaw = searchParams.get("state");
-  const error = searchParams.get("error");
+  const verified = await verifyOAuthCallback(request.nextUrl.searchParams, PROVIDER);
+  if (!verified.ok) return verified.response;
+  const { code, workspaceId, userId } = verified;
 
-  // ── User denied access ────────────────────────────────────────
-  if (error) {
-    console.warn("[GitHub Callback] User denied access:", error);
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=access_denied&provider=github`);
-  }
+  const clientId = process.env.GITHUB_CLIENT_ID;
+  const clientSecret = process.env.GITHUB_CLIENT_SECRET;
+  if (!clientId || !clientSecret) return sourcesRedirect({ error: "not_configured", provider: PROVIDER });
 
-  if (!code || !stateRaw) {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=missing_params&provider=github`);
-  }
-
-  // ── Parse state ───────────────────────────────────────────────
-  let workspaceId: string;
-  let userId: string;
+  // ── Code → token ──
+  let accessToken: string;
   try {
-    // We base64url encoded the JWT string in the connect route
-    const jwtString = Buffer.from(stateRaw, "base64url").toString("utf-8");
-    const payload = await decrypt(jwtString);
-    workspaceId = payload.workspaceId as string;
-    userId = payload.userId as string;
-  } catch (err) {
-    console.error("[GitHub Callback] State decryption failed", err);
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=invalid_state&provider=github`);
-  }
-
-  // ── Exchange code for access token ────────────────────────────
-  const clientId = process.env.GITHUB_CLIENT_ID!;
-  const clientSecret = process.env.GITHUB_CLIENT_SECRET!;
-  const redirectUri = `${origin}/api/sources/github/callback`;
-
-  if (!clientId || !clientSecret) {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=not_configured&provider=github`);
-  }
-
-  let accessToken = "";
-  try {
-    const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
+    const res = await fetchWithRetry("https://github.com/login/oauth/access_token", {
       method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        client_id: clientId,
-        client_secret: clientSecret,
-        code,
-        redirect_uri: redirectUri,
-      }),
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, code, redirect_uri: appUrl("/api/sources/github/callback") }),
     });
-
-    if (!tokenResponse.ok) {
-      throw new Error(`Token exchange failed (${tokenResponse.status})`);
-    }
-
-    const tokenData = await tokenResponse.json();
-    if (tokenData.error) {
-      throw new Error(`GitHub returned error: ${tokenData.error} - ${tokenData.error_description}`);
-    }
-
-    accessToken = tokenData.access_token;
-  } catch (error) {
-    console.error("[GitHub Callback] Token exchange failed:", error);
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=token_exchange_failed&provider=github`);
+    const data = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string };
+    if (!res.ok || !data.access_token) throw new Error(`token exchange failed (${res.status}${data.error ? `, ${data.error}` : ""})`);
+    accessToken = data.access_token;
+  } catch (err) {
+    console.error("[GitHub Callback] Token exchange failed:", err instanceof Error ? err.message : err);
+    return sourcesRedirect({ error: "token_exchange_failed", provider: PROVIDER });
   }
 
-  if (!accessToken) {
-    console.error("[GitHub Callback] No access token received.");
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=token_exchange_failed&provider=github`);
-  }
-
-  // ── Get GitHub user info for display name ─────────────────────
-  let login = "GitHub User";
+  // ── Who connected ──
+  let login: string;
+  let githubUserId: number;
+  let email: string | null = null;
+  let scopes: string[] = [];
   try {
-    const userRes = await fetch("https://api.github.com/user", {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        Accept: "application/vnd.github.v3+json",
-        "User-Agent": "Corely-App",
-      },
-    });
-    if (userRes.ok) {
-      const userData = await userRes.json();
-      login = userData.login || login;
+    const auth = { ...GITHUB_HEADERS, Authorization: `Bearer ${accessToken}` };
+    const userRes = await fetchWithRetry("https://api.github.com/user", { headers: auth });
+    if (!userRes.ok) throw new Error(`GET /user ${userRes.status}`);
+    const user = (await userRes.json()) as { login: string; id: number; email?: string | null };
+    login = user.login;
+    githubUserId = user.id;
+    email = user.email ?? null;
+    scopes = parseOAuthScopes(userRes.headers.get("x-oauth-scopes"));
+    if (scopes.includes("user:email") || scopes.includes("user")) {
+      const emailsRes = await fetchWithRetry("https://api.github.com/user/emails", { headers: auth });
+      if (emailsRes.ok) {
+        const emails = (await emailsRes.json()) as Array<{ email: string; primary: boolean; verified: boolean }>;
+        email = emails.find(e => e.primary && e.verified)?.email ?? email;
+      }
     }
   } catch (err) {
-    console.warn("[GitHub Callback] Could not fetch GitHub profile:", err);
+    console.error("[GitHub Callback] Could not read the GitHub profile:", err instanceof Error ? err.message : err);
+    return sourcesRedirect({ error: "token_exchange_failed", provider: PROVIDER });
   }
 
-  // ── Verify workspace & user exist ────────────────────────────
-  const userExists = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { workspace: true }
-  });
+  try {
+    await recordGitHubIdentity(userId, login, email);
 
-  if (!userExists || userExists.workspaceId !== workspaceId) {
-    return NextResponse.redirect(`${origin}/dashboard/sources?error=user_not_found&provider=github`);
-  }
+    const existing = await prisma.source.findFirst({
+      where: { workspaceId, userId, type: PROVIDER, config: { path: ["login"], equals: login } },
+      select: { id: true, workspaceId: true, config: true },
+    });
 
-  // ── Save source with encrypted access token ───────────────────
-  const sourceName = `${login} (GitHub)`;
+    let source: { id: string; workspaceId: string };
+    if (existing) {
+      const config = (existing.config ?? {}) as Record<string, unknown>;
+      source = await prisma.source.update({
+        where: { id: existing.id },
+        data: {
+          accessToken: encrypt(accessToken),
+          status: "idle",
+          errorMessage: null,
+          config: {
+            ...config,
+            githubUserId,
+            scopes,
+            webhookSecret: typeof config.webhookSecret === "string" ? config.webhookSecret : encrypt(newWebhookSecret()),
+          },
+        },
+        select: { id: true, workspaceId: true },
+      });
+    } else {
+      await assertWithinLimit(workspaceId, "sources");
+      source = await prisma.source.create({
+        data: {
+          workspaceId,
+          userId,
+          type: PROVIDER,
+          name: `${login} (GitHub)`,
+          status: "idle",
+          accessToken: encrypt(accessToken),
+          refreshToken: null,
+          config: {
+            login,
+            githubUserId,
+            selectedRepos: [], // empty = every repository the account can see
+            mode: "oauth",
+            scopes,
+            webhookSecret: encrypt(newWebhookSecret()),
+            autoWebhooks: true,
+          },
+        },
+        select: { id: true, workspaceId: true },
+      });
+    }
 
-  const source = await prisma.source.create({
-    data: {
+    await logAudit({
       workspaceId,
       userId,
-      type: "github",
-      name: sourceName,
-      status: "idle",
-      accessToken: encrypt(accessToken),
-      refreshToken: null,
-      config: {
-        login,
-        selectedRepos: [], // By default empty, meaning sync logic can either fetch all or wait for config
-        lastSyncedAt: null,
-        mode: "oauth",
-      },
-    },
-  });
+      action: existing ? "source.reconnect" : "source.connect",
+      targetType: "source",
+      targetId: source.id,
+      details: `${existing ? "Reconnected" : "Connected"} GitHub account ${login}`,
+      metadata: { provider: PROVIDER, scopes },
+      request,
+    });
+    await enqueueSourceSync(source, "connect", { runAt: new Date(Date.now() + FIRST_SYNC_DELAY_MS) });
 
-  console.log(`[GitHub Callback] ✅ Source created: ${source.id} — awaiting repo selection`);
-
-  return NextResponse.redirect(`${origin}/dashboard/sources?connected=github&sourceId=${source.id}`);
+    return sourcesRedirect({ connected: PROVIDER, sourceId: source.id });
+  } catch (err) {
+    if (err instanceof LimitExceededError) return sourcesRedirect({ error: "plan_limit", provider: PROVIDER });
+    console.error("[GitHub Callback] Could not save the source:", err instanceof Error ? err.message : err);
+    return sourcesRedirect({ error: "connect_failed", provider: PROVIDER });
+  }
 }

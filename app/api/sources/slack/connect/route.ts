@@ -1,39 +1,34 @@
-import { NextRequest, NextResponse } from "next/server";
-import { auth, encrypt } from "@/lib/auth-server";
+import { NextResponse } from "next/server";
+import { appUrl } from "@/lib/app-url";
+import { beginOAuthConnect, sourcesRedirect } from "@/lib/oauth-state";
+import { SLACK_BOT_SCOPES } from "@/modules/sources/connectors/slack-api";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest) {
+const PROVIDER = "slack";
+
+export async function GET() {
   try {
-    const { user, workspace } = await auth();
-    
-    // Simulate OAuth flow by encrypting state and redirecting to callback
-    const origin = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
-    const redirectUri = `${origin}/api/sources/slack/callback`;
-    
-    const nonce = Math.random().toString(36).substring(2);
-    const payload = await encrypt({
-      workspaceId: workspace.id,
-      userId: user.id,
-      nonce
-    });
-    
-    const state = Buffer.from(payload).toString("base64url");
-    
     const clientId = process.env.SLACK_CLIENT_ID;
     if (!clientId) {
-      return NextResponse.json({ error: "Slack Client ID not configured" }, { status: 500 });
+      console.error("[Slack Connect] SLACK_CLIENT_ID is not set");
+      return sourcesRedirect({ error: "not_configured", provider: PROVIDER });
     }
+
+    const begun = await beginOAuthConnect(PROVIDER);
+    if (!begun.ok) return begun.response;
 
     const authUrl = new URL("https://slack.com/oauth/v2/authorize");
     authUrl.searchParams.set("client_id", clientId);
-    authUrl.searchParams.set("scope", "channels:history,channels:read,users:read,groups:read");
-    authUrl.searchParams.set("redirect_uri", redirectUri);
-    authUrl.searchParams.set("state", state);
-    
+    // One list for ingestion, workflow posting and the bot (slack-api.ts). Sources connected before a
+    // scope was added keep their old grant until they reconnect.
+    authUrl.searchParams.set("scope", SLACK_BOT_SCOPES.join(","));
+    authUrl.searchParams.set("redirect_uri", appUrl("/api/sources/slack/callback"));
+    authUrl.searchParams.set("state", begun.state);
+
     return NextResponse.redirect(authUrl.toString());
   } catch (err) {
-    console.error("[Slack Connect Error]", err);
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    console.error("[Slack Connect Error]", (err as Error)?.message);
+    return sourcesRedirect({ error: "connect_failed", provider: PROVIDER });
   }
 }

@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { TextShimmer } from "@/components/ui/text-shimmer";
+import { AuroraBackground, GradientText, trackSpotlight } from "@/components/ui/fx";
 import { ErrorState } from "@/components/ui/feedback";
 import { SourceLogo } from "@/components/ui/source-logo";
 import CorelyLogo from "@/components/icons/corely-logo";
@@ -43,6 +44,9 @@ import { TopBarActions } from "../../components/mobile/TopBarActions";
 import { Citation, safeHttpUrl, type SourceInfo } from "./citations";
 import { MarkdownAnswer } from "./MarkdownAnswer";
 import { SourceScopeDialog, type ScopeSource } from "./SourceScopeDialog";
+import { ActionProposalCard, ToolActivity } from "./ActionProposalCard";
+import type { ApprovalItem } from "../../approvals/components/types";
+import { refreshPendingApprovals } from "../../approvals/use-pending-approvals";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -73,6 +77,10 @@ interface ChatMessage {
   /** "stopped": the user stopped it. "error": the request or stream failed. */
   status?: "stopped" | "error";
   errorMessage?: string;
+  /** Actions Corely proposed in this answer (AI-18); each waits for the asker to confirm. */
+  proposals?: ApprovalItem[];
+  /** Read-only lookups Corely made while answering. */
+  toolActivity?: string[];
 }
 
 interface DbMessage {
@@ -329,7 +337,23 @@ export default function AskMain({
         const data = await apiFetch<{ messages?: DbMessage[] }>(`/api/chats/${activeSessionId}`);
         if (cancelled) return;
 
-        setMessages(toChatMessages(data.messages || []));
+        const loaded = toChatMessages(data.messages || []);
+        setMessages(loaded);
+        // Proposal cards made in this conversation (AI-18) come back from the approvals API.
+        const answerIds = loaded.filter((m) => m.sender === "corely").map((m) => m.id).slice(-50);
+        if (answerIds.length > 0) {
+          apiFetch<{ approvals: ApprovalItem[] }>(`/api/approvals?status=all&messageIds=${answerIds.join(",")}`)
+            .then(({ approvals }) => {
+              if (cancelled || approvals.length === 0) return;
+              setMessages((prev) =>
+                prev.map((m) => {
+                  const mine = approvals.filter((a) => a.chatMessageId === m.id);
+                  return mine.length ? { ...m, proposals: mine.reverse() } : m;
+                })
+              );
+            })
+            .catch(() => undefined);
+        }
       } catch (err) {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 404) {
@@ -505,30 +529,17 @@ export default function AskMain({
 
       let streamError: string | null = null;
       try {
-        let sessionId = activeSessionIdRef.current;
+        const sessionId = activeSessionIdRef.current;
         streamingSessionRef.current = sessionId;
 
-        if (!sessionId) {
-          const created = await apiFetch<{ id: string }>("/api/chats", {
-            method: "POST",
-            json: { title: turn.display.slice(0, 40) + (turn.display.length > 40 ? "..." : "") },
-            signal: controller.signal,
-          });
-          if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
-          sessionId = created.id;
-          streamingSessionRef.current = sessionId;
-          skipNextFetchRef.current = true;
-          activeSessionIdRef.current = sessionId;
-          setActiveSessionId(sessionId);
-          onNewMessage();
-        }
-
+        // Without a conversation the server creates one with the question (newSession) and
+        // announces it with a "session" event, so a refused question leaves no empty chat.
         const response = await fetch("/api/ask", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             question: turn.question,
-            sessionId,
+            ...(sessionId ? { sessionId } : { newSession: true, title: turn.display }),
             ...(scopeIds.length > 0 ? { sourceIds: scopeIds } : {}),
           }),
           signal: controller.signal,
@@ -537,6 +548,13 @@ export default function AskMain({
         if (!response.ok || !response.body) {
           if (response.status === 429) throw new Error("You're asking too quickly. Wait a moment, then try again.");
           if (response.status === 401) throw new Error("Your session has ended. Sign in again to continue.");
+          if (response.status === 402) {
+            const body = (await response.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(
+              body?.error ||
+                "This workspace has used its monthly AI budget. An admin can raise the limit in Settings → AI; it resets on the 1st."
+            );
+          }
           const body = (await response.json().catch(() => null)) as { error?: string } | null;
           throw new Error(body?.error && response.status < 500 ? body.error : "Corely couldn't answer right now. Try again in a moment.");
         }
@@ -560,8 +578,10 @@ export default function AskMain({
             const dataStr = line.slice(6).trim();
             if (dataStr === "[DONE]") continue;
             let parsed: {
-              type: "sources" | "text" | "no_knowledge" | "error" | "message_id";
+              type: "session" | "sources" | "text" | "citations" | "no_knowledge" | "error" | "message_id" | "action_proposal" | "tool_activity";
               sources?: SourceInfo[];
+              proposal?: ApprovalItem;
+              label?: string;
               text?: string;
               message?: string;
               id?: string;
@@ -571,13 +591,35 @@ export default function AskMain({
             } catch {
               continue;
             }
-            if (parsed.type === "sources") {
+            if (parsed.type === "session" && parsed.id) {
+              // The server created the conversation for this question.
+              const newId = parsed.id;
+              streamingSessionRef.current = newId;
+              skipNextFetchRef.current = true;
+              activeSessionIdRef.current = newId;
+              setActiveSessionId(newId);
+              onNewMessage();
+            } else if (parsed.type === "citations") {
+              // The checked answer: citation markers that point at no source are removed.
+              // It is what was saved, so the screen matches the conversation after a reload.
+              if (typeof parsed.text === "string" && parsed.text) {
+                const verified = parsed.text;
+                patch((m) => ({ ...m, text: verified }));
+              }
+            } else if (parsed.type === "sources") {
               patch((m) => ({ ...m, sources: parsed.sources ?? [], sourcesReceived: true }));
             } else if (parsed.type === "message_id" && parsed.id) {
               // Use the saved id so feedback reaches the real message.
               const savedId = parsed.id;
               patch((m) => ({ ...m, id: savedId }));
               corelyMsgId = savedId;
+            } else if (parsed.type === "action_proposal" && parsed.proposal) {
+              const proposal = parsed.proposal;
+              patch((m) => ({ ...m, proposals: [...(m.proposals ?? []), proposal] }));
+              void refreshPendingApprovals();
+            } else if (parsed.type === "tool_activity" && parsed.label) {
+              const label = parsed.label;
+              patch((m) => ({ ...m, toolActivity: [...(m.toolActivity ?? []), label] }));
             } else if (parsed.type === "no_knowledge") {
               patch((m) => ({ ...m, text: parsed.text ?? "" }));
             } else if (parsed.type === "error") {
@@ -973,6 +1015,20 @@ export default function AskMain({
                         <ThinkingState sources={msg.sources} sourcesReceived={msg.sourcesReceived} />
                       ) : null}
 
+                      {msg.sender === "corely" && msg.toolActivity && <ToolActivity lines={msg.toolActivity} />}
+                      {msg.sender === "corely" &&
+                        (msg.proposals ?? []).map((p) => (
+                          <ActionProposalCard
+                            key={p.id}
+                            proposal={p}
+                            onChange={(next) =>
+                              setMessages((prev) =>
+                                prev.map((m) => (m.id === msg.id ? { ...m, proposals: (m.proposals ?? []).map((x) => (x.id === next.id ? next : x)) } : m))
+                              )
+                            }
+                          />
+                        ))}
+
                       {msg.status === "stopped" && (
                         <p className="type-caption ac-stopped-note">
                           {msg.text ? "You stopped this answer before it finished." : "You stopped this answer before it started."}
@@ -1115,12 +1171,15 @@ export default function AskMain({
             {/* Empty state with preset prompts */}
             {messages.length === 0 && !historyLoading && !historyError && (
               <div className="ui-empty ac-empty">
+                <AuroraBackground variant="both" focus="center" className="ac-empty-aurora" />
                 <span className="ui-icon-well ui-icon-well--lg ui-icon-well--accent ac-empty-icon">
                   <Sparkles />
                 </span>
                 {/* Phones open with a large page title instead of the page header. */}
                 <h1 className="ac-empty-title">Ask Corely</h1>
-                <h2 className="type-heading ac-empty-heading">Ask anything about your company</h2>
+                <h2 className="type-heading ac-empty-heading">
+                  Ask anything about <GradientText>your company</GradientText>
+                </h2>
                 <p className="type-subtitle ui-empty__text">
                   Corely searches your connected sources and answers with citations you can check.
                 </p>
@@ -1130,7 +1189,8 @@ export default function AskMain({
                     <button
                       key={p.text}
                       type="button"
-                      className="ac-prompt-card"
+                      className="ac-prompt-card fx-spotlight"
+                      onPointerMove={trackSpotlight}
                       onClick={() => void send({ display: p.text, question: p.text })}
                       disabled={busy}
                     >
@@ -1240,26 +1300,42 @@ export default function AskMain({
               </button>
             </div>
 
-            {busy ? (
-              <button
-                type="button"
-                className="ui-btn ui-btn--secondary ac-submit-btn ac-stop-btn"
-                aria-label="Stop generating"
-                title="Stop generating"
-                onClick={stopGenerating}
-              >
-                <Square size={14} fill="currentColor" />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                className="ui-btn ui-btn--primary ac-submit-btn"
-                aria-label="Send question"
-                disabled={!query.trim()}
-              >
-                <ArrowUp size={16} strokeWidth={2.5} />
-              </button>
-            )}
+            <div className="ac-input-send">
+              {!isCompact && (
+                <span className="ac-kbd-hint" aria-hidden="true">
+                  {busy ? (
+                    "Writing the answer…"
+                  ) : (
+                    <>
+                      <kbd className="ui-kbd">Enter</kbd> to send
+                      <span className="ac-kbd-sep">·</span>
+                      <kbd className="ui-kbd">Shift</kbd>
+                      <kbd className="ui-kbd">Enter</kbd> new line
+                    </>
+                  )}
+                </span>
+              )}
+              {busy ? (
+                <button
+                  type="button"
+                  className="ui-btn ui-btn--secondary ac-submit-btn ac-stop-btn"
+                  aria-label="Stop generating"
+                  title="Stop generating"
+                  onClick={stopGenerating}
+                >
+                  <Square size={14} fill="currentColor" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className="ui-btn ui-btn--primary ac-submit-btn"
+                  aria-label="Send question"
+                  disabled={!query.trim()}
+                >
+                  <ArrowUp size={16} strokeWidth={2.5} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </form>

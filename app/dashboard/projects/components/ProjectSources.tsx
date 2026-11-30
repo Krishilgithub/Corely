@@ -13,8 +13,10 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SourceLogo } from "@/components/ui/source-logo";
 import LinkSourcesModal from "./LinkSourcesModal";
 import { SOURCE_LABEL, type ProjectLink } from "../types";
+import { UrlParamSync, initialUrlParam } from "@/app/dashboard/components/UrlParamSync";
 
 type DocStatus = "confirmed" | "suggested" | "rejected";
+const DOC_STATUSES: DocStatus[] = ["confirmed", "suggested", "rejected"];
 type DocRow = {
   documentId: string;
   method: string;
@@ -37,6 +39,7 @@ const METHOD_LABEL: Record<string, string> = {
 const SCOPE_LABEL: Record<string, string> = {
   source: "Whole source", channel: "Channel", page: "Page tree", folder: "Folder",
   repo: "Repository", linear_team: "Team", linear_project: "Project",
+  asana_project: "Project", jira_project: "Project", confluence_space: "Space",
 };
 
 type DocPage = { items: DocRow[]; counts: Record<string, number>; total: number };
@@ -49,7 +52,8 @@ type Props = {
 };
 
 export default function ProjectSources({ projectId, links, canManage, onChanged }: Props) {
-  const [status, setStatus] = useState<DocStatus>("confirmed");
+  // ?docs=suggested (the "Suggestions to review" tiles) opens the matching list. Mounts in the browser only.
+  const [status, setStatus] = useState<DocStatus>(() => initialUrlParam("docs", DOC_STATUSES, "confirmed"));
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<DocRow[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -142,6 +146,7 @@ export default function ProjectSources({ projectId, links, canManage, onChanged 
 
   return (
     <div className="pj-stack">
+      <UrlParamSync name="docs" value={status} onChange={setStatus} values={DOC_STATUSES} defaultValue="confirmed" />
       {/* Linked scopes */}
       <div className="ui-card">
         <div className="ui-card-header">

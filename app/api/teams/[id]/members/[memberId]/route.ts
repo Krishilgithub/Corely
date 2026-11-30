@@ -50,7 +50,7 @@ export async function DELETE(
       teamId: id,
       teamName: team.name,
       memberEmail: team.users.find(u => u.id === memberId)?.email,
-    });
+    }, { targetType: "team", targetId: id, request });
 
     return successResponse({ removed: true });
   } catch (error) {
@@ -58,7 +58,7 @@ export async function DELETE(
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") {
       return errorResponse("Forbidden", 403);
     }
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
+    if (error instanceof Error && (error.message === "Unauthorized" || error.message === "User not found")) return errorResponse("Unauthorized", 401);
     return errorResponse("Internal server error", 500);
   }
 }

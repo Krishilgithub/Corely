@@ -30,8 +30,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files: never commit real values. .env.example documents every variable.
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -41,9 +42,11 @@ yarn-error.log*
 next-env.d.ts
 .omni/
 .claude/
-.github/
 .cursor/
 .kiro/
 .agents/
 .env.omni
 .omni/collector.json
+
+# Local MCP / agent tool config: holds personal tokens and machine paths
+.mcp.json

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ErrorState } from "@/components/ui/feedback";
@@ -8,6 +9,7 @@ import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useRefreshHandler } from "@/lib/mobile";
 import { useSources } from "./SourcesData";
 import { DISPLAY_STATUS, displayStatus, sourceTypeLabel, type DisplayStatus } from "./source-utils";
+import type { StatusFilter } from "./SourcesMain";
 
 /** Documents indexed on one day (UTC), from GET /api/sources/ingestion. */
 interface IngestionDay {
@@ -23,7 +25,7 @@ function weekdayLabel(date: string) {
 const CIRCUMFERENCE = 2 * Math.PI * 40;
 
 /** Donut segments, in drawing order. Uploads count with "synced" (their content is indexed). */
-const SEGMENTS: { key: string; label: string; match: DisplayStatus[]; color: string }[] = [
+const SEGMENTS: { key: Exclude<StatusFilter, "all">; label: string; match: DisplayStatus[]; color: string }[] = [
   { key: "synced", label: "Synced", match: ["synced", "uploads"], color: "var(--src-ring-synced)" },
   { key: "syncing", label: "Syncing", match: ["syncing"], color: "var(--src-ring-syncing)" },
   { key: "failed", label: "Failed", match: ["error", "stalled"], color: "var(--src-ring-error)" },
@@ -33,9 +35,9 @@ const SEGMENTS: { key: string; label: string; match: DisplayStatus[]; color: str
 /**
  * Right rail: status overview, documents indexed per day, recently added sources.
  * Reads the shared source list from SourcesProvider, so it does not fetch or poll
- * /api/sources itself.
+ * /api/sources itself. Each legend row links to the list filtered to that status (`statusHref`).
  */
-export default function SourcesRightSidebar() {
+export default function SourcesRightSidebar({ statusHref }: { statusHref: (status: StatusFilter) => string }) {
   const { sources, loaded, loading, error: sourcesError } = useSources();
 
   const statuses = sources.map((s) => displayStatus(s));
@@ -131,9 +133,12 @@ export default function SourcesRightSidebar() {
 
           <ul className="src-legend">
             {SEGMENTS.map((s, i) => (
-              <li key={s.key} className="src-legend-item">
-                <span className="src-legend-dot" style={{ background: s.color }} aria-hidden="true" />
-                <strong>{loaded ? counts[i] : "—"}</strong> {s.label}
+              <li key={s.key}>
+                <Link href={statusHref(s.key)} className="src-legend-item src-legend-link">
+                  <span className="src-legend-dot" style={{ background: s.color }} aria-hidden="true" />
+                  <strong>{loaded ? counts[i] : "—"}</strong> {s.label}
+                  <span className="sr-only"> sources: show them in the list</span>
+                </Link>
               </li>
             ))}
           </ul>

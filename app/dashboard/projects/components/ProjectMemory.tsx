@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import {
-  AlertTriangle, Brain, CheckCircle2, ExternalLink, Flag, HelpCircle, Info, Loader2, Plus, RefreshCw, Sparkles, Trash2, X,
+  AlertTriangle, Brain, CheckCircle2, ExternalLink, Flag, Handshake, HelpCircle, Info, Loader2, Plus, RefreshCw, Sparkles, Trash2, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm";
@@ -18,8 +18,9 @@ import { SourceLogo } from "@/components/ui/source-logo";
 import { SOURCE_LABEL } from "../types";
 import { useIsCompact } from "@/lib/mobile";
 import { ChipRow } from "@/app/dashboard/components/mobile/ActionSheet";
+import { UrlParamSync, initialUrlParam } from "@/app/dashboard/components/UrlParamSync";
 
-type MemoryType = "decision" | "risk" | "milestone" | "question" | "fact";
+type MemoryType = "decision" | "risk" | "commitment" | "milestone" | "question" | "fact";
 type Memory = {
   id: string;
   type: MemoryType;
@@ -38,6 +39,7 @@ export const MEMORY_META: Record<MemoryType, { label: string; plural: string; ic
   milestone: { label: "Milestone", plural: "Milestones", icon: Flag },
   question: { label: "Open question", plural: "Questions", icon: HelpCircle },
   fact: { label: "Fact", plural: "Facts", icon: Info },
+  commitment: { label: "Commitment", plural: "Commitments", icon: Handshake },
 };
 
 const FRESH_TONE = { Fresh: "success", Aged: "warning", Stale: "error" } as const;
@@ -47,8 +49,11 @@ type ExtractResult = { processed: number; created: number; remaining: number };
 
 type Props = { projectId: string; canManage: boolean; onChanged: () => void };
 
+const TYPE_VALUES: ("all" | MemoryType)[] = ["all", ...(Object.keys(MEMORY_META) as MemoryType[])];
+
 export default function ProjectMemory({ projectId, canManage, onChanged }: Props) {
-  const [type, setType] = useState<"all" | MemoryType>("all");
+  // ?type=decision (the "Decisions recorded" tile) opens that type. Mounts in the browser only.
+  const [type, setType] = useState<"all" | MemoryType>(() => initialUrlParam("type", TYPE_VALUES, "all"));
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<Memory[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -162,6 +167,7 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
 
   return (
     <div className="pj-stack">
+      <UrlParamSync<"all" | MemoryType> name="type" value={type} onChange={setType} values={TYPE_VALUES} defaultValue="all" />
       {pending > 0 && canManage && (
         <div className="ui-card pj-banner" role="status">
           <div className="pj-list-row pj-wrap">
@@ -276,7 +282,7 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
               <h3 className="type-label pj-month__label">{month}</h3>
               <div className="ui-card pj-list">
                 {list.map(m => {
-                  const Meta = MEMORY_META[m.type];
+                  const Meta = MEMORY_META[m.type] ?? MEMORY_META.fact;
                   return (
                     <article key={m.id} className="pj-memory">
                       <span className={`pj-memory__icon pj-memory__icon--${m.type}`} aria-hidden="true"><Meta.icon /></span>

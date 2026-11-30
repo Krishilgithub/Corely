@@ -3,17 +3,19 @@
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { format, isToday, isYesterday } from "date-fns";
-import { Brain, Download, FilterX, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Brain, Download, FilterX, History, Loader2, Lock, Pencil, Plus, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { ErrorState, Pagination } from "@/components/ui/feedback";
 import { useConfirm } from "@/components/ui/confirm";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useRefreshHandler } from "@/lib/mobile";
 import { TopBarActions } from "../components/mobile/TopBarActions";
+import { UrlParamSync } from "../components/UrlParamSync";
 import { useAuth } from "../../lib/auth-context";
 import { MemoryStatsGrid } from "./components/MemoryStatsGrid";
 import { MemoryRightSidebar } from "./components/MemoryRightSidebar";
@@ -21,7 +23,8 @@ import { MemoryFormDialog } from "./components/MemoryFormDialog";
 import { MemoryDetailDialog } from "./components/MemoryDetailDialog";
 import { MemoryOrigin, MemoryOriginIcon, memoryOriginLabel } from "./components/MemoryOrigin";
 import { DeepLink } from "./components/DeepLink";
-import { CATEGORY_ORDER, categoryMeta } from "./components/categories";
+import { ManageMemory } from "./components/admin/ManageMemory";
+import { CATEGORY_ORDER, CategoryChip, categoryMeta } from "./components/categories";
 import type { MemoryItem, MemoryListResponse, SourceChartData } from "./types";
 import "./memory.css";
 
@@ -29,6 +32,12 @@ const PAGE_SIZE = 25;
 const EXPORT_PAGE = 100;
 // Categories that always get a tab, even with no entries yet.
 const BASE_TABS = ["decision", "discussion", "knowledge", "insight"];
+// Address values: ?view= (always), and the timeline's ?category= ?status= ?source= (Manage memory
+// uses its own names: ?state= ?origin= ?added=).
+const VIEWS = ["timeline", "manage"] as const;
+const CATEGORY_VALUES = ["all", ...CATEGORY_ORDER];
+const STATUS_VALUES = ["active", "superseded", "archived", "all"];
+const MANAGE_PARAMS = ["state", "origin", "added"];
 
 function dayLabel(iso: string) {
   const d = new Date(iso);
@@ -41,9 +50,37 @@ function csvCell(value: string) {
   return `"${value.replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
 }
 
+/** "Superseded" and "Only you" markers next to the category. */
+function MemoryFlags({ item }: { item: MemoryItem }) {
+  return (
+    <>
+      {item.status !== "active" && <span className="ui-badge ui-badge--warning">{item.status === "superseded" ? "Superseded" : "Archived"}</span>}
+      {item.visibility === "private" && (
+        <span className="ui-badge ui-badge--neutral" title="Only you can see this">
+          <Lock size={11} aria-hidden="true" /> Only you
+        </span>
+      )}
+    </>
+  );
+}
+
 export default function MemoryPage() {
   const { hasPermission, isLoading: authLoading } = useAuth();
   const canWrite = hasPermission("memory:write");
+  // Admins (memory:manage) get a second view: everything Corely remembers, with correction tools.
+  const canManage = hasPermission("memory:manage");
+  // ?view=manage opens it (UrlParamSync below keeps the address and the tab in step).
+  const [view, setView] = useState<"timeline" | "manage">("timeline");
+  const switchView = (next: "timeline" | "manage") => {
+    if (next === "timeline") {
+      // Manage memory's filters start fresh next time.
+      const url = new URL(window.location.href);
+      MANAGE_PARAMS.forEach((p) => url.searchParams.delete(p));
+      window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    }
+    setView(next);
+  };
+  const managing = canManage && view === "manage";
   const confirm = useConfirm();
 
   const [data, setData] = useState<MemoryListResponse | null>(null);
@@ -53,6 +90,8 @@ export default function MemoryPage() {
   const [page, setPage] = useState(1);
   const [category, setCategory] = useState("all");
   const [source, setSource] = useState("all");
+  // "active" (in force) is the default view; superseded decisions are history.
+  const [status, setStatus] = useState("active");
   const [searchInput, setSearchInput] = useState("");
   const [query, setQuery] = useState("");
 
@@ -69,7 +108,7 @@ export default function MemoryPage() {
   }, [searchInput]);
 
   // Any filter change starts again from the first page.
-  useEffect(() => { setPage(1); }, [category, source, query]);
+  useEffect(() => { setPage(1); }, [category, source, query, status]);
 
   const buildParams = useCallback(
     (limit: number, offset: number) => {
@@ -77,9 +116,10 @@ export default function MemoryPage() {
       if (category !== "all") params.set("category", category);
       if (source !== "all") params.set("source", source);
       if (query) params.set("q", query);
+      if (status !== "active") params.set("status", status);
       return params;
     },
-    [category, source, query]
+    [category, source, query, status]
   );
 
   // Only the newest request may update the list, so a slow earlier one can't overwrite it.
@@ -98,10 +138,11 @@ export default function MemoryPage() {
     }
   }, [buildParams, page]);
 
-  useEffect(() => { load(); }, [load]);
+  // The manage view loads its own list (/api/admin/memory).
+  useEffect(() => { if (!managing) load(); }, [load, managing]);
 
   // Pull to refresh on phones re-reads the list.
-  useRefreshHandler(() => load());
+  useRefreshHandler(() => (managing ? undefined : load()));
 
   const stats = data?.stats ?? null;
   const items = useMemo(() => data?.memories ?? [], [data]);
@@ -153,10 +194,11 @@ export default function MemoryPage() {
     });
   }, [stats]);
 
-  const filtersActive = category !== "all" || source !== "all" || query !== "";
+  const filtersActive = category !== "all" || source !== "all" || query !== "" || status !== "active";
   const clearFilters = () => {
     setCategory("all");
     setSource("all");
+    setStatus("active");
     setSearchInput("");
     setQuery("");
   };
@@ -179,6 +221,37 @@ export default function MemoryPage() {
       toast.error("You can't add to memory", { description: "Saving memory needs the “Edit memory” permission. Ask a workspace admin." });
     }
   }, [wantNew, authLoading, canWrite]);
+
+  // Opens one memory by id (decision history links, digest links: /dashboard/memory?memory=<id>).
+  const openById = useCallback(async (id: string) => {
+    try {
+      const res = await apiFetch<MemoryListResponse>(`/api/memory?id=${encodeURIComponent(id)}&status=all&limit=1`);
+      if (res.memories[0]) setSelected(res.memories[0]);
+      else toast.error("That memory isn't available", { description: "It was deleted, or it comes from a document you can't open." });
+    } catch (err) {
+      toast.error("Couldn't open that memory", { description: errorMessage(err) });
+    }
+  }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get("memory");
+    if (!id) return;
+    url.searchParams.delete("memory");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    void openById(id);
+  }, [openById]);
+
+  const handleRestore = async (item: MemoryItem) => {
+    try {
+      await apiFetch(`/api/memory?id=${encodeURIComponent(item.id)}`, { method: "PATCH", json: { status: "active" } });
+      toast.success("Back in force", { description: "Corely uses this memory in answers again." });
+      setSelected(null);
+      load();
+    } catch (err) {
+      toast.error("Couldn't change this memory", { description: errorMessage(err) });
+    }
+  };
 
   const openEdit = (item: MemoryItem) => {
     setSelected(null);
@@ -219,12 +292,14 @@ export default function MemoryPage() {
         rows.push(...res.memories);
         if (res.memories.length < EXPORT_PAGE || rows.length >= res.total) break;
       }
-      const header = ["ID", "Title", "Category", "From", "Project", "Document", "Saved at", "Tags", "Details"];
+      const header = ["ID", "Title", "Category", "Status", "Topic", "From", "Project", "Document", "Saved at", "Tags", "Details"];
       const lines = rows.map((m) =>
         [
           m.id,
           csvCell(m.title),
           m.category,
+          m.status,
+          csvCell(m.topic ?? ""),
           csvCell(m.sourceName),
           csvCell(m.project?.name ?? ""),
           csvCell(m.sourceDocument?.title ?? ""),
@@ -256,10 +331,15 @@ export default function MemoryPage() {
     <main className="db-content">
       <div className="mem-container">
         <PageHeader
+          eyebrow="Knowledge"
           title="Memory"
-          subtitle="Decisions, facts and notes your organization saved, and what Corely extracted from project documents."
+          subtitle={
+            managing
+              ? "Review everything Corely remembers in this workspace: where it came from, and correct, archive or delete it."
+              : "Decisions, facts, risks and commitments your organization saved or Corely found in your documents. Ask Corely uses what is in force."
+          }
           actions={
-            <>
+            managing ? undefined : <>
               <button
                 type="button"
                 className="ui-btn ui-btn--secondary mem-hide-compact"
@@ -277,8 +357,25 @@ export default function MemoryPage() {
               )}
             </>
           }
-        />
+        >
+          {canManage && (
+            <AnimatedTabs
+              label="Memory view"
+              className="mm-view-switch"
+              items={[
+                { value: "timeline", label: "Timeline", icon: <History aria-hidden="true" /> },
+                { value: "manage", label: "Manage memory", icon: <ShieldCheck aria-hidden="true" /> },
+              ]}
+              value={view}
+              onChange={switchView}
+            />
+          )}
+        </PageHeader>
 
+        {managing ? (
+          <ManageMemory />
+        ) : (
+        <>
         {/* Phones: Export CSV sits in the top bar. */}
         <TopBarActions>
           <button
@@ -292,7 +389,17 @@ export default function MemoryPage() {
           </button>
         </TopBarActions>
 
-        <MemoryStatsGrid stats={stats} loading={firstLoad} />
+        <MemoryStatsGrid
+          stats={stats}
+          loading={firstLoad}
+          links={{
+            total: "/dashboard/memory",
+            decisions: "/dashboard/memory?category=decision",
+            // Only Manage memory (memory:manage) filters by when a memory was added and where it came from.
+            addedThisMonth: canManage ? "/dashboard/memory?view=manage&state=active&added=month" : undefined,
+            extracted: canManage ? "/dashboard/memory?view=manage&state=active&origin=extracted" : undefined,
+          }}
+        />
 
         <div className="mem-main-grid">
           <div className="mem-left-column">
@@ -309,6 +416,18 @@ export default function MemoryPage() {
             <FilterToolbar
               search={{ value: searchInput, onChange: setSearchInput, placeholder: "Search memory" }}
               filters={[
+                {
+                  id: "status",
+                  label: "Status",
+                  options: [
+                    { value: "superseded", label: "Superseded decisions" },
+                    { value: "archived", label: "Archived" },
+                    { value: "all", label: "Everything" },
+                  ],
+                  value: status,
+                  onChange: setStatus,
+                  emptyValue: "active",
+                },
                 {
                   id: "source",
                   label: "From",
@@ -385,7 +504,6 @@ export default function MemoryPage() {
                       <h3 className="mem-m-day__title">{day}</h3>
                       <ul className="mem-m-day__rows">
                         {list.map((item) => {
-                          const meta = categoryMeta(item.category);
                           return (
                             <li key={item.id}>
                               <button type="button" className="mem-m-row press" onClick={() => setSelected(item)}>
@@ -399,7 +517,8 @@ export default function MemoryPage() {
                                   </span>
                                   <span className="mem-m-row__preview">{item.content}</span>
                                   <span className="mem-m-row__meta">
-                                    <span className="ui-badge ui-badge--neutral">{meta.label}</span>
+                                    <CategoryChip category={item.category} />
+                                    <MemoryFlags item={item} />
                                     <span className="mem-m-row__origin">{memoryOriginLabel(item)}</span>
                                   </span>
                                 </span>
@@ -433,7 +552,7 @@ export default function MemoryPage() {
                             <tr key={item.id} className="mem-table-row">
                               <td className="mem-td-title">
                                 <button type="button" className="mem-row-open" onClick={() => setSelected(item)}>
-                                  <span className="mem-row-icon" aria-hidden="true">{meta.icon}</span>
+                                  <span className="mem-row-icon" data-cat={item.category} aria-hidden="true">{meta.icon}</span>
                                   <span className="mem-title-text">
                                     <span className="mem-row-title">{item.title}</span>
                                     <span className="type-caption mem-table-content-preview">{item.content}</span>
@@ -441,7 +560,10 @@ export default function MemoryPage() {
                                 </button>
                               </td>
                               <td className="mem-td-category mem-col-category">
-                                <span className="ui-badge ui-badge--neutral">{meta.label}</span>
+                                <span className="mem-flag-row">
+                                  <CategoryChip category={item.category} />
+                                  <MemoryFlags item={item} />
+                                </span>
                               </td>
                               <td className="mem-td-source mem-col-source">
                                 <MemoryOrigin item={item} />
@@ -486,8 +608,10 @@ export default function MemoryPage() {
             </section>
           </div>
 
-          <MemoryRightSidebar stats={stats} sourceChartData={sourceChartData} />
+          <MemoryRightSidebar stats={stats} sourceChartData={sourceChartData} canWrite={canWrite} />
         </div>
+        </>
+        )}
       </div>
 
       <MemoryFormDialog
@@ -504,6 +628,15 @@ export default function MemoryPage() {
       <Suspense fallback={null}>
         <DeepLink params={["new"]} onOpen={onDeepLink} />
       </Suspense>
+      <UrlParamSync name="view" value={view} onChange={setView} values={VIEWS} defaultValue="timeline" />
+      {/* The timeline's filters, once we know which view this person gets. */}
+      {!authLoading && !managing && (
+        <>
+          <UrlParamSync name="category" value={category} onChange={setCategory} values={CATEGORY_VALUES} defaultValue="all" />
+          <UrlParamSync name="status" value={status} onChange={setStatus} values={STATUS_VALUES} defaultValue="active" />
+          <UrlParamSync name="source" value={source} onChange={setSource} defaultValue="all" />
+        </>
+      )}
 
       <MemoryDetailDialog
         memory={selected}
@@ -511,6 +644,8 @@ export default function MemoryPage() {
         onClose={() => setSelected(null)}
         onEdit={openEdit}
         onDelete={handleDelete}
+        onRestore={handleRestore}
+        onOpenOther={openById}
       />
     </main>
   );

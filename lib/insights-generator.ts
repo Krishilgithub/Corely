@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/db";
+import { listWorkspaceMembers } from "@/lib/memberships";
 import { subDays, subHours, formatDistanceToNow } from "date-fns";
 
+// "Workspace health" signals (the content insights live in lib/insights/).
 // Workspace signals: plain rule-based health checks run on real rows each time
 // they are requested. There is no model, no scoring and no history here. Each
 // rule looks at sources, documents, chats or members and, when it matches,
@@ -350,7 +352,8 @@ export async function generateDynamicInsights(workspaceId: string): Promise<Insi
   // ── 4. Members and teams ────────────────────────────────────────────────
   const [teamsCount, usersCount] = await Promise.all([
     prisma.team.count({ where: { workspaceId } }),
-    prisma.user.count({ where: { workspaceId } }),
+    // Members come from memberships (ENT-31), not users.workspace_id, which is only a home workspace.
+    listWorkspaceMembers(workspaceId).then((members) => members.filter((m) => m.status === "active").length),
   ]);
 
   if (usersCount === 1) {

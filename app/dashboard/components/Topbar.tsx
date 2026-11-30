@@ -2,7 +2,10 @@
 
 import { useState, useEffect, useRef, useCallback, useId, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Building2, Bell, ChevronDown, Search, Sun, Moon, Loader2, Settings, HelpCircle, LogOut, User } from "lucide-react";
+import {
+  Bell, ChevronDown, Search, Sun, Moon, Loader2, Settings, HelpCircle, LogOut, User, Plus,
+  MessageSquarePlus, Plug, Upload, Brain, FolderPlus, UserPlus, type LucideIcon,
+} from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -25,6 +28,17 @@ import {
 const NOTIF_POLL_MS = 30_000;
 const SYNC_POLL_MS = 10_000;
 const POPOVER_LIMIT = 8;
+
+/** The "New" menu. Same actions (and permissions) as the phone's Create sheet. */
+type NewItem = { href: string; label: string; icon: LucideIcon; permission?: string };
+const NEW_ITEMS: NewItem[] = [
+  { href: "/dashboard/ask-corely?new=1", label: "Ask a question", icon: MessageSquarePlus },
+  { href: "/dashboard/sources?add=1", label: "Connect a source", icon: Plug, permission: "sources:write" },
+  { href: "/dashboard/sources?upload=1", label: "Upload a file", icon: Upload, permission: "sources:write" },
+  { href: "/dashboard/memory?new=1", label: "Add to memory", icon: Brain, permission: "memory:write" },
+  { href: "/dashboard/projects?new=1", label: "New project", icon: FolderPlus, permission: "projects:manage" },
+  { href: "/dashboard/settings/members?invite=1", label: "Invite a teammate", icon: UserPlus, permission: "teams:manage" },
+];
 
 /**
  * Runs `fn` now and then every `ms` while the tab is visible. Polling pauses when the
@@ -87,7 +101,7 @@ export default function Topbar() {
 }
 
 function DesktopTopbar() {
-  const { user, workspace, logout } = useAuth();
+  const { user, logout, hasPermission } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
   const router = useRouter();
@@ -95,6 +109,7 @@ function DesktopTopbar() {
 
   const [showNotifs, setShowNotifs] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showNew, setShowNew] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -107,6 +122,10 @@ function DesktopTopbar() {
   const bellRef = useRef<HTMLButtonElement>(null);
   const userBtnRef = useRef<HTMLButtonElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const newRef = useRef<HTMLDivElement>(null);
+  const newBtnRef = useRef<HTMLButtonElement>(null);
+  const newMenuRef = useRef<HTMLDivElement>(null);
+  const newMenuId = useId();
   const notifPanelId = useId();
   const notifTitleId = useId();
   const userMenuId = useId();
@@ -153,6 +172,7 @@ function DesktopTopbar() {
   useEffect(() => {
     setShowNotifs(false);
     setShowUserMenu(false);
+    setShowNew(false);
   }, [pathname]);
 
   // ── Escape closes whatever is open and returns focus to its trigger ──────
@@ -165,23 +185,27 @@ function DesktopTopbar() {
       } else if (showUserMenu) {
         setShowUserMenu(false);
         userBtnRef.current?.focus();
+      } else if (showNew) {
+        setShowNew(false);
+        newBtnRef.current?.focus();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showNotifs, showUserMenu]);
+  }, [showNotifs, showUserMenu, showNew]);
 
   // Close popovers on an outside click.
   useEffect(() => {
-    if (!showNotifs && !showUserMenu) return;
+    if (!showNotifs && !showUserMenu && !showNew) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       if (showNotifs && notifRef.current && !notifRef.current.contains(t)) setShowNotifs(false);
       if (showUserMenu && userRef.current && !userRef.current.contains(t)) setShowUserMenu(false);
+      if (showNew && newRef.current && !newRef.current.contains(t)) setShowNew(false);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-  }, [showNotifs, showUserMenu]);
+  }, [showNotifs, showUserMenu, showNew]);
 
   // Move focus into the account menu when it opens.
   useEffect(() => {
@@ -191,6 +215,17 @@ function DesktopTopbar() {
     });
     return () => cancelAnimationFrame(id);
   }, [showUserMenu]);
+
+  // …and into the New menu.
+  useEffect(() => {
+    if (!showNew) return;
+    const id = requestAnimationFrame(() => {
+      newMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [showNew]);
+
+  const newItems = NEW_ITEMS.filter(i => !i.permission || hasPermission(i.permission));
 
   const markAllAsRead = async () => {
     try {
@@ -226,12 +261,7 @@ function DesktopTopbar() {
   return (
     <header className="db-topbar">
       <div className="db-topbar-left">
-        {/* Workspace name. Each user has one workspace, so this is a label, not a switcher. */}
-        <div className="db-ws-btn db-ws-label" title={workspace?.name || "Workspace"}>
-          <Building2 size={16} aria-hidden="true" />
-          <span>{workspace?.name || "Workspace"}</span>
-        </div>
-
+        {/* The workspace switcher lives at the top of the sidebar. */}
         {/* Opens the one command palette (also Cmd/Ctrl+K). */}
         <button
           type="button"
@@ -254,6 +284,49 @@ function DesktopTopbar() {
             <Loader2 className="animate-spin" aria-hidden="true" /> <span>Syncing</span>
           </Link>
         )}
+
+        {/* New: the same create actions as the phone's Create sheet */}
+        <div className="db-popover-anchor" ref={newRef}>
+          <button
+            ref={newBtnRef}
+            type="button"
+            className="ui-btn ui-btn--primary ui-btn--sm db-new-btn"
+            aria-haspopup="menu"
+            aria-expanded={showNew}
+            aria-controls={showNew ? newMenuId : undefined}
+            onClick={() => {
+              setShowNotifs(false);
+              setShowUserMenu(false);
+              setShowNew(v => !v);
+            }}
+          >
+            <Plus aria-hidden="true" /> New
+          </button>
+          <AnimatePresence>
+            {showNew && (
+              <motion.div
+                ref={newMenuRef}
+                id={newMenuId}
+                role="menu"
+                aria-label="Create"
+                className="db-popover ui-popover db-new-popover"
+                onKeyDown={handleMenuKeys}
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.15, ease: "easeOut" }}
+              >
+                {newItems.map(item => (
+                  <Link key={item.href} href={item.href} role="menuitem" className="ui-menu-item" onClick={() => setShowNew(false)}>
+                    <item.icon aria-hidden="true" /> {item.label}
+                  </Link>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <span className="db-topbar-sep" aria-hidden="true" />
 
         <button type="button" className="ui-icon-btn db-help-btn" onClick={() => setShowHelp(true)} aria-label="Help and shortcuts">
           <HelpCircle size={18} aria-hidden="true" />
@@ -284,6 +357,7 @@ function DesktopTopbar() {
             aria-haspopup="dialog"
             onClick={() => {
               setShowUserMenu(false);
+              setShowNew(false);
               setShowNotifs(v => !v);
               if (!showNotifs) fetchNotifications();
             }}
@@ -375,6 +449,7 @@ function DesktopTopbar() {
             className="db-profile-chip"
             onClick={() => {
               setShowNotifs(false);
+              setShowNew(false);
               setShowUserMenu(v => !v);
             }}
             aria-label="Account menu"

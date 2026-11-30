@@ -4,19 +4,39 @@ export interface GmailHeader {
 }
 
 export interface GmailMessagePart {
+  partId?: string | null;
   mimeType?: string | null;
   filename?: string | null;
   headers?: GmailHeader[] | null;
   body?: {
     data?: string | null;
+    attachmentId?: string | null;
+    size?: number | null;
   } | null;
   parts?: GmailMessagePart[] | null;
 }
 
 export interface GmailMessage {
   id?: string | null;
+  threadId?: string | null;
+  labelIds?: string[] | null;
   internalDate?: string | null;
   payload?: GmailMessagePart | null;
+}
+
+/** A file attached to a message (a part with a filename). */
+export interface GmailAttachment {
+  messageId: string;
+  /** Stable within the message ("1", "1.2"); attachmentId is not stable between fetches. */
+  partId: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+  attachmentId: string | null;
+  /** Small attachments can arrive inline (base64url). */
+  inlineData: string | null;
+  /** Message time, ms since epoch, when known. */
+  sentAt: number | null;
 }
 
 export interface GmailThread {
@@ -63,6 +83,8 @@ export function extractHeader(headers: GmailHeader[] | null | undefined, name: s
 
 export function extractMessageText(part?: GmailMessagePart | null): string {
   if (!part) return "";
+  // Attached files are indexed on their own, not as part of the body.
+  if (part.filename?.trim()) return "";
 
   if (part.mimeType === "text/plain" && part.body?.data) {
     return decodeBase64Url(part.body.data).trim();
@@ -103,14 +125,65 @@ export function extractMessageText(part?: GmailMessagePart | null): string {
   return "";
 }
 
-export function buildGmailThreadDocument(thread: GmailThread): NormalizedGmailDocument {
+/** Labels whose messages are never indexed: deleted, junk and unsent mail. */
+export const EXCLUDED_MESSAGE_LABELS = ["TRASH", "SPAM", "DRAFT"];
+
+export function isIndexableMessage(message: GmailMessage): boolean {
+  const labels = message.labelIds ?? [];
+  return !labels.some((label) => EXCLUDED_MESSAGE_LABELS.includes(label));
+}
+
+/** Every attachment part of a message, depth first. Inline images without a filename are ignored. */
+export function collectAttachments(message: GmailMessage): GmailAttachment[] {
+  const out: GmailAttachment[] = [];
+  const sentAt = Number(message.internalDate);
+  const walk = (part: GmailMessagePart | null | undefined) => {
+    if (!part) return;
+    const filename = part.filename?.trim();
+    if (filename && (part.body?.attachmentId || part.body?.data)) {
+      out.push({
+        messageId: message.id ?? "",
+        partId: part.partId ?? String(out.length),
+        filename,
+        mimeType: part.mimeType ?? "application/octet-stream",
+        size: part.body?.size ?? 0,
+        attachmentId: part.body?.attachmentId ?? null,
+        inlineData: part.body?.attachmentId ? null : part.body?.data ?? null,
+        sentAt: Number.isFinite(sentAt) && sentAt > 0 ? sentAt : null,
+      });
+    }
+    for (const child of part.parts ?? []) walk(child);
+  };
+  walk(message.payload);
+  return out;
+}
+
+/** Document id of an attachment: under its thread, so deleting a thread can find its attachments. */
+export function attachmentExternalId(threadId: string, messageId: string, partId: string): string {
+  return `${threadId}/att/${messageId}/${partId}`;
+}
+
+/** The thread an externalId belongs to (a thread id, or an attachment id built above). */
+export function threadIdOfExternalId(externalId: string): string {
+  const i = externalId.indexOf("/att/");
+  return i >= 0 ? externalId.slice(0, i) : externalId;
+}
+
+/** Link to a thread in Gmail, opened in the right account when the mailbox is known. */
+export function gmailThreadUrl(threadId: string, mailbox?: string | null): string {
+  return mailbox
+    ? `https://mail.google.com/mail/?authuser=${encodeURIComponent(mailbox)}#all/${threadId}`
+    : `https://mail.google.com/mail/u/0/#all/${threadId}`;
+}
+
+export function buildGmailThreadDocument(thread: GmailThread, options: { mailbox?: string | null } = {}): NormalizedGmailDocument {
   const threadId = thread.id ?? "";
   const messages = thread.messages ?? [];
   const firstPayload = messages[0]?.payload;
   const subject = extractHeader(firstPayload?.headers, "Subject") || "Untitled Gmail Thread";
   const participants = collectParticipants(messages);
   const lastMessageDate = getLastMessageDate(messages);
-  const url = `https://mail.google.com/mail/u/0/#all/${threadId}`;
+  const url = gmailThreadUrl(threadId, options.mailbox);
 
   const messageBlocks = messages
     .map((message) => {
@@ -120,10 +193,12 @@ export function buildGmailThreadDocument(thread: GmailThread): NormalizedGmailDo
       const cc = extractHeader(headers, "Cc");
       const date = formatMessageDate(message.internalDate, extractHeader(headers, "Date"));
       const text = extractMessageText(message.payload);
+      const attachments = collectAttachments(message).map((a) => a.filename);
 
       const lines = [`[${date}] ${from}`];
       if (to) lines.push(`To: ${to}`);
       if (cc) lines.push(`Cc: ${cc}`);
+      if (attachments.length) lines.push(`Attachments: ${attachments.join(", ")}`);
       lines.push("");
       lines.push(text || "[No extractable message body]");
       return lines.join("\n");

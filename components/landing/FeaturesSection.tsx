@@ -1,185 +1,133 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import { motion } from "framer-motion";
-import { Database, Shield, Quote, ShieldCheck, BrainCircuit } from "lucide-react";
-import { SiGithub } from "react-icons/si";
-import { cn } from "../../lib/utils";
-import { IconTile, SectionHeader, revealProps } from "./primitives";
+import { Bell, Brain, Code2, Lock, MessageSquareQuote, MessagesSquare, Workflow } from "lucide-react";
+import { SpotlightCard } from "@/components/ui/fx";
+import { SourceLogo } from "@/components/ui/source-logo";
+import { cn } from "@/lib/utils";
+import { SectionHeader, revealProps } from "./primitives";
 
-/* The six connectors available today. GitHub has no PNG in /public, so it uses its icon. */
-const CONNECTORS: { name: string; src?: string; icon?: React.ReactNode }[] = [
-  { name: "Notion", src: "/notion.png" },
-  { name: "Slack", src: "/slack.png" },
-  { name: "Google Drive", src: "/drive.png" },
-  { name: "Gmail", src: "/gmail.png" },
-  { name: "GitHub", icon: <SiGithub /> },
-  { name: "Linear", src: "/linear.png" },
-];
+/* Each card describes something the product does today (see learning/ for the implementation notes). */
 
-/* Visual for the large card: connector logos and two stacked result cards. */
-function KnowledgeGraphVisual() {
+function FreshnessVisual() {
+  const rows = [
+    { type: "notion", title: "Security review checklist", badge: "Fresh", tone: "ui-badge--success" },
+    { type: "google_drive", title: "Vendor contract template", badge: "Aged", tone: "ui-badge--warning" },
+    { type: "slack", title: "#it-helpdesk thread", badge: "Stale", tone: "ui-badge--error" },
+  ];
   return (
-    <div className="relative mt-8 flex flex-col gap-6 md:absolute md:mt-0 md:right-8 md:bottom-8 md:w-[46%] md:max-w-[340px]" aria-hidden="true">
-      <div className="flex flex-wrap gap-3">
-        {CONNECTORS.map((connector, i) => (
-          <motion.div
-            key={connector.name}
-            initial={{ opacity: 0, y: 10 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.3 + i * 0.08, duration: 0.4, ease: "easeOut" }}
-            className="group/logo size-11 rounded-xl border border-hairline bg-white shadow-2xs flex items-center justify-center p-2.5 text-neutral-900"
-          >
-            {connector.src ? (
-              <Image
-                src={connector.src}
-                alt={connector.name}
-                width={24}
-                height={24}
-                className="w-full h-full object-contain grayscale opacity-80 transition duration-200 group-hover/logo:grayscale-0 group-hover/logo:opacity-100"
-              />
-            ) : (
-              <span className="text-xl opacity-80 transition duration-200 group-hover/logo:opacity-100">{connector.icon}</span>
-            )}
-          </motion.div>
-        ))}
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <div className="rounded-xl border border-hairline bg-surface-secondary p-4 flex gap-3">
-          <span className="size-9 shrink-0 rounded-lg border border-hairline bg-surface flex items-center justify-center text-icon-secondary">
-            <Database className="size-4" />
+    <div className="mt-6 flex flex-col gap-2" aria-hidden="true">
+      {rows.map((r, i) => (
+        <div key={r.title} className="flex items-center gap-3 rounded-xl border border-hairline bg-surface-secondary px-3 py-2.5">
+          <span className="text-[11px] font-bold text-accent-text w-5">[{i + 1}]</span>
+          <SourceLogo type={r.type} size={13} tileSize={24} />
+          <span className="truncate text-[13px] font-medium text-text-primary">{r.title}</span>
+          <span className={cn("ui-badge ml-auto shrink-0", r.tone)}>
+            <span className="ui-dot" />
+            {r.badge}
           </span>
-          <div className="flex-1 flex flex-col gap-2 justify-center">
-            <div className="h-2.5 w-1/3 rounded-full bg-border-strong" />
-            <div className="h-2 w-full rounded-full bg-hairline" />
-            <div className="h-2 w-5/6 rounded-full bg-hairline" />
-          </div>
         </div>
-
-        <div className="relative rounded-xl border border-border-strong bg-surface p-4 flex gap-3 shadow-sm">
-          <span className="ui-badge ui-badge--accent absolute -top-3 right-4">Cited source</span>
-          <span className="size-9 shrink-0 rounded-lg border border-hairline bg-surface-secondary flex items-center justify-center text-icon-primary">
-            <BrainCircuit className="size-4" />
-          </span>
-          <div className="flex-1 flex flex-col gap-2">
-            <div className="h-2.5 w-1/2 rounded-full bg-text-secondary" />
-            <div className="h-2 w-full rounded-full bg-hairline" />
-            <div className="h-2 w-full rounded-full bg-hairline" />
-            <div className="h-2 w-2/3 rounded-full bg-hairline" />
-          </div>
-        </div>
-      </div>
+      ))}
     </div>
   );
 }
 
-interface FeatureItem {
-  id?: string;
+function ApiVisual() {
+  return (
+    <pre
+      className="mt-6 overflow-x-auto rounded-xl border border-hairline bg-surface-secondary p-4 text-[12px] leading-relaxed font-mono text-text-secondary"
+      aria-hidden="true"
+    >
+      <span className="text-accent-text">POST</span> /api/v1/ask{"\n"}
+      Authorization: Bearer ck_live_••••{"\n"}
+      {"{"} &quot;question&quot;: &quot;Who owns the SSO rollout?&quot; {"}"}
+    </pre>
+  );
+}
+
+interface Feature {
   title: string;
-  description: string;
+  body: string;
   icon: React.ReactElement;
-  className: string;
-  inverse?: boolean;
+  className?: string;
   visual?: React.ReactNode;
 }
 
-const features: FeatureItem[] = [
+const FEATURES: Feature[] = [
   {
-    title: "One index across your tools",
-    description:
-      "Corely indexes Notion, Google Drive, Gmail, GitHub, Slack and Linear, plus the PDF and Word files you upload, into one searchable knowledge base. One question can draw on all of them.",
-    icon: <Database />,
-    className: "md:col-span-2 md:row-span-2 md:min-h-[420px]",
-    visual: <KnowledgeGraphVisual />,
+    title: "Answers with citations you can check",
+    body: "Ask in plain language. Every answer lists numbered sources with a link to the original and a freshness label, so old information stands out. When nothing relevant is connected, Corely says it doesn't know.",
+    icon: <MessageSquareQuote />,
+    className: "lg:col-span-2",
+    visual: <FreshnessVisual />,
   },
   {
-    title: "Citations you can check",
-    description: "Every answer lists numbered sources, each with a freshness label and a link to the original where one exists.",
-    icon: <Quote />,
-    className: "md:col-span-1",
+    title: "Permission-aware by design",
+    body: "Corely keeps each tool's sharing. A restricted Drive file or private repo is only used in answers for people who can open it in that tool.",
+    icon: <Lock />,
   },
   {
-    title: "Grounded, not guessed",
-    description: "Answers come only from your connected content. If nothing relevant is found, Corely says so.",
-    icon: <ShieldCheck />,
-    className: "md:col-span-1",
+    title: "Memory that keeps up",
+    body: "Decisions, risks, commitments and milestones are pulled from new content as it syncs, each linked to its source. A newer decision marks the older one superseded.",
+    icon: <Brain />,
   },
   {
-    id: "security",
-    title: "Security, stated plainly",
-    description:
-      "OAuth tokens for connected tools are encrypted at rest with AES. Roles control what each workspace member can do. We don't train models on your content. Corely has not completed a SOC 2 audit, and SSO is on the roadmap.",
-    icon: <Shield />,
-    className: "md:col-span-3",
-    inverse: true,
+    title: "Insights and digests",
+    body: "Spot stale documents that answers still cite, superseded decisions, blockers and contradictions, with daily or weekly digests.",
+    icon: <Bell />,
+  },
+  {
+    title: "Workflows with approvals",
+    body: "Run steps on a schedule or when something changes. Anything that acts in an outside tool waits for a person's approval unless an admin allows it.",
+    icon: <Workflow />,
+  },
+  {
+    title: "In Slack and Microsoft Teams",
+    body: "Ask with /corely or a mention. Answers that draw on private content are shown only to the person who asked.",
+    icon: <MessagesSquare />,
+  },
+  {
+    title: "A public API",
+    body: "Ask, search and read documents from your own tools with scoped, expiring API keys and an OpenAPI description.",
+    icon: <Code2 />,
+    className: "lg:col-span-2",
+    visual: <ApiVisual />,
   },
 ];
 
-const FeatureCard = ({ feature, index }: { feature: FeatureItem; index: number }) => {
-  const inverse = feature.inverse;
-
-  return (
-    <motion.div
-      id={feature.id}
-      {...revealProps}
-      transition={{ ...revealProps.transition, delay: index * 0.08 }}
-      className={cn(
-        "relative overflow-hidden rounded-2xl border p-6 lg:p-8 transition-colors duration-200 scroll-mt-28",
-        inverse
-          ? "bg-text-primary text-text-inverse border-text-primary"
-          : "bg-surface border-hairline hover:border-border-strong",
-        feature.className
-      )}
-    >
-      {inverse && (
-        <div
-          className="absolute inset-0 pointer-events-none opacity-[0.08] bg-[linear-gradient(currentColor_1px,transparent_1px),linear-gradient(90deg,currentColor_1px,transparent_1px)] bg-[size:24px_24px] [mask-image:linear-gradient(to_left,#000,transparent_70%)]"
-          aria-hidden="true"
-        />
-      )}
-
-      <div className={cn("relative z-10 flex flex-col gap-5", feature.visual && "md:max-w-[48%]")}>
-        {inverse ? (
-          <span className="size-10 shrink-0 inline-flex items-center justify-center rounded-lg border border-[color-mix(in_srgb,var(--text-inverse)_20%,transparent)] [&_svg]:size-5">
-            {feature.icon}
-          </span>
-        ) : (
-          <IconTile>{feature.icon}</IconTile>
-        )}
-        <div className="flex flex-col gap-2">
-          <h3 className={cn("text-xl font-semibold tracking-tight", !inverse && "text-text-primary")}>{feature.title}</h3>
-          <p className={cn("text-sm sm:text-base leading-relaxed", inverse ? "opacity-80 max-w-2xl" : "text-text-secondary max-w-md")}>
-            {feature.description}
-          </p>
-        </div>
-      </div>
-
-      {feature.visual}
-    </motion.div>
-  );
-};
-
 export default function FeaturesSection() {
   return (
-    <section id="features" className="relative py-24 lg:py-32 max-sm:py-16 bg-surface border-t border-hairline scroll-mt-24">
+    <section id="features" className="relative py-24 lg:py-32 max-sm:py-16 border-t border-hairline bg-canvas scroll-mt-24">
       <div className="max-w-6xl mx-auto px-6">
         <SectionHeader
           eyebrow="The product"
           title={
             <>
-              Answers you can <span className="block">trace to the source.</span>
+              One place to ask. <span className="sm:block">Every answer traced to the source.</span>
             </>
           }
-          description="Every answer shows where it came from and how recent its sources are, so your team can trust it or check it."
+          description="Corely indexes what your team writes across its tools, answers with citations, and keeps track of what was decided."
           className="mb-14 lg:mb-16"
         />
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {features.map((feature, i) => (
-            <FeatureCard key={feature.title} feature={feature} index={i} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {FEATURES.map((f, i) => (
+            <motion.div
+              key={f.title}
+              {...revealProps}
+              transition={{ ...revealProps.transition, delay: (i % 3) * 0.06 }}
+              className={cn("flex min-w-0", f.className, f.className && "sm:col-span-2")}
+            >
+              <SpotlightCard className="flex-1 min-w-0 p-6 lg:p-7 flex flex-col">
+                <span className="landing-icon-well" aria-hidden="true">
+                  {f.icon}
+                </span>
+                <h3 className="mt-5 text-[17px] font-semibold tracking-tight text-text-primary">{f.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-text-secondary max-w-xl">{f.body}</p>
+                {f.visual}
+              </SpotlightCard>
+            </motion.div>
           ))}
         </div>
       </div>

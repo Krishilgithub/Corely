@@ -1,10 +1,23 @@
-import { NextRequest } from "next/server";
+/**
+ * POST /api/sources/[sourceId]/sync — queue a sync of one source (CON-04).
+ *
+ * The sync runs as a `source.sync` job: durable, retried with backoff, recorded as a SyncRun. At most
+ * one sync per source is queued or running; asking again returns that job. Right after responding,
+ * this route starts the job in the background (Next `after`), so a manual sync begins at once instead
+ * of waiting for the next cron/worker pass. Set JOBS_RUN_INLINE=false to leave it to the worker.
+ */
+import { NextRequest, after } from "next/server";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth-server";
 import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
+import { getSourceForUser } from "@/lib/source-access";
+import { enqueueSourceSync, isSyncableSourceType, registerBuiltInJobHandlers, runJobById, defaultWorkerId } from "@/lib/jobs";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+// The inline run keeps the function alive after the response.
+export const maxDuration = 300;
 
 export async function POST(
   _request: NextRequest,
@@ -15,116 +28,48 @@ export async function POST(
     const user = await requirePermission(Permissions.SOURCES_WRITE);
     const { sourceId } = await params;
 
-    const source = await prisma.source.findUnique({
-      where: { id: sourceId },
-      select: { id: true, workspaceId: true, type: true, status: true, updatedAt: true },
-    });
-
-    if (!source || source.workspaceId !== user.workspaceId) {
-      return errorResponse("Source not found", 404);
+    // sources:write plus manage rights on this source (its owner or a source admin).
+    const access = await getSourceForUser(user, sourceId);
+    if (!access || (!access.canRead && !access.canManage)) return errorResponse("Source not found", 404);
+    if (!access.canManage) return errorResponse("Only the person who connected this source or a source admin can sync it", 403);
+    const source = access.source;
+    if (!isSyncableSourceType(source.type)) {
+      return errorResponse(`Sources of type "${source.type}" have nothing to sync.`, 400);
     }
 
-    // A sync that has not finished within 15 minutes has died (for example the
-    // server restarted, or the connector failed before it could record an
-    // error). Let the user start a new one instead of blocking them forever.
-    const STALE_SYNC_MS = 15 * 60 * 1000;
-    const stuck = Date.now() - source.updatedAt.getTime() > STALE_SYNC_MS;
-    if (source.status === "syncing" && !stuck) {
-      return errorResponse("Sync already in progress", 409);
-    }
+    const job = await enqueueSourceSync(source, "manual");
 
-    // 1. Mark status as syncing in DB first so the UI reflects active ingestion
-    await prisma.source.update({
-      where: { id: sourceId },
-      data: { status: "syncing", errorMessage: null },
-    });
-
-    // After a sync, re-check which documents belong to which project.
-    const afterSync = () =>
-      import("@/lib/project-matching")
-        .then(async ({ refreshWorkspaceProjects }) => {
-          await refreshWorkspaceProjects(source.workspaceId);
-          // Then read new or changed project documents for decisions, risks and milestones.
-          const { extractWorkspaceProjectMemory } = await import("@/lib/project-memory");
-          await extractWorkspaceProjectMemory(source.workspaceId);
-        })
-        .catch(err => console.error("[Projects] Tag refresh after sync failed:", err));
-
-    // 2. Trigger direct background sync dynamically (returns immediately to client)
-    if (source.type === "google_drive") {
-      import("@/modules/sources/connectors/google-drive")
-        .then(({ syncGoogleDrive }) => {
-          syncGoogleDrive(source.id).then(afterSync).catch((err) => {
-            console.error(`[Manual Sync] Direct background sync failed for ${source.id}:`, err);
-          });
-        })
-        .catch((err) => {
-          console.error("[Manual Sync] Failed to dynamically load sync module:", err);
-        });
-    } else if (source.type === "notion") {
-      import("@/modules/sources/connectors/notion")
-        .then(({ syncNotion }) => {
-          syncNotion(source.id).then(afterSync).catch((err) => {
-            console.error(`[Manual Sync] Direct background sync failed for Notion ${source.id}:`, err);
-          });
-        })
-        .catch((err) => {
-          console.error("[Manual Sync] Failed to dynamically load Notion sync module:", err);
-        });
-    } else if (source.type === "gmail") {
-      import("@/modules/sources/connectors/gmail")
-        .then(({ syncGmail }) => {
-          syncGmail(source.id).then(afterSync).catch((err) => {
-            console.error(`[Manual Sync] Direct background sync failed for Gmail ${source.id}:`, err);
-          });
-        })
-        .catch((err) => {
-          console.error("[Manual Sync] Failed to dynamically load Gmail sync module:", err);
-        });
-    } else if (source.type === "github") {
-      import("@/modules/sources/connectors/github")
-        .then(({ syncGitHub }) => {
-          syncGitHub(source.id).then(afterSync).catch((err) => {
-            console.error(`[Manual Sync] Direct background sync failed for GitHub ${source.id}:`, err);
-          });
-        })
-        .catch((err) => {
-          console.error("[Manual Sync] Failed to dynamically load GitHub sync module:", err);
-        });
-    } else if (source.type === "slack") {
-      import("@/modules/sources/connectors/slack")
-        .then(({ syncSlack }) => {
-          syncSlack(source.id).then(afterSync).catch((err) => {
-            console.error(`[Manual Sync] Direct background sync failed for Slack ${source.id}:`, err);
-          });
-        })
-        .catch((err) => {
-          console.error("[Manual Sync] Failed to dynamically load Slack sync module:", err);
-        });
-    } else if (source.type === "linear") {
-      import("@/modules/sources/connectors/linear")
-        .then(({ syncLinear }) => {
-          syncLinear(source.id).then(afterSync).catch((err) => {
-            console.error(`[Manual Sync] Direct background sync failed for Linear ${source.id}:`, err);
-          });
-        })
-        .catch((err) => {
-          console.error("[Manual Sync] Failed to dynamically load Linear sync module:", err);
-        });
-    } else {
-      console.warn(`[Manual Sync] ⚠️ Ingestion sync for type "${source.type}" is not supported yet.`);
-      await prisma.source.update({
-        where: { id: sourceId },
-        data: { status: "error", errorMessage: `Unsupported source type: ${source.type}` },
+    if (job.status === "queued" && process.env.JOBS_RUN_INLINE !== "false") {
+      after(async () => {
+        try {
+          registerBuiltInJobHandlers();
+          await runJobById(job.id, defaultWorkerId("inline"));
+        } catch (err) {
+          // The job stays queued (or its lock expires) and the cron/worker picks it up.
+          console.error("[Sync] Inline run failed:", err instanceof Error ? err.message : err);
+        }
       });
     }
 
-    // No job id: there is no job API to poll. The client polls GET /api/sources for the status instead.
-    return successResponse({ message: "Sync started", sourceId });
+    const syncRun = await prisma.syncRun.findFirst({
+      where: { sourceId: source.id, workspaceId: user.workspaceId },
+      orderBy: { startedAt: "desc" },
+    });
+
+    return successResponse(
+      {
+        message: job.deduped ? "A sync of this source is already queued or running" : "Sync queued",
+        sourceId: source.id,
+        job: { id: job.id, status: job.status, runAt: job.runAt, attempts: job.attempts, deduped: job.deduped },
+        // The latest run: the one in progress when a sync was already running, otherwise the previous one.
+        syncRun,
+      },
+      job.deduped ? 200 : 202
+    );
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
-    console.error("POST /api/sources/sync error:", error);
+    if (error instanceof Error && (error.message === "Unauthorized" || error.message === "User not found")) return errorResponse("Unauthorized", 401);
+    console.error("POST /api/sources/[sourceId]/sync error:", error instanceof Error ? error.message : error);
     return errorResponse("Internal Server Error", 500);
   }
 }

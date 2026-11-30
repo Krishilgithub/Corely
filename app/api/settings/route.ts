@@ -66,7 +66,14 @@ export async function PATCH(req: NextRequest) {
       return errorResponse(result.error.issues[0]?.message || "Invalid payload", 400);
     }
 
-    const { name, preferences, avatarUrl, workspaceSettings, workspaceName, workspaceSlug } = result.data;
+    const { name, preferences, avatarUrl, workspaceName, workspaceSlug } = result.data;
+    // Sign-in policy has its own route with its own checks (PATCH /api/settings/security).
+    let workspaceSettings = result.data.workspaceSettings;
+    if (workspaceSettings && "requireMfa" in workspaceSettings) {
+      const rest = { ...workspaceSettings };
+      delete rest.requireMfa;
+      workspaceSettings = Object.keys(rest).length ? rest : undefined;
+    }
 
     // Workspace changes need admin rights. Check before writing anything.
     const touchesWorkspace = Boolean(workspaceSettings || workspaceName || workspaceSlug);

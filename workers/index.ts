@@ -1,149 +1,75 @@
-import "dotenv/config";
-import IORedis from "ioredis";
+/**
+ * Corely background worker (Docker / self-hosting). `npm run worker`
+ *
+ * A long-running loop over the same Postgres job queue the cron route uses (lib/jobs): every
+ * WORKER_TICK_MS it runs the scheduler tick, then claims and runs due jobs. Several workers can run
+ * side by side: jobs are claimed with FOR UPDATE SKIP LOCKED and everything the scheduler queues is
+ * deduped. No Redis needed. On SIGTERM/SIGINT it stops claiming and lets the current job finish.
+ *
+ * Env: DATABASE_URL (required), WORKER_CONCURRENCY (default 2), WORKER_TICK_MS (default 15000),
+ * plus whatever the job handlers need (OPENAI_API_KEY, provider OAuth secrets, ENCRYPTION_KEY…).
+ */
+import { loadEnvConfig } from "@next/env";
 
-console.log("🚀 [Worker] Corely background worker started");
+loadEnvConfig(process.cwd());
 
-let standbyInterval: NodeJS.Timeout | null = null;
-let isStandby = false;
+const TICK_MS = Number(process.env.WORKER_TICK_MS) || 15_000;
+const CONCURRENCY = Math.max(1, Number(process.env.WORKER_CONCURRENCY) || 2);
+// Long enough to drain a backlog, short enough to run the scheduler regularly.
+const BUDGET_MS = 60_000;
 
-// Parse the connection options to build a quick test client
-const redisUrl = process.env.REDIS_URL ?? "redis://127.0.0.1:6379";
+let stopping = false;
+let wake: (() => void) | null = null;
 
-// We use a custom retryStrategy that returns null to prevent ioredis from retrying/reconnecting
-const testClient = new IORedis(redisUrl, {
-  maxRetriesPerRequest: 0, 
-  connectTimeout: 1000,   
-  retryStrategy: () => null, // Do not reconnect on failure
-});
-
-// Handle the error event cleanly
-testClient.on("error", () => {
-  if (!isStandby) {
-    isStandby = true;
-    try {
-      testClient.disconnect();
-    } catch {}
-    startStandbyMode("Redis is offline");
-  }
-});
-
-testClient.on("connect", () => {
-  if (!isStandby) {
-    try {
-      testClient.disconnect();
-    } catch {}
-    startRealWorker();
-  }
-});
-
-// Timeout safeguard: if neither connect nor error fires within 1.5 seconds, enter standby
-const timeout = setTimeout(() => {
-  if (!isStandby) {
-    isStandby = true;
-    try {
-      testClient.disconnect();
-    } catch {}
-    startStandbyMode("Connection timeout");
-  }
-}, 1500);
-
-function startStandbyMode(reason: string) {
-  clearTimeout(timeout);
-  console.log(`ℹ️ [Worker] Running in Standby Mode — Direct In-Memory Sync is active. (${reason})`);
-  
-  // Heartbeat to keep Node.js process alive cleanly
-  standbyInterval = setInterval(() => {
-    // Silent heartbeat
-  }, 60000);
-}
-
-async function startRealWorker() {
-  clearTimeout(timeout);
-  console.log("🔌 [Worker] Connected to Redis. Starting BullMQ queue processor...");
-
-  try {
-    // Dynamically import BullMQ and our local queue config/modules only if Redis is online
-    const { Worker } = await import("bullmq");
-    const { bullMQConnection } = await import("../lib/redis");
-    const { syncGoogleDrive } = await import("../modules/sources/connectors/google-drive");
-
-    const worker = new Worker(
-      "corely-sources",
-      async (job) => {
-        console.log(`[Worker] 📦 Processing job "${job.name}" id=${job.id}`, job.data);
-
-        switch (job.name) {
-          case "sync-google-drive": {
-            const { sourceId } = job.data as { sourceId: string; workspaceId: string };
-            await syncGoogleDrive(sourceId);
-            break;
-          }
-          case "sync-notion": {
-            const { sourceId } = job.data as { sourceId: string; workspaceId: string };
-            const { syncNotion } = await import("../modules/sources/connectors/notion");
-            await syncNotion(sourceId);
-            break;
-          }
-          case "sync-gmail": {
-            const { sourceId } = job.data as { sourceId: string; workspaceId: string };
-            const { syncGmail } = await import("../modules/sources/connectors/gmail");
-            await syncGmail(sourceId);
-            break;
-          }
-          case "sync-github": {
-            const { sourceId } = job.data as { sourceId: string; workspaceId: string };
-            const { syncGitHub } = await import("../modules/sources/connectors/github");
-            await syncGitHub(sourceId);
-            break;
-          }
-          case "sync-slack": {
-            const { sourceId } = job.data as { sourceId: string; workspaceId: string };
-            const { syncSlack } = await import("../modules/sources/connectors/slack");
-            await syncSlack(sourceId);
-            break;
-          }
-          case "sync-linear": {
-            const { sourceId } = job.data as { sourceId: string; workspaceId: string };
-            const { syncLinear } = await import("../modules/sources/connectors/linear");
-            await syncLinear(sourceId);
-            break;
-          }
-          default:
-            console.warn(`[Worker] ⚠️ Unknown job name: ${job.name}`);
-        }
-      },
-      {
-        connection: bullMQConnection,
-        concurrency: 2,
-      }
-    );
-
-    worker.on("completed", (job) => {
-      console.log(`[Worker] ✅ Job "${job.name}" id=${job.id} completed`);
-    });
-
-    worker.on("failed", (job, err) => {
-      console.error(`[Worker] ❌ Job "${job?.name}" id=${job?.id} failed:`, err.message);
-    });
-
-    worker.on("error", (err) => {
-      console.error("[Worker] ❌ Worker error:", err);
-    });
-
-    // Graceful shutdown
-    const shutdown = async () => {
-      console.log("[Worker] Shutting down gracefully...");
-      await worker.close();
-      if (standbyInterval) {
-        clearInterval(standbyInterval);
-      }
-      process.exit(0);
+function sleep(ms: number) {
+  return new Promise<void>(resolve => {
+    const t = setTimeout(resolve, ms);
+    wake = () => {
+      clearTimeout(t);
+      resolve();
     };
-
-    process.on("SIGTERM", shutdown);
-    process.on("SIGINT", shutdown);
-
-  } catch (err) {
-    console.error("[Worker] ❌ Failed to start real worker:", err);
-  }
+  });
 }
+
+async function main() {
+  if (!process.env.DATABASE_URL) {
+    console.error("[Worker] DATABASE_URL is not set. The worker needs the app database.");
+    process.exit(1);
+  }
+
+  const { runCron, defaultWorkerId } = await import("../lib/jobs");
+  const { prisma } = await import("../lib/db");
+  const workerId = defaultWorkerId("worker");
+  console.log(`[Worker] Started ${workerId} (concurrency ${CONCURRENCY}, tick ${TICK_MS} ms)`);
+
+  const shutdown = (signal: string) => {
+    if (stopping) return;
+    stopping = true;
+    console.log(`[Worker] ${signal}: finishing the current job, then exiting`);
+    wake?.();
+  };
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+
+  while (!stopping) {
+    try {
+      const result = await runCron({ budgetMs: BUDGET_MS, workerId, concurrency: CONCURRENCY });
+      const { jobs, scheduler } = result;
+      if (jobs.claimed > 0 || scheduler.syncsQueued > 0 || scheduler.staleRunsFailed > 0 || jobs.recovered > 0) {
+        console.log(`[Worker] ${JSON.stringify(result)}`);
+      }
+    } catch (err) {
+      console.error("[Worker] Pass failed:", err instanceof Error ? err.message : err);
+    }
+    if (!stopping) await sleep(TICK_MS);
+  }
+
+  await prisma.$disconnect().catch(() => undefined);
+  console.log("[Worker] Stopped");
+  process.exit(0);
+}
+
+main().catch(err => {
+  console.error("[Worker] Crashed:", err);
+  process.exit(1);
+});

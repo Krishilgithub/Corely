@@ -9,13 +9,14 @@ interface SkeletonProps {
 }
 
 /**
- * Neutral loading block. The colour and the soft pulse come from
- * .ui-skeleton in app/globals.css, so it works in light and dark mode.
+ * Neutral loading block with a soft shimmer. The colour and the sweep come from
+ * .ui-skeleton in app/globals.css (still for reduced motion), so it works in light
+ * and dark mode. New code can use ShimmerSkeleton from components/ui/fx.
  */
 export function Skeleton({
   width = "100%",
   height = "20px",
-  borderRadius = "6px",
+  borderRadius = "8px",
   className = "",
   style,
 }: SkeletonProps) {

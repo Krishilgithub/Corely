@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, Plus, Shield } from "lucide-react";
+import { Check, Pencil, Plus, Shield, Trash2 } from "lucide-react";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useIsCompact } from "@/lib/mobile";
 import { Dialog } from "@/components/ui/dialog";
 import { ErrorState } from "@/components/ui/feedback";
 import { ListGroup, ListRow } from "@/components/ui/list-group";
-import { FieldError, PERMISSION_OPTIONS, permissionLabel } from "./shared";
+import { useConfirm } from "@/components/ui/confirm";
+import { FieldError, PermissionChecklist, permissionLabel, sortPermissions } from "./shared";
 
 export interface WorkspaceRole {
   id: string;
@@ -18,9 +19,8 @@ export interface WorkspaceRole {
 }
 
 /**
- * Lists every workspace role and what it allows. Roles can be created here,
- * but not edited or deleted: there is no API for that yet, so the list is
- * read-only apart from "Create role".
+ * Lists every workspace role and what it allows. People who can manage members can create roles,
+ * edit a role's name and permissions, and delete a role nobody holds (ENT-09).
  */
 export default function RolesPanel({
   roles,
@@ -29,6 +29,8 @@ export default function RolesPanel({
   memberCounts,
   canManage,
   onCreated,
+  onUpdated,
+  onDeleted,
 }: {
   roles: WorkspaceRole[];
   error: string | null;
@@ -37,9 +39,14 @@ export default function RolesPanel({
   memberCounts: Record<string, number> | null;
   canManage: boolean;
   onCreated: (role: WorkspaceRole) => void;
+  onUpdated?: (role: WorkspaceRole) => void;
+  onDeleted?: (id: string) => void;
 }) {
   const compact = useIsCompact();
+  const confirm = useConfirm();
   const [open, setOpen] = useState(false);
+  // The role being edited; null while creating.
+  const [editing, setEditing] = useState<WorkspaceRole | null>(null);
   // Phones: the role whose permissions are shown in a sheet.
   const [viewing, setViewing] = useState<WorkspaceRole | null>(null);
   const [name, setName] = useState("");
@@ -52,7 +59,7 @@ export default function RolesPanel({
     ? null
     : !trimmed
       ? "Enter a role name."
-      : roles.some((r) => r.name.toLowerCase() === trimmed.toLowerCase())
+      : roles.some((r) => r.id !== editing?.id && r.name.toLowerCase() === trimmed.toLowerCase())
         ? "A role with this name already exists."
         : null;
   const permsError = submitted && permissions.length === 0 ? "Pick at least one permission." : null;
@@ -60,16 +67,57 @@ export default function RolesPanel({
   const close = () => {
     if (saving) return;
     setOpen(false);
+    setEditing(null);
     setName("");
     setPermissions([]);
     setSubmitted(false);
   };
 
+  const startEdit = (role: WorkspaceRole) => {
+    setViewing(null);
+    setEditing(role);
+    setName(role.name);
+    setPermissions(role.permissions);
+    setSubmitted(false);
+    setOpen(true);
+  };
+
+  const remove = async (role: WorkspaceRole) => {
+    const ok = await confirm({
+      title: `Delete the ${role.name} role?`,
+      description: "Only roles nobody holds can be deleted. This can't be undone.",
+      confirmLabel: "Delete role",
+      tone: "danger",
+    });
+    if (!ok) return;
+    try {
+      await apiFetch(`/api/teams/roles/${role.id}`, { method: "DELETE" });
+      setViewing(null);
+      onDeleted?.(role.id);
+      toast.success(`Deleted the ${role.name} role`);
+    } catch (err) {
+      toast.error(errorMessage(err, "Couldn't delete the role."));
+    }
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    if (!trimmed || permissions.length === 0 || roles.some((r) => r.name.toLowerCase() === trimmed.toLowerCase())) return;
+    if (!trimmed || permissions.length === 0 || roles.some((r) => r.id !== editing?.id && r.name.toLowerCase() === trimmed.toLowerCase())) return;
     setSaving(true);
+    if (editing) {
+      try {
+        const role = await apiFetch<WorkspaceRole>(`/api/teams/roles/${editing.id}`, { method: "PATCH", json: { name: trimmed, permissions } });
+        onUpdated?.({ ...editing, ...role, permissions: Array.isArray(role.permissions) ? role.permissions : permissions });
+        toast.success(`Saved the ${trimmed} role`);
+        setSaving(false);
+        close();
+      } catch (err) {
+        toast.error(errorMessage(err, "Couldn't save the role. Try again."));
+        setSaving(false);
+      }
+      return;
+    }
     try {
       const role = await apiFetch<WorkspaceRole>("/api/teams/roles", {
         method: "POST",
@@ -93,15 +141,15 @@ export default function RolesPanel({
       open={open}
       onClose={close}
       dismissible={!saving}
-      title="Create role"
-      description="Pick what people with this role can do. You can assign it from the member list."
+      title={editing ? `Edit ${editing.name}` : "Create role"}
+      description={editing ? "Changes apply to everyone with this role straight away." : "Pick what people with this role can do. You can assign it from the member list."}
       footer={
         <>
           <button type="button" className="ui-btn ui-btn--secondary" onClick={close} disabled={saving}>
             Cancel
           </button>
           <button type="submit" form="create-role-form" className="ui-btn ui-btn--primary" disabled={saving}>
-            {saving ? "Creating…" : "Create role"}
+            {saving ? "Saving…" : editing ? "Save role" : "Create role"}
           </button>
         </>
       }
@@ -124,22 +172,7 @@ export default function RolesPanel({
         </div>
         <fieldset className="settings-fieldset" aria-describedby={permsError ? "role-perms-error" : undefined}>
           <legend className="settings-row-label">Permissions</legend>
-          <div className="settings-checkbox-list">
-            {PERMISSION_OPTIONS.map((perm) => (
-              <label key={perm.value} className="settings-checkbox">
-                <input
-                  type="checkbox"
-                  checked={permissions.includes(perm.value)}
-                  onChange={(e) =>
-                    setPermissions((prev) =>
-                      e.target.checked ? [...prev, perm.value] : prev.filter((p) => p !== perm.value)
-                    )
-                  }
-                />
-                <span>{perm.label}</span>
-              </label>
-            ))}
-          </div>
+          <PermissionChecklist value={permissions} onChange={setPermissions} />
           <FieldError id="role-perms-error" message={permsError} />
         </fieldset>
       </form>
@@ -158,7 +191,7 @@ export default function RolesPanel({
         {error ? (
           <ErrorState compact title="Couldn't load roles" message={error} onRetry={onRetry} />
         ) : (
-          <ListGroup title="Roles and permissions" footer="Roles can't be edited or deleted yet.">
+          <ListGroup title="Roles and permissions" footer={canManage ? "Tap a role to see, edit or delete it. Only roles nobody holds can be deleted." : undefined}>
             {roles.map((role) => (
               <ListRow
                 key={role.id}
@@ -190,11 +223,17 @@ export default function RolesPanel({
                 {viewing.permissions.length === 0 ? (
                   <ListRow label="No permissions" />
                 ) : (
-                  viewing.permissions.map((p) => (
+                  sortPermissions(viewing.permissions).map((p) => (
                     <ListRow key={p} icon={Check} tone="green" label={permissionLabel(p)} />
                   ))
                 )}
               </div>
+              {canManage && (
+                <div className="ui-list-group__card settings-sheet-list" style={{ marginTop: 12 }}>
+                  <ListRow icon={Pencil} tone="blue" label="Edit role" onClick={() => startEdit(viewing)} />
+                  <ListRow icon={Trash2} tone="red" label="Delete role" destructive chevron={false} onClick={() => remove(viewing)} />
+                </div>
+              )}
             </>
           )}
         </Dialog>
@@ -209,7 +248,7 @@ export default function RolesPanel({
       <div className="ui-card-header">
         <div className="settings-card-heading">
           <h3 id="roles-heading" className="type-heading">Roles and permissions</h3>
-          <p className="type-caption">What each role can do. Roles can&apos;t be edited or deleted yet.</p>
+          <p className="type-caption">What each role can do. Only roles nobody holds can be deleted.</p>
         </div>
         {canManage && (
           <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setOpen(true)}>
@@ -239,12 +278,24 @@ export default function RolesPanel({
                     </p>
                     {role.description && <p className="settings-row-desc">{role.description}</p>}
                   </div>
+                  {canManage && (
+                    <div style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
+                      <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={() => startEdit(role)}>
+                        <Pencil size={14} aria-hidden="true" /> Edit<span className="sr-only"> {role.name}</span>
+                      </button>
+                      {count === 0 && (
+                        <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm settings-danger-ghost" onClick={() => remove(role)}>
+                          <Trash2 size={14} aria-hidden="true" /> Delete<span className="sr-only"> {role.name}</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <ul className="settings-perm-list" aria-label={`${role.name} permissions`}>
                   {role.permissions.length === 0 ? (
                     <li className="type-caption">No permissions</li>
                   ) : (
-                    role.permissions.map((p) => (
+                    sortPermissions(role.permissions).map((p) => (
                       <li key={p} className="ui-badge ui-badge--neutral">{permissionLabel(p)}</li>
                     ))
                   )}

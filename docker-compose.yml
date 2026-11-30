@@ -1,18 +1,35 @@
-# Runs Corely as an always-there container you can switch on and off.
+# Corely self-hosted: the web app plus the background worker, from one image.
 #
-# First time only (builds the image and starts everything):
+# First time (builds the image and starts everything):
 #   docker compose up -d
-#
-# After that, just turn it on and off:
-#   docker compose start     (or press Start in Docker Desktop)
-#   docker compose stop
-#
-# Then open http://localhost:3000
-#
-# Rebuild after you change the code:
+# Turn on / off:
+#   docker compose start | docker compose stop
+# Rebuild after code changes:
 #   docker compose up -d --build
+# Open http://localhost:3000
+#
+# Database: DATABASE_URL in .env points at your Postgres (Supabase in production). To run a local
+# Postgres with pgvector instead, start the optional "db" service and point DATABASE_URL at it:
+#   docker compose --profile local-db up -d
+#   DATABASE_URL=postgresql://corely:corely@db:5432/corely
+#
+# Database setup, run once per database (see learning/12-jobs-pipeline.md):
+#   docker compose run --rm app npx prisma migrate deploy     # or `npx prisma db push` until migrations exist
+#   docker compose run --rm app npx tsx scripts/init-pgvector.ts
+#   psql "$DATABASE_URL" -f prisma/sql/010_jobs.sql (and the other prisma/sql files)
+#
+# No Redis: background jobs, schedules and rate limits all live in Postgres.
 
 name: corely
+
+x-app-env: &app-env
+  # Secrets are read from these files at start; .dockerignore keeps them out of the image.
+  # .env.local is loaded second and wins, the same order Next.js uses.
+  env_file:
+    - path: .env
+      required: true
+    - path: .env.local
+      required: false
 
 services:
   # ------------------------------------------------------------------
@@ -22,103 +39,61 @@ services:
     build: .
     image: corely:latest
     container_name: corely
-
-    # Start again by itself if it crashes, and come back up when Docker
-    # Desktop starts. If you stop it yourself, it stays stopped. That is
-    # what "unless-stopped" means.
     restart: unless-stopped
-
-    # Host port 3000 -> container port 3000.
-    # Keep it on 3000. Your NEXT_PUBLIC_APP_URL and the OAuth redirect URIs
-    # in .env all say http://localhost:3000, and the sign-in flows for
-    # Google, Notion and the rest will fail if the port does not match.
+    <<: *app-env
+    environment:
+      # The worker service runs queued jobs; the app still starts a manual sync right away.
+      JOBS_RUN_INLINE: "true"
+    # Keep it on 3000: NEXT_PUBLIC_APP_URL and the OAuth redirect URIs in .env must match.
     ports:
       - "3000:3000"
-
-    # Your secrets are read from these files when the container starts.
-    # They are never copied into the image (.dockerignore blocks them), so
-    # you can edit them and just restart. No rebuild needed.
-    #
-    # Order matters. .env.local is loaded second, so it wins where the two
-    # files set the same key. That is the same order Next.js uses, so the
-    # container behaves like "npm run dev" on your machine.
-    env_file:
-      - path: .env
-        required: true
-      - path: .env.local
-        required: false
-
-    environment:
-      # Your env files say redis://localhost:6379. Inside a container
-      # "localhost" means the container itself, not your machine, so that
-      # address finds nothing. "redis" is the name of the service below,
-      # and Docker turns it into the right address.
-      REDIS_URL: redis://redis:6379
-
-    depends_on:
-      redis:
-        condition: service_healthy
-
-    # Docker checks the home page every 30 seconds so Docker Desktop can
-    # show green when the app is really answering. It uses node, which is
-    # already in the image, so nothing extra is installed.
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 20s
+      start_period: 30s
 
   # ------------------------------------------------------------------
-  # Redis
+  # Background worker: scheduled syncs, retries, webhook-triggered syncs, cleanup.
+  # Same image, different command. Scale with: docker compose up -d --scale worker=2
   # ------------------------------------------------------------------
-  # Used for counting requests per user, so one user cannot flood
-  # /api/ask (the limit is 20 requests per minute).
-  #
-  # The app works without Redis. lib/rate-limit.ts falls back to counting
-  # in memory. But that count is lost on every restart, so a real Redis is
-  # better. This image is small, about 40 MB.
-  redis:
-    image: redis:7-alpine
-    container_name: corely-redis
+  worker:
+    image: corely:latest
     restart: unless-stopped
+    <<: *app-env
+    command: ["npm", "run", "worker"]
+    environment:
+      WORKER_CONCURRENCY: "2"
+      WORKER_TICK_MS: "15000"
+    depends_on:
+      app:
+        condition: service_started
+    # Let the current job finish on `docker compose stop` (the worker stops claiming on SIGTERM).
+    stop_grace_period: 2m
 
-    # No ports line on purpose. Redis is only reachable by the app, not
-    # from your machine, so it cannot clash with any Redis you already run.
-
-    # Keeps the data if the container is recreated.
+  # ------------------------------------------------------------------
+  # Optional local Postgres with pgvector (profile "local-db").
+  # ------------------------------------------------------------------
+  db:
+    image: pgvector/pgvector:pg16
+    profiles: ["local-db"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: corely
+      POSTGRES_PASSWORD: corely
+      POSTGRES_DB: corely
     volumes:
-      - redis-data:/data
-
+      - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "pg_isready -U corely -d corely"]
       interval: 10s
       timeout: 3s
       retries: 5
 
 volumes:
-  redis-data:
+  db-data:
 
-# ---------------------------------------------------------------------
-# Database setup, run once
-# ---------------------------------------------------------------------
-# Your DATABASE_URL points at Supabase in the cloud, so there is no
-# database container here. It is reached over the internet.
-#
-# A fresh database cannot answer questions until the pgvector parts exist.
-# Run these once:
-#   docker compose run --rm app npx prisma db push
-#   docker compose run --rm app npx tsx scripts/init-pgvector.ts
-#
-# The second one is required. "prisma db push" cannot create the embedding
-# column, because prisma/schema.prisma marks it as Unsupported("vector").
-#
-# ---------------------------------------------------------------------
-# The background worker
-# ---------------------------------------------------------------------
-# There is no worker service here on purpose. Syncing a source does not go
-# through the queue. POST /api/sources/[sourceId]/sync calls the connector
-# straight away inside the web app. The worker would sit idle.
-#
-# If you do want it running:
-#   docker compose run --rm app npm run worker
+# Backups: with Supabase, use its daily backups / PITR (Pro). For the local-db profile:
+#   docker compose exec db pg_dump -U corely -Fc corely > corely-$(date +%F).dump
+#   docker compose exec -T db pg_restore -U corely -d corely --clean < corely-YYYY-MM-DD.dump
