@@ -186,6 +186,20 @@
 }
 .settings-section-head .type-subtitle { max-width: 680px; }
 
+/* A titled group further down a tab (e.g. "Corely in Slack and Teams") */
+.settings-subsection-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hairline);
+}
+.settings-subsection-head .type-subtitle { max-width: 680px; font-size: 13px; line-height: 19px; }
+@media (max-width: 1024px) {
+  .settings-subsection-head { margin-top: 4px; padding-top: 16px; }
+}
+
 /* ── FORM CARDS ────────────────────────────────────────────── */
 .settings-card {
   overflow: hidden;
@@ -736,6 +750,11 @@ label.settings-row { cursor: pointer; }
   border-color: var(--hairline);
   color: var(--icon-secondary);
 }
+.settings-row-icon.settings-row-icon--danger {
+  background: var(--error-soft);
+  border-color: transparent;
+  color: var(--error);
+}
 
 /* Tables inside settings cards: lighter header strip, tabular numbers */
 .settings-card .ui-table th {
@@ -750,6 +769,8 @@ label.settings-row { cursor: pointer; }
 .settings-table td.settings-table-muted { font-variant-numeric: tabular-nums; }
 .settings-table td.settings-table-actions { white-space: nowrap; }
 .settings-table td.settings-table-actions .ui-btn + .ui-btn { margin-left: 2px; }
+.settings-member-action { display: inline-flex; vertical-align: middle; color: var(--icon-secondary); }
+.settings-member-action + .settings-member-action { margin-left: 4px; }
 .settings-table td.settings-table-mono,
 .settings-table-mono {
   font-family: var(--font-geist-mono), ui-monospace, monospace;
@@ -830,7 +851,7 @@ label.settings-row { cursor: pointer; }
 /* Danger zone */
 .settings-danger-zone { border-color: color-mix(in srgb, var(--error) 35%, var(--hairline)); }
 .settings-danger-zone > .ui-card-header {
-  background: color-mix(in srgb, var(--error-soft) 55%, transparent);
+  background: color-mix(in srgb, var(--error-soft) 40%, transparent);
   border-bottom-color: color-mix(in srgb, var(--error) 22%, var(--hairline));
 }
 .settings-danger-zone > .ui-card-header .type-heading { color: var(--error); }

@@ -570,23 +570,25 @@ export default function MembersTab() {
                             {!m.isCurrentUser && (
                               <button
                                 type="button"
-                                className="ui-btn ui-btn--ghost ui-btn--sm"
+                                className="ui-icon-btn settings-member-action"
+                                title={m.status === "deactivated" ? "Reactivate" : "Deactivate"}
                                 onClick={() => setStatus(m, m.status === "deactivated" ? "active" : "deactivated")}
                                 disabled={busyId === m.id}
                               >
                                 {m.status === "deactivated" ? <UserCheck size={16} aria-hidden="true" /> : <UserX size={16} aria-hidden="true" />}
-                                <span>{m.status === "deactivated" ? "Reactivate" : "Deactivate"}<span className="sr-only"> {m.name || m.email}</span></span>
+                                <span className="sr-only">{m.status === "deactivated" ? "Reactivate" : "Deactivate"} {m.name || m.email}</span>
                               </button>
                             )}
                             {!m.isCurrentUser && (
                               <button
                                 type="button"
-                                className="ui-btn ui-btn--ghost ui-btn--sm settings-danger-ghost"
+                                className="ui-icon-btn settings-member-action settings-danger-ghost"
+                                title="Remove from workspace"
                                 onClick={() => remove(m)}
                                 disabled={busyId === m.id}
                               >
                                 <UserMinus size={16} aria-hidden="true" />
-                                <span>Remove<span className="sr-only"> {m.name || m.email}</span></span>
+                                <span className="sr-only">Remove {m.name || m.email}</span>
                               </button>
                             )}
                           </td>

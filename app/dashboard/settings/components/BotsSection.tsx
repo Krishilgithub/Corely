@@ -245,7 +245,7 @@ export default function BotsSection() {
 
   return (
     <section id="corely-bots" className="settings-stack" aria-labelledby="corely-bots-title">
-      <div className="settings-section-head">
+      <div className="settings-subsection-head">
         <h2 className="type-heading" id="corely-bots-title">Corely in Slack and Teams</h2>
         <p className="type-subtitle">
           Ask Corely where you already work. Answers use the asker&apos;s own Corely access, cite their sources, and are saved to their Ask Corely history.
