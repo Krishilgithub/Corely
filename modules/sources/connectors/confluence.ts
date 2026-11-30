@@ -80,6 +80,10 @@ export interface ConfluenceCursor {
   version: 1;
   since?: string;
   reconciledAt?: string;
+  /** A first full backfill in progress (it doubles as a reconcile once it completes). */
+  backfillStartedAt?: string;
+  /** A reconcile in progress: the spaces already checked. */
+  reconcile?: { startedAt: string; done: string[] };
   /** Reader-set fingerprint per space id: a change forces the access re-check. */
   spaceAcl?: Record<string, string>;
 }
@@ -188,6 +192,7 @@ export interface AttachmentItem {
   when?: string;
   containerId: string;
   containerType: "page" | "blogpost";
+  spaceId?: string;
   webui?: string;
 }
 
@@ -522,9 +527,9 @@ export async function runConfluenceSync(sourceId: string, ctx: ConnectorSyncCont
         content: `Attachment: ${att.title}${containerTitle ? `\nOn: ${containerTitle}` : ""}\n\n${text}`,
         sourceUpdatedAt: att.when ? new Date(att.when) : null,
         access: containerAccess,
-        metadata: { ...scopeMetadata(CONFLUENCE_PROVIDER, []), containerId: att.containerId, version: att.versionNumber ?? null },
+        metadata: { ...scopeMetadata(CONFLUENCE_PROVIDER, []), containerId: att.containerId, spaceId: att.spaceId ?? null, version: att.versionNumber ?? null },
       });
-      existing.set(externalId, { id: "", indexStatus: "indexed", metadata: { containerId: att.containerId, version: att.versionNumber } });
+      existing.set(externalId, { id: "", indexStatus: "indexed", metadata: { containerId: att.containerId, spaceId: att.spaceId, version: att.versionNumber } });
     } catch (err) {
       if (err instanceof UnsupportedFileError || err instanceof FileTooLargeError) return;
       if (err instanceof HttpError && err.status === 404) return;
@@ -581,7 +586,7 @@ export async function runConfluenceSync(sourceId: string, ctx: ConnectorSyncCont
         version: c.version?.number ?? null,
       },
     });
-    existing.set(externalId, { id: "", indexStatus: "indexed", metadata: { version: c.version?.number } });
+    existing.set(externalId, { id: "", indexStatus: "indexed", metadata: { version: c.version?.number, spaceId: c.space?.id != null ? String(c.space.id) : null } });
   };
 
   /** Re-fetch pages/posts by id (webhooks, changed comments); missing ones are gone. */
@@ -602,7 +607,7 @@ export async function runConfluenceSync(sourceId: string, ctx: ConnectorSyncCont
             for (const a of atts) {
               if (a.status && a.status !== "current") continue;
               await handleAttachment(
-                { id: a.id, title: a.title ?? a.id, mediaType: a.mediaType, fileSize: a.fileSize, versionNumber: a.version?.number, when: a.version?.createdAt, containerId: String(c.id), containerType: c.type === "blogpost" ? "blogpost" : "page", webui: a.webuiLink },
+                { id: a.id, title: a.title ?? a.id, mediaType: a.mediaType, fileSize: a.fileSize, versionNumber: a.version?.number, when: a.version?.createdAt, containerId: String(c.id), containerType: c.type === "blogpost" ? "blogpost" : "page", spaceId: c.space?.id != null ? String(c.space.id) : undefined, webui: a.webuiLink },
                 info?.access ?? ownerOnly(ownerAccountId),
                 c.title,
                 false
@@ -623,7 +628,9 @@ export async function runConfluenceSync(sourceId: string, ctx: ConnectorSyncCont
     await syncSpaces();
     if (hint?.contentIds?.length) await refreshContent(hint.contentIds, true);
 
-    // Incremental pass, oldest change first.
+    // Incremental pass, oldest change first. A first backfill lists everything, so once it
+    // completes it counts as a reconcile.
+    if (!cursor.since && !cursor.reconciledAt && !cursor.backfillStartedAt) cursor.backfillStartedAt = new Date().toISOString();
     const dirty = new Set<string>();
     const query = cql({ types: ["page", "blogpost", "comment", "attachment"], since: cursor.since ?? "1970-01-01T00:00:00.000Z", timeZone: me.timeZone });
     for await (const page of searchPages(client, query, CONTENT_EXPAND)) {
@@ -643,6 +650,7 @@ export async function runConfluenceSync(sourceId: string, ctx: ConnectorSyncCont
             when: c.version?.when,
             containerId: String(c.container.id),
             containerType: c.container.type,
+            spaceId: c.space?.id != null ? String(c.space.id) : undefined,
             webui: c._links?.webui,
           };
           // Look the container up only for attachments we will actually index.
@@ -657,40 +665,63 @@ export async function runConfluenceSync(sourceId: string, ctx: ConnectorSyncCont
     }
     // Pages whose comments changed (already re-indexed pages are skipped by version).
     if (dirty.size) await refreshContent([...dirty], false);
+    if (cursor.backfillStartedAt) {
+      cursor.reconciledAt = cursor.backfillStartedAt;
+      delete cursor.backfillStartedAt;
+      await saveCursor();
+    }
 
-    // Daily reconcile (or after a space's permissions changed): live ids + access re-check.
+    // Daily reconcile (or after a space's permissions changed), one space at a time and resumable
+    // across runs: live ids + an access re-check (restriction changes don't bump versions).
     const reconcileDue =
       ctx.trigger !== "webhook" &&
-      (forceAclCheck || hint?.spaces || !cursor.reconciledAt || Date.now() - Date.parse(cursor.reconciledAt) > RECONCILE_EVERY_MS || ctx.trigger === "manual");
+      (Boolean(cursor.reconcile) || forceAclCheck || hint?.spaces || !cursor.reconciledAt || Date.now() - Date.parse(cursor.reconciledAt) > RECONCILE_EVERY_MS || ctx.trigger === "manual");
     if (reconcileDue) {
+      const rec = (cursor.reconcile ??= { startedAt: new Date().toISOString(), done: [] });
       const storedAccess = await storedAccessFingerprints(source.id);
-      const live = new Set<string>(spaces.map(s => confluenceSpaceId(s.id)));
-      const pageAccess = new Map<string, DocumentAccessInput>();
-      for await (const page of searchPages(client, "type IN (page, blogpost) ORDER BY created ASC", ACL_EXPAND, 100)) {
-        checkTime();
-        for (const c of page) {
-          if (c.status && c.status !== "current") continue;
-          const externalId = confluenceContentId(c.type, c.id);
-          live.add(externalId);
-          const doc = existing.get(externalId);
-          if (!doc?.id) continue;
-          const a = await access.forContent(c);
-          pageAccess.set(String(c.id), a);
-          if (storedAccess.get(doc.id) !== accessFingerprint(a)) await applyDocumentAccess(prisma, doc.id, a);
+      const spaceOf = (d: Existing) => (d.metadata as { spaceId?: string | null } | null)?.spaceId ?? null;
+      for (const s of spaces) {
+        if (rec.done.includes(s.id)) continue;
+        const live = new Set<string>();
+        const pageAccess = new Map<string, DocumentAccessInput>();
+        const inSpace = `space = "${s.key.replace(/["\\]/g, "")}"`;
+        for await (const page of searchPages(client, `${inSpace} AND type IN (page, blogpost) ORDER BY created ASC`, ACL_EXPAND, 100)) {
+          checkTime();
+          for (const c of page) {
+            if (c.status && c.status !== "current") continue;
+            const externalId = confluenceContentId(c.type, c.id);
+            live.add(externalId);
+            const doc = existing.get(externalId);
+            if (!doc?.id) continue;
+            const a = await access.forContent(c);
+            pageAccess.set(String(c.id), a);
+            if (storedAccess.get(doc.id) !== accessFingerprint(a)) await applyDocumentAccess(prisma, doc.id, a);
+          }
         }
-      }
-      for await (const page of searchPages(client, "type = attachment ORDER BY created ASC", "container", 200)) {
-        checkTime();
-        for (const c of page) {
-          const externalId = confluenceAttachmentId(c.id);
-          live.add(externalId);
-          const doc = existing.get(externalId);
-          const a = c.container?.id != null ? pageAccess.get(String(c.container.id)) : undefined;
-          if (doc?.id && a && storedAccess.get(doc.id) !== accessFingerprint(a)) await applyDocumentAccess(prisma, doc.id, a);
+        for await (const page of searchPages(client, `${inSpace} AND type = attachment ORDER BY created ASC`, "container", 200)) {
+          checkTime();
+          for (const c of page) {
+            const externalId = confluenceAttachmentId(c.id);
+            live.add(externalId);
+            const doc = existing.get(externalId);
+            const a = c.container?.id != null ? pageAccess.get(String(c.container.id)) : undefined;
+            if (doc?.id && a && storedAccess.get(doc.id) !== accessFingerprint(a)) await applyDocumentAccess(prisma, doc.id, a);
+          }
         }
+        // Documents written in this run (id "") were just seen.
+        await remove([...existing].filter(([key, d]) => d.id && !key.startsWith("confluence-space-") && spaceOf(d) === s.id && !live.has(key)).map(([key]) => key));
+        rec.done.push(s.id);
+        await saveCursor();
       }
-      await remove([...existing.keys()].filter(id => id.startsWith("confluence-") && !live.has(id)));
-      cursor.reconciledAt = new Date().toISOString();
+      // Spaces that are gone (or no longer visible), with everything in them.
+      const spaceIds = new Set(spaces.map(s => s.id));
+      await remove(
+        [...existing]
+          .filter(([key, d]) => d.id && key.startsWith("confluence-") && !spaceIds.has(key.startsWith("confluence-space-") ? key.slice("confluence-space-".length) : spaceOf(d) ?? ""))
+          .map(([key]) => key)
+      );
+      cursor.reconciledAt = rec.startedAt;
+      delete cursor.reconcile;
       await saveCursor();
     }
   } catch (err) {

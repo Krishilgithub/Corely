@@ -130,8 +130,10 @@ function fakeConfluence(cloudId: string) {
       const cursor = Number(q.get("cursor") ?? 0);
       const ids = /id IN \(([^)]*)\)/.exec(text)?.[1]?.split(", ") ?? (/^id = (\S+)/.exec(text) ? [/^id = (\S+)/.exec(text)![1]] : null);
       if (ids) return page(state.items.filter(i => ids.includes(i.id)).map(i => content(i)), 0, false, text);
-      if (text.startsWith("type IN (page, blogpost) ORDER BY")) return page(state.items.filter(i => i.type === "page" || i.type === "blogpost").map(i => content(i)), 0, false, text);
-      if (text.startsWith("type = attachment")) return page(state.items.filter(i => i.type === "attachment").map(i => content(i, false)), 0, false, text);
+      const inSpace = /^space = "([^"]+)" AND /.exec(text)?.[1];
+      if (inSpace && text.includes("type IN (page, blogpost) ORDER BY"))
+        return page(state.items.filter(i => i.space.key === inSpace && (i.type === "page" || i.type === "blogpost")).map(i => content(i)), 0, false, text);
+      if (inSpace && text.includes("type = attachment")) return page(state.items.filter(i => i.space.key === inSpace && i.type === "attachment").map(i => content(i, false)), 0, false, text);
       const since = /lastmodified >= "([^"]+)"/.exec(text)?.[1];
       const sinceMs = since ? Date.parse(since.replace(/\//g, "-").replace(" ", "T") + ":00Z") : 0;
       const items = state.items.filter(i => Date.parse(i.when) >= sinceMs).sort((a, b) => a.when.localeCompare(b.when));

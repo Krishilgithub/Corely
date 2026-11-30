@@ -67,6 +67,10 @@ export interface JiraCursor {
   /** Newest `updated` fully processed (ISO). */
   since?: string;
   reconciledAt?: string;
+  /** A first full backfill in progress (it doubles as a reconcile once it completes). */
+  backfillStartedAt?: string;
+  /** A reconcile in progress: the projects already checked. */
+  reconcile?: { startedAt: string; done: string[] };
   /** Access fingerprint per project id. */
   projectAcl?: Record<string, string>;
 }
@@ -522,7 +526,7 @@ export async function runJiraSync(sourceId: string, ctx: ConnectorSyncContext, d
         securityLevelId: security?.id ?? null,
       },
     });
-    existing.set(externalId, { id: "", sourceUpdatedAt: updated, indexStatus: "indexed", metadata: null });
+    existing.set(externalId, { id: "", sourceUpdatedAt: updated, indexStatus: "indexed", metadata: { projectId: project?.id ?? null } });
   };
 
   let paused = false;
@@ -543,7 +547,9 @@ export async function runJiraSync(sourceId: string, ctx: ConnectorSyncContext, d
       await remove(ids.filter(id => !found.has(id)).map(jiraIssueId));
     }
 
-    // Incremental pass, oldest change first; the cursor advances page by page.
+    // Incremental pass, oldest change first; the cursor advances page by page. A first backfill
+    // lists everything, so once it completes it counts as a reconcile.
+    if (!cursor.since && !cursor.reconciledAt && !cursor.backfillStartedAt) cursor.backfillStartedAt = new Date().toISOString();
     let nextPageToken: string | null | undefined = null;
     const jql = `updated >= "${queryDate(cursor.since, me.timeZone)}" ORDER BY updated ASC`;
     for (;;) {
@@ -561,28 +567,45 @@ export async function runJiraSync(sourceId: string, ctx: ConnectorSyncContext, d
       nextPageToken = page.nextPageToken;
       if (page.isLast !== false || !nextPageToken || (page.issues ?? []).length === 0) break;
     }
+    if (cursor.backfillStartedAt) {
+      cursor.reconciledAt = cursor.backfillStartedAt;
+      delete cursor.backfillStartedAt;
+      await saveCursor();
+    }
 
-    // Daily reconcile: every live issue id per project; anything else is deleted or no longer visible.
+    // Daily reconcile, one project at a time (resumable across runs): every live issue id;
+    // documents of that project not listed are deleted or no longer visible.
     const reconcileDue =
       ctx.trigger !== "webhook" &&
-      (hint?.projects || !cursor.reconciledAt || Date.now() - Date.parse(cursor.reconciledAt) > RECONCILE_EVERY_MS || ctx.trigger === "manual");
+      (Boolean(cursor.reconcile) || hint?.projects || !cursor.reconciledAt || Date.now() - Date.parse(cursor.reconciledAt) > RECONCILE_EVERY_MS || ctx.trigger === "manual");
     if (reconcileDue) {
-      const live = new Set<string>();
-      const ids = projects.map(p => p.id);
-      for (let i = 0; i < ids.length; i += 50) {
+      const rec = (cursor.reconcile ??= { startedAt: new Date().toISOString(), done: [] });
+      const projectOf = (d: Existing) => (d.metadata as { projectId?: string | null } | null)?.projectId ?? null;
+      for (const p of projects) {
+        if (rec.done.includes(p.id)) continue;
+        const live = new Set<string>();
         let token: string | null | undefined = null;
         for (;;) {
           checkTime();
-          const page = await searchJira(client, `project IN (${ids.slice(i, i + 50).join(",")}) ORDER BY created ASC`, ["updated"], token, 1000);
+          const page = await searchJira(client, `project = ${p.id} ORDER BY created ASC`, ["updated"], token, 1000);
           for (const issue of page.issues ?? []) live.add(jiraIssueId(issue.id));
           token = page.nextPageToken;
           if (page.isLast !== false || !token || (page.issues ?? []).length === 0) break;
         }
+        // Documents written in this run (id "") were just seen.
+        await remove([...existing].filter(([key, d]) => d.id && key.startsWith("jira-issue-") && projectOf(d) === p.id && !live.has(key)).map(([key]) => key));
+        rec.done.push(p.id);
+        await saveCursor();
       }
-      const projectIds = new Set(projects.map(p => jiraProjectId(p.id)));
-      const stale = [...existing.keys()].filter(id => (id.startsWith("jira-issue-") && !live.has(id)) || (id.startsWith("jira-project-") && !projectIds.has(id)));
-      await remove(stale);
-      cursor.reconciledAt = new Date().toISOString();
+      // Projects that are gone (or no longer visible): their documents and issues.
+      const projectIds = new Set(projects.map(p => p.id));
+      await remove(
+        [...existing]
+          .filter(([key, d]) => d.id && ((key.startsWith("jira-project-") && !projectIds.has(key.slice("jira-project-".length))) || (key.startsWith("jira-issue-") && !projectIds.has(projectOf(d) ?? ""))))
+          .map(([key]) => key)
+      );
+      cursor.reconciledAt = rec.startedAt;
+      delete cursor.reconcile;
       await saveCursor();
     }
   } catch (err) {

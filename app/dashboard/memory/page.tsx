@@ -21,6 +21,7 @@ import { MemoryFormDialog } from "./components/MemoryFormDialog";
 import { MemoryDetailDialog } from "./components/MemoryDetailDialog";
 import { MemoryOrigin, MemoryOriginIcon, memoryOriginLabel } from "./components/MemoryOrigin";
 import { DeepLink } from "./components/DeepLink";
+import { ManageMemory } from "./components/admin/ManageMemory";
 import { CATEGORY_ORDER, categoryMeta } from "./components/categories";
 import type { MemoryItem, MemoryListResponse, SourceChartData } from "./types";
 import "./memory.css";
@@ -58,6 +59,20 @@ function MemoryFlags({ item }: { item: MemoryItem }) {
 export default function MemoryPage() {
   const { hasPermission, isLoading: authLoading } = useAuth();
   const canWrite = hasPermission("memory:write");
+  // Admins (memory:manage) get a second view: everything Corely remembers, with correction tools.
+  const canManage = hasPermission("memory:manage");
+  const [view, setView] = useState<"timeline" | "manage">("timeline");
+  useEffect(() => {
+    if (new URL(window.location.href).searchParams.get("view") === "manage") setView("manage");
+  }, []);
+  const switchView = (next: "timeline" | "manage") => {
+    setView(next);
+    const url = new URL(window.location.href);
+    if (next === "manage") url.searchParams.set("view", "manage");
+    else url.searchParams.delete("view");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+  };
+  const managing = canManage && view === "manage";
   const confirm = useConfirm();
 
   const [data, setData] = useState<MemoryListResponse | null>(null);
@@ -115,10 +130,11 @@ export default function MemoryPage() {
     }
   }, [buildParams, page]);
 
-  useEffect(() => { load(); }, [load]);
+  // The manage view loads its own list (/api/admin/memory).
+  useEffect(() => { if (!managing) load(); }, [load, managing]);
 
   // Pull to refresh on phones re-reads the list.
-  useRefreshHandler(() => load());
+  useRefreshHandler(() => (managing ? undefined : load()));
 
   const stats = data?.stats ?? null;
   const items = useMemo(() => data?.memories ?? [], [data]);
@@ -308,9 +324,13 @@ export default function MemoryPage() {
       <div className="mem-container">
         <PageHeader
           title="Memory"
-          subtitle="Decisions, facts, risks and commitments your organization saved or Corely found in your documents. Ask Corely uses what is in force."
+          subtitle={
+            managing
+              ? "Review everything Corely remembers in this workspace: where it came from, and correct, archive or delete it."
+              : "Decisions, facts, risks and commitments your organization saved or Corely found in your documents. Ask Corely uses what is in force."
+          }
           actions={
-            <>
+            managing ? undefined : <>
               <button
                 type="button"
                 className="ui-btn ui-btn--secondary mem-hide-compact"
@@ -330,6 +350,23 @@ export default function MemoryPage() {
           }
         />
 
+        {canManage && (
+          <SegmentedControl
+            label="Memory view"
+            className="mm-view-switch"
+            value={view}
+            onChange={switchView}
+            segments={[
+              { value: "timeline", label: "Timeline" },
+              { value: "manage", label: "Manage memory" },
+            ]}
+          />
+        )}
+
+        {managing ? (
+          <ManageMemory />
+        ) : (
+        <>
         {/* Phones: Export CSV sits in the top bar. */}
         <TopBarActions>
           <button
@@ -555,6 +592,8 @@ export default function MemoryPage() {
 
           <MemoryRightSidebar stats={stats} sourceChartData={sourceChartData} canWrite={canWrite} />
         </div>
+        </>
+        )}
       </div>
 
       <MemoryFormDialog

@@ -103,9 +103,9 @@ function fakeJira(cloudId: string) {
         const wanted = ids.split(",");
         return json({ isLast: true, issues: state.issues.filter(i => wanted.includes(i.id)) });
       }
-      const projects = /^project IN \(([^)]*)\)/.exec(body.jql)?.[1];
+      const projects = /^project = (\d+)/.exec(body.jql)?.[1];
       if (projects) {
-        const wanted = projects.split(",");
+        const wanted = [projects];
         return json({ isLast: true, issues: state.issues.filter(i => wanted.includes((i.fields.project as { id: string }).id)).map(i => ({ id: i.id, key: i.key, fields: { updated: i.fields.updated } })) });
       }
       const since = /^updated >= "([^"]+)"/.exec(body.jql)?.[1];
@@ -181,6 +181,9 @@ describeDb("Jira connector (Postgres, Jira API and embeddings mocked)", () => {
     const identity = await prisma.externalIdentity.findUnique({ where: { provider_externalId: { provider: "atlassian", externalId: "jira-owner" } } });
     expect(identity).toMatchObject({ userId: fx.user.id, email: "owner@acme.test" });
     expect(ensureWebhooks).toHaveBeenCalledWith(expect.anything(), fx.source.id, ["100", "200", "300"]);
+    // A completed backfill counts as the first reconcile: no id listing on top.
+    expect(jira.state.searches.some(s => s.jql.startsWith("project ="))).toBe(false);
+    expect(readJiraCursor((await prisma.source.findUniqueOrThrow({ where: { id: fx.source.id } })).syncCursor).reconciledAt).toBeTruthy();
   });
 
   it("mirrors project permissions, security levels and the role-actor fallback", async () => {
@@ -231,6 +234,17 @@ describeDb("Jira connector (Postgres, Jira API and embeddings mocked)", () => {
     const ids = (await docs()).map(d => d.externalId);
     expect(ids).not.toContain("jira-issue-2");
     expect(ids).toContain("jira-issue-3");
+    expect(readJiraCursor((await prisma.source.findUniqueOrThrow({ where: { id: fx.source.id } })).syncCursor).reconcile).toBeUndefined();
+  });
+
+  it("resumes an unfinished reconcile with the projects it has not checked yet", async () => {
+    const src = await prisma.source.findUniqueOrThrow({ where: { id: fx.source.id } });
+    const cursor = readJiraCursor(src.syncCursor);
+    await prisma.source.update({ where: { id: fx.source.id }, data: { syncCursor: { ...cursor, reconcile: { startedAt: "2026-11-01T00:00:00.000Z", done: ["100", "200"] } } } });
+    jira.state.searches.length = 0;
+    await run("schedule");
+    expect(jira.state.searches.filter(s => s.jql.startsWith("project =")).map(s => s.jql)).toEqual(["project = 300 ORDER BY created ASC"]);
+    expect(readJiraCursor((await prisma.source.findUniqueOrThrow({ where: { id: fx.source.id } })).syncCursor).reconciledAt).toBe("2026-11-01T00:00:00.000Z");
   });
 
   it("stops at its time budget with the cursor saved and queues a continuation", async () => {
