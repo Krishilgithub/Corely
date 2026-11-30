@@ -987,15 +987,19 @@ textarea.ui-input.mem-form-textarea {
 .mm-redacted { display: inline-flex; align-items: center; gap: 6px; font-style: italic; color: var(--text-tertiary); font-weight: 500; }
 
 /* Desktop table */
-.mm-table { min-width: 960px; }
+.mm-table { min-width: 980px; width: 100%; table-layout: fixed; }
+.mm-table th:nth-child(3) { width: 190px; }
+.mm-table th:nth-child(4) { width: 104px; }
+.mm-table th:nth-child(5) { width: 96px; }
+.mm-table th:nth-child(6) { width: 160px; }
+.mm-table th:nth-child(7) { width: 100px; }
 .mm-table td { vertical-align: top; }
-.mm-col-check { width: 40px; }
+.mm-table .mm-col-check { width: 44px; }
 .mm-table th.mm-col-check, .mm-table td.mm-col-check { padding-right: 0; }
 .mm-table td.mm-col-check { padding-top: 16px; }
 .mm-col-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.mm-col-actions { width: 108px; white-space: nowrap; text-align: right; }
+.mm-table .mm-col-actions { width: 132px; white-space: nowrap; text-align: right; }
 .mm-tr--selected { background: var(--accent-wash); }
-.mm-td-memory { max-width: 420px; }
 .mm-open {
   display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; padding: 0;
   border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer;
@@ -1009,12 +1013,11 @@ textarea.ui-input.mem-form-textarea {
 }
 .mm-open__meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
 .mm-open__project { font-size: 12px; color: var(--text-tertiary); }
-.mm-from { display: flex; align-items: flex-start; gap: 8px; min-width: 0; max-width: 220px; }
+.mm-from { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
 .mm-from__text { display: flex; flex-direction: column; min-width: 0; }
 .mm-from__name { font-size: 13px; line-height: 18px; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm-from__doc { font-size: 12px; line-height: 16px; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mm-td-author { white-space: nowrap; }
-.mm-author { display: block; font-size: 13px; line-height: 18px; color: var(--text-primary); }
+.mm-author { display: block; font-size: 13px; line-height: 18px; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm-edited { display: block; font-size: 12px; line-height: 16px; color: var(--text-tertiary); }
 .mm-td-date { white-space: nowrap; font-size: 13px; color: var(--text-secondary); }
 .mm-danger.ui-icon-btn:hover { color: var(--error); }
