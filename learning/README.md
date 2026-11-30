@@ -79,5 +79,11 @@ One file per area, named `NN-area.md` (NN = wave, e.g. `10-auth-sessions.md`). U
 | File | Topic |
 |---|---|
 | [60-design-foundation.md](60-design-foundation.md) | Design tokens, the fx motion kit (CountUp, SpotlightCard, GlowBorder, Aurora…), PageHeader, StatTile, the new desktop sidebar and top bar |
+| [61-design-home-ask.md](61-design-home-ask.md) | Home hero and Ask Corely box, panel grid and empty states; Ask Corely chat, citations, composer, history |
+| [62-design-knowledge.md](62-design-knowledge.md) | Sources cards and Add source grid, Memory timeline and category chips, Insights severity cards and charts |
+| [63-design-work.md](63-design-work.md) | Projects timeline and hero, avatar stacks, Teams, Automations flow and builder, Approval decision cards, Notifications by day |
+| [64-design-settings.md](64-design-settings.md) | Settings sub-nav sections, settings rows, billing, audit log, API keys, SSO/SCIM, Profile |
+| [65-design-public.md](65-design-public.md) | Sign-in layout with brand panel, landing page, pricing and inner pages; honest claims only |
+| [../brand.config.ts](../brand.config.ts) | Brand colours: one file, `npm run theme` regenerates app/theme.css and the icons (see DESIGN.md) |
 
 Add a row here when a note lands, using the file name the note actually has.
