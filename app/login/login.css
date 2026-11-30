@@ -7,43 +7,56 @@
    after the user moves to other pages.
    ═══════════════════════════════════════════════════════════ */
 
-/* ── Page canvas ─────────────────────────────────────────── */
+/* ── Page frame (AuthLayout in auth-layout.tsx) ─────────── */
+/* Phones / tablets: one column. Desktop (≥1025px): brand panel left, form right. */
 .auth-page {
   position: relative;
   width: 100%;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--canvas);
+  color: var(--text-primary);
+}
+
+/* Form column */
+.auth-main {
+  position: relative;
+  min-width: 0;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   /* 72px at the top keeps the column clear of the "Back to Home" link */
-  padding: 72px 24px 48px;
+  padding: 72px 24px 72px;
   overflow: hidden;
-  background: linear-gradient(180deg, var(--canvas) 0%, var(--surface) 45%, var(--canvas) 100%);
+}
+
+/* Small footer links under the form */
+.auth-legal {
+  position: absolute;
+  bottom: 20px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--text-tertiary);
+}
+.auth-legal a {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 4px;
+}
+.auth-legal a:hover {
   color: var(--text-primary);
 }
 
-/* Soft grey glow behind the top of the column. Neutral only, no hue. */
-.auth-glow {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 800px;
-  height: 400px;
-  transform: translateX(-50%);
-  border-radius: 9999px;
-  background: linear-gradient(
-    to top right,
-    color-mix(in srgb, var(--border-strong) 40%, transparent),
-    color-mix(in srgb, var(--hairline) 30%, transparent),
-    transparent
-  );
-  filter: blur(64px);
-  pointer-events: none;
-  z-index: 0;
-}
-
-/* "Back to Home" ghost link, top left */
+/* "Back to Home" ghost link, top left of the form column */
 .auth-back-link {
   position: absolute;
   top: 20px;
@@ -54,12 +67,16 @@
   gap: 8px;
   height: 32px;
   padding: 0 10px;
+  border: none;
   border-radius: 8px;
+  background: transparent;
+  font-family: inherit;
   font-size: 14px;
   line-height: 20px;
   font-weight: 500;
   color: var(--text-secondary);
   text-decoration: none;
+  cursor: pointer;
   transition: color 150ms ease-out, background-color 150ms ease-out;
 }
 .auth-back-link:hover {
@@ -255,7 +272,7 @@ a.auth-btn { text-decoration: none; }
 .auth-input:hover {
   border-color: var(--border-strong);
 }
-/* Focus: orange border plus a soft orange ring */
+/* Focus: brand border plus a soft brand ring */
 .auth-input:focus,
 .auth-input:focus-visible {
   border-color: var(--accent-border);
@@ -378,7 +395,7 @@ a.auth-btn { text-decoration: none; }
   font-size: 14px;
   line-height: 20px;
   font-weight: 600;
-  /* Faint orange shadow, auth CTAs only */
+  /* Faint brand-tinted shadow, auth CTAs only */
   box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--accent-fill) 45%, transparent);
   cursor: pointer;
   transition: transform 200ms ease-out, background-color 200ms ease-out, opacity 200ms ease-out;
@@ -540,20 +557,6 @@ a.auth-btn { text-decoration: none; }
 
 /* ── Dark mode ───────────────────────────────────────────── */
 /* Layers: canvas (page) < surface (card) < surface-secondary (inputs, banners, strip). */
-.dark .auth-page {
-  background:
-    radial-gradient(ellipse 80% 50% at 50% 0%, var(--surface) 0%, transparent 70%),
-    var(--canvas);
-}
-/* A faint warm glow, so the top of the page is not flat black */
-.dark .auth-glow {
-  background: linear-gradient(
-    to top right,
-    var(--accent-wash),
-    color-mix(in srgb, var(--surface-hover) 40%, transparent),
-    transparent
-  );
-}
 /* Frosted card: no black drop shadow, a thin light edge on top instead */
 .dark .auth-card {
   background: color-mix(in srgb, var(--surface) 72%, transparent);
