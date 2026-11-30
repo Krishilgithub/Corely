@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { appUrl } from "@/lib/app-url";
 import { beginOAuthConnect, sourcesRedirect } from "@/lib/oauth-state";
+import { githubScopes } from "@/modules/sources/connectors/github-client";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +20,13 @@ export async function GET() {
 
     const authUrl = new URL("https://github.com/login/oauth/authorize");
     authUrl.searchParams.set("client_id", clientId);
-    // Request scopes to read user profile and repository content
-    authUrl.searchParams.set("scope", "read:user repo read:org");
+    // repo: private repos, issues, PRs, collaborators (ACLs) · read:org: org repos and teams ·
+    // read:user + user:email: who connected (ExternalIdentity). admin:repo_hook only when the
+    // owner opted in to automatic repository webhooks (GITHUB_AUTO_WEBHOOKS=true).
+    authUrl.searchParams.set("scope", githubScopes().join(" "));
     authUrl.searchParams.set("redirect_uri", appUrl("/api/sources/github/callback"));
     authUrl.searchParams.set("state", begun.state);
-    authUrl.searchParams.set("prompt", "consent");
+    authUrl.searchParams.set("allow_signup", "false");
 
     return NextResponse.redirect(authUrl.toString());
   } catch (err) {

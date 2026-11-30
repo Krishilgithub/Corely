@@ -1,103 +1,126 @@
-import { NextRequest, NextResponse } from "next/server";
+/**
+ * GET /api/sources/linear/callback — end of the Linear OAuth flow.
+ *
+ * Exchanges the code and stores the access token, the refresh token and the expiry, all encrypted
+ * (CON-10: Linear access tokens expire; linear-client.ts refreshes them). Records who connected
+ * (ExternalIdentity: Linear user id + email) and the Linear organization (webhook routing), then
+ * queues the first sync. Reconnecting updates this user's own source for the same organization.
+ */
+import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { appUrl } from "@/lib/app-url";
-import { verifyOAuthCallback } from "@/lib/oauth-state";
+import { logAudit } from "@/lib/audit";
+import { fetchWithRetry } from "@/lib/retry";
+import { verifyOAuthCallback, sourcesRedirect } from "@/lib/oauth-state";
+import { assertWithinLimit, LimitExceededError } from "@/lib/billing/limits";
+import { enqueueSourceSync } from "@/lib/jobs/source-sync";
+import { LINEAR_API, requestLinearToken, tokenColumns } from "@/modules/sources/connectors/linear-client";
+import { recordLinearIdentity } from "@/modules/sources/connectors/linear";
 
 export const dynamic = "force-dynamic";
 
+const PROVIDER = "linear";
+
 export async function GET(request: NextRequest) {
-  const origin = appUrl();
-  const dashboardUrl = `${origin}/dashboard/sources`;
+  // Checks the user, the state (single use, same user and workspace) and the code.
+  const verified = await verifyOAuthCallback(request.nextUrl.searchParams, PROVIDER);
+  if (!verified.ok) return verified.response;
+  const { code, workspaceId, userId } = verified;
+
+  if (!process.env.LINEAR_CLIENT_ID || !process.env.LINEAR_CLIENT_SECRET) {
+    console.error("[Linear Callback] Missing LINEAR_CLIENT_ID or LINEAR_CLIENT_SECRET");
+    return sourcesRedirect({ error: "not_configured", provider: PROVIDER });
+  }
+
+  let token: Awaited<ReturnType<typeof requestLinearToken>>;
+  try {
+    token = await requestLinearToken({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: appUrl("/api/sources/linear/callback"),
+    });
+  } catch (err) {
+    console.error("[Linear Callback] Token exchange failed:", err instanceof Error ? err.message : err);
+    return sourcesRedirect({ error: "token_exchange_failed", provider: PROVIDER });
+  }
+
+  let viewer: { id: string; email?: string | null; name?: string | null };
+  let org: { id: string; name: string };
+  try {
+    const res = await fetchWithRetry(LINEAR_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token.access_token}` },
+      body: JSON.stringify({ query: "query { viewer { id email name } organization { id name } }" }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { data?: { viewer?: typeof viewer; organization?: typeof org } };
+    if (!res.ok || !body.data?.viewer?.id || !body.data.organization?.id) throw new Error(`viewer query failed (${res.status})`);
+    viewer = body.data.viewer;
+    org = body.data.organization;
+  } catch (err) {
+    console.error("[Linear Callback] Could not read the Linear profile:", err instanceof Error ? err.message : err);
+    return sourcesRedirect({ error: "token_exchange_failed", provider: PROVIDER });
+  }
 
   try {
-    // Checks the user, the state (single use, same user and workspace) and the code.
-    const verified = await verifyOAuthCallback(request.nextUrl.searchParams, "linear");
-    if (!verified.ok) return verified.response;
-    const { code, workspaceId, userId } = verified;
+    await recordLinearIdentity(userId, viewer.id, viewer.email);
 
-    const clientId = process.env.LINEAR_CLIENT_ID;
-    const clientSecret = process.env.LINEAR_CLIENT_SECRET;
-    if (!clientId || !clientSecret) {
-      console.error("[Linear Callback] Missing LINEAR_CLIENT_ID or LINEAR_CLIENT_SECRET");
-      return NextResponse.redirect(`${dashboardUrl}?error=not_configured&provider=linear`);
-    }
-
-    // Exchange code for access token
-    const tokenRes = await fetch("https://api.linear.app/oauth/token", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        client_id: clientId,
-        client_secret: clientSecret,
-        code,
-        redirect_uri: `${origin}/api/sources/linear/callback`,
-        grant_type: "authorization_code",
-      }),
+    // Reconnecting updates this user's own source for this organization; it never touches someone else's.
+    const mine = await prisma.source.findMany({
+      where: { workspaceId, userId, type: PROVIDER },
+      select: { id: true, workspaceId: true, config: true },
     });
+    const existing =
+      mine.find(s => (s.config as { linearOrgId?: string } | null)?.linearOrgId === org.id) ??
+      mine.find(s => !(s.config as { linearOrgId?: string } | null)?.linearOrgId);
 
-    const tokenData = await tokenRes.json();
-    if (!tokenRes.ok || !tokenData.access_token) {
-      console.error("[Linear Callback] Token exchange failed:", tokenData?.error);
-      return NextResponse.redirect(`${dashboardUrl}?error=token_exchange_failed&provider=linear`);
-    }
-
-    const { access_token } = tokenData;
-
-    // Fetch organization info to set the source name
-    const orgRes = await fetch("https://api.linear.app/graphql", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${access_token}`,
-      },
-      body: JSON.stringify({
-        query: `query { organization { name } }`,
-      }),
-    });
-
-    const orgData = await orgRes.json();
-    const orgName = orgData?.data?.organization?.name || "Linear Workspace";
-
-    // Reconnecting updates this user's own Linear source; it never overwrites a
-    // source someone else connected.
-    const existing = await prisma.source.findFirst({
-      where: { workspaceId, userId, type: "linear" }
-    });
-
-    const { encrypt } = await import("@/lib/crypto");
-    const encryptedToken = encrypt(access_token);
-
+    const columns = tokenColumns(token);
+    let source: { id: string; workspaceId: string };
     if (existing) {
-      await prisma.source.update({
+      source = await prisma.source.update({
         where: { id: existing.id },
         data: {
-          accessToken: encryptedToken,
-          name: orgName,
-          // Reconnecting restores access; it doesn't sync. Keep the last real sync time.
+          ...columns,
+          // A token response without a refresh token means a long-lived token: drop any stale one.
+          refreshToken: columns.refreshToken ?? null,
+          name: org.name,
           status: "idle",
           errorMessage: null,
-        }
+          config: { ...((existing.config ?? {}) as Record<string, unknown>), linearOrgId: org.id, linearOrgName: org.name, linearUserId: viewer.id },
+        },
+        select: { id: true, workspaceId: true },
       });
     } else {
-      await prisma.source.create({
+      await assertWithinLimit(workspaceId, "sources");
+      source = await prisma.source.create({
         data: {
           workspaceId,
           userId,
-          type: "linear",
-          name: orgName,
-          // Not synced yet: the Sources page shows "Never synced" and a Sync now button.
+          type: PROVIDER,
+          name: org.name || "Linear Workspace",
           status: "idle",
           itemsIndexed: 0,
-          accessToken: encryptedToken,
+          ...columns,
+          config: { linearOrgId: org.id, linearOrgName: org.name, linearUserId: viewer.id },
         },
+        select: { id: true, workspaceId: true },
       });
     }
 
-    return NextResponse.redirect(`${dashboardUrl}?connected=linear`);
+    await logAudit({
+      workspaceId,
+      userId,
+      action: existing ? "source.reconnect" : "source.connect",
+      targetType: "source",
+      targetId: source.id,
+      details: `${existing ? "Reconnected" : "Connected"} Linear workspace ${org.name}`,
+      metadata: { provider: PROVIDER, refreshable: Boolean(token.refresh_token) },
+      request,
+    });
+    await enqueueSourceSync(source, "connect");
+    return sourcesRedirect({ connected: PROVIDER });
   } catch (err) {
-    console.error("[Linear Callback Error]", (err as Error)?.message);
-    return NextResponse.redirect(`${dashboardUrl}?error=connect_failed&provider=linear`);
+    if (err instanceof LimitExceededError) return sourcesRedirect({ error: "plan_limit", provider: PROVIDER });
+    console.error("[Linear Callback Error]", err instanceof Error ? err.message : err);
+    return sourcesRedirect({ error: "connect_failed", provider: PROVIDER });
   }
 }
