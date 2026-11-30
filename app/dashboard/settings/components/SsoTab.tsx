@@ -452,7 +452,7 @@ export default function SsoTab() {
             <button type="button" className="sso-choice press" onClick={() => openEditor("oidc", null)}>
               <span className="sso-choice__icon" aria-hidden="true"><Fingerprint size={18} /></span>
               <span className="sso-choice__title">OpenID Connect <span className="ui-badge ui-badge--accent">Recommended</span></span>
-              <span className="sso-choice__desc">Recommended for Okta, Entra ID and Google Workspace. Needs an issuer URL, client ID and secret.</span>
+              <span className="sso-choice__desc">Works with Okta, Entra ID and Google Workspace. Needs an issuer URL, client ID and secret.</span>
             </button>
             <button type="button" className="sso-choice press" onClick={() => openEditor("saml", null)}>
               <span className="sso-choice__icon" aria-hidden="true"><KeyRound size={18} /></span>

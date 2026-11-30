@@ -3,12 +3,13 @@
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { format, isToday, isYesterday } from "date-fns";
-import { Brain, Download, FilterX, Loader2, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Brain, Download, FilterX, History, Loader2, Lock, Pencil, Plus, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { ErrorState, Pagination } from "@/components/ui/feedback";
 import { useConfirm } from "@/components/ui/confirm";
 import { apiFetch, errorMessage } from "@/lib/client-api";
@@ -323,6 +324,7 @@ export default function MemoryPage() {
     <main className="db-content">
       <div className="mem-container">
         <PageHeader
+          eyebrow="Knowledge"
           title="Memory"
           subtitle={
             managing
@@ -348,20 +350,20 @@ export default function MemoryPage() {
               )}
             </>
           }
-        />
-
-        {canManage && (
-          <SegmentedControl
-            label="Memory view"
-            className="mm-view-switch"
-            value={view}
-            onChange={switchView}
-            segments={[
-              { value: "timeline", label: "Timeline" },
-              { value: "manage", label: "Manage memory" },
-            ]}
-          />
-        )}
+        >
+          {canManage && (
+            <AnimatedTabs
+              label="Memory view"
+              className="mm-view-switch"
+              items={[
+                { value: "timeline", label: "Timeline", icon: <History aria-hidden="true" /> },
+                { value: "manage", label: "Manage memory", icon: <ShieldCheck aria-hidden="true" /> },
+              ]}
+              value={view}
+              onChange={switchView}
+            />
+          )}
+        </PageHeader>
 
         {managing ? (
           <ManageMemory />

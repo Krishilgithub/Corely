@@ -234,3 +234,6 @@
   .cmdk-list { max-height: calc(100dvh - 200px); }
   .cmdk-footer { display: none; }
 }
+
+/* Notion and Linear marks are black; keep them visible on the dark palette. */
+.dark .cmdk-palette .ui-source-logo--bare img:is([src*="notion"], [src*="linear"]) { filter: invert(1); }

@@ -16,6 +16,7 @@ import {
   Users,
   Settings2,
   Info,
+  Lightbulb,
   MoreHorizontal,
   type LucideIcon,
 } from "lucide-react";
@@ -28,6 +29,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { ErrorState, LoadMore } from "@/components/ui/feedback";
 import { Dialog } from "@/components/ui/dialog";
@@ -314,18 +316,18 @@ export default function InsightsPage() {
             </button>
           </>
         }
-      />
-
-      <SegmentedControl
-        label="Insights view"
-        className="in-view-switch"
-        segments={[
-          { value: "content", label: "Found in your content" },
-          { value: "health", label: "Workspace health" },
-        ]}
-        value={view}
-        onChange={(v) => setView(v as "content" | "health")}
-      />
+      >
+        <AnimatedTabs
+          label="Insights view"
+          className="in-view-tabs"
+          items={[
+            { value: "content", label: "Found in your content", icon: <Lightbulb aria-hidden="true" /> },
+            { value: "health", label: "Workspace health", icon: <Activity aria-hidden="true" /> },
+          ]}
+          value={view}
+          onChange={(v) => setView(v)}
+        />
+      </PageHeader>
 
       {view === "content" ? (
         <ContentInsights canWrite={hasPermission("insights:write")} />

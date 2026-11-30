@@ -975,7 +975,7 @@ textarea.ui-input.mem-form-textarea {
 /* ── Manage memory (memory:manage) ─────────────────────────────────────────
    Admin view: components/admin/ManageMemory.tsx. Desktop table with selection,
    phone rows + action sheet + select mode. */
-.mm-view-switch { align-self: flex-start; max-width: 100%; overflow-x: auto; }
+.mm-view-switch { max-width: 100%; margin-top: 8px; }
 
 .mm { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
@@ -1105,7 +1105,6 @@ textarea.ui-input.mem-form-textarea {
 .mm-dialog-delete { margin-right: auto; color: var(--error); }
 
 @media (max-width: 1024px) {
-  .mm-view-switch { align-self: stretch; }
   .mm-explainer { padding: 14px; gap: 12px; }
   .mm-sources { display: flex; overflow-x: auto; scroll-snap-type: x proximity; margin: 0 -16px; padding: 0 16px 2px; }
   .mm-source { flex: 0 0 auto; max-width: 260px; scroll-snap-align: start; }

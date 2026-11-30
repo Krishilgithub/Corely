@@ -680,9 +680,6 @@
 }
 
 /* ── Content insights (AI-05) ─────────────────────────────────── */
-.in-view-switch {
-  margin-bottom: 16px;
-}
 .in-content {
   display: flex;
   flex-direction: column;
@@ -825,8 +822,8 @@
 }
 
 /* ── Wave 5: severity-led content cards ─────────────────────────── */
-.in-view-switch { margin-bottom: 4px; }
-.in-container .in-header { margin-bottom: 4px; }
+.in-view-tabs { margin-top: 8px; }
+.in-container .in-header { margin-bottom: 8px; }
 
 /* Severity colours, one place: a rail on the card, the icon well, the summary dots. */
 [data-severity] { --in-sev: var(--border-strong); --in-sev-soft: var(--surface-secondary); --in-sev-fg: var(--text-secondary); }

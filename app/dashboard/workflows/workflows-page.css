@@ -320,3 +320,16 @@
   .wf-table .wf-col-main { min-width: 0; }
   .wf-cell-mobile { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 }
+
+/* Desktop table density: seven columns fit at 1440 without sideways scroll. */
+@media (min-width: 1025px) {
+  .wf-table-card .wf-table th, .wf-table-card .wf-table td { padding-left: 12px; padding-right: 12px; }
+  .wf-table-card .wf-table th:first-child, .wf-table-card .wf-table td:first-child { padding-left: 16px; }
+  .wf-table-card .wf-table th:last-child, .wf-table-card .wf-table td:last-child { padding-right: 16px; }
+  .wf-table .wf-col-main { min-width: 220px; }
+  .wf-table .wf-row-actions { gap: 2px; }
+  .wf-owner__name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (min-width: 1025px) and (max-width: 1499px) {
+  .wf-table .wf-col-main .wf-clamp { -webkit-line-clamp: 1; }
+}

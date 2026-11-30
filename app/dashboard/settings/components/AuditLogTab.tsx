@@ -378,8 +378,8 @@ export default function AuditLogTab() {
           </div>
         </div>
         <div className="settings-filterbar">
-          <Select className="settings-select settings-select--filter" aria-label="Filter by action" value={action} onChange={(v) => { setAction(v); setPage(1); }} options={actionOptions} />
-          <Select className="settings-select settings-select--filter" aria-label="Filter by actor" value={actor} onChange={(v) => { setActor(v); setPage(1); }} options={actorOptions} />
+          <Select size="sm" className="settings-select settings-select--filter" aria-label="Filter by action" value={action} onChange={(v) => { setAction(v); setPage(1); }} options={actionOptions} />
+          <Select size="sm" className="settings-select settings-select--filter" aria-label="Filter by actor" value={actor} onChange={(v) => { setActor(v); setPage(1); }} options={actorOptions} />
           <div className="settings-daterange" role="group" aria-label="Date range">
             <CalendarRange size={15} className="settings-daterange__icon" aria-hidden="true" />
             <label className="sr-only" htmlFor="audit-from">From date</label>
