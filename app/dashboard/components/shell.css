@@ -1,0 +1,188 @@
+/* ═══════════════════════════════════════════════════════════
+   DESKTOP SHELL (Wave 5): sidebar, top bar and the page canvas.
+   Imported LAST from app/dashboard/layout.tsx, so it refines the base rules in
+   dashboard.css. The sidebar and top bar only mount at ≥1025px; the page-area
+   rules are wrapped in a ≥1025px query so the phone shell (≤1024px,
+   components/mobile/mobile-shell.css) is untouched.
+   Tokens: app/globals.css.
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── Sidebar frame ────────────────────────────────────────── */
+.db-sidebar {
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--hairline);
+}
+.db-sidebar-header { border-bottom: 0; padding: 0 12px 0 16px; }
+.db-logo-tile {
+  width: 30px; height: 30px; border-radius: 9px;
+  box-shadow: var(--shadow-sm), inset 0 1px 0 0 rgba(255, 255, 255, 0.4);
+}
+.db-logo-text { font-size: 15.5px; font-weight: 650; letter-spacing: -0.02em; }
+
+/* ── Workspace switcher card ──────────────────────────────── */
+.db-sidebar-ws { padding: 0 12px 6px; }
+.db-sidebar-ws .db-popover-anchor { display: block; }
+.db-ws-card {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: 48px; padding: 7px 10px 7px 7px;
+  border-radius: var(--radius-md); border: 1px solid var(--hairline);
+  background: var(--surface); box-shadow: var(--shadow-xs);
+  font-family: inherit; text-align: left; cursor: pointer; color: var(--text-primary);
+  transition: border-color var(--dur-fast) ease-out, box-shadow var(--dur) var(--ease-out), background-color var(--dur-fast) ease-out;
+}
+.db-ws-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+.db-ws-card[aria-expanded="true"] { border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-wash); }
+.db-ws-initial {
+  width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--well-accent); color: #FFFFFF; font-size: 14px; font-weight: 700;
+  box-shadow: 0 0 0 1px rgba(191, 62, 11, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.25);
+}
+.db-ws-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.db-ws-name { font-size: 13.5px; line-height: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-ws-sub { font-size: 12px; line-height: 16px; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-ws-chevron { color: var(--icon-secondary); flex-shrink: 0; }
+.db-ws-menu { left: 0; right: auto; width: 264px; padding: 6px; top: calc(100% + 6px); }
+
+/* ── Navigation ───────────────────────────────────────────── */
+.db-nav { gap: 0; padding: 10px 12px 12px; }
+.db-nav-section { display: flex; flex-direction: column; gap: 2px; }
+.db-nav-section + .db-nav-section { margin-top: 18px; }
+.db-nav-section-label {
+  display: block; padding: 0 10px 6px;
+  font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-tertiary); white-space: nowrap; overflow: hidden;
+}
+.db-nav-spacer { flex: 1; min-height: 16px; }
+.db-nav-section.db-nav-section--footer { margin-top: 0; }
+
+.db-nav-item {
+  position: relative; gap: 10px; min-height: 36px; height: 36px; padding: 0 10px;
+  font-size: 14px; font-weight: 500; color: var(--text-secondary);
+}
+.db-nav-item svg { width: 18px; height: 18px; }
+.db-nav-item > svg, .db-nav-item > .db-nav-item-label, .db-nav-item > .db-nav-count { position: relative; z-index: 1; }
+.db-nav-item:hover { background: var(--surface-hover); color: var(--text-primary); }
+
+/* Current page: soft orange tint, orange icon, 3px indicator at the sidebar edge.
+   The tint is a motion span (layoutId) so it glides between items. */
+.db-nav-item.active,
+.db-nav-item.active:hover { background: transparent; box-shadow: none; color: var(--text-primary); font-weight: 600; }
+.db-nav-item.active svg { color: var(--accent-text); }
+.db-nav-active {
+  position: absolute; inset: 0; z-index: 0; border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-border) 45%, transparent);
+}
+.db-nav-active::before {
+  content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px;
+  border-radius: 0 3px 3px 0; background: var(--accent-fill);
+}
+.db-nav-count {
+  margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: var(--warning-soft); color: var(--warning);
+}
+
+/* ── Footer: plan card + user ─────────────────────────────── */
+.db-sidebar-footer { gap: 8px; padding: 12px; border-top: 1px solid var(--hairline); }
+.db-plan-card {
+  margin: 0; padding: 12px; border-radius: var(--radius-md);
+  background: var(--surface); border: 1px solid var(--hairline); box-shadow: var(--shadow-xs);
+}
+.db-plan-head { margin-bottom: 8px; }
+.db-plan-tag {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 9999px;
+  font-size: 11px; letter-spacing: 0.06em; font-weight: 600;
+  background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-border);
+}
+.db-plan-row { align-items: center; font-size: 12.5px; line-height: 18px; margin-bottom: 4px; color: var(--text-secondary); }
+.db-plan-row:last-child { margin-bottom: 0; }
+.db-plan-row > span { display: inline-flex; align-items: center; gap: 6px; }
+.db-plan-row svg { width: 13px; height: 13px; color: var(--icon-secondary); }
+
+.db-user-wrap { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; }
+.db-user-row { flex: 1; min-width: 0; padding: 6px; text-decoration: none; }
+.db-user-row[aria-current="page"] { background: var(--accent-soft); }
+.db-user-avatar {
+  border-radius: 9999px; border: 0; color: #FFFFFF; background: var(--well-neutral);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+.db-user-text { display: flex; flex-direction: column; min-width: 0; }
+.db-user-name { font-size: 13.5px; line-height: 18px; }
+.db-user-role { font-weight: 400; }
+.db-logout-btn {
+  width: 32px; height: 32px; flex-shrink: 0; border-radius: var(--radius-sm); border: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; color: var(--icon-secondary); cursor: pointer;
+  transition: background-color var(--dur-fast) ease-out, color var(--dur-fast) ease-out;
+}
+.db-logout-btn svg { width: 16px; height: 16px; }
+.db-logout-btn:hover { background: var(--error-soft); color: var(--error); }
+
+/* ── Collapsed rail (72px) ────────────────────────────────── */
+html[data-sidebar="collapsed"] .db-sidebar .db-sidebar-header { padding: 12px 12px 6px; }
+html[data-sidebar="collapsed"] .db-sidebar-ws { padding: 0 12px 6px; }
+html[data-sidebar="collapsed"] .db-ws-card { justify-content: center; padding: 0; min-height: 44px; border-color: transparent; background: transparent; box-shadow: none; }
+html[data-sidebar="collapsed"] .db-ws-text,
+html[data-sidebar="collapsed"] .db-ws-chevron,
+html[data-sidebar="collapsed"] .db-nav-section-label { display: none; }
+html[data-sidebar="collapsed"] .db-nav-section + .db-nav-section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hairline); }
+html[data-sidebar="collapsed"] .db-sidebar .db-nav-item { padding: 0; }
+html[data-sidebar="collapsed"] .db-nav-count {
+  position: absolute; top: 3px; right: 5px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px;
+  background: var(--warning); color: #FFFFFF; box-shadow: 0 0 0 2px var(--sidebar-bg);
+}
+html[data-sidebar="collapsed"] .db-user-wrap { flex-direction: column; }
+html[data-sidebar="collapsed"] .db-user-row { justify-content: center; padding: 6px 0; width: 100%; }
+
+/* ── Top bar ──────────────────────────────────────────────── */
+.db-topbar {
+  background: var(--topbar-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  backdrop-filter: saturate(180%) blur(14px);
+  border-bottom: 1px solid var(--hairline);
+  padding: 0 20px 0 24px;
+}
+.db-search-bar {
+  width: clamp(260px, 30vw, 420px); height: 38px; padding: 0 6px 0 12px;
+  border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-xs);
+}
+.db-search-bar:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+.db-search-text { color: var(--text-tertiary); }
+.db-search-kbd { height: 24px; padding: 0 7px; border-radius: 6px; font-size: 11px; font-family: inherit; background: var(--surface-secondary); }
+
+.db-topbar-right { gap: 6px; }
+.db-topbar-sep { width: 1px; height: 20px; margin: 0 6px; background: var(--hairline); }
+.db-new-btn { height: 34px; padding: 0 12px 0 10px; border-radius: var(--radius-sm); gap: 6px; box-shadow: var(--shadow-sm), inset 0 1px 0 0 rgba(255, 255, 255, 0.16); }
+.db-new-popover { width: 232px; padding: 6px; }
+
+.db-topbar .ui-icon-btn {
+  width: 36px; height: 36px; border-color: transparent; background: transparent; box-shadow: none; color: var(--icon-secondary);
+}
+.db-topbar .ui-icon-btn:hover { background: var(--surface-hover); border-color: transparent; color: var(--text-primary); }
+.db-topbar .ui-icon-btn[aria-expanded="true"] { background: var(--surface-hover); color: var(--text-primary); }
+.db-topbar .db-notif-dot { top: 8px; right: 8px; box-shadow: 0 0 0 2px var(--canvas); }
+.db-sync-pill { height: 28px; text-decoration: none; }
+
+.db-profile-chip { height: 36px; padding: 0 6px 0 3px; gap: 4px; border-color: transparent; background: transparent; box-shadow: none; border-radius: 9999px; }
+.db-profile-chip:hover,
+.db-profile-chip[aria-expanded="true"] { background: var(--surface-hover); border-color: transparent; }
+.db-profile-chip .db-user-avatar { width: 30px; height: 30px; border-radius: 9999px; }
+
+/* ── Page canvas (desktop only) ───────────────────────────── */
+/* No outer page card: pages sit on the canvas and their own cards carry the borders.
+   Vertical padding stays 12 + 18 = 30px, which full-height pages (Ask Corely) rely on. */
+@media (min-width: 1025px) {
+  .db-layout { background: var(--canvas); }
+  .db-page-wrapper { padding: calc(var(--db-topbar-h) + 12px) 16px 18px; }
+  .db-page-shell {
+    max-width: 1360px;
+    margin: 0 auto;
+    min-height: calc(100vh - var(--db-topbar-h) - 30px);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+}

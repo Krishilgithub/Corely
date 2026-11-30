@@ -9,6 +9,8 @@ import "./workflows/workflows-page.css";
 import "./dashboard-responsive.css";
 import "./settings/settings-layout.css";
 import "./components/mobile/mobile-shell.css";
+// Desktop shell (sidebar, top bar, page canvas). Last, so it refines the rules above.
+import "./components/shell.css";
 import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
 import { Toaster } from "sonner";
@@ -36,7 +38,8 @@ export default function DashboardLayout({
         {/* Phones and small tablets (≤1024px): their own top bar and tab bar replace the two above. */}
         <MobileTopBar />
         <main id="db-main" className="db-page-wrapper" tabIndex={-1}>
-          {/* Every page sits inside one bordered page card on the canvas. */}
+          {/* Desktop: pages sit straight on the canvas (no outer card), centred at up to 1360px.
+              Phones: the phone shell styles this (mobile-shell.css). */}
           <PageShell>{children}</PageShell>
         </main>
         <MobileChrome />

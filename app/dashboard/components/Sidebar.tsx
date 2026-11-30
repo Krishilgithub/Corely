@@ -4,67 +4,17 @@ import { useAuth } from "../../lib/auth-context";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useEffect, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useState, useEffect, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { apiFetch } from "@/lib/client-api";
 import { useIsCompact } from "@/lib/mobile";
-import {
-  Home,
-  MessageSquare,
-  FolderKanban,
-  Library,
-  Link2,
-  Building2,
-  Settings,
-  ChevronDown,
-  ChevronRight,
-  PanelLeftClose,
-  LogOut,
-} from "lucide-react";
+import { PanelLeftClose, LogOut, FileText, MessagesSquare } from "lucide-react";
 import CorelyLogo from "@/components/icons/corely-logo";
 import { usePendingApprovals } from "../approvals/use-pending-approvals";
+import { DesktopWorkspaceSwitcher } from "./WorkspaceSwitcher";
+import { NAV_SECTIONS, NAV_FOOTER, activeHref, isActivePath, type NavLink } from "./nav-model";
 
-// ── Navigation model ────────────────────────────────────────────────────────
-type NavChild = { label: string; href: string; badge?: "approvals" };
-type NavItem =
-  | { kind: "link"; label: string; icon: ComponentType<{ strokeWidth?: number }>; href: string }
-  | { kind: "group"; label: string; icon: ComponentType<{ strokeWidth?: number }>; children: NavChild[] }
-  | { kind: "divider" };
-
-const NAV: NavItem[] = [
-  { kind: "link", label: "Home", icon: Home, href: "/dashboard" },
-  { kind: "link", label: "Ask Corely", icon: MessageSquare, href: "/dashboard/ask-corely" },
-  { kind: "link", label: "Projects", icon: FolderKanban, href: "/dashboard/projects" },
-  {
-    kind: "group",
-    label: "Knowledge",
-    icon: Library,
-    children: [
-      { label: "Memory", href: "/dashboard/memory" },
-      { label: "Insights", href: "/dashboard/insights" },
-    ],
-  },
-  { kind: "link", label: "Sources", icon: Link2, href: "/dashboard/sources" },
-  {
-    kind: "group",
-    label: "Workspace",
-    icon: Building2,
-    children: [
-      { label: "Teams", href: "/dashboard/teams" },
-      { label: "Automations", href: "/dashboard/workflows" },
-      { label: "Approvals", href: "/dashboard/approvals", badge: "approvals" },
-    ],
-  },
-  { kind: "divider" },
-  { kind: "link", label: "Settings", icon: Settings, href: "/dashboard/settings" },
-];
-
-// Home matches only itself; every other link also matches its sub-pages.
-function isActivePath(pathname: string, href: string) {
-  if (href === "/dashboard") return pathname === "/dashboard";
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
-
-/** Up/Down/Home/End move focus between the visible links and toggles in the nav. */
+/** Up/Down/Home/End move focus between the visible links and buttons in the nav. */
 function handleNavKeys(e: ReactKeyboardEvent<HTMLElement>) {
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
   const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("a[href], button")).filter(
@@ -81,39 +31,14 @@ function handleNavKeys(e: ReactKeyboardEvent<HTMLElement>) {
 
 type Usage = { plan: string; docsIndexed: number; chatsThisMonth: number };
 
-// ── Branch connector: the tree line next to a group's children ───────────────
-// Each child row is 32px tall. The active branch is drawn on top in orange.
-function BranchConnector({ count, activeIndex }: { count: number; activeIndex: number }) {
-  if (count <= 0) return null;
-  const height = 32 * count - 8;
-  const path =
-    `M0.75 0V12 M24.75 24H8.75C4.33 24 0.75 20.42 0.75 16V12` +
-    Array.from({ length: count - 1 }, (_, i) => {
-      const y = 56 + i * 32;
-      return ` M0.75 12V${y - 8}C0.75 ${y - 3.92} 4.33 ${y} 8.75 ${y}H24.75`;
-    }).join("");
-  const activeY = 24 + activeIndex * 32;
-  const activePath =
-    activeIndex >= 0 ? `M0.75 0V${activeY - 8}C0.75 ${activeY - 3.92} 4.33 ${activeY} 8.75 ${activeY}H24.75` : null;
-
-  return (
-    <svg
-      className="db-branch"
-      width="26"
-      height={height + 20}
-      viewBox={`0 -20 26 ${height + 20}`}
-      fill="none"
-      aria-hidden="true"
-    >
-      <path d={path} className="db-branch-track" strokeWidth="1.5" />
-      {activePath && <path d={activePath} className="db-branch-active" strokeWidth="1.5" />}
-    </svg>
-  );
-}
-
 /**
  * Desktop sidebar (≥1025px). Phones and small tablets use the phone shell's tab bar and
  * Menu page instead (components/mobile, app/dashboard/menu), so this unmounts there.
+ *
+ * Layout: logo + collapse, workspace switcher, grouped sections (small uppercase labels),
+ * Settings, then the plan card and the signed-in user. The current page gets a soft orange
+ * tint and a 3px indicator on the left that glides between items (framer-motion layoutId).
+ * Collapsed (html[data-sidebar="collapsed"], 72px) it becomes an icon rail.
  */
 export default function Sidebar() {
   const compact = useIsCompact();
@@ -122,26 +47,13 @@ export default function Sidebar() {
 
 function DesktopSidebar() {
   const pathname = usePathname() ?? "";
-  const { user, logout } = useAuth();
+  const { user, workspace, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const pendingApprovals = usePendingApprovals();
+  const reduce = useReducedMotion();
   // Null until loaded; the plan card stays hidden rather than showing made-up zeros.
   const [usage, setUsage] = useState<Usage | null>(null);
-
-  // Groups start open.
-  const [open, setOpen] = useState<Record<string, boolean>>({
-    Knowledge: true,
-    Workspace: true,
-  });
-
-  // Opening a page inside a closed group opens that group.
-  useEffect(() => {
-    for (const item of NAV) {
-      if (item.kind === "group" && item.children.some(c => isActivePath(pathname, c.href))) {
-        setOpen(prev => (prev[item.label] ? prev : { ...prev, [item.label]: true }));
-      }
-    }
-  }, [pathname]);
+  const current = activeHref(pathname);
 
   useEffect(() => {
     apiFetch<Usage>("/api/usage")
@@ -164,8 +76,42 @@ function DesktopSidebar() {
     try { localStorage.setItem("corely-sidebar", next ? "collapsed" : "expanded"); } catch {}
   };
 
-  const planLabel = (usage?.plan || "Free").replace(/^\w/, c => c.toUpperCase());
+  const knownPlan = usage?.plan || workspace?.plan || null;
+  const planLabel = (knownPlan || "Free").replace(/^\w/, c => c.toUpperCase());
+  // Workspace card subtitle: only what is known (nothing made up while loading).
+  const wsSubtitle = [knownPlan ? `${planLabel} plan` : null, user?.roleName || null].filter(Boolean).join(" · ") || undefined;
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : "U";
+
+  const renderLink = (item: NavLink) => {
+    const active = item.href === current;
+    const Icon = item.icon;
+    const count = item.badge === "approvals" ? pendingApprovals : 0;
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={`db-nav-item${active ? " active" : ""}`}
+        aria-current={active ? "page" : undefined}
+        title={item.label}
+      >
+        {active && (
+          <motion.span
+            layoutId="db-nav-active"
+            className="db-nav-active"
+            transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 42, mass: 0.7 }}
+            aria-hidden="true"
+          />
+        )}
+        <Icon strokeWidth={1.9} aria-hidden="true" />
+        <span className="db-nav-item-label">{item.label}</span>
+        {count > 0 && (
+          <span className="db-nav-count" aria-label={`${count} waiting`}>
+            {count > 99 ? "99+" : count}
+          </span>
+        )}
+      </Link>
+    );
+  };
 
   return (
     <aside id="db-sidebar" className="db-sidebar" aria-label="Sidebar">
@@ -189,112 +135,49 @@ function DesktopSidebar() {
           </button>
         </div>
 
+        {/* Workspace switcher (ENT-31): switch, create or leave a workspace. */}
+        <div className="db-sidebar-ws">
+          <DesktopWorkspaceSwitcher
+            variant="sidebar"
+            currentName={workspace?.name || "Workspace"}
+            subtitle={wsSubtitle}
+          />
+        </div>
+
         {/* Navigation */}
         <nav className="db-nav" aria-label="Dashboard navigation" onKeyDown={handleNavKeys}>
-          {NAV.map((item, idx) => {
-            if (item.kind === "divider") {
-              return <hr key={`divider-${idx}`} className="db-nav-divider" />;
-            }
-
-            const Icon = item.icon;
-
-            if (item.kind === "link") {
-              const active = isActivePath(pathname, item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`db-nav-item${active ? " active" : ""}`}
-                  aria-current={active ? "page" : undefined}
-                  title={item.label}
-                >
-                  <Icon strokeWidth={2} aria-hidden="true" />
-                  <span className="db-nav-item-label">{item.label}</span>
-                </Link>
-              );
-            }
-
-            // Group with children
-            const activeIndex = item.children.findIndex(c => isActivePath(pathname, c.href));
-            const groupActive = activeIndex >= 0;
-            const isOpen = !!open[item.label];
-            const panelId = `nav-group-${item.label.toLowerCase()}`;
-
-            return (
-              <div key={item.label} className="db-nav-group">
-                {/* In the collapsed rail the group icon jumps to its first page. */}
-                <Link
-                  href={item.children[0].href}
-                  className={`db-nav-item db-nav-group-rail${groupActive ? " active" : ""}`}
-                  title={`${item.label}: ${item.children[0].label}`}
-                  aria-label={`${item.label}: ${item.children[0].label}`}
-                  aria-current={activeIndex === 0 ? "page" : undefined}
-                >
-                  <Icon strokeWidth={2} aria-hidden="true" />
-                </Link>
-                <button
-                  type="button"
-                  className={`db-nav-item db-nav-group-toggle${groupActive ? " active" : ""}`}
-                  onClick={() => setOpen(prev => ({ ...prev, [item.label]: !prev[item.label] }))}
-                  aria-expanded={isOpen}
-                  aria-controls={panelId}
-                >
-                  <Icon strokeWidth={2} aria-hidden="true" />
-                  <span className="db-nav-item-label">{item.label}</span>
-                  <ChevronDown className="db-nav-chevron" data-open={isOpen ? "true" : "false"} aria-hidden="true" />
-                </button>
-
-                {isOpen && (
-                  <div id={panelId} className="db-subnav">
-                    <BranchConnector count={item.children.length} activeIndex={activeIndex} />
-                    {item.children.map((child, i) => {
-                      const childActive = i === activeIndex;
-                      return (
-                        <Link
-                          key={child.href}
-                          href={child.href}
-                          className={`db-subnav-link${childActive ? " active" : ""}`}
-                          aria-current={childActive ? "page" : undefined}
-                        >
-                          <span>{child.label}</span>
-                          {child.badge === "approvals" && pendingApprovals > 0 && (
-                            <span className="ui-badge ui-badge--warning" style={{ marginLeft: "auto", flexShrink: 0 }} aria-label={`${pendingApprovals} waiting`}>
-                              {pendingApprovals > 99 ? "99+" : pendingApprovals}
-                            </span>
-                          )}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          {NAV_SECTIONS.map((section, i) => (
+            <div key={section.label ?? `section-${i}`} className="db-nav-section" role="group" aria-label={section.label ?? "Main"}>
+              {section.label && (
+                <span className="db-nav-section-label" aria-hidden="true">
+                  {section.label}
+                </span>
+              )}
+              {section.items.map(renderLink)}
+            </div>
+          ))}
+          <div className="db-nav-spacer" />
+          <div className="db-nav-section db-nav-section--footer">{NAV_FOOTER.map(renderLink)}</div>
         </nav>
 
-        {/* Footer: plan, log out, account */}
+        {/* Footer: plan, account, log out */}
         <div className="db-sidebar-footer">
           {usage && (
             <div className="db-plan-card">
-              {/* Plain counts only: no plan limits are enforced yet */}
+              {/* Plain counts only: no plan limits are shown here */}
               <div className="db-plan-head">
                 <span className="db-plan-tag">{planLabel} plan</span>
               </div>
               <div className="db-plan-row">
-                <span>Documents</span>
-                <span><strong>{usage.docsIndexed.toLocaleString()}</strong></span>
+                <span><FileText aria-hidden="true" /> Documents</span>
+                <strong>{usage.docsIndexed.toLocaleString()}</strong>
               </div>
               <div className="db-plan-row">
-                <span>Chats this month</span>
-                <span><strong>{usage.chatsThisMonth.toLocaleString()}</strong></span>
+                <span><MessagesSquare aria-hidden="true" /> Chats this month</span>
+                <strong>{usage.chatsThisMonth.toLocaleString()}</strong>
               </div>
             </div>
           )}
-
-          <button type="button" className="db-logout-row" onClick={() => logout()} title="Log out">
-            <LogOut strokeWidth={2} aria-hidden="true" />
-            <span className="db-nav-item-label">Log out</span>
-          </button>
 
           {/* The account menu lives in the Topbar; this row opens the profile. */}
           <div className="db-user-wrap">
@@ -309,11 +192,13 @@ function DesktopSidebar() {
                 <span className="db-user-avatar" aria-hidden="true">{initial}</span>
                 <span className="db-user-text db-user-text--stack">
                   <span className="db-user-name">{user?.name || "User"}</span>
-                  <span className="db-user-role">{user?.roleName || "Member"}</span>
+                  <span className="db-user-role">{user?.email || user?.roleName || "Member"}</span>
                 </span>
               </span>
-              <ChevronRight className="db-user-chevron" size={16} aria-hidden="true" />
             </Link>
+            <button type="button" className="db-logout-btn" onClick={() => logout()} title="Log out" aria-label="Log out">
+              <LogOut strokeWidth={2} aria-hidden="true" />
+            </button>
           </div>
         </div>
       </div>

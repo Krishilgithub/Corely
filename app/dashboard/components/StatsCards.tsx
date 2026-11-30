@@ -1,8 +1,7 @@
 "use client";
 
-import { FileText, FilePlus, MessageSquare, Plug, ChevronRight, type LucideIcon } from "lucide-react";
-import Link from "next/link";
-import { AnimatedNumber } from "@/components/ui/animated-number";
+import { FileText, FilePlus, MessageSquare, Plug } from "lucide-react";
+import { StatTile, type StatTone } from "@/components/ui/stat-tile";
 
 interface StatsData {
   documentsIndexed: number;
@@ -14,12 +13,12 @@ interface StatsData {
 }
 
 interface Tile {
-  icon: LucideIcon;
+  icon: React.ReactNode;
   value: number;
   label: string;
   // Plain sub-label: the real time window or a real status. Never a made-up trend.
-  caption: string;
-  captionTone?: "error";
+  note: string;
+  noteTone?: StatTone;
   href: string;
 }
 
@@ -28,56 +27,48 @@ interface Tile {
 export default function StatsCards({ data, dateWindow }: { data: StatsData; dateWindow: string }) {
   const tiles: Tile[] = [
     {
-      icon: FileText,
+      icon: <FileText strokeWidth={2} />,
       value: data.documentsIndexed,
       label: "Indexed documents",
-      caption: "All time",
+      note: "All time",
       href: "/dashboard/sources",
     },
     {
-      icon: FilePlus,
+      icon: <FilePlus strokeWidth={2} />,
       value: data.documentsInRange,
       label: "Documents indexed",
-      caption: dateWindow,
+      note: dateWindow,
       href: "/dashboard/sources",
     },
     {
-      icon: MessageSquare,
+      icon: <MessageSquare strokeWidth={2} />,
       value: data.questionsInRange,
       label: "Questions asked",
-      caption: `${dateWindow} · ${data.chatsInRange} chat${data.chatsInRange === 1 ? "" : "s"} started`,
+      note: `${dateWindow} · ${data.chatsInRange} chat${data.chatsInRange === 1 ? "" : "s"} started`,
       href: "/dashboard/ask-corely",
     },
     {
-      icon: Plug,
+      icon: <Plug strokeWidth={2} />,
       value: data.sourcesConnected,
       label: "Connected sources",
-      caption: data.sourcesWithErrors > 0 ? `${data.sourcesWithErrors} with sync errors` : "No sync errors",
-      captionTone: data.sourcesWithErrors > 0 ? "error" : undefined,
+      note: data.sourcesWithErrors > 0 ? `${data.sourcesWithErrors} with sync errors` : "No sync errors",
+      noteTone: data.sourcesWithErrors > 0 ? "error" : "success",
       href: "/dashboard/sources",
     },
   ];
 
   return (
     <div className="db-stats-grid">
-      {tiles.map((t) => (
-        <Link href={t.href} key={t.label} className="ui-kpi db-stat-card">
-          <div className="db-stat-top">
-            <span className="ui-icon-well" aria-hidden="true">
-              <t.icon strokeWidth={2} />
-            </span>
-            <ChevronRight size={16} className="db-stat-chevron" aria-hidden="true" />
-          </div>
-          <div className="db-stat-bottom">
-            <span className="type-metric">
-              <AnimatedNumber value={t.value} />
-            </span>
-            <span className="db-stat-label">{t.label}</span>
-            <span className="type-caption db-stat-caption" data-tone={t.captionTone}>
-              {t.caption}
-            </span>
-          </div>
-        </Link>
+      {tiles.map(t => (
+        <StatTile
+          key={t.label}
+          icon={t.icon}
+          label={t.label}
+          value={t.value}
+          note={t.note}
+          noteTone={t.noteTone}
+          href={t.href}
+        />
       ))}
     </div>
   );

@@ -135,8 +135,20 @@ export function CreateWorkspaceDialog({ open, onClose }: { open: boolean; onClos
   );
 }
 
-/** Desktop top bar: the active workspace's name, opening a menu to switch, create or leave. */
-export function DesktopWorkspaceSwitcher({ currentName }: { currentName: string }) {
+/**
+ * Desktop workspace switcher: the active workspace's name, opening a menu to switch, create or leave.
+ * variant "sidebar" (top of the desktop sidebar): a full-width card with the workspace initial and a
+ * subtitle line; in the collapsed rail only the initial shows. variant "topbar": a compact button.
+ */
+export function DesktopWorkspaceSwitcher({
+  currentName,
+  variant = "topbar",
+  subtitle,
+}: {
+  currentName: string;
+  variant?: "topbar" | "sidebar";
+  subtitle?: string;
+}) {
   const { workspaces } = useWorkspaces();
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
@@ -190,26 +202,45 @@ export function DesktopWorkspaceSwitcher({ currentName }: { currentName: string 
 
   return (
     <div className="db-popover-anchor" ref={ref}>
-      <button
-        type="button"
-        className="db-ws-btn"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        title={`${currentName}: switch workspace`}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <Building2 size={16} aria-hidden="true" />
-        <span>{currentName}</span>
-        <ChevronsUpDown size={14} aria-hidden="true" />
-      </button>
+      {variant === "sidebar" ? (
+        <button
+          type="button"
+          className="db-ws-card"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label={`${currentName}: switch workspace`}
+          title={`${currentName}: switch workspace`}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span className="db-ws-initial" aria-hidden="true">{(currentName.trim().charAt(0) || "W").toUpperCase()}</span>
+          <span className="db-ws-text">
+            <span className="db-ws-name">{currentName}</span>
+            {subtitle && <span className="db-ws-sub">{subtitle}</span>}
+          </span>
+          <ChevronsUpDown className="db-ws-chevron" size={14} aria-hidden="true" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="db-ws-btn"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          title={`${currentName}: switch workspace`}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <Building2 size={16} aria-hidden="true" />
+          <span>{currentName}</span>
+          <ChevronsUpDown size={14} aria-hidden="true" />
+        </button>
+      )}
       <AnimatePresence>
         {open && (
           <motion.div
             ref={menuRef}
             role="menu"
             aria-label="Workspaces"
-            className="db-popover ui-popover"
-            style={{ left: 0, right: "auto", width: 280, padding: 6 }}
+            className={variant === "sidebar" ? "db-popover ui-popover db-ws-menu" : "db-popover ui-popover"}
+            style={variant === "sidebar" ? undefined : { left: 0, right: "auto", width: 280, padding: 6 }}
             onKeyDown={onMenuKeys}
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
