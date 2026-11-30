@@ -84,8 +84,8 @@ async function main() {
     await prisma.chatMessage.create({ data: { sessionId: s.id, sender: "corely", text: a, sources: [{ title: docRows[0].title, url: docRows[0].url, sourceType: "notion", score: 0.82 }] } });
   }
 
-  const teamA = await prisma.team.create({ data: { workspaceId: ws, name: "Platform", members: 3, icon: "Cpu", iconBg: "#FFF3EA", iconColor: "#C2410C", healthColor: "#16A34A", collab: "High", knowColor: "#16A34A", focus: "Atlas", focusBg: "#FFF3EA", focusColor: "#C2410C", users: { connect: [{ id: users[0].id }, { id: users[3].id }, { id: admin.id }] } } });
-  await prisma.team.create({ data: { workspaceId: ws, name: "Product", members: 1, icon: "Compass", iconBg: "#E0F2FE", iconColor: "#0284C7", healthColor: "#16A34A", collab: "Medium", knowColor: "#D97706", focus: "SSO", focusBg: "#E0F2FE", focusColor: "#0284C7", users: { connect: [{ id: users[1].id }] } } });
+  const teamA = await prisma.team.create({ data: { workspaceId: ws, name: "Platform", members: 3, icon: "Cpu", iconBg: "#FFF3EA", iconColor: "#6D28D9", healthColor: "#16A34A", collab: "High", knowColor: "#16A34A", focus: "Atlas", focusBg: "#FFF3EA", focusColor: "#6D28D9", users: { connect: [{ id: users[0].id }, { id: users[3].id }, { id: admin.id }] } } });
+  await prisma.team.create({ data: { workspaceId: ws, name: "Product", members: 1, icon: "Compass", iconBg: "#E0F2FE", iconColor: "#0284C7", healthColor: "#16A34A", collab: "Medium", knowColor: "#0EA5E9", focus: "SSO", focusBg: "#E0F2FE", focusColor: "#0284C7", users: { connect: [{ id: users[1].id }] } } });
   void teamA;
 
   for (const [title, message, link, read] of [
@@ -99,7 +99,7 @@ async function main() {
   for (const [action, details, d] of [["password.change", "Admin changed their password", 1], ["source.connect", "Connected Acme Notion", 3], ["source.connect", "Connected Engineering Drive", 3], ["member.invite", "Invited priya@acme-qa.test", 5]] as const) {
     await prisma.auditLog.create({ data: { workspaceId: ws, userId: admin.id, action, details, createdAt: days(d) } });
   }
-  const wf = await prisma.workflow.create({ data: { workspaceId: ws, title: "Weekly project digest", desc: "Summarise project memory changes every Monday.", icon: "Mail", iconBg: "#FFF3EA", iconCol: "#C2410C", triggerType: "Schedule", triggerIcon: "Clock", triggerDesc: "Every Monday 09:00", status: "Draft", owner: "AD", ownerBg: "#FFF3EA", ownerName: admin.name ?? "Admin" } });
+  const wf = await prisma.workflow.create({ data: { workspaceId: ws, title: "Weekly project digest", desc: "Summarise project memory changes every Monday.", icon: "Mail", iconBg: "#FFF3EA", iconCol: "#6D28D9", triggerType: "Schedule", triggerIcon: "Clock", triggerDesc: "Every Monday 09:00", status: "Draft", owner: "AD", ownerBg: "#FFF3EA", ownerName: admin.name ?? "Admin" } });
   await prisma.workflowActivity.create({ data: { workspaceId: ws, workflowId: wf.id, workflowTitle: wf.title, status: "recorded" } });
   console.log("seeded workspace", ws);
 }

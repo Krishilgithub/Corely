@@ -13,7 +13,7 @@ const ROWS: Row[] = [
   { href: "/dashboard/sources?upload=1", label: "Upload a file", hint: "PDFs, docs and notes", icon: Upload, tone: "teal", permission: "sources:write" },
   { href: "/dashboard/memory?new=1", label: "Add to memory", hint: "A fact your team should remember", icon: Brain, tone: "violet", permission: "memory:write" },
   { href: "/dashboard/projects?new=1", label: "New project", hint: "Group sources and questions", icon: FolderPlus, tone: "green", permission: "projects:manage" },
-  { href: "/dashboard/settings/members?invite=1", label: "Invite a teammate", hint: "Send an invite by email", icon: UserPlus, tone: "amber", permission: "teams:manage" },
+  { href: "/dashboard/settings/members?invite=1", label: "Invite a teammate", hint: "Send an invite by email", icon: UserPlus, tone: "accent", permission: "teams:manage" },
 ];
 
 /** The phone's Create sheet, opened by the "+" beside the tab bar (or a swipe up on the bar). */

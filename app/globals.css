@@ -66,8 +66,8 @@
 
     --success: #16A34A;
     --success-soft: #DCFCE7;
-    --warning: #D97706;
-    --warning-soft: #FEF3C7;
+    --warning: #A16207;               /* caution yellow, 4.9:1 on white (not orange: the brand is violet) */
+    --warning-soft: #FEF9C3;
     --error: #DC2626;
     --error-soft: #FEE2E2;
     --info: #0284C7;
@@ -83,7 +83,7 @@
     /* KPI / empty-state icon wells */
     --well-neutral: linear-gradient(180deg, #18181B 0%, #71717A 100%);
     --well-success: linear-gradient(180deg, #059669 0%, #34D399 100%);
-    --well-warning: linear-gradient(180deg, #D97706 0%, #FBBF24 100%);
+    --well-warning: linear-gradient(180deg, #CA8A04 0%, #FACC15 100%);
     --well-muted: linear-gradient(180deg, #71717A 0%, #A1A1AA 100%);
     --well-accent: linear-gradient(180deg, var(--brand-700) 0%, var(--brand-500) 100%);
 
@@ -197,8 +197,8 @@
 
     --success: #4ADE80;
     --success-soft: rgba(22, 163, 74, 0.15);
-    --warning: #FBBF24;
-    --warning-soft: rgba(217, 119, 6, 0.15);
+    --warning: #FACC15;
+    --warning-soft: rgba(202, 138, 4, 0.16);
     --error: #F87171;
     --error-soft: rgba(220, 38, 38, 0.15);
     --info: #38BDF8;
@@ -350,7 +350,7 @@
   .ui-icon-well--lg { width: 64px; height: 64px; border-radius: 16px; }
   .ui-icon-well--lg svg { width: 28px; height: 28px; }
   .ui-icon-well--success { background: var(--well-success); box-shadow: 0 0 0 1px rgba(5, 150, 105, 0.45), 0 2px 4px 0 rgba(5, 150, 105, 0.15), inset 0 1px 0 0 rgba(255, 255, 255, 0.2); }
-  .ui-icon-well--warning { background: var(--well-warning); box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.45), 0 2px 4px 0 rgba(217, 119, 6, 0.15), inset 0 1px 0 0 rgba(255, 255, 255, 0.2); }
+  .ui-icon-well--warning { background: var(--well-warning); box-shadow: 0 0 0 1px rgba(202, 138, 4, 0.45), 0 2px 4px 0 rgba(202, 138, 4, 0.15), inset 0 1px 0 0 rgba(255, 255, 255, 0.2); }
   .ui-icon-well--muted   { background: var(--well-muted); }
   .ui-icon-well--accent  { background: var(--well-accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand-800) 50%, transparent), 0 2px 4px 0 color-mix(in srgb, var(--brand) 20%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.25); }
   /* KPI tiles always use the orange well, whatever tone a page passes. */
@@ -2094,15 +2094,14 @@ html.vt-theme::view-transition-new(root) { animation: vt-reveal 520ms cubic-bezi
   .ui-filter-toolbar__actions { margin-left: 0; }
 }
 
-/* Source logo tile: logos sit on white so brand colours read in both themes */
+/* Source logo: the connector's own mark, no tile behind it. The box only keeps lists aligned. */
 .ui-source-logo {
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-  border-radius: 8px; background: #FFFFFF; border: 1px solid var(--hairline); color: #18181B;
+  background: transparent; border: 0; color: var(--text-primary);
 }
-.dark .ui-source-logo { border-color: var(--border-strong); }
 .ui-source-logo--bare { display: inline-flex; align-items: center; color: var(--text-primary); }
-/* Black marks (Notion, Linear) would vanish on a dark surface without their tile. */
-.dark .ui-source-logo--bare:is([data-source="notion"], [data-source="linear"]) img { filter: invert(1); }
+/* Black marks (Notion, Linear, Intercom, Zendesk) would vanish on a dark surface: show them in white. */
+.dark :is(.ui-source-logo, .ui-source-logo--bare):is([data-source="notion"], [data-source="linear"], [data-source="intercom"], [data-source="zendesk"]) img { filter: invert(1) hue-rotate(180deg); }
 
 /* ── Shared foundation: dialog, confirm, error state, switch, pagination ── */
 .ui-btn--danger-solid { background: var(--error); color: #FFFFFF; border-color: transparent; }
@@ -2323,14 +2322,14 @@ html.vt-theme::view-transition-new(root) { animation: vt-reveal 520ms cubic-bezi
 :root {
   /* Height the floating tab bar reserves at the bottom of the page on phones (0 on desktop). */
   --tabbar-space: 0px;
-  --ios-blue: #007AFF; --ios-green: #34C759; --ios-indigo: #5856D6; --ios-orange: #FF9500;
+  --ios-blue: #007AFF; --ios-green: #34C759; --ios-indigo: #5856D6; --ios-orange: #CA8A04;
   --ios-red: #FF3B30; --ios-gray: #8E8E93; --ios-teal: #30B0C7;
   --glass: rgb(255 255 255 / 0.74);
   --glass-border: rgb(0 0 0 / 0.06);
   --fill: rgb(118 118 128 / 0.12);
 }
 .dark {
-  --ios-blue: #0A84FF; --ios-green: #30D158; --ios-indigo: #5E5CE6; --ios-orange: #FF9F0A;
+  --ios-blue: #0A84FF; --ios-green: #30D158; --ios-indigo: #5E5CE6; --ios-orange: #EAB308;
   --ios-red: #FF453A; --ios-gray: #8E8E93; --ios-teal: #40C8E0;
   --glass: rgb(30 30 32 / 0.72);
   --glass-border: rgb(255 255 255 / 0.08);

@@ -1,15 +1,34 @@
 import Image from "next/image";
-import { Upload, Database, FileText, SquareKanban, BookOpen, ContactRound, Cloud, Grid2x2, MessageCircle, Mail, HardDrive, Users, CalendarDays, LifeBuoy, MessagesSquare, ListChecks, Box, Archive } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Upload, Database, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Brand logo files in /public, by source type. */
-const PNG: Record<string, string> = {
-  google_drive: "/drive.png",
-  gmail: "/gmail.png",
-  slack: "/slack.png",
-  notion: "/notion.png",
-  linear: "/linear.png",
+/**
+ * Each connector's own logo mark (full colour SVG in /public/logos, from the CC0 gilbarbara/logos set and
+ * HubSpot's sprocket from Simple Icons). Shown bare, without a tile behind it. Black marks are inverted in
+ * dark mode by CSS (see .ui-source-logo[data-source=...] in app/globals.css).
+ */
+const LOGO: Record<string, string> = {
+  google_drive: "/logos/google_drive.svg",
+  gmail: "/logos/gmail.svg",
+  google_calendar: "/logos/google_calendar.svg",
+  slack: "/logos/slack.svg",
+  notion: "/logos/notion.svg",
+  linear: "/logos/linear.svg",
+  jira: "/logos/jira.svg",
+  confluence: "/logos/confluence.svg",
+  hubspot: "/logos/hubspot.svg",
+  salesforce: "/logos/salesforce.svg",
+  microsoft_365: "/logos/microsoft_365.svg",
+  microsoft_outlook: "/logos/microsoft_outlook.svg",
+  microsoft_onedrive: "/logos/microsoft_onedrive.svg",
+  microsoft_teams: "/logos/microsoft_teams.svg",
+  microsoft_calendar: "/logos/microsoft_calendar.svg",
+  whatsapp: "/logos/whatsapp.svg",
+  zendesk: "/logos/zendesk.svg",
+  intercom: "/logos/intercom.svg",
+  asana: "/logos/asana.svg",
+  dropbox: "/logos/dropbox.svg",
+  box: "/logos/box.svg",
 };
 
 const LABEL: Record<string, string> = {
@@ -36,28 +55,6 @@ const LABEL: Record<string, string> = {
   asana: "Asana",
   dropbox: "Dropbox",
   box: "Box",
-};
-
-/**
- * Connectors without a brand file in /public get a neutral monochrome glyph
- * instead of an imitation of their logo.
- */
-const GLYPH: Record<string, LucideIcon> = {
-  jira: SquareKanban,
-  confluence: BookOpen,
-  hubspot: ContactRound,
-  salesforce: Cloud,
-  microsoft_365: Grid2x2,
-  microsoft_outlook: Mail,
-  microsoft_onedrive: HardDrive,
-  microsoft_teams: Users,
-  microsoft_calendar: CalendarDays,
-  whatsapp: MessageCircle,
-  zendesk: LifeBuoy,
-  intercom: MessagesSquare,
-  asana: ListChecks,
-  dropbox: Archive,
-  box: Box,
 };
 
 /** Turns loose names ("Google Drive", "google-drive", "GitHub") into a source type key. */
@@ -99,22 +96,9 @@ function GitHubMark({ size }: { size: number }) {
   );
 }
 
-/** Google Calendar mark (calendar page in Google's colours). No brand file in /public, so drawn here. */
-function CalendarMark({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="3" y="4" width="18" height="17" rx="2.5" fill="#fff" stroke="#4285F4" strokeWidth="1.5" />
-      <path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h13A2.5 2.5 0 0 1 21 6.5V9H3z" fill="#4285F4" />
-      <rect x="7" y="2.5" width="1.8" height="3.5" rx=".9" fill="#1967D2" />
-      <rect x="15.2" y="2.5" width="1.8" height="3.5" rx=".9" fill="#1967D2" />
-      <text x="12" y="18.6" textAnchor="middle" fontSize="8.5" fontWeight="700" fontFamily="Arial, sans-serif" fill="#1967D2">31</text>
-    </svg>
-  );
-}
-
 /**
- * The real logo of a source (Slack, Notion, Drive, Gmail, GitHub, Linear,
- * uploads, planned tools) inside a small tile. `tile={false}` renders the bare logo.
+ * The real logo of a source, shown bare. `tile` (default) reserves a square box of `tileSize`
+ * (default size × 1.8) so lists line up; `tile={false}` renders the mark at `size` inline.
  */
 export function SourceLogo({
   type,
@@ -131,26 +115,23 @@ export function SourceLogo({
 }) {
   const key = normaliseSourceType(type);
   const label = LABEL[key] ?? (type || "Source");
-  const Glyph = GLYPH[key];
 
-  const mark = PNG[key] ? (
-    <Image src={PNG[key]} alt="" width={size} height={size} style={{ width: size, height: size, objectFit: "contain" }} />
+  // Without the old tile behind it, the mark fills most of the box it is given.
+  const box = tileSize ?? Math.round(size * 1.8);
+  const markSize = tile ? Math.round(box * 0.72) : size;
+  const mark = LOGO[key] ? (
+    <Image src={LOGO[key]} alt="" width={markSize} height={markSize} unoptimized style={{ width: markSize, height: markSize, objectFit: "contain" }} />
   ) : key === "github" ? (
-    <GitHubMark size={size} />
-  ) : key === "google_calendar" ? (
-    <CalendarMark size={size} />
+    <GitHubMark size={markSize} />
   ) : key === "manual_upload" ? (
-    <Upload size={size * 0.85} />
-  ) : Glyph ? (
-    <Glyph size={size * 0.85} aria-hidden="true" />
+    <Upload size={markSize * 0.85} />
   ) : key ? (
-    <FileText size={size * 0.85} />
+    <FileText size={markSize * 0.85} />
   ) : (
-    <Database size={size * 0.85} />
+    <Database size={markSize * 0.85} />
   );
 
   if (!tile) return <span className={cn("ui-source-logo--bare", className)} role="img" aria-label={label} data-source={key}>{mark}</span>;
-  const box = tileSize ?? Math.round(size * 1.8);
   return (
     <span
       className={cn("ui-source-logo", className)}

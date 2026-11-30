@@ -6,9 +6,9 @@
 
 .in-container {
   /* Donut slices use the same severity colours as the priority badges:
-     Critical red, High red-amber, Medium amber, Low a neutral border tone. */
+     Critical red, High light red, Medium caution yellow, Low a neutral border tone. */
   --in-pie-1: var(--error);
-  --in-pie-2: color-mix(in srgb, var(--error) 55%, var(--warning));
+  --in-pie-2: color-mix(in srgb, var(--error) 60%, var(--surface));
   --in-pie-3: var(--warning);
   --in-pie-4: var(--border-strong);
   /* Second chart series: the secondary brand tint. */
@@ -828,7 +828,7 @@
 /* Severity colours, one place: a rail on the card, the icon well, the summary dots. */
 [data-severity] { --in-sev: var(--border-strong); --in-sev-soft: var(--surface-secondary); --in-sev-fg: var(--text-secondary); }
 [data-severity="critical"] { --in-sev: var(--error); --in-sev-soft: var(--error-soft); --in-sev-fg: var(--error); }
-[data-severity="high"] { --in-sev: color-mix(in srgb, var(--error) 70%, var(--warning)); --in-sev-soft: var(--error-soft); --in-sev-fg: var(--error); }
+[data-severity="high"] { --in-sev: color-mix(in srgb, var(--error) 70%, var(--surface)); --in-sev-soft: var(--error-soft); --in-sev-fg: var(--error); }
 [data-severity="medium"] { --in-sev: var(--warning); --in-sev-soft: var(--warning-soft); --in-sev-fg: var(--warning); }
 
 .in-sev-strip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
