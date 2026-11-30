@@ -12,40 +12,27 @@ Last updated: 2026-11-30. Branch: `claude/lucid-brown-fe5vnq` (pushed to GitHub)
 | W2 | Google, Slack, Notion, GitHub, Linear connectors on the pipeline; document ACLs in retrieval; SSO/SCIM/MFA/multi-workspace; compliance + public API; Stripe billing | 20–26 |
 | W3a | Workflow engine + approvals + agentic Ask; memory/insights/digests; Slack + Teams bots; integration fixes | 30–34 |
 | W3b | Jira + Confluence, HubSpot + Salesforce, Microsoft 365 (Outlook, OneDrive/SharePoint, Teams, Calendar), WhatsApp + Zendesk + Intercom, Asana + Dropbox + Box connectors; admin memory governance (M1) | 35, 40–44 |
+| W4 | Integration: group-shared documents, at-most-once workflow actions, Gmail push, big Drive syncs, every connector in the Sources UI, write-safe retries (429/503 only for POST/PATCH), memory topic column | 50, 51 |
+| W5a | Design foundation: tokens, grouped sidebar, top bar with New menu, `components/ui/fx/*`, PageHeader, StatTile | 60 |
 
-Supabase production project `gokycdqcfvczsdjsnwqr`: RLS enabled on all 22 original tables (migration
-`enable_rls_on_all_public_tables`). No other production schema changes applied yet.
+Supabase production project `gokycdqcfvczsdjsnwqr`: fully migrated on 2026-11-30. Named migrations
+`corely_000_extensions` (pg_trgm in `extensions`), `corely_001_schema_waves_1_to_4` (diff from baseline 31478bb, no
+drops), then `corely_sql_<file>` for every prisma/sql file except 011_pg_cron. Rehearsed first on a local copy of the
+production schema with sample data (1,302 tests passed against it). Advisor: only "RLS enabled, no policy" (deny-all
+by design) and `vector` in `public` (pre-existing).
 
-## In progress: Wave 4 (integration), two agents in parallel
+## In progress: Wave 5 page pass (five agents in parallel)
 
-All feature waves are merged (1,178 tests passed before Wave 4). Uncommitted work may be present in
-these paths.
+Brief: `learning/coordination/design-brief.md`. Areas and owners: Home + Ask Corely (note 61); Sources + Memory +
+Insights (62); Projects + Teams + Workflows + Approvals + Notifications (63); Settings + Profile + menu (64); auth +
+public site (65). Shared files (globals.css, components/ui, shell) are frozen during the page pass.
 
-| Agent | Area | Owns |
-|---|---|---|
-| W4A | Connectors + Sources UI follow-ups (e.g. Google Groups / group membership sync, Gmail push, large Drive syncs, calendars picker) | connectors and `app/dashboard/sources/**`; its learning note 50 |
-| W4B | Platform integration items (done, awaiting review): group-shared documents in ACLs, permission labels, `/api/usage` counts bot answers, at-most-once workflow actions (`needs_attention`), editing Ask proposals, `OrgMemory.topic` column, Turnstile CAPTCHA, learning index | `lib/document-access.ts`, settings permission labels, `app/api/usage`, `lib/workflows` + `lib/actions` (idempotency), Ask proposal card, `lib/memory` (topic), auth forms + `lib/captcha.ts`, `prisma/sql/100_group_members.sql` + `101_memory_topic.sql`, learning/51 |
+## Still to do
 
-To resume an area in a new session: read `learning/coordination/agent-brief.md` (the rules every agent follows),
-then the area's row above, `git log` for its last checkpoint, and finish it. Run its tests against a local
-`corely_test` database (see below), then commit it on its own.
-
-## Still to do after Wave 4
-
-1. Integration: allowlist new webhook verification functions in `app/api/route-auth.test.ts` (e.g. the Dropbox GET
-   challenge), full test suite, `next build`, local QA of every screen.
-2. Done in Wave 4 (W4B, learning/51): group-shared documents in the ACL check (connectors still have to fill
-   `external_group_members`), `/api/usage` counts bot answers, at-most-once workflow actions, editing an Ask
-   proposal, the `OrgMemory.topic` column, CAPTCHA on signup/forgot-password/login. Being done by W4A:
-   group membership sync, Gmail push via Pub/Sub, very large first Drive sync beyond Vercel's 300 s, extra
-   Google calendars picker (see its note 50).
-3. Desktop design pass (Vyapar desktop lessons + React Bits / UIBrik / UIArc), then `DESIGN.md`.
-4. Production DB: generate the migration from the production baseline (`git show 31478bb:prisma/schema.prisma`)
-   to the final schema with every `DROP INDEX` removed, plus every file in `prisma/sql/` (skip 011_pg_cron), and
-   apply it to Supabase as named migrations (owner approved this).
-5. Deploy: PR → `master`, verify the domain, screenshots for the owner (desktop + phone, light + dark).
-6. Owner checklist (keys, OAuth apps and redirect URIs, Stripe, Supabase `exports` bucket, pg_cron, Turnstile keys, decisions):
-   collected in the learning notes' "Still open / Needs from the owner" sections.
+1. Review and commit each page area; full tests; `next build`; screenshots (1440/390, light/dark).
+2. `DESIGN.md` at the repo root (coordinator).
+3. Deploy: PR to `master`, verify https://corely.krishilagrawal.dev, send screenshots to the owner.
+4. Owner checklist: see `docs/OWNER_CHECKLIST.md`.
 
 ## Local environment
 

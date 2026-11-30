@@ -6,6 +6,8 @@ import path from "node:path";
 // Tests that need Postgres read DATABASE_URL and are skipped when it isn't set
 // (see lib/test-utils.ts).
 export default defineConfig({
+  // tsconfig keeps `jsx: preserve` for Next; tests compile TSX with the automatic runtime.
+  oxc: { jsx: { runtime: "automatic" } },
   resolve: { alias: { "@": path.resolve(import.meta.dirname, ".") } },
   test: {
     environment: "node",
