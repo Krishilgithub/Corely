@@ -9,7 +9,7 @@ vi.mock("@/lib/jobs", () => ({
 
 const { GET, POST } = await import("./route");
 
-const SECRET = "test-cron-secret-0123456789";
+const SECRET = "test-cron-secret-0123456789"; // gitleaks:allow (fake test value)
 const req = (method: string, auth?: string) =>
   new NextRequest("http://test/api/cron/run", { method, headers: auth ? { authorization: auth } : {} });
 

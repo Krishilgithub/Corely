@@ -4,7 +4,7 @@ import { clearSlackEventHandlers, dispatchSlackEvent, onSlackEvent, slackEventTo
 
 vi.mock("@/lib/db", () => ({ prisma: { source: { findMany: vi.fn(async () => []) } } }));
 
-const secret = "8f742231b10e8888abcd99yyyzzz85a5";
+const secret = "8f742231b10e8888abcd99yyyzzz85a5"; // gitleaks:allow (fake test value)
 const sign = (body: string, ts: number, key = secret) => `v0=${createHmac("sha256", key).update(`v0:${ts}:${body}`).digest("hex")}`;
 
 describe("verifySlackSignature", () => {

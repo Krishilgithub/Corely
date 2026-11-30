@@ -27,7 +27,7 @@ describe("sanitizeNotificationText", () => {
 
     expect(sanitizeNotificationText("Fetch https://x.test/file?X-Amz-Signature=abc123&token=zzz failed")).toBe("Fetch https://x.test/file failed");
     expect(sanitizeNotificationText("Authorization: Bearer ya29.a0AfH6SMBxyzxyzxyzxyz")).not.toContain("ya29");
-    expect(sanitizeNotificationText("GitHub: ghp_abcdefghijklmnopqrstuvwxyz0123456789")).not.toContain("ghp_");
+    expect(sanitizeNotificationText("GitHub: ghp_abcdefghijklmnopqrstuvwxyz0123456789")).not.toContain("ghp_"); // gitleaks:allow (fake test value)
     expect(sanitizeNotificationText("Drive sync failed: Invalid `prisma.document.create()` invocation: unique constraint")).toBe(
       "Drive sync failed: an internal error occurred.",
     );

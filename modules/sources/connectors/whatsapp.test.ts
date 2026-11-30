@@ -299,7 +299,7 @@ describeDb("WhatsApp webhooks → inbox → day documents (Postgres)", () => {
       if (url.includes("/888/subscribed_apps")) return new Response(JSON.stringify({ success: true }), { status: 200 });
       return new Response("{}", { status: 404 });
     });
-    const base = { workspaceId: fx.workspace.id, userId: fx.user.id, token: "sys-user-token", phoneNumberId: phone, appSecret: "abcdef0123456789abcdef0123456789", connection: "manual" as const };
+    const base = { workspaceId: fx.workspace.id, userId: fx.user.id, token: "sys-user-token", phoneNumberId: phone, appSecret: "abcdef0123456789abcdef0123456789", connection: "manual" as const }; // gitleaks:allow (fake test value)
     await expect(connectWhatsappNumber({ ...base, wabaId: "999" }, { fetch: graph as unknown as typeof fetch })).rejects.toBeInstanceOf(WhatsappConnectError);
 
     const result = await connectWhatsappNumber({ ...base, wabaId: "888" }, { fetch: graph as unknown as typeof fetch });

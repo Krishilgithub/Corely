@@ -39,7 +39,7 @@ describeDb("WhatsApp manual connect and Zendesk subdomain prompt", async () => {
     const body = new URLSearchParams(fields).toString();
     return POST(new NextRequest("http://test/api/sources/whatsapp/connect", { method: "POST", body, headers: { "content-type": "application/x-www-form-urlencoded" } }));
   };
-  const valid = { phoneNumberId: PHONE, wabaId: "31337", accessToken: "EAAG" + "x".repeat(40), appSecret: "0123456789abcdef0123456789abcdef" };
+  const valid = { phoneNumberId: PHONE, wabaId: "31337", accessToken: "EAAG" + "x".repeat(40), appSecret: "0123456789abcdef0123456789abcdef" }; // gitleaks:allow (fake test value)
 
   it("shows the form (with the no-history notice) only to people who can connect sources", async () => {
     actAs(fx.users.dev);
