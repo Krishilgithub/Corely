@@ -1,3 +1,4 @@
+import { resolveSourceVisibility } from "@/lib/source-visibility";
 import type { StatusTone } from "@/components/ui/status-badge";
 
 /** A source row as GET /api/sources returns it. */
@@ -13,6 +14,18 @@ export interface Source {
   /** Last time the row changed. Used to spot syncs that stopped reporting. */
   updatedAt?: string;
   config: Record<string, unknown> | null;
+  /** Who can read it (resolved by the server: lib/source-visibility.ts). */
+  visibility?: Visibility;
+  /** Role ids it is shared with when visibility is "roles". */
+  sharedRoleIds?: string[];
+  ownerName?: string | null;
+  isOwner?: boolean;
+  /** The caller may read its documents (false: listed only so a sources:manage admin can administer it). */
+  canRead?: boolean;
+  /** The caller may sync it, change its scope, add or delete documents, disconnect it. */
+  canManage?: boolean;
+  /** The caller may change who can see it. */
+  canChangeVisibility?: boolean;
 }
 
 /** Source types that have a sync connector (see app/api/sources/[sourceId]/sync). */
@@ -115,15 +128,18 @@ export function formatDateTime(iso: string | null) {
 }
 
 /**
- * Who can get answers from a source. Stored as config.permissions.
- * "everyone" is shared with the whole workspace; anything else (unset or "admins")
- * is restricted: /api/ask and /api/search then allow only the owner, admins and
- * roles holding sources:read (see lib/source-access.ts).
+ * Who can get answers from a source (config.permissions, resolved by the server):
+ *   everyone  every member of the workspace
+ *   roles     members whose role is in sharedRoleIds
+ *   private   only the person who connected it
+ * Roles holding the opt-in "Read all sources" permission read every source.
+ * Inside a source, documents that are restricted in their tool are further limited to the
+ * people they are shared with there (CON-02).
  */
-export type Visibility = "everyone" | "admins";
+export type Visibility = "everyone" | "roles" | "private";
 
-export function visibilityOf(s: Pick<Source, "config">): Visibility {
-  return s.config?.permissions === "everyone" ? "everyone" : "admins";
+export function visibilityOf(s: Pick<Source, "config" | "type" | "visibility">): Visibility {
+  return s.visibility ?? resolveSourceVisibility({ type: s.type, config: s.config });
 }
 
 export const VISIBILITY: Record<Visibility, { label: string; title: string; description: string }> = {
@@ -132,10 +148,39 @@ export const VISIBILITY: Record<Visibility, { label: string; title: string; desc
     title: "Everyone in the workspace",
     description: "Every member of this workspace can get answers from this source in Ask Corely and search.",
   },
-  admins: {
-    label: "Restricted",
-    title: "Restricted",
-    description:
-      "Only the person who connected it, workspace admins and members whose role has the “View sources” permission.",
+  roles: {
+    label: "Some roles",
+    title: "Members with chosen roles",
+    description: "Only the person who connected it and members whose role you pick below.",
+  },
+  private: {
+    label: "Only owner",
+    title: "Only the person who connected it",
+    description: "Nobody else gets answers from it, except roles an admin gave “Read all sources”.",
   },
 };
+
+/** Short label for the card badge, e.g. "Some roles (2)". */
+export function visibilityLabel(s: Pick<Source, "config" | "type" | "visibility" | "sharedRoleIds">): string {
+  const v = visibilityOf(s);
+  if (v === "roles") {
+    const n = s.sharedRoleIds?.length ?? 0;
+    return n === 1 ? "1 role" : `${n} roles`;
+  }
+  return VISIBILITY[v].label;
+}
+
+/** How a document's access is shown in the documents dialog. */
+export interface DocumentAccess {
+  mode: "source" | "public" | "restricted";
+  principals: number;
+}
+
+export function documentAccessLabel(access: DocumentAccess | undefined): { label: string; restricted: boolean } {
+  if (!access || access.mode !== "restricted") return { label: "Everyone who can see the source", restricted: false };
+  const n = access.principals;
+  return {
+    label: n === 0 ? "Restricted: only the owner" : `Restricted: ${n} ${n === 1 ? "person or group" : "people/groups"}`,
+    restricted: true,
+  };
+}

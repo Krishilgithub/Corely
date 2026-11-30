@@ -446,7 +446,11 @@ export default function SourcesMain() {
               source={s}
               canWrite={canWrite}
               syncStarting={syncStarting.has(s.id)}
-              onOpen={(src) => (canWrite ? setSettings({ id: src.id, tab: "access" }) : setDocsSource(src))}
+              onOpen={(src) =>
+                (canWrite && src.canManage !== false) || src.canChangeVisibility
+                  ? setSettings({ id: src.id, tab: "access" })
+                  : setDocsSource(src)
+              }
               onMore={setSheetSource}
             />
           ))}
@@ -507,7 +511,8 @@ export default function SourcesMain() {
         />
       )}
       <SourceSettingsDialog
-        sourceId={canWrite ? settings?.id ?? null : null}
+        sourceId={settings?.id ?? null}
+        listed={settings ? sources.find((s) => s.id === settings.id) ?? null : null}
         initialTab={settings?.tab ?? "access"}
         onClose={() => setSettings(null)}
         onSaved={(syncStarted) => {
@@ -515,7 +520,7 @@ export default function SourcesMain() {
           void refresh();
         }}
       />
-      <ManageDocumentsDialog source={docsSource} canWrite={canWrite} onClose={() => setDocsSource(null)} onChanged={() => void refresh()} />
+      <ManageDocumentsDialog source={docsSource} canWrite={canWrite && docsSource?.canManage !== false} onClose={() => setDocsSource(null)} onChanged={() => void refresh()} />
       <SyncHistoryModal sourceId={historyId} onClose={() => setHistoryId(null)} />
     </div>
   );

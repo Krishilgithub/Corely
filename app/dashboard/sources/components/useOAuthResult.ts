@@ -3,9 +3,37 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { connectorFor, oauthErrorMessage, providerKey } from "./catalog";
+import { connectorFor, oauthErrorMessage, providerKey, providerName } from "./catalog";
 
 const RESULT_PARAMS = ["connected", "success", "error", "provider", "sourceId"];
+
+/**
+ * Codes the connect routes and callbacks add in Wave 2, before the catalog lists them:
+ *   forbidden   the person lacks the permission to connect sources (sources:write)
+ *   plan_limit  the workspace's plan allows no more sources (lib/billing/limits.ts)
+ * Anything else goes to the catalog's oauthErrorMessage.
+ */
+export function connectErrorMessage(code: string, provider: string | null): { title: string; description: string } {
+  const name = providerName(provider);
+  if (code === "forbidden") {
+    return {
+      title: `You can't connect ${name}`,
+      description:
+        "Your role doesn't allow connecting sources in this workspace. Ask a workspace admin to connect it or to give your role the “Connect and manage sources” permission.",
+    };
+  }
+  if (code === "plan_limit") {
+    return {
+      title: `${name} wasn't connected: plan limit reached`,
+      description:
+        "This workspace already has as many sources as its plan allows. An admin can upgrade in Settings → Billing, or disconnect a source you no longer need.",
+    };
+  }
+  return oauthErrorMessage(code, provider);
+}
+
+/** Retrying the same connect cannot fix these. */
+const NOT_RETRYABLE = new Set(["not_configured", "user_not_found", "forbidden", "plan_limit"]);
 
 /**
  * Reads the result an OAuth callback put in the URL
@@ -31,10 +59,11 @@ export function useOAuthResult(onConnected: (provider: string, sourceId: string 
       onConnected(providerKey(connected), params.get("sourceId"));
     } else if (error) {
       const provider = providerKey(params.get("provider"));
-      const { title, description } = oauthErrorMessage(error, provider);
+      const { title, description } = connectErrorMessage(error, provider);
       const connector = connectorFor(provider);
-      // Retrying cannot fix a server without credentials or a mismatched session.
-      const retryable = connector && error !== "not_configured" && error !== "user_not_found";
+      // Retrying cannot fix a server without credentials, a mismatched session, a missing
+      // permission or a full plan.
+      const retryable = connector && !NOT_RETRYABLE.has(error);
       toast.error(title, {
         description,
         duration: 12000,
@@ -43,6 +72,13 @@ export function useOAuthResult(onConnected: (provider: string, sourceId: string 
               label: "Try again",
               onClick: () => {
                 window.location.href = connector.connectPath;
+              },
+            }
+          : error === "plan_limit"
+          ? {
+              label: "View plans",
+              onClick: () => {
+                window.location.href = "/dashboard/settings/billing";
               },
             }
           : undefined,

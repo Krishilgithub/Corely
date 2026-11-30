@@ -505,30 +505,17 @@ export default function AskMain({
 
       let streamError: string | null = null;
       try {
-        let sessionId = activeSessionIdRef.current;
+        const sessionId = activeSessionIdRef.current;
         streamingSessionRef.current = sessionId;
 
-        if (!sessionId) {
-          const created = await apiFetch<{ id: string }>("/api/chats", {
-            method: "POST",
-            json: { title: turn.display.slice(0, 40) + (turn.display.length > 40 ? "..." : "") },
-            signal: controller.signal,
-          });
-          if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
-          sessionId = created.id;
-          streamingSessionRef.current = sessionId;
-          skipNextFetchRef.current = true;
-          activeSessionIdRef.current = sessionId;
-          setActiveSessionId(sessionId);
-          onNewMessage();
-        }
-
+        // Without a conversation the server creates one with the question (newSession) and
+        // announces it with a "session" event, so a refused question leaves no empty chat.
         const response = await fetch("/api/ask", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             question: turn.question,
-            sessionId,
+            ...(sessionId ? { sessionId } : { newSession: true, title: turn.display }),
             ...(scopeIds.length > 0 ? { sourceIds: scopeIds } : {}),
           }),
           signal: controller.signal,
@@ -537,6 +524,13 @@ export default function AskMain({
         if (!response.ok || !response.body) {
           if (response.status === 429) throw new Error("You're asking too quickly. Wait a moment, then try again.");
           if (response.status === 401) throw new Error("Your session has ended. Sign in again to continue.");
+          if (response.status === 402) {
+            const body = (await response.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(
+              body?.error ||
+                "This workspace has used its monthly AI budget. An admin can raise the limit in Settings → AI; it resets on the 1st."
+            );
+          }
           const body = (await response.json().catch(() => null)) as { error?: string } | null;
           throw new Error(body?.error && response.status < 500 ? body.error : "Corely couldn't answer right now. Try again in a moment.");
         }
@@ -560,7 +554,7 @@ export default function AskMain({
             const dataStr = line.slice(6).trim();
             if (dataStr === "[DONE]") continue;
             let parsed: {
-              type: "sources" | "text" | "no_knowledge" | "error" | "message_id";
+              type: "session" | "sources" | "text" | "citations" | "no_knowledge" | "error" | "message_id";
               sources?: SourceInfo[];
               text?: string;
               message?: string;
@@ -571,7 +565,22 @@ export default function AskMain({
             } catch {
               continue;
             }
-            if (parsed.type === "sources") {
+            if (parsed.type === "session" && parsed.id) {
+              // The server created the conversation for this question.
+              const newId = parsed.id;
+              streamingSessionRef.current = newId;
+              skipNextFetchRef.current = true;
+              activeSessionIdRef.current = newId;
+              setActiveSessionId(newId);
+              onNewMessage();
+            } else if (parsed.type === "citations") {
+              // The checked answer: citation markers that point at no source are removed.
+              // It is what was saved, so the screen matches the conversation after a reload.
+              if (typeof parsed.text === "string" && parsed.text) {
+                const verified = parsed.text;
+                patch((m) => ({ ...m, text: verified }));
+              }
+            } else if (parsed.type === "sources") {
               patch((m) => ({ ...m, sources: parsed.sources ?? [], sourcesReceived: true }));
             } else if (parsed.type === "message_id" && parsed.id) {
               // Use the saved id so feedback reaches the real message.

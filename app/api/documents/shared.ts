@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { errorResponse } from "@/lib/api-response";
+import { summarizeDocumentAccess } from "@/lib/document-access";
 
 /** Metadata a document list may show. Never rawContent: content is only read through Ask/search. */
 export const DOCUMENT_LIST_SELECT = {
@@ -13,8 +14,25 @@ export const DOCUMENT_LIST_SELECT = {
   sourceUpdatedAt: true,
   indexStatus: true,
   sourceId: true,
+  aclMode: true,
   source: { select: { id: true, name: true, type: true } },
 } satisfies Prisma.DocumentSelect;
+
+type ListedDocument = Prisma.DocumentGetPayload<{ select: typeof DOCUMENT_LIST_SELECT }>;
+
+/**
+ * Adds `access` to each listed document (CON-02): who can open it, as mirrored from its tool.
+ *   { mode: "source" | "public", principals: 0 }   everyone who can see the source
+ *   { mode: "restricted", principals: N }          only N people/groups (and the source's owner)
+ * The principals themselves (emails, ids) are never returned.
+ */
+export async function withAccessSummary<T extends Pick<ListedDocument, "id" | "aclMode">>(docs: T[]) {
+  const summary = await summarizeDocumentAccess(docs);
+  return docs.map(({ aclMode: _aclMode, ...d }) => {
+    void _aclMode;
+    return { ...d, access: summary.get(d.id) ?? { mode: "source" as const, principals: 0 } };
+  });
+}
 
 /** Keeps Source.itemsIndexed equal to the real number of documents. */
 export async function refreshSourceCount(sourceId: string) {

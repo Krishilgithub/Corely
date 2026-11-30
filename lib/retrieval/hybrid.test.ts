@@ -6,7 +6,7 @@ const generateEmbedding = vi.fn(async (...args: [string]): Promise<number[]> => 
   void args;
   throw new Error("no embeddings in tests");
 });
-vi.mock("@/lib/embeddings", () => ({ generateEmbedding }));
+vi.mock("@/lib/embeddings", () => ({ generateEmbedding, EMBEDDING_MODEL: "text-embedding-3-small" }));
 const rerankPassages = vi.fn();
 vi.mock("./rerank", () => ({ rerankPassages }));
 
@@ -88,9 +88,11 @@ describeDb("hybridSearch (DB)", async () => {
   });
 
   const visible = () => [src.A, src.B];
+  // A reader who owns none of these sources and holds no principals (documents here are all aclMode "source").
+  const access = { ownedSourceIds: [] as string[], principals: { userId: "", emails: [], domains: [], externalUsers: [] } };
 
   it("never returns chunks from sources outside the scope or from another workspace", async () => {
-    const r = await hybridSearch({ workspaceId, query: "Atlas launch timeline PLAT-412", sourceIds: visible(), embedding: vec([0]) });
+    const r = await hybridSearch({ workspaceId, query: "Atlas launch timeline PLAT-412", sourceIds: visible(), access, embedding: vec([0]) });
     const ids = r.chunks.map((c) => c.id);
     expect(ids.length).toBeGreaterThan(0);
     expect(ids).not.toContain(chunks.secret);
@@ -98,18 +100,18 @@ describeDb("hybridSearch (DB)", async () => {
     expect(new Set(r.chunks.map((c) => c.sourceId))).toEqual(new Set([src.A, src.B]));
 
     // Even a source id from another workspace passed by mistake does not leak.
-    const cross = await hybridSearch({ workspaceId, query: "Atlas launch", sourceIds: [src.Other], embedding: vec([0]) });
+    const cross = await hybridSearch({ workspaceId, query: "Atlas launch", sourceIds: [src.Other], access, embedding: vec([0]) });
     expect(cross.chunks).toEqual([]);
   });
 
   it("returns nothing (and runs no query) with an empty scope", async () => {
-    const r = await hybridSearch({ workspaceId, query: "Atlas", sourceIds: [], embedding: vec([0]) });
+    const r = await hybridSearch({ workspaceId, query: "Atlas", sourceIds: [], access, embedding: vec([0]) });
     expect(r.chunks).toEqual([]);
     expect(generateEmbedding).not.toHaveBeenCalled();
   });
 
   it("caps chunks per document so one document cannot take every slot", async () => {
-    const r = await hybridSearch({ workspaceId, query: "Atlas launch timeline", sourceIds: visible(), embedding: vec([0]), limit: 8, maxPerDocument: 3 });
+    const r = await hybridSearch({ workspaceId, query: "Atlas launch timeline", sourceIds: visible(), access, embedding: vec([0]), limit: 8, maxPerDocument: 3 });
     const fromAtlas = r.chunks.filter((c) => c.documentId === docs.atlas).length;
     expect(fromAtlas).toBe(3);
     expect(r.chunks.some((c) => c.id === chunks.pricing)).toBe(true);
@@ -118,7 +120,7 @@ describeDb("hybridSearch (DB)", async () => {
   });
 
   it("finds an exact identifier even when the embedding is unrelated", async () => {
-    const r = await hybridSearch({ workspaceId, query: "what is the status of PLAT-412", sourceIds: visible(), embedding: vec([100]) });
+    const r = await hybridSearch({ workspaceId, query: "what is the status of PLAT-412", sourceIds: visible(), access, embedding: vec([100]) });
     expect(r.chunks.map((c) => c.id)).toEqual([chunks.ticket]);
     expect(r.chunks[0].identifierHits).toBe(1);
     expect(r.chunks[0].matchedBy).toContain("identifier");
@@ -126,20 +128,20 @@ describeDb("hybridSearch (DB)", async () => {
   });
 
   it("accepts a full-text match containing every query term", async () => {
-    const r = await hybridSearch({ workspaceId, query: "vendor escalation procurement board", sourceIds: visible(), embedding: vec([100]) });
+    const r = await hybridSearch({ workspaceId, query: "vendor escalation procurement board", sourceIds: visible(), access, embedding: vec([100]) });
     const ids = r.chunks.map((c) => c.id);
     expect(ids).toContain(chunks.keyword);
     expect(ids).toContain(chunks.noembed); // chunks without an embedding are still searchable
   });
 
   it("answers 'no knowledge' for an unrelated question", async () => {
-    const r = await hybridSearch({ workspaceId, query: "holiday party catering menu", sourceIds: visible(), embedding: vec([200]) });
+    const r = await hybridSearch({ workspaceId, query: "holiday party catering menu", sourceIds: visible(), access, embedding: vec([200]) });
     expect(r.chunks).toEqual([]);
     expect(r.diagnostics.vectorCandidates).toBeGreaterThan(0);
   });
 
   it("falls back to keyword search when the embedding call fails", async () => {
-    const r = await hybridSearch({ workspaceId, query: "PLAT-412 vendor contract", sourceIds: visible() });
+    const r = await hybridSearch({ workspaceId, query: "PLAT-412 vendor contract", sourceIds: visible(), access });
     expect(generateEmbedding).toHaveBeenCalledOnce();
     expect(r.diagnostics.embeddingFailed).toBe(true);
     expect(r.chunks[0].id).toBe(chunks.ticket);
@@ -150,7 +152,7 @@ describeDb("hybridSearch (DB)", async () => {
     const project = await prisma.project.create({ data: { workspaceId, name: `Atlas ${tag}` } });
     await prisma.documentProject.create({ data: { documentId: docs.pricing, projectId: project.id, method: "manual", status: "confirmed" } });
     await prisma.documentProject.create({ data: { documentId: docs.atlas, projectId: project.id, method: "ai", status: "suggested" } });
-    const r = await hybridSearch({ workspaceId, query: "Atlas launch", sourceIds: visible(), projectId: project.id, embedding: vec([0]) });
+    const r = await hybridSearch({ workspaceId, query: "Atlas launch", sourceIds: visible(), access, projectId: project.id, embedding: vec([0]) });
     expect(r.chunks.map((c) => c.documentId)).toEqual([docs.pricing]);
   });
 
@@ -163,7 +165,7 @@ describeDb("hybridSearch (DB)", async () => {
     const r = await hybridSearch({
       workspaceId,
       query: "Atlas launch timeline",
-      sourceIds: visible(),
+      sourceIds: visible(), access,
       embedding: vec([0]),
       rerank: { workspaceId, userId: null },
     });
@@ -175,7 +177,7 @@ describeDb("hybridSearch (DB)", async () => {
 
   it("keeps the fused ranking when the reranker fails", async () => {
     rerankPassages.mockResolvedValue(null);
-    const r = await hybridSearch({ workspaceId, query: "Atlas launch timeline", sourceIds: visible(), embedding: vec([0]), rerank: { workspaceId } });
+    const r = await hybridSearch({ workspaceId, query: "Atlas launch timeline", sourceIds: visible(), access, embedding: vec([0]), rerank: { workspaceId } });
     expect(r.diagnostics.reranked).toBe(false);
     expect(r.chunks.length).toBeGreaterThan(1);
   });

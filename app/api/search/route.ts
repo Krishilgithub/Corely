@@ -4,7 +4,7 @@ import { successResponse, errorResponse } from "@/lib/api-response";
 import { prisma } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
-import { hybridSearch, resolveSourceScope } from "@/lib/retrieval";
+import { hybridSearch, resolveRetrievalScope } from "@/lib/retrieval";
 
 export const dynamic = "force-dynamic";
 
@@ -41,12 +41,14 @@ export async function POST(request: NextRequest) {
       if (!project) return errorResponse("Project not found", 404);
     }
 
-    // Permission-aware: only sources this user may read.
-    const scoped = await resolveSourceScope(user, sourceIds);
+    // Permission-aware: only sources this user may read, and only documents they may open
+    // in the source tool (CON-02).
+    const scope = await resolveRetrievalScope(user, sourceIds);
     const { chunks } = await hybridSearch({
       workspaceId,
       query,
-      sourceIds: scoped,
+      sourceIds: scope.sourceIds,
+      access: scope,
       projectId: projectId ?? null,
       limit,
       candidates: 30,

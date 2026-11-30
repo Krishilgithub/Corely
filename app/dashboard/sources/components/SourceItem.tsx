@@ -12,6 +12,7 @@ import {
   formatDateTime,
   isSyncable,
   sourceAccount,
+  visibilityLabel,
   visibilityOf,
   type Source,
 } from "./source-utils";
@@ -42,18 +43,23 @@ export function SourceItem({
   syncStarting: boolean;
   actions: SourceActions;
 }) {
+  // Per source: the server says what this person may do with it (GET /api/sources).
+  const manage = canWrite && (source.canManage ?? true);
+  const changeAccess = source.canChangeVisibility ?? manage;
   const status = displayStatus(source);
   const meta = DISPLAY_STATUS[status];
   const visibility = VISIBILITY[visibilityOf(source)];
+  const accessLabel = visibilityLabel(source);
+  const accessTitle = `${visibility.description}${source.ownerName && !source.isOwner ? ` Connected by ${source.ownerName}.` : ""}`;
   const connector = connectorFor(source.type);
   const syncable = isSyncable(source.type);
   const isUploads = status === "uploads";
   const busy = status === "syncing" || syncStarting;
 
   const menu: RowMenuItem[] = [];
-  if (canWrite) {
+  if (manage || changeAccess) {
     menu.push({
-      label: connector?.scope ? "Access and scope" : "Access settings",
+      label: connector?.scope && manage ? "Access and scope" : "Access settings",
       icon: <Settings2 aria-hidden="true" />,
       onSelect: () => actions.onSettings(source, "access"),
     });
@@ -64,18 +70,18 @@ export function SourceItem({
     onSelect: () => actions.onHistory(source),
   });
   menu.push({
-    label: canWrite ? "Manage documents" : "View documents",
+    label: manage ? "Manage documents" : "View documents",
     icon: <FileText aria-hidden="true" />,
     onSelect: () => actions.onDocuments(source),
   });
-  if (canWrite && source.type === "google_drive") {
+  if (manage && source.type === "google_drive") {
     menu.push({
       label: "Add another folder",
       icon: <Copy aria-hidden="true" />,
       onSelect: () => actions.onDuplicate(source),
     });
   }
-  if (canWrite) {
+  if (manage) {
     menu.push({ kind: "divider" });
     menu.push({
       label: isUploads ? "Delete uploads" : "Disconnect source",
@@ -112,7 +118,7 @@ export function SourceItem({
                 ? "This sync hasn't reported progress for over 15 minutes and has probably stopped."
                 : source.errorMessage || "The last sync failed without an error message."}
             </span>
-            {canWrite && syncable && (
+            {manage && syncable && (
               <span className="src-source__error-actions">
                 <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => actions.onSync(source)} disabled={syncStarting}>
                   <RefreshCw aria-hidden="true" className={syncStarting ? "animate-spin" : ""} />
@@ -153,19 +159,19 @@ export function SourceItem({
         <div className="src-source__cell src-source__access">
           <dt className="src-source__label">Who can see it</dt>
           <dd>
-            {canWrite ? (
+            {changeAccess ? (
               <button
                 type="button"
                 className="ui-badge ui-badge--neutral src-access-btn"
-                title={`${visibility.description} Select to change.`}
-                aria-label={`Visibility: ${visibility.label}. Change who can see ${source.name}`}
+                title={`${accessTitle} Select to change.`}
+                aria-label={`Visibility: ${accessLabel}. Change who can see ${source.name}`}
                 onClick={() => actions.onSettings(source, "access")}
               >
-                {visibility.label}
+                {accessLabel}
               </button>
             ) : (
-              <span className="ui-badge ui-badge--neutral" title={visibility.description}>
-                {visibility.label}
+              <span className="ui-badge ui-badge--neutral" title={accessTitle}>
+                {accessLabel}
               </span>
             )}
           </dd>
@@ -173,7 +179,7 @@ export function SourceItem({
       </dl>
 
       {/* Main action */}
-      {canWrite && (syncable || isUploads) && (
+      {manage && (syncable || isUploads) && (
         <div className="src-source__sync">
           {isUploads ? (
             <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={actions.onUpload}>

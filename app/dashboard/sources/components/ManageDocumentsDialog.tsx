@@ -1,15 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { FileText, Loader2, Plus, Search, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FileText, Loader2, Lock, Plus, Search, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ErrorState, Pagination } from "@/components/ui/feedback";
+import { ErrorState } from "@/components/ui/feedback";
 import { Select } from "@/components/ui/select";
 import { apiFetch, errorMessage } from "@/lib/client-api";
-import { sourceTypeLabel, type Source } from "./source-utils";
+import { documentAccessLabel, sourceTypeLabel, type DocumentAccess, type Source } from "./source-utils";
 
 interface ManageDoc {
   id: string;
@@ -17,9 +17,19 @@ interface ManageDoc {
   fileType: string | null;
   indexedAt: string | null;
   updatedAt: string;
+  /** Who can open it, mirrored from its tool (CON-02). */
+  access?: DocumentAccess;
 }
 
-const PAGE_SIZE = 25;
+interface DocPage {
+  documents?: ManageDoc[];
+  hasMore?: boolean;
+  nextCursor?: string | null;
+}
+
+/** Documents fetched per request; "Show more" fetches the next page with the cursor. */
+const PAGE_SIZE = 50;
+const SEARCH_DEBOUNCE_MS = 300;
 
 function fileTypeLabel(t: string | null) {
   if (!t) return "File";
@@ -28,8 +38,8 @@ function fileTypeLabel(t: string | null) {
 }
 
 /**
- * Documents indexed under one source: search, page through, delete (with
- * confirmation), and add a plain-text document by hand.
+ * Documents indexed under one source: search by title (server side), page through with a
+ * cursor, see who can open each one, delete (with confirmation), and add text by hand.
  */
 export function ManageDocumentsDialog({
   source,
@@ -48,8 +58,13 @@ export function ManageDocumentsDialog({
   const [docs, setDocs] = useState<ManageDoc[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
+  const [searched, setSearched] = useState("");
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  // Only the latest request may update the list (typing fires several).
+  const requestRef = useRef(0);
 
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
@@ -60,32 +75,70 @@ export function ManageDocumentsDialog({
   const sourceId = source?.id ?? null;
   const toolName = source ? sourceTypeLabel(source.type) : "";
 
-  const load = useCallback(async (id: string) => {
+  const pageUrl = (id: string, q: string, cursor?: string | null) => {
+    const params = new URLSearchParams({ sourceId: id, limit: String(PAGE_SIZE) });
+    if (q) params.set("q", q);
+    if (cursor) params.set("cursor", cursor);
+    return `/api/documents?${params.toString()}`;
+  };
+
+  // First page for a source and title search.
+  const load = useCallback(async (id: string, q: string) => {
+    const req = ++requestRef.current;
     setDocs(null);
     setLoadError(null);
+    setMoreError(null);
+    setNextCursor(null);
     try {
-      const data = await apiFetch<{ documents?: ManageDoc[] }>(`/api/documents?sourceId=${encodeURIComponent(id)}`);
+      const data = await apiFetch<DocPage>(pageUrl(id, q));
+      if (req !== requestRef.current) return;
       setDocs(data?.documents ?? []);
+      setNextCursor(data?.hasMore ? data.nextCursor ?? null : null);
+      setSearched(q);
     } catch (err) {
+      if (req !== requestRef.current) return;
       setLoadError(errorMessage(err, "Couldn't load the documents for this source."));
     }
   }, []);
 
+  const loadMore = async () => {
+    if (!sourceId || !nextCursor || loadingMore) return;
+    const req = requestRef.current;
+    setLoadingMore(true);
+    setMoreError(null);
+    try {
+      const data = await apiFetch<DocPage>(pageUrl(sourceId, searched, nextCursor));
+      if (req !== requestRef.current) return;
+      const more = data?.documents ?? [];
+      setDocs((prev) => {
+        const seen = new Set((prev ?? []).map((d) => d.id));
+        return [...(prev ?? []), ...more.filter((d) => !seen.has(d.id))];
+      });
+      setNextCursor(data?.hasMore ? data.nextCursor ?? null : null);
+    } catch (err) {
+      if (req === requestRef.current) setMoreError(errorMessage(err, "Couldn't load more documents."));
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
   useEffect(() => {
     if (!sourceId) return;
     setQuery("");
-    setPage(1);
     setAdding(false);
-    void load(sourceId);
+    void load(sourceId, "");
   }, [sourceId, load]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (docs ?? []).filter((d) => !q || d.title.toLowerCase().includes(q));
-  }, [docs, query]);
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  // Title search runs on the server (the list is paged), shortly after typing stops.
+  useEffect(() => {
+    if (!sourceId) return;
+    const q = query.trim();
+    if (q === searched) return;
+    const t = window.setTimeout(() => void load(sourceId, q), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(t);
+  }, [query, searched, sourceId, load]);
+
+  const visible = docs ?? [];
 
   const remove = async (doc: ManageDoc) => {
     if (!source) return;
@@ -125,13 +178,12 @@ export function ManageDocumentsDialog({
         method: "POST",
         json: { sourceId: source.id, title: title.trim(), fileType: fileType || "manual_upload", rawContent: content.trim() },
       });
-      if (data?.document) setDocs((prev) => [data.document, ...(prev ?? [])]);
+      if (data?.document && !searched) setDocs((prev) => [data.document, ...(prev ?? [])]);
       if (data?.warning) toast.warning(`“${title.trim()}” was saved with a problem`, { description: data.warning });
       else toast.success(`Indexed “${title.trim()}”`);
       setTitle("");
       setContent("");
       setAdding(false);
-      setPage(1);
       onChanged();
     } catch (err) {
       toast.error("The document wasn't indexed", { description: errorMessage(err) });
@@ -164,10 +216,7 @@ export function ManageDocumentsDialog({
                 placeholder="Search by title"
                 aria-label="Search documents by title"
                 value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setPage(1);
-                }}
+                onChange={(e) => setQuery(e.target.value)}
               />
             </div>
           )}
@@ -253,20 +302,20 @@ export function ManageDocumentsDialog({
             </div>
           </form>
         ) : loadError ? (
-          <ErrorState title="Couldn't load documents" message={loadError} onRetry={() => sourceId && void load(sourceId)} />
+          <ErrorState title="Couldn't load documents" message={loadError} onRetry={() => sourceId && void load(sourceId, query.trim())} />
         ) : docs === null ? (
           <div className="src-skeleton-list" aria-busy="true" aria-label="Loading documents">
             {[1, 2, 3, 4].map((n) => (
               <div key={n} className="ui-skeleton src-skeleton-line" />
             ))}
           </div>
-        ) : filtered.length === 0 ? (
+        ) : visible.length === 0 ? (
           <EmptyState
             compact
             icon={<FileText />}
-            title={query.trim() ? `No documents match “${query}”` : "Nothing indexed yet"}
+            title={searched ? `No documents match “${searched}”` : "Nothing indexed yet"}
             description={
-              query.trim()
+              searched
                 ? "Try another title."
                 : source?.type === "manual_upload"
                 ? "Upload a file or add text to index it here."
@@ -276,8 +325,9 @@ export function ManageDocumentsDialog({
         ) : (
           <>
             <p className="type-caption" aria-live="polite">
-              {filtered.length.toLocaleString()} document{filtered.length === 1 ? "" : "s"}
-              {query.trim() ? ` matching “${query}”` : ""}
+              {nextCursor ? `Showing the first ${visible.length.toLocaleString()}` : `${visible.length.toLocaleString()}`} document
+              {visible.length === 1 && !nextCursor ? "" : "s"}
+              {searched ? ` matching “${searched}”` : ""}. Items shared with specific people in {toolName || "their tool"} are listed only for them and for whoever connected this source.
             </p>
             <div className="ui-table-wrap">
               <table className="ui-table src-doc-table">
@@ -296,11 +346,24 @@ export function ManageDocumentsDialog({
                 <tbody>
                   {visible.map((doc) => {
                     const deleting = deletingId === doc.id;
+                    const access = documentAccessLabel(doc.access);
                     return (
                       <tr key={doc.id} className={deleting ? "is-pending" : undefined}>
                         <td>
                           <div className="src-doc-title" title={doc.title}>
                             {doc.title}
+                          </div>
+                          <div
+                            className="type-caption"
+                            style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}
+                            title={
+                              access.restricted
+                                ? `Shared with specific people in ${toolName}. Only they (matched by email or connected account) and the person who connected this source see it in Corely.`
+                                : "Anyone who can see this source can get answers from it."
+                            }
+                          >
+                            {access.restricted ? <Lock size={12} aria-hidden="true" /> : <Users size={12} aria-hidden="true" />}
+                            <span>{access.label}</span>
                           </div>
                         </td>
                         <td>
@@ -327,7 +390,28 @@ export function ManageDocumentsDialog({
                 </tbody>
               </table>
             </div>
-            <Pagination page={currentPage} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={setPage} />
+            {(nextCursor || moreError) && (
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+                {moreError && <p className="type-caption" role="alert">{moreError}</p>}
+                <button
+                  type="button"
+                  className="ui-btn ui-btn--secondary ui-btn--sm"
+                  onClick={() => void loadMore()}
+                  disabled={loadingMore}
+                  aria-busy={loadingMore}
+                >
+                  {loadingMore ? (
+                    <>
+                      <Loader2 className="animate-spin" aria-hidden="true" /> Loading…
+                    </>
+                  ) : moreError ? (
+                    "Try again"
+                  ) : (
+                    "Show more"
+                  )}
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>

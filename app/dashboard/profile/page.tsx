@@ -11,6 +11,7 @@ import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useRefreshHandler } from "@/lib/mobile";
 import { useAuth } from "../../lib/auth-context";
 import { useTheme } from "../../../components/ThemeProvider";
+import { ConnectedAccounts } from "./ConnectedAccounts";
 
 // Layout and form styles come from app/dashboard/settings/settings-layout.css,
 // so this page matches the Settings page.
@@ -439,6 +440,8 @@ export default function ProfilePage() {
                       </div>
                     </div>
                   </div>
+
+                  <ConnectedAccounts />
                 </>
               )}
 

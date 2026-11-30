@@ -5,6 +5,8 @@ import { actAs, createAccessFixture, type AccessFixture } from "@/lib/test-acces
 import { prisma } from "@/lib/db";
 
 vi.mock("@/lib/auth-server", async () => (await import("@/lib/test-access-fixtures")).authMock);
+// Plan limits are tested in lib/billing; the fixture workspace (free plan) has more sources than it allows.
+process.env.BILLING_ENFORCEMENT = "off";
 
 // The real pipeline chunks and embeds (agent A3). Here it only writes the document row, so
 // the routes' permission logic is tested without an embedding provider.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Folder, GitBranch, Info, Lock, Search } from "lucide-react";
+import { Folder, GitBranch, Info, Lock, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
 import { ErrorState } from "@/components/ui/feedback";
@@ -24,21 +24,28 @@ interface Repo {
 }
 
 type ScopeItem = { id: string; name: string; hint?: string };
+type Role = { id: string; name: string };
+
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 type Tab = "access" | "scope";
 
 /**
- * Per-source settings: who can see the source (every type), and what to index
- * (Google Drive folders, GitHub repositories). Saves through
- * POST /api/sources/:id/config, sending only what changed.
+ * Per-source settings: who can see the source (everyone, chosen roles or only its owner),
+ * and what to index (Google Drive folders, GitHub repositories). Saves through
+ * POST /api/sources/:id/config, sending only what changed. What the caller may change comes
+ * from GET /api/sources (`listed`): canChangeVisibility for access, canManage for scope.
  */
 export function SourceSettingsDialog({
   sourceId,
+  listed,
   initialTab,
   onClose,
   onSaved,
 }: {
   /** The dialog is open while this is set. */
   sourceId: string | null;
+  /** The source's row from GET /api/sources (visibility, sharedRoleIds, canManage…). */
+  listed?: Source | null;
   initialTab: Tab;
   onClose: () => void;
   /** Called after a save. `syncStarted` is true when a new sync was kicked off. */
@@ -49,10 +56,18 @@ export function SourceSettingsDialog({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(initialTab);
 
-  const [visibility, setVisibility] = useState<Visibility>("admins");
+  const [visibility, setVisibility] = useState<Visibility>("private");
+  const [roleIds, setRoleIds] = useState<string[]>([]);
+  const [roles, setRoles] = useState<Role[] | null>(null);
+  const [rolesError, setRolesError] = useState<string | null>(null);
   const [scopeMode, setScopeMode] = useState<"all" | "selected">("all");
   const [selected, setSelected] = useState<string[]>([]);
-  const [initial, setInitial] = useState<{ visibility: Visibility; scopeMode: "all" | "selected"; selected: string[] } | null>(null);
+  const [initial, setInitial] = useState<{
+    visibility: Visibility;
+    roleIds: string[];
+    scopeMode: "all" | "selected";
+    selected: string[];
+  } | null>(null);
 
   const [items, setItems] = useState<ScopeItem[] | null>(null);
   const [itemsError, setItemsError] = useState<string | null>(null);
@@ -60,7 +75,20 @@ export function SourceSettingsDialog({
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const scopeKind = connectorFor(source?.type)?.scope;
+  const canManage = source?.canManage ?? true;
+  const canChangeAccess = source?.canChangeVisibility ?? canManage;
+  // Scope (folders / repositories) is part of administering the source.
+  const scopeKind = canManage ? connectorFor(source?.type)?.scope : undefined;
+
+  const loadRoles = useCallback(async () => {
+    setRolesError(null);
+    try {
+      const data = await apiFetch<Role[]>("/api/teams/roles");
+      setRoles((data ?? []).map((r) => ({ id: r.id, name: r.name })));
+    } catch (err) {
+      setRolesError(errorMessage(err, "Couldn't load the workspace roles."));
+    }
+  }, []);
 
   const loadItems = useCallback(async (id: string, kind: "folders" | "repos") => {
     setItemsLoading(true);
@@ -87,11 +115,24 @@ export function SourceSettingsDialog({
       setItems(null);
       setQuery("");
       try {
-        const s = await apiFetch<Source>(`/api/sources/${id}/status`);
+        const status = await apiFetch<Source>(`/api/sources/${id}/status`);
+        // The list row carries the resolved visibility and what this person may do.
+        const s: Source = listed && listed.id === id
+          ? {
+              ...status,
+              visibility: listed.visibility,
+              sharedRoleIds: listed.sharedRoleIds,
+              canManage: listed.canManage,
+              canChangeVisibility: listed.canChangeVisibility,
+              ownerName: listed.ownerName,
+              isOwner: listed.isOwner,
+            }
+          : status;
         const config = s.config ?? {};
         const vis = visibilityOf(s);
+        const shared = s.sharedRoleIds ?? [];
         let ids: string[] = [];
-        const kind = connectorFor(s.type)?.scope;
+        const kind = s.canManage === false ? undefined : connectorFor(s.type)?.scope;
         if (kind === "folders") {
           if (Array.isArray(config.folderIds)) ids = config.folderIds as string[];
           else if (typeof config.folderId === "string") ids = [config.folderId];
@@ -101,15 +142,19 @@ export function SourceSettingsDialog({
         const mode = ids.length > 0 ? "selected" : "all";
         setSource(s);
         setVisibility(vis);
+        setRoleIds(shared);
         setScopeMode(mode);
         setSelected(ids);
-        setInitial({ visibility: vis, scopeMode: mode, selected: ids });
+        setInitial({ visibility: vis, roleIds: shared, scopeMode: mode, selected: ids });
         if (kind) void loadItems(id, kind);
+        if (s.canChangeVisibility !== false) void loadRoles();
       } catch (err) {
         setLoadError(errorMessage(err, "Couldn't load this source's settings."));
       }
     },
-    [loadItems]
+    // `listed` is read once per open; a refresh of the list must not reload the dialog.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [loadItems, loadRoles]
   );
 
   useEffect(() => {
@@ -118,7 +163,11 @@ export function SourceSettingsDialog({
     void load(sourceId);
   }, [sourceId, initialTab, load]);
 
-  const accessChanged = !!initial && visibility !== initial.visibility;
+  const accessChanged =
+    !!initial &&
+    canChangeAccess &&
+    (visibility !== initial.visibility || (visibility === "roles" && !sameSet(roleIds, initial.roleIds)));
+  const accessInvalid = canChangeAccess && visibility === "roles" && roleIds.length === 0;
   // A new Drive or GitHub source waits here for its scope; saving starts its first sync.
   const firstSync = !!source && !!scopeKind && !source.lastSyncedAt && source.status !== "syncing";
   const scopeChanged =
@@ -136,11 +185,15 @@ export function SourceSettingsDialog({
   }, [items, query]);
 
   const toggle = (id: string) => setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const toggleRole = (id: string) => setRoleIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   const save = async () => {
     if (!source || !initial) return;
     const body: Record<string, unknown> = {};
-    if (accessChanged) body.permissions = visibility;
+    if (accessChanged) {
+      body.permissions = visibility;
+      if (visibility === "roles") body.sharedRoleIds = roleIds;
+    }
     if (scopeChanged && scopeKind === "folders") {
       const ids = scopeMode === "all" ? [] : selected;
       // Folder names are stored for display; keep saved names for folders that did not load.
@@ -174,7 +227,7 @@ export function SourceSettingsDialog({
         });
       }
     } else {
-      toast.success(`Visibility set to ${VISIBILITY[visibility].label}`, { description: VISIBILITY[visibility].description });
+      toast.success(`Visibility set to ${VISIBILITY[visibility].title}`, { description: VISIBILITY[visibility].description });
     }
     setSaving(false);
     onSaved(syncStarted);
@@ -201,7 +254,7 @@ export function SourceSettingsDialog({
             type="button"
             className="ui-btn ui-btn--primary"
             onClick={save}
-            disabled={!source || saving || (!accessChanged && !scopeChanged) || scopeInvalid}
+            disabled={!source || saving || (!accessChanged && !scopeChanged) || scopeInvalid || accessInvalid}
             aria-busy={saving}
           >
             {saving ? "Saving…" : scopeChanged ? "Save and sync" : "Save changes"}
@@ -238,10 +291,18 @@ export function SourceSettingsDialog({
           )}
 
           {tab === "access" && (
-            <fieldset className="src-option-list">
+            <fieldset className="src-option-list" disabled={!canChangeAccess}>
               <legend className="type-heading src-legend-title">Who can see this source</legend>
-              <p className="type-caption">Controls who gets answers from this source in Ask Corely and search.</p>
-              {(["everyone", "admins"] as Visibility[]).map((v) => (
+              <p className="type-caption">
+                Controls who gets answers from this source in Ask Corely and search.
+                {source.ownerName && !source.isOwner ? ` Connected by ${source.ownerName}.` : ""}
+              </p>
+              {!canChangeAccess && (
+                <p className="type-caption">
+                  Only the person who connected it, or an admin who can manage sources, can change this.
+                </p>
+              )}
+              {(["everyone", "roles", "private"] as Visibility[]).map((v) => (
                 <label key={v} className={`src-option ${visibility === v ? "is-selected" : ""}`}>
                   <input type="radio" name="src-visibility" value={v} checked={visibility === v} onChange={() => setVisibility(v)} />
                   <span className="src-option__text">
@@ -250,11 +311,51 @@ export function SourceSettingsDialog({
                   </span>
                 </label>
               ))}
+
+              {visibility === "roles" && (
+                <div className="src-scope-picker">
+                  {rolesError ? (
+                    <ErrorState compact title="Couldn't load roles" message={rolesError} onRetry={() => void loadRoles()} />
+                  ) : !roles ? (
+                    <div className="src-skeleton-list" aria-busy="true" aria-label="Loading roles">
+                      {[1, 2].map((i) => (
+                        <div key={i} className="ui-skeleton src-skeleton-line" />
+                      ))}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="src-picker" role="group" aria-label="Roles that can see this source">
+                        {roles.length === 0 ? (
+                          <p className="src-picker__empty type-caption">This workspace has no roles yet.</p>
+                        ) : (
+                          roles.map((role) => {
+                            const on = roleIds.includes(role.id);
+                            return (
+                              <label key={role.id} className={`src-picker__row ${on ? "is-selected" : ""}`}>
+                                <span className="src-picker__name">
+                                  <ShieldCheck size={16} aria-hidden="true" />
+                                  <span>{role.name}</span>
+                                </span>
+                                <input type="checkbox" className="src-checkbox" checked={on} onChange={() => toggleRole(role.id)} />
+                              </label>
+                            );
+                          })
+                        )}
+                      </div>
+                      <p className="type-caption" aria-live="polite">
+                        {roleIds.length === 0 ? "Choose at least one role." : `${roleIds.length} ${roleIds.length === 1 ? "role" : "roles"} selected.`}
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+
               <div className="src-note">
                 <Info aria-hidden="true" />
                 <p>
-                  Visibility applies to the whole source. Corely doesn&apos;t copy {typeName}&apos;s own sharing settings yet, so
-                  everything indexed from it is visible to whoever can see this source, even items that are private in {typeName}.
+                  This applies to the whole source. Inside it, items that {typeName} reports as shared with specific people are only
+                  shown to those people, matched by their email or a connected account (Profile → Connected accounts). Manage
+                  documents shows each item&apos;s access.
                   {scopeKind ? ` Use the ${scopeKind === "repos" ? "Repositories" : "Folders"} tab to leave content out.` : ""}
                 </p>
               </div>

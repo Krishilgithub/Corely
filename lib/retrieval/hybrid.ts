@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { generateEmbedding } from "@/lib/embeddings";
+import { generateEmbedding, EMBEDDING_MODEL } from "@/lib/embeddings";
+import { documentAclSql, type DocumentAccessContext } from "@/lib/document-access";
 import { adaptiveThreshold, mmrSelect, rankByScore, reciprocalRankFusion } from "./fusion";
 import { extractIdentifiers, likePattern, normaliseQuery } from "./query";
 import { rerankPassages, type RerankContext } from "./rerank";
@@ -12,8 +13,13 @@ import { rerankPassages, type RerankContext } from "./rerank";
  * Claude model, and diversified with MMR so one document cannot take every slot.
  *
  * Every query is restricted to `sourceIds`, which the caller must already have
- * limited to sources the user may read (see resolveSourceScope).
- * Indexes: prisma/sql/020_search.sql.
+ * limited to sources the user may read, and to documents the user may open in
+ * their tool (`access`, CON-02). Both filters sit in each retriever's WHERE
+ * clause, before ORDER BY / LIMIT: a document the user can't open never takes a
+ * candidate slot. Get both from resolveRetrievalScope.
+ * Vector matches only use chunks embedded with the current EMBEDDING_MODEL
+ * (or legacy rows with no model recorded).
+ * Indexes: prisma/sql/020_search.sql, prisma/sql/030_document_access.sql.
  */
 
 export interface RetrievedChunk {
@@ -49,6 +55,8 @@ export interface HybridSearchOptions {
   query: string;
   /** Sources the caller may read, already intersected with any user filter. */
   sourceIds: string[];
+  /** The reader's own sources and principals, for document ACLs (from resolveRetrievalScope). */
+  access: Pick<DocumentAccessContext, "ownedSourceIds" | "principals">;
   projectId?: string | null;
   /** Results returned (default 8). */
   limit?: number;
@@ -100,9 +108,13 @@ interface DetailRow {
   similarity: number | null;
 }
 
-function scopeSql(opts: { workspaceId: string; sourceIds: string[]; projectId?: string | null }) {
+/** HNSW candidates examined per vector query; filters run inside the scan, so give it room. */
+const HNSW_EF_SEARCH = 200;
+
+function scopeSql(opts: Pick<HybridSearchOptions, "workspaceId" | "sourceIds" | "projectId" | "access">) {
   return Prisma.sql`dc.workspace_id = ${opts.workspaceId}::uuid
     AND dc.source_id = ANY(${opts.sourceIds}::uuid[])
+    AND ${documentAclSql(opts.access, Prisma.sql`dc.document_id`)}
     ${opts.projectId
       ? Prisma.sql`AND EXISTS (SELECT 1 FROM document_projects dp WHERE dp.document_id = dc.document_id AND dp.project_id = ${opts.projectId}::uuid AND dp.status = 'confirmed')`
       : Prisma.empty}`;
@@ -123,6 +135,27 @@ function emptyResult(extra: Partial<HybridSearchDiagnostics> = {}): HybridSearch
       ...extra,
     },
   };
+}
+
+/** Chunks whose vector came from the current model (NULL = written before models were recorded). */
+const currentModelSql = Prisma.sql`(dc.embedding_model IS NULL OR dc.embedding_model = ${EMBEDDING_MODEL})`;
+
+/**
+ * Nearest chunks by cosine distance. The scope and ACL filters run inside the HNSW scan, which
+ * only examines ef_search candidates; raising it for this transaction keeps restricted or
+ * out-of-scope chunks from starving the result (pgvector < 0.8 has no iterative scan).
+ */
+async function vectorCandidates(vectorLiteral: string, scope: Prisma.Sql, n: number) {
+  const [, rows] = await prisma.$transaction([
+    prisma.$executeRawUnsafe(`SET LOCAL hnsw.ef_search = ${Math.min(1000, Math.max(HNSW_EF_SEARCH, Math.floor(n)))}`),
+    prisma.$queryRaw<{ id: string; similarity: number }[]>`
+      SELECT dc.id, 1 - (dc.embedding <=> ${vectorLiteral}::vector) AS similarity
+      FROM document_chunks dc
+      WHERE ${scope} AND dc.embedding IS NOT NULL AND ${currentModelSql}
+      ORDER BY dc.embedding <=> ${vectorLiteral}::vector
+      LIMIT ${n}`,
+  ]);
+  return rows;
 }
 
 export async function hybridSearch(opts: HybridSearchOptions): Promise<HybridSearchResult> {
@@ -151,12 +184,7 @@ export async function hybridSearch(opts: HybridSearchOptions): Promise<HybridSea
   // 2. Three retrievers in parallel; each returns ids best-first.
   const [vectorRows, ftsRows, identRows] = await Promise.all([
     vectorLiteral
-      ? prisma.$queryRaw<{ id: string; similarity: number }[]>`
-          SELECT dc.id, 1 - (dc.embedding <=> ${vectorLiteral}::vector) AS similarity
-          FROM document_chunks dc
-          WHERE ${scope} AND dc.embedding IS NOT NULL
-          ORDER BY dc.embedding <=> ${vectorLiteral}::vector
-          LIMIT ${n}`
+      ? vectorCandidates(vectorLiteral, scope, n)
       : Promise.resolve([]),
     prisma.$queryRaw<{ id: string; rank: number; all_terms: boolean }[]>`
       WITH q AS (
@@ -225,7 +253,7 @@ export async function hybridSearch(opts: HybridSearchOptions): Promise<HybridSea
            d.title AS document_title, d.url AS document_url, d.file_type AS document_file_type,
            s.type AS source_kind, s.name AS source_name,
            ${vectorLiteral
-             ? Prisma.sql`CASE WHEN dc.embedding IS NULL THEN NULL ELSE 1 - (dc.embedding <=> ${vectorLiteral}::vector) END`
+             ? Prisma.sql`CASE WHEN dc.embedding IS NULL OR NOT ${currentModelSql} THEN NULL ELSE 1 - (dc.embedding <=> ${vectorLiteral}::vector) END`
              : Prisma.sql`NULL::float8`} AS similarity
     FROM document_chunks dc
     JOIN documents d ON d.id = dc.document_id

@@ -18,7 +18,8 @@ import {
   wrapMemory,
   wrapSource,
 } from "@/lib/prompt-safety";
-import { hybridSearch, resolveSourceScope, type RetrievedChunk } from "@/lib/retrieval";
+import { hybridSearch, resolveRetrievalScope, type RetrievedChunk } from "@/lib/retrieval";
+import { documentAclWhere } from "@/lib/document-access";
 import { buildHistory, rewriteQuery } from "@/lib/retrieval/rewrite";
 import { verifyCitations } from "@/lib/retrieval/citations";
 import { trace, context as otelContext, SpanStatusCode, type Span } from "@opentelemetry/api";
@@ -71,6 +72,8 @@ const askSchema = z.object({
   sessionId: z.string().uuid().optional(),
   /** Without a sessionId: create a new private conversation for this question. */
   newSession: z.boolean().optional(),
+  /** Title for a conversation created with newSession (defaults to the question's start). */
+  title: z.string().trim().min(1).max(200).optional(),
   /** When set, only this project's documents and memory are used. */
   projectId: z.string().uuid().optional(),
   /**
@@ -142,7 +145,7 @@ export async function POST(request: NextRequest) {
     const result = askSchema.safeParse(body);
     if (!result.success) return errorResponse("Invalid payload", 400);
 
-    const { question, projectId, sourceIds, newSession } = result.data;
+    const { question, projectId, sourceIds, newSession, title } = result.data;
     let sessionId = result.data.sessionId;
     const workspaceId = workspace.id;
     const model = pickModel(workspace.settings);
@@ -170,7 +173,7 @@ export async function POST(request: NextRequest) {
     let createdSession = false;
     if (!sessionId && newSession) {
       const created = await prisma.chatSession.create({
-        data: { workspaceId, userId: user.id, visibility: "private", title: titleFrom(question) },
+        data: { workspaceId, userId: user.id, visibility: "private", title: titleFrom(title ?? question) },
         select: { id: true },
       });
       sessionId = created.id;
@@ -202,8 +205,10 @@ export async function POST(request: NextRequest) {
     const answerHistory = buildHistory(history, { maxTokens: ANSWER_HISTORY_TOKENS, maxTokensPerTurn: 1200 });
     const rewriteHistory = buildHistory(history, { maxTokens: REWRITE_HISTORY_TOKENS, maxTokensPerTurn: 500 });
 
-    // 1. PERMISSION-AWARE HYBRID RETRIEVAL
-    const scopedSourceIds = await resolveSourceScope(user, sourceIds);
+    // 1. PERMISSION-AWARE HYBRID RETRIEVAL: readable sources, then document ACLs mirrored
+    //    from each tool (CON-02), both applied inside the retrieval SQL.
+    const scope = await resolveRetrievalScope(user, sourceIds);
+    const scopedSourceIds = scope.sourceIds;
     const usageCtx = { workspaceId, userId: user.id };
 
     const retrieval = await tracer.startActiveSpan(
@@ -220,6 +225,7 @@ export async function POST(request: NextRequest) {
             workspaceId,
             query: rewrite.query,
             sourceIds: scopedSourceIds,
+            access: scope,
             projectId: project?.id ?? null,
             limit: RETRIEVAL_LIMIT,
             rerank: optionalCalls && process.env.CORELY_RERANK !== "off" ? usageCtx : null,
@@ -370,7 +376,8 @@ export async function POST(request: NextRequest) {
       const memories = await prisma.orgMemory.findMany({
         where: {
           projectId: project.id,
-          OR: [{ sourceDocumentId: null }, { sourceDocument: { sourceId: { in: scopedSourceIds } } }],
+          // Memory extracted from a document follows that document's access.
+          OR: [{ sourceDocumentId: null }, { sourceDocument: documentAclWhere(scope) }],
         },
         orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }],
         take: 15,

@@ -28,6 +28,7 @@ vi.mock("@/lib/auth-server", () => ({
 }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn(async () => ({ success: true, remaining: 10 })) }));
 vi.mock("@/lib/embeddings", () => ({
+  EMBEDDING_MODEL: "text-embedding-3-small",
   generateEmbedding: vi.fn(async (text: string) => (/holiday/i.test(text) ? vec(300) : vec(0))),
 }));
 vi.mock("@/lib/source-access", () => ({ getVisibleSourceIds: vi.fn(async () => state.visible) }));

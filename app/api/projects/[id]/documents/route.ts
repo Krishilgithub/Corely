@@ -3,14 +3,15 @@ import { prisma } from "@/lib/db";
 import { Permissions } from "@/lib/rbac";
 import { successResponse } from "@/lib/api-response";
 import { projectRouteError, getWorkspaceProject } from "@/lib/projects";
-import { getVisibleSourceIds } from "@/lib/source-access";
+import { documentAclWhere, getDocumentAccessContext } from "@/lib/document-access";
 
 export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 // GET /api/projects/:id/documents?status=confirmed|suggested|rejected&q=&page=1
-// Only documents from sources the caller may read are returned.
+// Only documents the caller may read are returned: a readable source and, for documents
+// restricted in their tool, a matching principal (CON-02, lib/document-access.ts).
 export async function GET(req: Request, { params }: Ctx) {
   try {
     const user = await requirePermission(Permissions.PROJECTS_READ);
@@ -23,13 +24,12 @@ export async function GET(req: Request, { params }: Ctx) {
     const page = Math.max(1, Number(url.searchParams.get("page") || 1));
     const pageSize = 25;
 
-    const visible = await getVisibleSourceIds(user);
+    const readable = documentAclWhere(await getDocumentAccessContext(user));
     const where = {
       projectId: id,
       status,
       document: {
-        sourceId: { in: visible },
-        ...(q ? { title: { contains: q, mode: "insensitive" as const } } : {}),
+        AND: [readable, ...(q ? [{ title: { contains: q, mode: "insensitive" as const } }] : [])],
       },
     };
 
@@ -51,7 +51,7 @@ export async function GET(req: Request, { params }: Ctx) {
       }),
       prisma.documentProject.groupBy({
         by: ["status"],
-        where: { projectId: id, document: { sourceId: { in: visible } } },
+        where: { projectId: id, document: readable },
         _count: { _all: true },
       }),
     ]);
