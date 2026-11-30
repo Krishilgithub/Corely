@@ -1,10 +1,14 @@
 /**
- * POST /api/webhooks/drive — Google Drive push notifications (CON-05, infrastructure half).
+ * POST /api/webhooks/drive — Google Drive push notifications (CON-05).
  *
- * Google sends X-Goog-Channel-ID / X-Goog-Channel-Token / X-Goog-Resource-State headers and no body.
- * We find the source whose stored channel (Source.syncCursor.driveChannel, written when the Drive
- * connector calls changes.watch) has that id, check the token in constant time, and queue a deduped
- * `source.sync` (trigger "webhook"), delayed a little so a burst of changes becomes one sync.
+ * The Drive connector opens a changes.watch channel per source (modules/sources/connectors/
+ * google-drive.ts) and stores { id, token, resourceId, expiration } in Source.syncCursor.driveChannel;
+ * the token is 32 random bytes, per source. Google calls this URL with X-Goog-Channel-ID,
+ * X-Goog-Channel-Token, X-Goog-Resource-ID and X-Goog-Resource-State headers and no body.
+ *
+ * We find the source by channel id, compare the token in constant time, check the resource id, and
+ * queue a deduped `source.sync` (trigger "webhook") a little later so a burst of edits becomes one
+ * incremental sync. Unknown channel, wrong token and wrong resource all answer 401 alike.
  * https://developers.google.com/drive/api/guides/push
  */
 import { NextRequest } from "next/server";
@@ -17,28 +21,36 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const DEBOUNCE_MS = 30_000;
+const MAX_HEADER = 512;
 
 export async function POST(request: NextRequest) {
   try {
     const channelId = request.headers.get("x-goog-channel-id");
     const token = request.headers.get("x-goog-channel-token");
+    const resourceId = request.headers.get("x-goog-resource-id");
     const state = request.headers.get("x-goog-resource-state");
     if (!channelId || !token) return errorResponse("Missing channel headers", 400);
+    if (channelId.length > MAX_HEADER || token.length > MAX_HEADER) return errorResponse("Unauthorized", 401);
 
     const source = await prisma.source.findFirst({
       where: { type: "google_drive", syncCursor: { path: ["driveChannel", "id"], equals: channelId } },
       select: { id: true, workspaceId: true, syncCursor: true },
     });
     const channel = source ? readDriveChannel(source.syncCursor) : null;
-    // Unknown channel and wrong token look the same to the caller.
-    if (!source || !channel || !safeEqual(token, channel.token)) return errorResponse("Unauthorized", 401);
+    const resourceMatches = !channel?.resourceId || !resourceId || safeEqual(resourceId, channel.resourceId);
+    // Unknown channel, wrong token and wrong resource look the same to the caller.
+    if (!source || !channel || !safeEqual(token, channel.token) || !resourceMatches) return errorResponse("Unauthorized", 401);
 
     // "sync" is the handshake Google sends when the channel is created.
     if (state === "sync") return successResponse({ status: "acknowledged" });
 
     const job = await enqueueSourceSync(source, "webhook", {
       runAt: new Date(Date.now() + DEBOUNCE_MS),
-      hint: { provider: "google_drive", resourceState: state },
+      hint: {
+        provider: "google_drive",
+        resourceState: state,
+        messageNumber: request.headers.get("x-goog-message-number"),
+      },
     });
     return successResponse({ status: "queued", deduped: job.deduped });
   } catch (error) {

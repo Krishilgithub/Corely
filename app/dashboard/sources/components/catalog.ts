@@ -4,12 +4,13 @@
  * are connectable. Planned tools are listed separately and cannot be clicked.
  */
 
-export type CatalogCategory = "docs" | "communication" | "email" | "engineering" | "files" | "crm" | "suite";
+export type CatalogCategory = "docs" | "communication" | "email" | "calendar" | "engineering" | "files" | "crm" | "suite";
 
 export const CATEGORY_LABEL: Record<CatalogCategory, string> = {
   docs: "Docs & wikis",
   communication: "Communication",
   email: "Email",
+  calendar: "Calendar",
   engineering: "Engineering",
   files: "Files",
   crm: "CRM & sales",
@@ -17,7 +18,7 @@ export const CATEGORY_LABEL: Record<CatalogCategory, string> = {
 };
 
 /** Order of the sections for available connectors. */
-export const AVAILABLE_CATEGORIES: CatalogCategory[] = ["docs", "communication", "email", "engineering", "files"];
+export const AVAILABLE_CATEGORIES: CatalogCategory[] = ["docs", "communication", "email", "calendar", "engineering", "files"];
 
 export interface Connector {
   /** Source type stored on the row, e.g. "google_drive". */
@@ -58,8 +59,16 @@ export const CONNECTORS: Connector[] = [
     type: "gmail",
     name: "Gmail",
     category: "email",
-    description: "Email threads from the last 180 days",
+    description: "Email threads and their attachments from the last 180 days, visible only to you",
     connectPath: "/api/sources/gmail/connect",
+    reconnectUpdatesInPlace: false,
+  },
+  {
+    type: "google_calendar",
+    name: "Google Calendar",
+    category: "calendar",
+    description: "Events from 90 days back to 180 days ahead, visible to their attendees",
+    connectPath: "/api/sources/google-calendar/connect",
     reconnectUpdatesInPlace: false,
   },
   {
@@ -83,7 +92,7 @@ export const CONNECTORS: Connector[] = [
     type: "google_drive",
     name: "Google Drive",
     category: "files",
-    description: "Docs, Sheets, PDFs and Word files, from all of Drive or chosen folders",
+    description: "Docs, Sheets, Slides, PDFs and Office files, including Shared Drives, from all of Drive or chosen folders",
     connectPath: "/api/sources/google-drive/connect",
     reconnectUpdatesInPlace: false,
     scope: "folders",
@@ -108,6 +117,7 @@ export const PLANNED: { type: string; name: string; category: CatalogCategory; d
 export function providerKey(raw: string | null | undefined) {
   const t = (raw || "").toLowerCase().replace(/[\s-]+/g, "_");
   if (t === "drive" || t === "google_drive" || t === "googledrive") return "google_drive";
+  if (t === "calendar" || t === "google_calendar" || t === "googlecalendar") return "google_calendar";
   return t;
 }
 
@@ -153,6 +163,21 @@ export function oauthErrorMessage(code: string, provider: string | null): { titl
         title: `${name} didn't grant offline access`,
         description:
           "Remove Corely from your Google account's third-party access (myaccount.google.com/permissions), then connect again.",
+      };
+    case "plan_limit":
+      return {
+        title: `${name} wasn't connected`,
+        description: "Your plan's source limit is reached. Remove a source or upgrade the plan in Settings, then connect again.",
+      };
+    case "scope_denied":
+      return {
+        title: `${name} needs read access`,
+        description: `Some permissions were unticked on Google's consent screen, so Corely can't read ${name}. Connect again and leave every box ticked.`,
+      };
+    case "forbidden":
+      return {
+        title: `You can't connect ${name}`,
+        description: "Connecting sources needs the sources permission in this workspace. Ask an admin.",
       };
     case "user_not_found":
       return {
