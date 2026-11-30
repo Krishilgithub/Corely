@@ -303,6 +303,10 @@ model OrgMemory {
   embedding    Unsupported("vector(1536)")? // HNSW index in prisma/sql
   updatedAt    DateTime?                    @map("updated_at")
 
+  // Admin memory governance: a person's correction always wins over automatic re-extraction
+  editedById String?   @map("edited_by_id") @db.Uuid
+  editedAt   DateTime? @map("edited_at")
+
   @@index([projectId, occurredAt])
   @@map("org_memories")
 }
