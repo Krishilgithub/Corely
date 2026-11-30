@@ -7,13 +7,22 @@ import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import FooterSection from "../../components/landing/FooterSection";
 import LandingNavbar from "../../components/landing/LandingNavbar";
 import { ctaPrimary, ctaSecondary } from "../../components/landing/primitives";
-import { ROADMAP } from "../../components/landing/site";
+import { INCLUDED_IN_EVERY_PLAN, PAST_DUE_GRACE_DAYS, PLANS, PLAN_ORDER, TRIAL_DAYS, TRIAL_SEATS, planLimitLines } from "@/lib/billing/plans";
 
+// Plans, prices and limits come from lib/billing/plans.ts: the same numbers the app enforces.
 const FAQS = [
   {
-    question: "Is billing live?",
+    question: "How does billing work?",
+    answer: `Every workspace can stay on Free. New workspaces start with a ${TRIAL_DAYS}-day Team trial for up to ${TRIAL_SEATS} people, with no card needed; after it the workspace moves to Free unless you upgrade. Team and Business are billed per seat through Stripe, monthly or yearly, and an admin upgrades, changes seats, downloads invoices or cancels from Settings → Billing.`,
+  },
+  {
+    question: "What happens when we reach a limit?",
+    answer: `Nothing you already have is deleted or hidden. Corely stops adding more of that thing (members, sources, documents, questions or AI usage) and says which limit was reached, until you upgrade, add seats, or the monthly counters reset on the 1st (UTC). If a renewal payment fails, the workspace keeps working for ${PAST_DUE_GRACE_DAYS} days, then becomes read-only until the payment goes through.`,
+  },
+  {
+    question: "What is AI usage?",
     answer:
-      "Not yet. Signing up is free and no card is taken. The plan prices and limits below show how we intend to charge once billing launches; they are not enforced today, so every workspace currently gets the full product.",
+      "The cost of the AI model calls behind answers, search and memory, measured per workspace. Each plan includes a monthly amount; admins can also set a lower monthly budget of their own in Settings → AI.",
   },
   {
     question: "What counts as an indexed document?",
@@ -53,7 +62,7 @@ function PlanItem({ children }: { children: React.ReactNode }) {
   );
 }
 
-const cardClass = "rounded-2xl border bg-surface p-8 max-[1024px]:p-6 flex flex-col transition-colors duration-200";
+const cardClass = "rounded-2xl border bg-surface p-6 flex flex-col transition-colors duration-200";
 
 export default function PricingPage() {
   const [isAnnual, setIsAnnual] = useState(true);
@@ -71,14 +80,14 @@ export default function PricingPage() {
             Simple, transparent pricing.
           </h1>
           <p className="text-base sm:text-lg leading-relaxed text-text-secondary max-w-2xl">
-            Start free. Paid plans begin when billing launches.
+            Start free. Pay per seat when your team needs more.
           </p>
 
           <p className="flex items-start gap-2 max-w-2xl rounded-xl border border-hairline bg-surface px-4 py-3 text-left text-sm leading-relaxed text-text-secondary">
             <Info size={16} className="mt-0.5 shrink-0 text-icon-secondary" aria-hidden="true" />
             <span>
-              Billing is not live yet. No card is taken, and the plan limits below are not enforced today, so every
-              workspace gets the full product.
+              New workspaces get a {TRIAL_DAYS}-day Team trial for up to {TRIAL_SEATS} people. No card needed. Every plan
+              includes: {INCLUDED_IN_EVERY_PLAN.join("; ")}.
             </span>
           </p>
 
@@ -106,73 +115,54 @@ export default function PricingPage() {
           </div>
         </motion.div>
 
-        <div className="grid lg:grid-cols-3 gap-4 lg:gap-6 mb-24 lg:mb-32">
-          {/* Starter */}
-          <motion.div {...reveal(0.1)} className={`${cardClass} border-hairline hover:border-border-strong`}>
-            <h2 className="text-xl font-semibold tracking-tight text-text-primary mb-2">Starter</h2>
-            <p className="text-sm text-text-secondary mb-6 min-h-10">For small teams trying Corely on their own tools.</p>
-            <div className="mb-8">
-              <span className="text-4xl font-semibold tracking-tight tabular-nums">$0</span>
-            </div>
-            <ul className="flex flex-col gap-3.5 mb-10 flex-1">
-              <PlanItem>Up to 3 team members</PlanItem>
-              <PlanItem>Notion, Google Drive, Gmail, GitHub, Slack and Linear</PlanItem>
-              <PlanItem>PDF and Word file upload</PlanItem>
-              <PlanItem>Answers with numbered citations and freshness labels</PlanItem>
-            </ul>
-            <Link href="/signup" className={`${ctaSecondary} w-full`}>
-              Get started for free
-            </Link>
-          </motion.div>
-
-          {/* Growth: the highlighted plan */}
-          <motion.div
-            {...reveal(0.2)}
-            className={`${cardClass} relative border-[var(--accent-border)] shadow-[0_0_0_4px_var(--accent-wash)]`}
-          >
-            <h2 className="text-xl font-semibold tracking-tight text-text-primary mb-2">Growth</h2>
-            <p className="text-sm text-text-secondary mb-6 min-h-10">For teams that want Corely across projects and people.</p>
-            <div className="mb-8 flex items-baseline gap-1">
-              <span className="text-4xl font-semibold tracking-tight tabular-nums">${isAnnual ? "49" : "59"}</span>
-              <span className="text-sm font-medium text-text-tertiary">/user/mo</span>
-            </div>
-            <ul className="flex flex-col gap-3.5 mb-10 flex-1">
-              <PlanItem>Everything in Starter</PlanItem>
-              <PlanItem>Unlimited team members</PlanItem>
-              <PlanItem>Choice of Claude Opus 5.5 or Claude Haiku 5.5</PlanItem>
-              <PlanItem>Project memory: decisions, risks and milestones</PlanItem>
-              <PlanItem>Role-based access control within your workspace</PlanItem>
-              <PlanItem>Email support</PlanItem>
-            </ul>
-            <Link href="/signup" className={`${ctaPrimary} w-full`}>
-              Get started for free
-            </Link>
-          </motion.div>
-
-          {/* Enterprise */}
-          <motion.div {...reveal(0.3)} className={`${cardClass} border-hairline hover:border-border-strong`}>
-            <h2 className="text-xl font-semibold tracking-tight text-text-primary mb-2">Enterprise</h2>
-            <p className="text-sm text-text-secondary mb-6 min-h-10">For larger organizations with specific security needs.</p>
-            <div className="mb-8">
-              <span className="text-4xl font-semibold tracking-tight">Custom</span>
-            </div>
-            <ul className="flex flex-col gap-3.5 mb-6">
-              <PlanItem>Everything in Growth</PlanItem>
-              <PlanItem>Pricing agreed with you</PlanItem>
-            </ul>
-            <div className="mb-10 flex-1 rounded-xl border border-dashed border-hairline p-4">
-              <p className="text-sm font-semibold text-text-primary mb-1">On the roadmap, not available yet</p>
-              <p className="text-sm text-text-secondary mb-3">Contact us about SSO and data residency.</p>
-              <ul className="list-disc pl-5 flex flex-col gap-1.5 text-sm text-text-secondary marker:text-text-disabled">
-                {ROADMAP.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
-            <Link href="/contact" className={`${ctaSecondary} w-full`}>
-              Contact us
-            </Link>
-          </motion.div>
+        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5 mb-24 lg:mb-32">
+          {PLAN_ORDER.map((id, i) => {
+            const plan = PLANS[id];
+            const featured = id === "team";
+            const price = isAnnual ? plan.priceAnnualMonthlyUsd : plan.priceMonthlyUsd;
+            return (
+              <motion.div
+                key={id}
+                {...reveal(0.1 + i * 0.05)}
+                className={`${cardClass} ${
+                  featured
+                    ? "relative border-[var(--accent-border)] shadow-[0_0_0_4px_var(--accent-wash)]"
+                    : "border-hairline hover:border-border-strong"
+                }`}
+              >
+                <h2 className="text-xl font-semibold tracking-tight text-text-primary mb-2">{plan.name}</h2>
+                <p className="text-sm text-text-secondary mb-6 min-h-10">{plan.tagline}</p>
+                <div className="mb-8 flex flex-wrap items-baseline gap-1">
+                  {price === null ? (
+                    <span className="text-4xl font-semibold tracking-tight">Custom</span>
+                  ) : (
+                    <>
+                      <span className="text-4xl font-semibold tracking-tight tabular-nums">${price}</span>
+                      {price > 0 && (
+                        <span className="text-sm font-medium text-text-tertiary">
+                          /seat/mo{isAnnual ? ", billed yearly" : ""}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+                <ul className="flex flex-col gap-3.5 mb-10 flex-1">
+                  {planLimitLines(plan).map((line) => (
+                    <PlanItem key={line}>{line}</PlanItem>
+                  ))}
+                </ul>
+                {id === "enterprise" ? (
+                  <Link href="/contact" className={`${ctaSecondary} w-full`}>
+                    Contact sales
+                  </Link>
+                ) : (
+                  <Link href="/signup" className={`${featured ? ctaPrimary : ctaSecondary} w-full`}>
+                    {id === "free" ? "Get started for free" : id === "team" ? "Start a free trial" : "Get started"}
+                  </Link>
+                )}
+              </motion.div>
+            );
+          })}
         </div>
 
         {/* FAQ */}
