@@ -183,6 +183,14 @@ function CreateKeyDialog({ open, onClose, onCreated }: { open: boolean; onClose:
   );
 }
 
+const API_ENDPOINTS = [
+  { method: "POST", path: "/ask", desc: "Answer a question" },
+  { method: "POST", path: "/search", desc: "Find passages" },
+  { method: "GET", path: "/documents", desc: "List documents (metadata only)" },
+  { method: "GET", path: "/documents/:id", desc: "One document (metadata only)" },
+  { method: "GET", path: "/sources", desc: "List sources" },
+] as const;
+
 function ApiDocs() {
   // Set after mount so the server render and the first client render match.
   const [base, setBase] = useState("/api/v1");
@@ -199,36 +207,40 @@ function ApiDocs() {
           <p className="type-caption">Send the key as a Bearer token. Answers are JSON with citations.</p>
         </div>
       </div>
-      <div className="settings-row" style={{ display: "block" }}>
-        <pre
-          style={{
-            display: "block",
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-all",
-            padding: 12,
-            margin: 0,
-            fontSize: 12,
-            lineHeight: 1.5,
-            borderRadius: 8,
-            background: "var(--surface-secondary)",
-            color: "var(--text-primary)",
-            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-          }}
-        >
-          {example}
-        </pre>
-        <ul className="settings-row-desc" style={{ margin: "12px 0 0", paddingLeft: 18, display: "grid", gap: 4 }}>
-          <li><code>POST /ask</code> answer a question · <code>POST /search</code> find passages</li>
-          <li><code>GET /documents</code>, <code>GET /documents/:id</code> metadata only · <code>GET /sources</code></li>
+      <div className="settings-card-body settings-api-docs">
+        <div className="settings-code-wrap">
+          <pre className="settings-code settings-code--wrap">{example}</pre>
+          <button
+            type="button"
+            className="ui-icon-btn ui-icon-btn--sm settings-code-copy"
+            aria-label="Copy the example request"
+            onClick={() => {
+              navigator.clipboard
+                .writeText(example)
+                .then(() => toast.success("Copied the example"))
+                .catch(() => toast.error("Couldn't copy. Select the text and copy it yourself."));
+            }}
+          >
+            <Copy size={15} aria-hidden="true" />
+          </button>
+        </div>
+        <ul className="settings-endpoints" aria-label="Endpoints">
+          {API_ENDPOINTS.map((e) => (
+            <li key={e.method + e.path} className="settings-endpoint">
+              <span className={`settings-method settings-method--${e.method.toLowerCase()}`}>{e.method}</span>
+              <code className="settings-endpoint__path">{e.path}</code>
+              <span className="settings-endpoint__desc">{e.desc}</span>
+            </li>
+          ))}
+        </ul>
+        <ul className="settings-api-notes">
           <li>Errors look like <code>{`{"error":{"code":"insufficient_scope","message":"…"}}`}</code>. Over the per-key rate limit you get 429 with Retry-After.</li>
           <li>Keys see only sources shared with everyone, never private sources or restricted documents.</li>
         </ul>
-        <p className="settings-row-desc" style={{ marginTop: 12 }}>
-          <a href="/api/v1/openapi.json" target="_blank" rel="noreferrer" style={{ color: "var(--accent-text)", fontWeight: 500 }}>
-            <BookOpen size={14} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: 4 }} />
-            OpenAPI 3.1 specification
-          </a>
-        </p>
+        <a href="/api/v1/openapi.json" target="_blank" rel="noreferrer" className="settings-inline-link settings-api-spec">
+          <BookOpen size={14} aria-hidden="true" />
+          OpenAPI 3.1 specification
+        </a>
       </div>
     </section>
   );
@@ -324,7 +336,10 @@ export default function ApiKeysTab() {
         </div>
       </div>
       <div className="settings-row-control">
-        <code className="settings-key-chip" aria-label={`Key starts with ${key.prefix}`}>{key.prefix}</code>
+        <code className="settings-key-chip" aria-label={`Key starts with ${key.prefix}`}>
+          {key.prefix}
+          <span className="settings-key-chip__mask" aria-hidden="true">••••••••</span>
+        </code>
         {key.status !== "revoked" && (
           <button
             type="button"

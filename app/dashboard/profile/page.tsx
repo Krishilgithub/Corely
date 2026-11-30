@@ -231,7 +231,11 @@ export default function ProfilePage() {
         <div className="settings-sidebar-header profile-identity">
           <Avatar url={saved.avatarUrl} name={displayName} email={user?.email} />
           <div className="profile-identity-text">
-            <h1 className="type-title">{displayName || "Your profile"}</h1>
+            <p className="type-eyebrow profile-identity-eyebrow">Your profile</p>
+            <div className="profile-identity-name">
+              <h1 className="type-title">{displayName || "Your profile"}</h1>
+              {user?.roleName && <span className="ui-badge ui-badge--accent profile-identity-role">{user.roleName}</span>}
+            </div>
             <p className="type-caption">
               {[saved.title, user?.email].filter(Boolean).join(" · ") || "Your personal account settings."}
             </p>
@@ -258,7 +262,8 @@ export default function ProfilePage() {
                   onKeyDown={onTabKeyDown}
                   className={`settings-nav-item ${selected ? "active" : ""}`}
                 >
-                  <Icon size={16} className="settings-nav-icon" aria-hidden="true" /> {tab.label}
+                  <Icon size={16} strokeWidth={1.9} className="settings-nav-icon" aria-hidden="true" />
+                  <span className="settings-nav-label">{tab.label}</span>
                 </button>
               );
             })}

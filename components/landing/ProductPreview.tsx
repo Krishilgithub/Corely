@@ -44,7 +44,7 @@ export default function ProductPreview() {
         {[0, 1, 2].map((i) => (
           <span key={i} className="size-2.5 rounded-full bg-border-strong" />
         ))}
-        <span className="mx-auto flex items-center gap-1.5 h-6 px-3 rounded-md bg-surface border border-hairline text-[11px] font-medium text-text-tertiary">
+        <span className="mx-auto hidden sm:flex min-w-0 items-center gap-1.5 h-6 px-3 rounded-md bg-surface border border-hairline text-[11px] font-medium text-text-tertiary truncate">
           {ADDRESS}
         </span>
       </div>

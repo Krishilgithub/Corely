@@ -364,9 +364,48 @@ export default function SsoTab() {
   const verifiedCount = data.domains.filter((d) => d.verifiedAt).length;
   const roleOptions = data.roles.map((r) => ({ value: r.id, label: r.name }));
 
+  // Setup overview: each step's state comes straight from the loaded settings.
+  const steps: { n: number; title: string; status: string; done: boolean; href: string }[] = [
+    {
+      n: 1,
+      title: "Verify your email domain",
+      status: verifiedCount > 0 ? `${verifiedCount} verified` : data.domains.length > 0 ? "Waiting for DNS" : "Not started",
+      done: verifiedCount > 0,
+      href: "#sso-domains-heading",
+    },
+    {
+      n: 2,
+      title: "Connect your identity provider",
+      status: connection ? (connection.enabled ? (connection.enforce ? "On · required" : "On") : "Set up · off") : "Not started",
+      done: !!connection?.enabled,
+      href: "#sso-connection-heading",
+    },
+    {
+      n: 3,
+      title: "Provision people with SCIM",
+      status: data.scimTokens.length > 0 ? `${data.scimTokens.length} ${data.scimTokens.length === 1 ? "token" : "tokens"}` : "Optional",
+      done: data.scimTokens.length > 0,
+      href: "#sso-scim-heading",
+    },
+  ];
+
   return (
     <div className="settings-stack">
       {head}
+
+      <ol className="ui-card settings-card sso-steps" aria-label="Setup steps">
+        {steps.map((s) => (
+          <li key={s.n} className={`sso-step${s.done ? " is-done" : ""}`}>
+            <a href={s.href} className="sso-step__link">
+              <span className="sso-step__n" aria-hidden="true">{s.done ? <CheckCircle2 size={16} /> : s.n}</span>
+              <span className="sso-step__text">
+                <span className="sso-step__title">{s.title}</span>
+                <span className="sso-step__status">{s.status}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
 
       {testBanner && (
         <div className={`ui-card settings-card sso-banner ${testBanner.ok ? "sso-banner--ok" : "sso-banner--bad"}`} role="status">
@@ -411,12 +450,12 @@ export default function SsoTab() {
         {!connection ? (
           <div className="settings-card-body sso-choose">
             <button type="button" className="sso-choice press" onClick={() => openEditor("oidc", null)}>
-              <Fingerprint size={20} aria-hidden="true" />
-              <span className="sso-choice__title">OpenID Connect</span>
+              <span className="sso-choice__icon" aria-hidden="true"><Fingerprint size={18} /></span>
+              <span className="sso-choice__title">OpenID Connect <span className="ui-badge ui-badge--accent">Recommended</span></span>
               <span className="sso-choice__desc">Recommended for Okta, Entra ID and Google Workspace. Needs an issuer URL, client ID and secret.</span>
             </button>
             <button type="button" className="sso-choice press" onClick={() => openEditor("saml", null)}>
-              <KeyRound size={20} aria-hidden="true" />
+              <span className="sso-choice__icon" aria-hidden="true"><KeyRound size={18} /></span>
               <span className="sso-choice__title">SAML 2.0</span>
               <span className="sso-choice__desc">For IdPs that only speak SAML. Needs the IdP SSO URL, entity ID and signing certificate.</span>
             </button>
@@ -756,9 +795,27 @@ export default function SsoTab() {
         .sso-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
         .sso-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
         .sso-choose { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-        .sso-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; text-align: left; border-radius: 12px; border: 1px solid var(--hairline); background: var(--surface); color: var(--text-primary); cursor: pointer; font: inherit; }
-        .sso-choice:hover { border-color: var(--border-strong); background: var(--surface-hover); }
-        .sso-choice__title { font-weight: 600; font-size: 14px; }
+        .sso-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; text-align: left; border-radius: 12px; border: 1px solid var(--hairline); background: var(--surface); color: var(--text-primary); cursor: pointer; font: inherit; transition: border-color 150ms ease-out, box-shadow 200ms ease-out; }
+        .sso-choice:hover { border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-wash); }
+        .sso-choice:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+        .sso-choice__icon { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin-bottom: 4px; border-radius: 9px; background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent-text); }
+        .sso-choice__title { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+        .sso-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .sso-step + .sso-step { border-left: 1px solid var(--hairline); }
+        .sso-step__link { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; color: inherit; text-decoration: none; height: 100%; transition: background-color 150ms ease-out; }
+        .sso-step__link:hover { background: var(--surface-hover); }
+        .sso-step__link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+        .sso-step__n { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 9999px; border: 1px solid var(--hairline); background: var(--surface-secondary); font-size: 12px; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+        .sso-step.is-done .sso-step__n { border-color: transparent; background: var(--success-soft); color: var(--success); }
+        .sso-step__text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+        .sso-step__title { font-size: 13.5px; line-height: 20px; font-weight: 600; color: var(--text-primary); }
+        .sso-step__status { font-size: 12.5px; line-height: 18px; color: var(--text-tertiary); }
+        .sso-step.is-done .sso-step__status { color: var(--success); }
+        @media (max-width: 1024px) {
+          .sso-steps { grid-template-columns: minmax(0, 1fr); }
+          .sso-step + .sso-step { border-left: 0; border-top: 1px solid var(--hairline); }
+          .sso-step__link { min-height: 56px; }
+        }
         .sso-choice__desc { font-size: 13px; color: var(--text-secondary); line-height: 18px; }
         .sso-urls { display: flex; flex-direction: column; gap: 10px; }
         .sso-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -767,12 +824,12 @@ export default function SsoTab() {
         .sso-copy__value { flex: 1; min-width: 0; padding: 6px 10px; border-radius: 8px; background: var(--surface-hover); overflow-wrap: anywhere; font-size: 12.5px; line-height: 18px; user-select: all; }
         .sso-checks ul { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
         .sso-checks li { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 18px; }
-        .sso-check--ok svg { color: var(--success, #16a34a); flex-shrink: 0; margin-top: 1px; }
-        .sso-check--bad svg { color: var(--danger, #dc2626); flex-shrink: 0; margin-top: 1px; }
+        .sso-check--ok svg { color: var(--success); flex-shrink: 0; margin-top: 1px; }
+        .sso-check--bad svg { color: var(--error); flex-shrink: 0; margin-top: 1px; }
         .sso-banner { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
         .sso-banner p { flex: 1; margin: 0; font-size: 13px; line-height: 18px; }
-        .sso-banner--ok svg { color: var(--success, #16a34a); }
-        .sso-banner--bad svg { color: var(--danger, #dc2626); }
+        .sso-banner--ok svg { color: var(--success); }
+        .sso-banner--bad svg { color: var(--error); }
         .sso-domain .settings-row-left { min-width: 0; flex: 1; }
         .sso-domain__text { min-width: 0; flex: 1; }
         .sso-dns { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }

@@ -36,7 +36,7 @@ function FreshnessVisual() {
 function ApiVisual() {
   return (
     <pre
-      className="mt-6 overflow-hidden rounded-xl border border-hairline bg-surface-secondary p-4 text-[12px] leading-relaxed font-mono text-text-secondary"
+      className="mt-6 overflow-x-auto rounded-xl border border-hairline bg-surface-secondary p-4 text-[12px] leading-relaxed font-mono text-text-secondary"
       aria-hidden="true"
     >
       <span className="text-accent-text">POST</span> /api/v1/ask{"\n"}
@@ -117,9 +117,9 @@ export default function FeaturesSection() {
               key={f.title}
               {...revealProps}
               transition={{ ...revealProps.transition, delay: (i % 3) * 0.06 }}
-              className={cn("flex", f.className, f.className && "sm:col-span-2")}
+              className={cn("flex min-w-0", f.className, f.className && "sm:col-span-2")}
             >
-              <SpotlightCard className="flex-1 p-6 lg:p-7 flex flex-col">
+              <SpotlightCard className="flex-1 min-w-0 p-6 lg:p-7 flex flex-col">
                 <span className="landing-icon-well" aria-hidden="true">
                   {f.icon}
                 </span>
