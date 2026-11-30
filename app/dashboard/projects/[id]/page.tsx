@@ -14,7 +14,10 @@ import { ApiError, apiFetch, errorMessage } from "@/lib/client-api";
 import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
 import { TopBarActions } from "../../components/mobile/TopBarActions";
 import { useAuth } from "../../../lib/auth-context";
-import { KpiTile } from "@/components/ui/kpi-tile";
+import { StatTile } from "@/components/ui/stat-tile";
+import { PageHeader } from "@/components/ui/page-header";
+import { AuroraBackground } from "@/components/ui/fx";
+import { Avatar } from "../../teams/components/AvatarStack";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
@@ -26,7 +29,7 @@ import ProjectMemory from "../components/ProjectMemory";
 import ProjectAsk from "../components/ProjectAsk";
 import ProjectHighlights from "../components/ProjectHighlights";
 import { ActionSheet, MoreButton } from "@/app/dashboard/components/mobile/ActionSheet";
-import { STATUS_LABEL, STATUS_TONE, PHASES, projectInitials, personName, type ProjectDetail } from "../types";
+import { STATUS_LABEL, STATUS_TONE, PHASES, projectInitials, projectTimeline, personName, type ProjectDetail } from "../types";
 import "../projects.css";
 
 type Tab = "overview" | "memory" | "ask" | "sources";
@@ -149,77 +152,88 @@ export default function ProjectDetailPage() {
   }
 
   const phaseLabel = PHASES.find(p => p.value === project.phase)?.label;
+  const timeline = projectTimeline(project);
+  const timelineText = timeline.kind === "none" ? null : `${timeline.overdue ? "Overdue since" : "Due"} ${format(timeline.target, "d MMM yyyy")}`;
 
   return (
     <div className="db-content">
-      <Link href="/dashboard/projects" className="ui-btn ui-btn--ghost ui-btn--sm pj-back"><ArrowLeft /> Back to projects</Link>
-
-      <div className="pj-detail-head">
-        <div className="pj-detail-ident">
-          <span className="pj-tile pj-tile--lg pj-tile--accent">{projectInitials(project)}</span>
-          <div className="pj-detail-text">
-            <h1 className="type-title">{project.name}</h1>
-            <div className="pj-meta">
+      <section className="pj-hero">
+        {!compact && <AuroraBackground variant="grid" pattern="dots" focus="top" />}
+        <PageHeader
+          className="pj-hero__header"
+          breadcrumbs={compact ? undefined : [{ label: "Projects", href: "/dashboard/projects" }, { label: project.name }]}
+          icon={<span className="pj-tile pj-tile--hero" aria-hidden="true">{projectInitials(project)}</span>}
+          title={project.name}
+          description={
+            <span className="pj-meta">
               <StatusBadge tone={STATUS_TONE[project.status]} dot>{STATUS_LABEL[project.status]}</StatusBadge>
               {phaseLabel && <span className="ui-badge ui-badge--neutral">{phaseLabel}</span>}
-              {project.key && <span className="ui-badge ui-badge--neutral">{project.key}</span>}
-              <span className="pj-sub"><User /> {personName(project.owner)}</span>
+              {project.key && <span className="ui-badge ui-badge--neutral pj-key">{project.key}</span>}
+              <span className="pj-meta__sep" aria-hidden="true" />
+              {project.owner ? (
+                <span className="pj-meta__person"><Avatar person={project.owner} size="sm" /> {personName(project.owner)}</span>
+              ) : (
+                <span className="pj-sub"><User /> No owner</span>
+              )}
               {project.team && <span className="pj-sub"><Users /> {project.team.name}</span>}
-            </div>
-          </div>
-        </div>
+              {timelineText && <span className="pj-sub"><Calendar /> {timelineText}</span>}
+            </span>
+          }
+          actions={canManage && !compact ? (
+            <>
+              <button type="button" className="ui-btn ui-btn--secondary" onClick={archive} disabled={busy !== null}>
+                {busy === "archive" ? <Loader2 className="animate-spin" /> : project.status === "archived" ? <ArchiveRestore /> : <Archive />}
+                {project.status === "archived" ? "Restore" : "Archive"}
+              </button>
+              <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setEditing(true)} disabled={busy !== null}>
+                <Pencil /> Edit
+              </button>
+              <button type="button" className="ui-btn ui-btn--secondary pj-danger-btn" onClick={remove} disabled={busy !== null} aria-label="Delete project" title="Delete project">
+                {busy === "delete" ? <Loader2 className="animate-spin" /> : <Trash2 />}
+              </button>
+            </>
+          ) : undefined}
+        >
+          <AnimatedTabs<Tab>
+            label="Project sections"
+            variant={compact ? "pill" : "underline"}
+            className="pj-tabs"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: "overview", label: "Overview", icon: <LayoutDashboard /> },
+              { value: "memory", label: "Memory", icon: <Brain />, badge: <span className="ui-badge ui-badge--neutral">{project.counts.memories}</span> },
+              { value: "ask", label: "Ask", icon: <MessageSquare /> },
+              {
+                value: "sources",
+                label: "Sources",
+                icon: <Link2 />,
+                badge: project.counts.suggestions > 0
+                  ? <span className="ui-badge ui-badge--accent" title="Documents to review">{project.counts.suggestions}</span>
+                  : <span className="ui-badge ui-badge--neutral">{project.links.length}</span>,
+              },
+            ]}
+          />
+        </PageHeader>
         {canManage && compact && (
           <TopBarActions>
             <MoreButton label="Project actions" onClick={() => setSheetOpen(true)} />
           </TopBarActions>
         )}
-        {canManage && !compact && (
-          <div className="ui-page-header__actions">
-            <button type="button" className="ui-btn ui-btn--secondary" onClick={archive} disabled={busy !== null}>
-              {busy === "archive" ? <Loader2 className="animate-spin" /> : project.status === "archived" ? <ArchiveRestore /> : <Archive />}
-              {project.status === "archived" ? "Restore" : "Archive"}
-            </button>
-            <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setEditing(true)} disabled={busy !== null}>
-              <Pencil /> Edit
-            </button>
-            <button type="button" className="ui-btn ui-btn--destructive" onClick={remove} disabled={busy !== null} aria-label="Delete project">
-              {busy === "delete" ? <Loader2 className="animate-spin" /> : <Trash2 />}
-            </button>
-          </div>
-        )}
-      </div>
-
-      <AnimatedTabs<Tab>
-        label="Project sections"
-        variant={compact ? "pill" : "underline"}
-        className="pj-tabs"
-        value={tab}
-        onChange={setTab}
-        items={[
-          { value: "overview", label: "Overview", icon: <LayoutDashboard /> },
-          { value: "memory", label: "Memory", icon: <Brain />, badge: <span className="ui-badge ui-badge--neutral">{project.counts.memories}</span> },
-          { value: "ask", label: "Ask", icon: <MessageSquare /> },
-          {
-            value: "sources",
-            label: "Sources",
-            icon: <Link2 />,
-            badge: project.counts.suggestions > 0
-              ? <span className="ui-badge ui-badge--accent" title="Documents to review">{project.counts.suggestions}</span>
-              : <span className="ui-badge ui-badge--neutral">{project.links.length}</span>,
-          },
-        ]}
-      />
+      </section>
 
       {tab === "overview" && (
         <>
           <div className="pj-kpis">
-            <KpiTile icon={<FileText />} label="Documents" value={project.counts.documents.toLocaleString()} />
-            <KpiTile icon={<CheckCircle2 />} label={compact ? "Decisions" : "Decisions recorded"} value={(project.counts.byType?.decision ?? 0).toLocaleString()} />
-            <KpiTile icon={<Link2 />} label="Linked sources" value={project.links.length} />
-            <KpiTile
+            <StatTile icon={<FileText />} label="Documents" value={project.counts.documents} note={`${(project.counts.unread ?? 0).toLocaleString()} not read yet`} />
+            <StatTile icon={<CheckCircle2 />} well="neutral" label={compact ? "Decisions" : "Decisions recorded"} value={project.counts.byType?.decision ?? 0} note="From project memory" />
+            <StatTile icon={<Link2 />} well="neutral" label="Linked sources" value={project.links.length} note={project.counts.suggestions > 0 ? `${project.counts.suggestions} suggestions to review` : "Channels, folders and repos"} noteTone={project.counts.suggestions > 0 ? "warning" : "neutral"} />
+            <StatTile
               icon={<Calendar />}
+              well="neutral"
               label="Last activity"
-              value={project.lastActivityAt ? formatDistanceToNow(new Date(project.lastActivityAt), { addSuffix: false }) : "None"}
+              value={project.lastActivityAt ? formatDistanceToNow(new Date(project.lastActivityAt), { addSuffix: false }) : "None yet"}
+              note={project.lastActivityAt ? format(new Date(project.lastActivityAt), "d MMM yyyy") : "No updates recorded"}
             />
           </div>
 

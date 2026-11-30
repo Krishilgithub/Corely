@@ -1,0 +1,22 @@
+/* Initials avatars and avatar stacks (used by Teams, Projects, Automations, Approvals). Tokens only. */
+.av {
+  --av-size: 28px;
+  width: var(--av-size); height: var(--av-size); border-radius: 999px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: calc(var(--av-size) * 0.38); line-height: 1; font-weight: 600; letter-spacing: 0.01em;
+  user-select: none; background: var(--surface-secondary); color: var(--text-secondary);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.av--sm { --av-size: 22px; }
+.av--lg { --av-size: 36px; }
+.av[data-tone="brand"] { background: var(--brand-soft); color: var(--brand-text); box-shadow: inset 0 0 0 1px var(--brand-border); }
+.av[data-tone="alt"] { background: var(--brand-alt-soft); color: var(--brand-alt-text); box-shadow: inset 0 0 0 1px var(--brand-alt-border); }
+.av[data-tone="success"] { background: var(--success-soft); color: var(--success); box-shadow: none; }
+.av[data-tone="warning"] { background: var(--warning-soft); color: var(--warning); box-shadow: none; }
+.av[data-tone="info"] { background: var(--info-soft); color: var(--info); box-shadow: none; }
+.av--more { background: var(--surface-secondary); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+.av-stack { display: inline-flex; align-items: center; }
+.av-stack .av { outline: 2px solid var(--surface); }
+.av-stack .av + .av { margin-left: -7px; }
+.av-stack--sm .av + .av { margin-left: -6px; }

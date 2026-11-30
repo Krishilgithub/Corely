@@ -6,6 +6,7 @@ import { AlertCircle, ArrowLeft, ArrowRight, KeyRound, Loader2 } from "lucide-re
 import CorelyLogo from "@/components/icons/corely-logo";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { emailInputProps } from "../phone-form";
+import { AuthLayout } from "../auth-layout";
 import "../login.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -62,12 +63,13 @@ export default function SsoLoginPage() {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-glow" aria-hidden="true" />
-      <Link href="/login" className="auth-back-link">
-        <ArrowLeft size={16} /> Back to sign in
-      </Link>
-      <div className="auth-shell">
+    <AuthLayout
+      back={
+        <Link href="/login" className="auth-back-link">
+          <ArrowLeft size={16} /> Back to sign in
+        </Link>
+      }
+    >      <div className="auth-shell">
         <Link href="/" className="auth-brand">
           <span className="auth-logo-tile">
             <CorelyLogo size={32} />
@@ -119,6 +121,6 @@ export default function SsoLoginPage() {
           Not using SSO? <Link href="/login">Sign in with your password</Link>
         </p>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

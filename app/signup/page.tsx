@@ -10,6 +10,7 @@ import CorelyLogo from "@/components/icons/corely-logo";
 import { useIsCompact } from "@/lib/mobile";
 import { advanceOnEnter, emailInputProps, keepSubmitInView } from "../login/phone-form";
 import { Turnstile, useCaptchaSiteKey } from "../login/turnstile";
+import { AuthLayout } from "../login/auth-layout";
 import "../login/login.css";
 
 // Colours are status tokens, so the meter works in light and dark mode.
@@ -121,12 +122,13 @@ export default function SignupPage() {
   );
 
   return (
-    <div className="auth-page">
-      <div className="auth-glow" aria-hidden="true" />
-      <Link href="/" className="auth-back-link">
-        <ArrowLeft size={16} /> Back to Home
-      </Link>
-
+    <AuthLayout
+      back={
+        <Link href="/" className="auth-back-link">
+          <ArrowLeft size={16} /> Back to Home
+        </Link>
+      }
+    >
       <div className="auth-shell">
         <Link href="/" className="auth-brand">
           <span className="auth-logo-tile">
@@ -250,6 +252,6 @@ export default function SignupPage() {
           Already have an account? <Link href="/login">Sign in</Link>
         </p>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

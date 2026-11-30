@@ -8,6 +8,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import CorelyLogo from "@/components/icons/corely-logo";
 import { useIsCompact } from "@/lib/mobile";
 import { advanceOnEnter, keepSubmitInView } from "../login/phone-form";
+import { AuthLayout } from "../login/auth-layout";
 import "../login/login.css";
 
 function ResetPasswordForm() {
@@ -194,12 +195,13 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <div className="auth-page">
-      <div className="auth-glow" aria-hidden="true" />
-      <Link href="/" className="auth-back-link">
-        <ArrowLeft size={16} /> Back to Home
-      </Link>
-      <Suspense
+    <AuthLayout
+      back={
+        <Link href="/" className="auth-back-link">
+          <ArrowLeft size={16} /> Back to Home
+        </Link>
+      }
+    >      <Suspense
         fallback={
           <div className="auth-shell">
             <div className="auth-card auth-card--loading">
@@ -210,6 +212,6 @@ export default function ResetPasswordPage() {
       >
         <ResetPasswordForm />
       </Suspense>
-    </div>
+    </AuthLayout>
   );
 }

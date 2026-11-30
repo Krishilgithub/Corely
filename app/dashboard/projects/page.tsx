@@ -8,10 +8,13 @@ import { toast } from "sonner";
 import { ErrorState } from "@/components/ui/feedback";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
-import { FolderKanban, Plus, Search, LayoutGrid, List, FileText, Brain, Inbox, Pencil } from "lucide-react";
+import { format } from "date-fns";
+import { FolderKanban, Plus, Search, LayoutGrid, List, FileText, Brain, Inbox, Pencil, CalendarClock, Users } from "lucide-react";
 import { useAuth } from "../../lib/auth-context";
 import { PageHeader } from "@/components/ui/page-header";
-import { KpiTile } from "@/components/ui/kpi-tile";
+import { StatTile } from "@/components/ui/stat-tile";
+import { trackSpotlight } from "@/components/ui/fx";
+import { Avatar } from "../teams/components/AvatarStack";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
@@ -19,7 +22,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SourceLogo } from "@/components/ui/source-logo";
 import ProjectFormModal from "./components/ProjectFormModal";
 import { ChipRow } from "@/app/dashboard/components/mobile/ActionSheet";
-import { STATUS_LABEL, STATUS_TONE, projectInitials, personName, type ProjectStatus, type ProjectSummary } from "./types";
+import { PHASES, STATUS_LABEL, STATUS_TONE, projectInitials, projectTimeline, personName, type ProjectStatus, type ProjectSummary } from "./types";
 import "./projects.css";
 
 const FILTERS: Array<{ value: "all" | ProjectStatus; label: string }> = [
@@ -60,6 +63,63 @@ function NewProjectParam({ ready, onNew }: { ready: boolean; onNew: () => void }
     }
   }, [ready, wantsNew, onNew, params, pathname, router]);
   return null;
+}
+
+const phaseLabel = (v: string | null) => PHASES.find(x => x.value === v)?.label ?? null;
+
+/** Initials tile for a project; active projects get the brand tint. */
+function ProjectTile({ p }: { p: ProjectSummary }) {
+  return <span className={`pj-tile${p.status === "active" ? " pj-tile--accent" : ""}`} aria-hidden="true">{projectInitials(p)}</span>;
+}
+
+function Owner({ p }: { p: ProjectSummary }) {
+  if (!p.owner) return <span className="pj-sub pj-owner"><span className="pj-owner__none" aria-hidden="true"><Users size={12} /></span>No owner</span>;
+  return (
+    <span className="pj-owner">
+      <Avatar person={p.owner} size="sm" />
+      <span className="pj-owner__name">{personName(p.owner)}</span>
+    </span>
+  );
+}
+
+function SourceChips({ types, max = 5 }: { types?: string[]; max?: number }) {
+  if (!types || types.length === 0) return <span className="pj-sub">Not linked</span>;
+  const rest = types.length - max;
+  return (
+    <span className="pj-chips">
+      {types.slice(0, max).map(t => <SourceLogo key={t} type={t} size={13} tileSize={24} />)}
+      {rest > 0 && <span className="pj-chip-more">+{rest}</span>}
+      <span className="sr-only">{types.length} source {types.length === 1 ? "type" : "types"}</span>
+    </span>
+  );
+}
+
+/** Target date, plus how much of the planned time has passed when both dates are set (time, not work). */
+function Timeline({ p, wide = false }: { p: ProjectSummary; wide?: boolean }) {
+  const t = projectTimeline(p);
+  if (t.kind === "none") return wide ? null : <span className="pj-sub">No target date</span>;
+  const due = `${t.overdue ? "Overdue · " : "Due "}${format(t.target, "d MMM yyyy")}`;
+  return (
+    <span className={`pj-timeline${wide ? " pj-timeline--wide" : ""}`} data-overdue={t.overdue || undefined}>
+      <span className="pj-timeline__label">
+        <CalendarClock aria-hidden="true" />
+        {due}
+        {t.kind === "range" && <span className="pj-timeline__pct">{t.pct}% of time</span>}
+      </span>
+      {t.kind === "range" && (
+        <span
+          className="pj-timeline__bar"
+          role="meter"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={t.pct}
+          aria-label={`${t.pct}% of the time between start and target has passed`}
+        >
+          <span style={{ width: `${t.pct}%` }} />
+        </span>
+      )}
+    </span>
+  );
 }
 
 export default function ProjectsPage() {
@@ -135,10 +195,38 @@ export default function ProjectsPage() {
       />
 
       <div className="pj-kpis">
-        <KpiTile icon={<FolderKanban />} label={compact ? "Active" : "Active projects"} value={loading ? "–" : totals.active} />
-        <KpiTile icon={<FileText />} label={compact ? "Documents" : "Documents linked to projects"} value={loading ? "–" : totals.documents.toLocaleString()} />
-        <KpiTile icon={<Brain />} label={compact ? "Memories" : "Project memories"} value={loading ? "–" : totals.memories.toLocaleString()} />
-        <KpiTile icon={<Inbox />} label={compact ? "To review" : "Suggestions to review"} value={loading ? "–" : totals.suggestions.toLocaleString()} />
+        <StatTile
+          icon={<FolderKanban />}
+          label={compact ? "Active" : "Active projects"}
+          value={totals.active}
+          loading={loading}
+          note={compact ? undefined : `${projects.length.toLocaleString()} in total`}
+        />
+        <StatTile
+          icon={<FileText />}
+          well="neutral"
+          label={compact ? "Documents" : "Linked documents"}
+          value={totals.documents}
+          loading={loading}
+          note={compact ? undefined : "From the sources each project links"}
+        />
+        <StatTile
+          icon={<Brain />}
+          well="neutral"
+          label={compact ? "Memories" : "Project memories"}
+          value={totals.memories}
+          loading={loading}
+          note={compact ? undefined : "Decisions, risks and milestones"}
+        />
+        <StatTile
+          icon={<Inbox />}
+          well={totals.suggestions > 0 ? "warning" : "neutral"}
+          label={compact ? "To review" : "Suggestions to review"}
+          value={totals.suggestions}
+          loading={loading}
+          note={compact ? undefined : totals.suggestions > 0 ? "Documents that may belong to a project" : "Nothing waiting"}
+          noteTone={totals.suggestions > 0 ? "warning" : "neutral"}
+        />
       </div>
 
       {compact && (
@@ -202,7 +290,7 @@ export default function ProjectsPage() {
             <li key={p.id}>
               <Link href={`/dashboard/projects/${p.id}`} className="pj-mcard press">
                 <span className="pj-mcard__head">
-                  <span className="pj-tile" aria-hidden="true">{projectInitials(p)}</span>
+                  <ProjectTile p={p} />
                   <span className="pj-mcard__id">
                     <span className="pj-mcard__name">{p.name}</span>
                     <span className="pj-sub">{[personName(p.owner), p.team?.name].filter(Boolean).join(" · ")}</span>
@@ -227,7 +315,7 @@ export default function ProjectsPage() {
           ))}
         </ul>
       ) : view === "table" ? (
-        <div className="ui-table-wrap">
+        <div className="ui-table-wrap pj-table-wrap">
           <table className="ui-table pj-table">
             <thead>
               <tr>
@@ -235,43 +323,45 @@ export default function ProjectsPage() {
                 <th scope="col">Status</th>
                 <th scope="col">Owner</th>
                 <th scope="col">Sources</th>
-                <th scope="col" className="pj-num">Documents</th>
-                <th scope="col" className="pj-num">Memories</th>
+                <th scope="col" className="pj-num">Knowledge</th>
+                <th scope="col">Timeline</th>
                 <th scope="col">Last activity</th>
                 <th scope="col" className="pj-actions"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
               {visible.map(p => (
-                <tr key={p.id}>
+                <tr key={p.id} className="pj-tr">
                   <td>
                     <div className="pj-ident">
-                      <span className="pj-tile">{projectInitials(p)}</span>
+                      <ProjectTile p={p} />
                       <div>
                         <Link href={`/dashboard/projects/${p.id}`} className="pj-name pj-row-link">{p.name}</Link>
                         <span className="pj-sub">{[p.key, p.team?.name].filter(Boolean).join(" · ") || "No team"}</span>
                       </div>
                     </div>
                   </td>
-                  <td><StatusBadge tone={STATUS_TONE[p.status]} dot>{STATUS_LABEL[p.status]}</StatusBadge></td>
-                  <td className="type-body">{personName(p.owner)}</td>
                   <td>
-                    {p.sourceTypes && p.sourceTypes.length > 0 ? (
-                      <div className="pj-chips">
-                        {p.sourceTypes.map(t => (
-                          <SourceLogo key={t} type={t} size={14} tileSize={24} />
-                        ))}
-                      </div>
-                    ) : <span className="pj-sub">Not linked</span>}
+                    <div className="pj-status-cell">
+                      <StatusBadge tone={STATUS_TONE[p.status]} dot>{STATUS_LABEL[p.status]}</StatusBadge>
+                      {phaseLabel(p.phase) && <span className="pj-sub">{phaseLabel(p.phase)}</span>}
+                    </div>
                   </td>
-                  <td className="pj-num">{p.counts.documents.toLocaleString()}</td>
-                  <td className="pj-num">{p.counts.memories.toLocaleString()}</td>
-                  <td className="pj-sub">{ago(p.lastActivityAt)}</td>
+                  <td><Owner p={p} /></td>
+                  <td><SourceChips types={p.sourceTypes} /></td>
+                  <td className="pj-num">
+                    <span className="pj-know">
+                      <span><b>{p.counts.memories.toLocaleString()}</b> {p.counts.memories === 1 ? "memory" : "memories"}</span>
+                      <span className="pj-sub">{p.counts.documents.toLocaleString()} {p.counts.documents === 1 ? "document" : "documents"}</span>
+                    </span>
+                  </td>
+                  <td><Timeline p={p} /></td>
+                  <td className="pj-sub pj-nowrap">{ago(p.lastActivityAt)}</td>
                   <td className="pj-actions">
                     {canManage && (
                       <button
                         type="button"
-                        className="ui-icon-btn ui-icon-btn--sm"
+                        className="ui-icon-btn ui-icon-btn--sm pj-edit-btn"
                         aria-label={`Edit ${p.name}`}
                         onClick={() => setModal({ open: true, project: p })}
                       >
@@ -285,29 +375,35 @@ export default function ProjectsPage() {
           </table>
         </div>
       ) : (
-        <div className="pj-grid">
+        <ul className="pj-grid" aria-label="Projects">
           {visible.map(p => (
-            <Link key={p.id} href={`/dashboard/projects/${p.id}`} className="pj-card">
-              <div className="pj-card__head">
-                <div className="pj-ident">
-                  <span className="pj-tile">{projectInitials(p)}</span>
-                  <div>
-                    <span className="pj-name">{p.name}</span>
-                    <span className="pj-sub">{personName(p.owner)}</span>
+            <li key={p.id}>
+              <Link href={`/dashboard/projects/${p.id}`} className="pj-card fx-spotlight fx-spotlight--border" onPointerMove={trackSpotlight}>
+                <div className="pj-card__head">
+                  <div className="pj-ident">
+                    <ProjectTile p={p} />
+                    <div>
+                      <span className="pj-name">{p.name}</span>
+                      <span className="pj-sub">{[phaseLabel(p.phase), p.team?.name].filter(Boolean).join(" · ") || "No team"}</span>
+                    </div>
                   </div>
+                  <StatusBadge tone={STATUS_TONE[p.status]} dot>{STATUS_LABEL[p.status]}</StatusBadge>
                 </div>
-                <StatusBadge tone={STATUS_TONE[p.status]} dot>{STATUS_LABEL[p.status]}</StatusBadge>
-              </div>
-              <p className="pj-card__desc">{p.description || "No description yet."}</p>
-              <div className="pj-card__stats">
-                <div className="pj-card__stat"><b>{p.counts.documents}</b><span>Documents</span></div>
-                <div className="pj-card__stat"><b>{p.counts.memories}</b><span>Memories</span></div>
-                <div className="pj-card__stat"><b>{p.counts.links ?? 0}</b><span>Linked</span></div>
-              </div>
-              <span className="pj-sub">{ago(p.lastActivityAt)}</span>
-            </Link>
+                <p className="pj-card__desc">{p.description || "No description yet."}</p>
+                <Timeline p={p} wide />
+                <div className="pj-card__stats">
+                  <div className="pj-card__stat"><b>{p.counts.documents.toLocaleString()}</b><span>Documents</span></div>
+                  <div className="pj-card__stat"><b>{p.counts.memories.toLocaleString()}</b><span>Memories</span></div>
+                  <div className="pj-card__stat"><b>{(p.counts.links ?? 0).toLocaleString()}</b><span>Linked</span></div>
+                </div>
+                <div className="pj-card__foot">
+                  <Owner p={p} />
+                  <SourceChips types={p.sourceTypes} max={4} />
+                </div>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
       <ProjectFormModal

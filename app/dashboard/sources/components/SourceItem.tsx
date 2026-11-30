@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircle, Copy, FileText, History, Loader2, PlugZap, RefreshCw, Settings2, Trash2, Upload, Unplug } from "lucide-react";
+import { trackSpotlight } from "@/components/ui/fx";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { connectorFor } from "./catalog";
@@ -95,7 +96,11 @@ export function SourceItem({
   const failed = status === "error" || status === "stalled";
 
   return (
-    <li className={`src-source ${mode === "row" ? "src-source--row" : "src-source--card"}`}>
+    <li
+      className={`src-source ${mode === "row" ? "src-source--row" : "src-source--card fx-spotlight"}`}
+      data-status={status}
+      onPointerMove={mode === "card" ? trackSpotlight : undefined}
+    >
       {/* Identity */}
       <div className="src-source__id">
         <SourceLogo type={source.type} size={22} tileSize={40} />

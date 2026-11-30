@@ -10,6 +10,7 @@ import CorelyLogo from "@/components/icons/corely-logo";
 import { useIsCompact } from "@/lib/mobile";
 import { advanceOnEnter, emailInputProps, keepSubmitInView } from "./phone-form";
 import { Turnstile, useCaptchaSiteKey } from "./turnstile";
+import { AuthLayout } from "./auth-layout";
 import "./login.css";
 
 // Short fade when switching between the sign-in and reset views.
@@ -191,12 +192,13 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-glow" aria-hidden="true" />
-      <Link href="/" className="auth-back-link">
-        <ArrowLeft size={16} /> Back to Home
-      </Link>
-
+    <AuthLayout
+      back={
+        <Link href="/" className="auth-back-link">
+          <ArrowLeft size={16} /> Back to Home
+        </Link>
+      }
+    >
       <AnimatePresence mode="wait" initial={false}>
         {!isForgotPassword ? (
           <motion.div key="login" className="auth-shell" {...viewMotion}>
@@ -393,6 +395,6 @@ export default function LoginPage() {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </AuthLayout>
   );
 }

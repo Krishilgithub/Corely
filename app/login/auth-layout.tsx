@@ -55,18 +55,18 @@ function AnswerPreview() {
           </span>
           <p>
             The launch moved to <strong>March 3</strong> so the DPA review can finish first
-            <sup className="auth-preview__cite">1</sup>. Legal signed off on the new date on Friday
-            <sup className="auth-preview__cite">2</sup>.
+            <span className="auth-preview__cite">1</span>. Legal signed off on the new date on Friday
+            <span className="auth-preview__cite">2</span>.
           </p>
         </div>
         <div className="auth-preview__sources">
           <span className="auth-preview__chip">
-            <SourceLogo type="slack" size={12} tile={false} />
+            <SourceLogo type="slack" size={11} tileSize={18} />
             #launch-eu
             <span className="auth-preview__fresh">2d</span>
           </span>
           <span className="auth-preview__chip">
-            <SourceLogo type="notion" size={12} tile={false} />
+            <SourceLogo type="notion" size={11} tileSize={18} />
             EU launch plan
             <span className="auth-preview__fresh">5d</span>
           </span>

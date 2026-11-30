@@ -6,6 +6,7 @@ import { AlertCircle, ArrowLeft, ArrowRight, Check, Copy, Loader2, ShieldCheck }
 import CorelyLogo from "@/components/icons/corely-logo";
 import { apiFetch, ApiError, errorMessage } from "@/lib/client-api";
 import { safeNextPath } from "@/lib/safe-next";
+import { AuthLayout } from "../auth-layout";
 import "../login.css";
 
 type Step =
@@ -138,14 +139,15 @@ export default function MfaPage() {
             : "";
 
   return (
-    <div className="auth-page">
-      <div className="auth-glow" aria-hidden="true" />
-      {step.kind !== "codes" && (
-        <button type="button" onClick={cancel} className="auth-back-link" style={{ border: "none", background: "transparent", cursor: "pointer" }}>
-          <ArrowLeft size={16} /> Cancel sign-in
-        </button>
-      )}
-      <div className="auth-shell">
+    <AuthLayout
+      back={
+        step.kind !== "codes" && (
+          <button type="button" onClick={cancel} className="auth-back-link">
+            <ArrowLeft size={16} /> Cancel sign-in
+          </button>
+        )
+      }
+    >      <div className="auth-shell">
         <Link href="/" className="auth-brand">
           <span className="auth-logo-tile">
             <CorelyLogo size={32} />
@@ -256,6 +258,6 @@ export default function MfaPage() {
           </div>
         )}
       </div>
-    </div>
+    </AuthLayout>
   );
 }
