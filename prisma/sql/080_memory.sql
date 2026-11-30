@@ -28,7 +28,9 @@ CREATE INDEX IF NOT EXISTS idx_org_memories_text_trgm
 -- that cite a document survive), which on its own would turn a memory extracted from a private document
 -- into an unattributed one that everyone can see. Memories a person wrote (author_id set) are kept.
 -- Decisions the deleted memories had superseded become active again.
-CREATE OR REPLACE FUNCTION corely_delete_document_memories() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION corely_delete_document_memories() RETURNS trigger
+SET search_path = public, pg_temp
+AS $$
 BEGIN
   UPDATE org_memories SET status = 'active', superseded_by = NULL
    WHERE superseded_by IN (
@@ -38,6 +40,7 @@ BEGIN
   RETURN OLD;
 END;
 $$ LANGUAGE plpgsql;
+REVOKE EXECUTE ON FUNCTION corely_delete_document_memories() FROM PUBLIC;
 
 DROP TRIGGER IF EXISTS trg_documents_delete_memories ON documents;
 CREATE TRIGGER trg_documents_delete_memories

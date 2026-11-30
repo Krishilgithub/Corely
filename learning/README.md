@@ -74,4 +74,10 @@ One file per area, named `NN-area.md` (NN = wave, e.g. `10-auth-sessions.md`). U
 | [50-connectors-integration.md](50-connectors-integration.md) | Sources UI for every connector, disconnect cleanup, pickers, Drive continuation, Gmail push, group members |
 | [51-platform-integration.md](51-platform-integration.md) | Group-shared documents, grouped permission labels, bot answers in usage, at-most-once workflow actions, editing Ask proposals, the memory topic column, Turnstile CAPTCHA |
 
+### Wave 5: design
+
+| File | Topic |
+|---|---|
+| [60-design-foundation.md](60-design-foundation.md) | Design tokens, the fx motion kit (CountUp, SpotlightCard, GlowBorder, Aurora…), PageHeader, StatTile, the new desktop sidebar and top bar |
+
 Add a row here when a note lands, using the file name the note actually has.
