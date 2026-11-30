@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth-server";
 import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { getSourceForUser } from "@/lib/source-access";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,15 @@ export async function DELETE(
       prisma.source.delete({ where: { id: access.source.id } }),
     ]);
 
+    await logAudit({
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      action: "source.delete",
+      targetType: "source",
+      targetId: access.source.id,
+      details: JSON.stringify({ name: access.source.name, type: access.source.type }),
+      request: _request,
+    });
     return successResponse({ message: "Source disconnected successfully", sourceId });
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);

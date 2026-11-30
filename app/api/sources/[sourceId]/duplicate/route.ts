@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth-server";
 import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { getSourceForUser } from "@/lib/source-access";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,15 @@ export async function POST(
       select: { id: true, name: true, type: true, status: true, config: true, createdAt: true, updatedAt: true },
     });
 
+    await logAudit({
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      action: "source.duplicate",
+      targetType: "source",
+      targetId: newSource.id,
+      details: JSON.stringify({ name: newSource.name, fromSourceId: existingSource.id }),
+      request,
+    });
     return successResponse(newSource);
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);

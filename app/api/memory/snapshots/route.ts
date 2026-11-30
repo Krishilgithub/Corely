@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth-server";
 import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { z } from "zod";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = 'force-dynamic';
 
@@ -48,6 +49,7 @@ export async function POST(request: NextRequest) {
       }
     });
 
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "memory.snapshot_create", targetType: "memory_snapshot", targetId: snapshot.id, details: JSON.stringify({ title }), request });
     return successResponse({ snapshot });
   } catch (error) {
     if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
@@ -75,6 +77,7 @@ export async function DELETE(request: NextRequest) {
       }
     });
 
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "memory.snapshot_delete", targetType: "memory_snapshot", targetId: id, details: JSON.stringify({}), request });
     return successResponse({ success: true });
   } catch (error) {
     if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);

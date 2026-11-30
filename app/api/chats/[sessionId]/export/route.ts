@@ -5,6 +5,7 @@ import { errorResponse } from "@/lib/api-response";
 import { findReadableChat, chatPermissionsFor } from "@/lib/chat-access";
 import { getVisibleSourceIds } from "@/lib/source-access";
 import { redactCitations } from "../../redact";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,15 @@ export async function GET(
     const markdown = lines.join("\n");
     const filename = `corely-chat-${session.title.slice(0, 30).replace(/[^a-zA-Z0-9]/g, "-") || "conversation"}.md`;
 
+    await logAudit({
+      workspaceId: workspace.id,
+      userId: user.id,
+      action: "chat.export",
+      targetType: "chat",
+      targetId: chat.id,
+      details: JSON.stringify({ format: "markdown", owner: isOwner }),
+      request: _req,
+    });
     return new Response(markdown, {
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",

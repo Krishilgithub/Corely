@@ -6,6 +6,7 @@ import { projectRouteError, getWorkspaceProject } from "@/lib/projects";
 import { getVisibleSourceIds } from "@/lib/source-access";
 import { calculateTemporalConfidence } from "@/lib/freshness";
 import { MEMORY_TYPES, type MemoryType } from "@/lib/project-memory";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -112,6 +113,7 @@ export async function POST(req: Request, { params }: Ctx) {
         confidence: 1,
       },
     });
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "memory.create", targetType: "memory", targetId: memory.id, details: JSON.stringify({ projectId: id, type }), request: req });
     return successResponse(memory, 201);
   } catch (error) {
     return projectRouteError(error, "POST /api/projects/[id]/memory");

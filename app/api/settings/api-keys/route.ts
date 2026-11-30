@@ -1,112 +1,144 @@
 import { NextRequest } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { auth, requirePermission } from "@/lib/auth-server";
+import { requirePermission } from "@/lib/auth-server";
 import { Permissions } from "@/lib/rbac";
-import { writeAuditLog } from "@/app/api/workspace/members/helpers";
+import { logAudit } from "@/lib/audit";
 import { successResponse, errorResponse } from "@/lib/api-response";
-import crypto from "crypto";
-import bcrypt from "bcryptjs";
+import { API_KEY_SCOPES, generateApiKey, keyScopes } from "@/lib/api-auth";
 
 export const dynamic = "force-dynamic";
 
-// Note: nothing checks these keys yet, so they cannot be used to call Corely.
-// Scopes are not returned because no permissions are enforced on keys.
-// Creating and revoking keys needs teams:manage (the workspace admin permission).
+/**
+ * API keys for the public API (/api/v1, ENT-11). Listing, creating and revoking all need
+ * `apikeys:manage`. The raw key is returned once, on creation; only its sha256 is stored.
+ */
 
-function forbidden(error: unknown) {
-  return error instanceof Error && error.message === "Forbidden: Insufficient permissions";
+const MAX_ACTIVE_KEYS = 25;
+
+const createSchema = z.object({
+  name: z.string().trim().min(1, "Give the key a name").max(100),
+  scopes: z.array(z.enum(API_KEY_SCOPES)).min(1, "Pick at least one scope").max(API_KEY_SCOPES.length),
+  /** Days until the key stops working; null = never. */
+  expiresInDays: z.union([z.number().int().min(1).max(730), z.null()]).optional().default(90),
+});
+
+function authError(error: unknown, action: string) {
+  if (error instanceof Error && (error.message === "Unauthorized" || error.message === "User not found")) {
+    return errorResponse("Unauthorized", 401);
+  }
+  if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") {
+    return errorResponse(`Only members who can manage API keys can ${action} them.`, 403);
+  }
+  return null;
 }
+
+type KeyRow = Awaited<ReturnType<typeof prisma.apiKey.findMany>>[number];
+
+function present(key: KeyRow, now = new Date()) {
+  const status = key.revokedAt ? "revoked" : key.expiresAt && key.expiresAt <= now ? "expired" : !key.keyPrefix ? "legacy" : "active";
+  return {
+    id: key.id,
+    name: key.name,
+    prefix: key.keyPrefix ?? key.hint,
+    scopes: keyScopes(key),
+    status,
+    createdAt: key.createdAt.toISOString(),
+    lastUsedAt: key.lastUsedAt?.toISOString() ?? null,
+    expiresAt: key.expiresAt?.toISOString() ?? null,
+    revokedAt: key.revokedAt?.toISOString() ?? null,
+  };
+}
+
 export async function GET() {
   try {
-    const { workspace } = await auth();
-    
-    const apiKeys = await prisma.apiKey.findMany({
-      where: { workspaceId: workspace.id },
+    const user = await requirePermission(Permissions.APIKEYS_MANAGE);
+    const keys = await prisma.apiKey.findMany({
+      where: { workspaceId: user.workspaceId },
       orderBy: { createdAt: "desc" },
     });
-
-    const formattedKeys = apiKeys.map(key => ({
-      id: key.id,
-      name: key.name,
-      prefix: key.hint,
-      createdAt: new Date(key.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-      lastUsed: key.lastUsedAt ? new Date(key.lastUsedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null,
-    }));
-
-    return successResponse({ apiKeys: formattedKeys });
+    return successResponse({ apiKeys: keys.map((k) => present(k)), scopes: API_KEY_SCOPES });
   } catch (error) {
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
-    console.error("GET api keys error:", error);
+    const denied = authError(error, "view");
+    if (denied) return denied;
+    console.error("GET api keys error:", error instanceof Error ? error.name : "error");
     return errorResponse("Internal server error", 500);
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await requirePermission(Permissions.TEAMS_MANAGE);
-    const workspace = { id: user.workspaceId };
-    const body = await request.json().catch(() => ({}));
-    const name = typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 100) : "API Key";
+    const user = await requirePermission(Permissions.APIKEYS_MANAGE);
+    const parsed = createSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return errorResponse(parsed.error.issues[0]?.message ?? "Invalid payload", 400);
+    const { name, scopes, expiresInDays } = parsed.data;
 
-    const rawKey = `crl_live_${crypto.randomBytes(32).toString("hex")}`;
-    const prefix = rawKey.slice(0, 16) + "...";
-    
-    // Hash the key for secure storage
-    const keyHash = await bcrypt.hash(rawKey, 10);
+    const active = await prisma.apiKey.count({
+      where: { workspaceId: user.workspaceId, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+    });
+    if (active >= MAX_ACTIVE_KEYS) return errorResponse(`A workspace can have at most ${MAX_ACTIVE_KEYS} active keys. Revoke one first.`, 400);
 
+    const { rawKey, keyHash, keyPrefix } = generateApiKey();
+    const uniqueScopes = [...new Set(scopes)];
     const apiKey = await prisma.apiKey.create({
       data: {
-        workspaceId: workspace.id,
-        name: name,
-        keyHash: keyHash,
-        hint: prefix,
+        workspaceId: user.workspaceId,
+        name,
+        keyHash,
+        hint: `${keyPrefix}…`,
+        keyPrefix,
+        scopes: uniqueScopes,
+        createdById: user.id,
+        expiresAt: expiresInDays ? new Date(Date.now() + expiresInDays * 86_400_000) : null,
       },
     });
 
-    await writeAuditLog(workspace.id, user.id, "api_key_created", { keyId: apiKey.id, name: apiKey.name });
-
-    return successResponse({
-      apiKey: {
-        id: apiKey.id,
-        name: apiKey.name,
-        prefix: apiKey.hint,
-        createdAt: new Date(apiKey.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-        lastUsed: null,
-      },
-      rawKey: rawKey, // Only returned once!
+    await logAudit({
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      action: "apikey.create",
+      targetType: "api_key",
+      targetId: apiKey.id,
+      details: JSON.stringify({ name, scopes: uniqueScopes, expires: apiKey.expiresAt?.toISOString().slice(0, 10) ?? "never" }),
+      request,
     });
+
+    // The raw key is returned only here, once.
+    return successResponse({ apiKey: present(apiKey), rawKey }, 201);
   } catch (error) {
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
-    if (forbidden(error)) return errorResponse("Only workspace admins can create API keys.", 403);
-    console.error("POST api keys error:", error);
+    const denied = authError(error, "create");
+    if (denied) return denied;
+    console.error("POST api keys error:", error instanceof Error ? error.name : "error");
     return errorResponse("Internal server error", 500);
   }
 }
 
+/** DELETE /api/settings/api-keys?id=…: revoke (the row stays for the audit trail). */
 export async function DELETE(request: NextRequest) {
   try {
-    const user = await requirePermission(Permissions.TEAMS_MANAGE);
-    const workspace = { id: user.workspaceId };
-    const { searchParams } = new URL(request.url);
-    const id = searchParams.get("id");
+    const user = await requirePermission(Permissions.APIKEYS_MANAGE);
+    const id = new URL(request.url).searchParams.get("id");
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return errorResponse("Missing or invalid id", 400);
 
-    if (!id) return errorResponse("Missing ID", 400);
+    const key = await prisma.apiKey.findFirst({ where: { id, workspaceId: user.workspaceId } });
+    if (!key) return errorResponse("API key not found.", 404);
+    if (key.revokedAt) return errorResponse("This key is already revoked.", 409);
 
-    const { count } = await prisma.apiKey.deleteMany({
-      where: {
-        id: id,
-        workspaceId: workspace.id,
-      },
+    await prisma.apiKey.update({ where: { id: key.id }, data: { revokedAt: new Date() } });
+    await logAudit({
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      action: "apikey.revoke",
+      targetType: "api_key",
+      targetId: key.id,
+      details: JSON.stringify({ name: key.name }),
+      request,
     });
-    if (count === 0) return errorResponse("API key not found. It may already be revoked.", 404);
-
-    await writeAuditLog(workspace.id, user.id, "api_key_revoked", { keyId: id });
-
     return successResponse({ success: true });
   } catch (error) {
-    if (error instanceof Error && error.message === "Unauthorized") return errorResponse("Unauthorized", 401);
-    if (forbidden(error)) return errorResponse("Only workspace admins can revoke API keys.", 403);
-    console.error("DELETE api keys error:", error);
+    const denied = authError(error, "revoke");
+    if (denied) return denied;
+    console.error("DELETE api keys error:", error instanceof Error ? error.name : "error");
     return errorResponse("Internal server error", 500);
   }
 }

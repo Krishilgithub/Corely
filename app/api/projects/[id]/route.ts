@@ -6,6 +6,7 @@ import { parseProjectInput, projectRouteError, getWorkspaceProject, lastActivity
 import { refreshProjectTags } from "@/lib/project-matching";
 import { getVisibleSourceIds } from "@/lib/source-access";
 import { Prisma } from "@prisma/client";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -116,6 +117,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     if (data.name !== undefined || data.description !== undefined || data.aliases !== undefined) {
       await prisma.documentProject.updateMany({ where: { projectId: id }, data: { extractedHash: null } });
     }
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "project.update", targetType: "project", targetId: id, details: JSON.stringify({ name: project.name, fields: Object.keys(data) }), request: req });
     return successResponse(project);
   } catch (error) {
     return projectRouteError(error, "PATCH /api/projects/[id]");
@@ -129,6 +131,7 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     const { id } = await params;
     await getWorkspaceProject(id, user.workspaceId);
     await prisma.project.delete({ where: { id } });
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "project.delete", targetType: "project", targetId: id, details: JSON.stringify({}), request: _req });
     return successResponse({ id });
   } catch (error) {
     return projectRouteError(error, "DELETE /api/projects/[id]");

@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth-server";
 import { findWritableChat } from "@/lib/chat-access";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,7 @@ export async function DELETE(
       where: { sessionId, createdAt: { gte: lastQuestion.createdAt } },
     });
 
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "chat.message_delete", targetType: "chat", targetId: session.id, details: JSON.stringify({ messages: count }), request: _request });
     return NextResponse.json({ deleted: count });
   } catch (err) {
     if (err instanceof Error && (err.message === "Unauthorized" || err.message === "User not found")) {

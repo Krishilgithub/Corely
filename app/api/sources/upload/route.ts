@@ -11,6 +11,8 @@ import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { canManageSource, readerOf } from "@/lib/source-access";
 import { deleteDocumentById, upsertDocument } from "@/modules/sources/pipeline";
+import { assertWithinLimit, LimitExceededError } from "@/lib/billing/limits";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -80,11 +82,16 @@ export async function POST(request: NextRequest) {
       return errorResponse("No text could be read from this file", 422);
     }
 
+    // Plan limits (ENT-26): one more document and its text must fit the plan.
+    await assertWithinLimit(user.workspaceId, "documents");
+    await assertWithinLimit(user.workspaceId, "storage", Buffer.byteLength(content, "utf8"));
+
     // Uploads share one "Manual Uploads" source per workspace, visible to everyone.
     let source = await prisma.source.findFirst({
       where: { workspaceId: user.workspaceId, type: "manual_upload" },
     });
     if (!source) {
+      await assertWithinLimit(user.workspaceId, "sources");
       source = await prisma.source.create({
         data: {
           workspaceId: user.workspaceId,
@@ -124,6 +131,15 @@ export async function POST(request: NextRequest) {
       data: { itemsIndexed: count, lastSyncedAt: new Date(), status: "synced" },
     });
 
+    await logAudit({
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      action: "document.upload",
+      targetType: "document",
+      targetId: upserted.documentId,
+      details: JSON.stringify({ title, fileType }),
+      request,
+    });
     return successResponse({
       message: "File uploaded successfully",
       documentId: upserted.documentId,
@@ -131,6 +147,7 @@ export async function POST(request: NextRequest) {
       warning: null,
     });
   } catch (err) {
+    if (err instanceof LimitExceededError) return errorResponse(err.message, 402);
     if (err instanceof Error && err.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);
     if (err instanceof Error && (err.message === "Unauthorized" || err.message === "User not found")) return errorResponse("Unauthorized", 401);
     console.error("[Manual Upload Error]", err);

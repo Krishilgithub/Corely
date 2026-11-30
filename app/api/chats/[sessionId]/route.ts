@@ -14,6 +14,7 @@ import { z } from "zod";
 import { getVisibleSourceIds } from "@/lib/source-access";
 import { chatPermissionsFor, findReadableChat, findWritableChat } from "@/lib/chat-access";
 import { redactCitations } from "../redact";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -104,6 +105,15 @@ export async function PATCH(
       select: { id: true, title: true, visibility: true, userId: true },
     });
 
+    await logAudit({
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      action: parsed.data.visibility !== undefined ? "chat.share" : "chat.update",
+      targetType: "chat",
+      targetId: chat.id,
+      details: JSON.stringify(parsed.data.visibility !== undefined ? { visibility: parsed.data.visibility } : { renamed: true }),
+      request,
+    });
     const { userId, ...rest } = updated;
     return NextResponse.json({ ...rest, ...chatPermissionsFor(user, { userId }) });
   } catch (err) {
@@ -130,6 +140,7 @@ export async function DELETE(
     }
 
     await prisma.chatSession.delete({ where: { id: chat.id } });
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "chat.delete", targetType: "chat", targetId: chat.id, details: JSON.stringify({}), request: _request });
     return NextResponse.json({ message: "Conversation deleted successfully" });
   } catch (err) {
     const unauthorized = authError(err);

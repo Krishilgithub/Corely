@@ -65,6 +65,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   "auth/reset-password POST": "Gated by the single-use reset token in the body.",
   "auth/logout POST": "Clears the caller's own cookie; harmless without a session.",
   "health GET": "Uptime probe: returns status, version and DB latency only, no data.",
+  "v1/openapi.json GET": "Public API description (OpenAPI 3.1); no workspace data.",
 };
 
 /**

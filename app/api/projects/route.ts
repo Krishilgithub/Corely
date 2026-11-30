@@ -6,6 +6,7 @@ import { parseProjectInput, projectRouteError, lastActivityByProject, PROJECT_ST
 import type { Prisma } from "@prisma/client";
 import { refreshProjectTags } from "@/lib/project-matching";
 import { getVisibleSourceIds } from "@/lib/source-access";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +96,7 @@ export async function POST(req: Request) {
     // Tag documents that already mention the new project by name or key.
     await refreshProjectTags(project.id).catch(err => console.error("[Projects] initial tag refresh failed:", err));
 
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "project.create", targetType: "project", targetId: project.id, details: JSON.stringify({ name: project.name }), request: req });
     return successResponse(project, 201);
   } catch (error) {
     return projectRouteError(error, "POST /api/projects");

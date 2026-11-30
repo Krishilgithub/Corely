@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth-server";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { chatPermissionsFor, chatReadWhere } from "@/lib/chat-access";
 import { z } from "zod";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -106,6 +107,7 @@ export async function POST(request: NextRequest) {
       select: { id: true, title: true, createdAt: true, updatedAt: true, visibility: true },
     });
 
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "chat.create", targetType: "chat", targetId: session.id, details: JSON.stringify({}), request });
     return successResponse({ ...session, isOwner: true, canManage: true, canShare: true });
   } catch (error) {
     return routeError(error, "POST /api/chats", "Failed to create conversation");

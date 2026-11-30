@@ -2,6 +2,7 @@ import { requirePermission } from "@/lib/auth-server";
 import { WorkflowPermissions } from "@/lib/rbac";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-response";
+import { logAudit } from "@/lib/audit";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -50,6 +51,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     });
 
     const updated = await prisma.workflow.findFirst({ where: { id, workspaceId: user.workspaceId } });
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "workflow.run", targetType: "workflow", targetId: id, details: JSON.stringify({ title: workflow.title, status: "recorded" }), request: req });
     return successResponse({ activity, workflow: updated });
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);

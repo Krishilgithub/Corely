@@ -3,6 +3,7 @@ import { WorkflowPermissions } from "@/lib/rbac";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { workflowInputSchema, triggerIconFor } from "./schema";
+import { logAudit } from "@/lib/audit";
 
 export async function GET() {
   try {
@@ -58,6 +59,7 @@ export async function POST(req: Request) {
       },
     });
 
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "workflow.create", targetType: "workflow", targetId: workflow.id, details: JSON.stringify({ title: workflow.title }), request: req });
     return successResponse({ workflow });
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);

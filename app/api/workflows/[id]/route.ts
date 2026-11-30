@@ -3,6 +3,7 @@ import { WorkflowPermissions } from "@/lib/rbac";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { workflowUpdateSchema, triggerIconFor } from "../schema";
+import { logAudit } from "@/lib/audit";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -34,6 +35,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
 
     const updated = await prisma.workflow.findFirst({ where: { id, workspaceId: user.workspaceId } });
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "workflow.update", targetType: "workflow", targetId: id, details: JSON.stringify({ title: updated?.title, fields: Object.keys(parsed.data) }), request: req });
     return successResponse({ workflow: updated });
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);
@@ -59,6 +61,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
       return errorResponse("Workflow not found", 404);
     }
 
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "workflow.delete", targetType: "workflow", targetId: id, details: JSON.stringify({}), request: req });
     return successResponse({ success: true });
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);

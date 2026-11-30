@@ -20,6 +20,7 @@ import { requirePermission } from "@/lib/auth-server";
 import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { canChangeSourceVisibility, getSourceForUser, readerOf, resolveSourceVisibility, sharedRoleIdsOf } from "@/lib/source-access";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -99,6 +100,19 @@ export async function POST(
       select: { id: true, name: true, type: true, status: true, config: true },
     });
 
+    await logAudit({
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      action: visibilityChange ? "source.share" : "source.update",
+      targetType: "source",
+      targetId: source.id,
+      details: JSON.stringify({
+        name: source.name,
+        ...(visibilityChange ? { visibility: nextVisibility, roles: nextVisibility === "roles" ? nextRoleIds.length : 0 } : {}),
+        ...(scopeChanged ? { scopeChanged: true } : {}),
+      }),
+      request,
+    });
     return successResponse({
       ...updatedSource,
       visibility: resolveSourceVisibility(updatedSource),

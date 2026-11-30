@@ -4,6 +4,7 @@ import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { projectRouteError, getWorkspaceProject } from "@/lib/projects";
 import { getVisibleSourceIds } from "@/lib/source-access";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     });
     if (!memory) return errorResponse("Memory not found", 404);
     await prisma.orgMemory.delete({ where: { id: memoryId } });
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "memory.delete", targetType: "memory", targetId: memoryId, details: JSON.stringify({ projectId: id }), request: _req });
     return successResponse({ id: memoryId });
   } catch (error) {
     return projectRouteError(error, "DELETE /api/projects/[id]/memory/[memoryId]");

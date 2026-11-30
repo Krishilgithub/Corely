@@ -6,6 +6,7 @@ import { Permissions } from "@/lib/rbac";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { getVisibleSourceIds } from "@/lib/source-access";
 import { z } from "zod";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = 'force-dynamic';
 
@@ -156,6 +157,7 @@ export async function POST(request: NextRequest) {
       }
     });
 
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "memory.create", targetType: "memory", targetId: memory.id, details: JSON.stringify({ category: memory.category }), request });
     return successResponse({ memory });
   } catch (error) {
     return routeError(error, "POST /api/memory");
@@ -186,6 +188,7 @@ export async function PATCH(request: NextRequest) {
     if (updated.count === 0) return errorResponse("Memory not found", 404);
 
     const memory = await prisma.orgMemory.findFirst({ where: { id, workspaceId: user.workspaceId } });
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "memory.update", targetType: "memory", targetId: id, details: JSON.stringify({ fields: Object.keys(result.data) }), request });
     return successResponse({ memory });
   } catch (error) {
     return routeError(error, "PATCH /api/memory");
@@ -213,6 +216,7 @@ export async function DELETE(request: NextRequest) {
       return errorResponse("Memory not found", 404);
     }
 
+    await logAudit({ workspaceId: user.workspaceId, userId: user.id, action: "memory.delete", targetType: "memory", targetId: id, details: JSON.stringify({}), request });
     return successResponse({ success: true });
   } catch (error) {
     return routeError(error, "DELETE /api/memory");
