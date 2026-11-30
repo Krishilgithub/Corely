@@ -689,15 +689,14 @@ textarea.ui-input.mem-form-textarea {
 @media (max-width: 1024px) {
   .mem-container { gap: 16px; }
   .mem-hide-compact { display: none !important; }
-  .mem-add-btn { width: 100%; min-height: 44px; }
+  .mem-container .ui-page-header__actions { width: 100%; }
+  .mem-add-btn { width: 100%; min-height: 44px; justify-content: center; }
 
   /* KPI tiles: compact 2×2, the icon tucked into the corner. */
   .mem-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .mem-stats-grid .ui-kpi { position: relative; min-height: 0; padding: 14px; gap: 0; border-radius: 14px; }
-  .mem-stats-grid .ui-icon-well { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; }
-  .mem-stats-grid .ui-icon-well svg { width: 15px; height: 15px; }
-  .mem-stats-grid .type-metric { font-size: 22px; line-height: 28px; padding-right: 34px; }
-  .mem-stats-grid .type-caption { font-size: 13px; line-height: 17px; }
+  .mem-stats-grid .ui-stat { min-height: 0; padding: 14px; gap: 10px; border-radius: 14px; }
+  .mem-stats-grid .ui-stat__label { white-space: normal; }
+  .mem-stats-grid .ui-stat__value { font-size: 22px; line-height: 28px; }
 
   /* Filters: full-width search, then the category chips scroll sideways with "From" pinned at the end. */
   .mem-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 8px; }

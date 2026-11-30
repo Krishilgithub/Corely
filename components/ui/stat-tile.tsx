@@ -34,6 +34,15 @@ export type StatTileProps = {
   className?: string;
 };
 
+/** Written out in full so Tailwind's content scan keeps every variant (it drops class names built from strings). */
+const WELL_CLASS: Record<WellTone, string> = {
+  accent: "ui-icon-well--accent",
+  neutral: "",
+  success: "ui-icon-well--success",
+  warning: "ui-icon-well--warning",
+  muted: "ui-icon-well--muted",
+};
+
 /**
  * StatTile: KPI tile. Gradient icon well + label on top, a big count-up number,
  * a note line. Optional href turns it into a link with a pointer spotlight.
@@ -58,7 +67,7 @@ export function StatTile({
     <>
       <div className="ui-stat__head">
         {icon && (
-          <span className={cn("ui-icon-well ui-icon-well--sm", well !== "neutral" && `ui-icon-well--${well}`)} aria-hidden="true">
+          <span className={cn("ui-icon-well ui-icon-well--sm", WELL_CLASS[well])} aria-hidden="true">
             {icon}
           </span>
         )}

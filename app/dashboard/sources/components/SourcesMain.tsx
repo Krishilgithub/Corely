@@ -226,8 +226,6 @@ export default function SourcesMain() {
     .filter(({ source }) => source.name.toLowerCase().includes(searchQuery.trim().toLowerCase()))
     .map(({ source }) => source);
 
-  // Icon wells used here (literal names keep them in the Tailwind build, which only sees whole class names):
-  // ui-icon-well--accent ui-icon-well--warning ui-icon-well--muted
   const kpis: { label: string; value: number | ReactNode; icon: ReactNode; note: string; noteTone?: StatTone; well: WellTone }[] = [
     {
       label: "Connected sources",
