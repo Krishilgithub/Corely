@@ -306,6 +306,7 @@ model OrgMemory {
   // Admin memory governance: a person's correction always wins over automatic re-extraction
   editedById String?   @map("edited_by_id") @db.Uuid
   editedAt   DateTime? @map("edited_at")
+  topic      String? // normalised topic key used for dedupe and supersede (was stored in badges)
 
   @@index([projectId, occurredAt])
   @@map("org_memories")
@@ -875,4 +876,19 @@ model Insight {
   @@unique([workspaceId, fingerprint])
   @@index([workspaceId, status, createdAt])
   @@map("insights")
+}
+
+/// Members of a group in a connected tool (Google Group, Entra group, Slack user group…), so documents
+/// shared with a group (DocumentAccess principalType external_group) match the right Corely users.
+model ExternalGroupMember {
+  provider    String
+  groupId     String   @map("group_id")
+  memberId    String   @map("member_id") // provider user id, or lower-cased email when memberType = "email"
+  memberType  String   @default("external_user") @map("member_type") // external_user | email
+  workspaceId String   @map("workspace_id") @db.Uuid
+  syncedAt    DateTime @default(now()) @map("synced_at")
+
+  @@id([workspaceId, provider, groupId, memberId])
+  @@index([workspaceId, provider, memberId])
+  @@map("external_group_members")
 }
