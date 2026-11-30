@@ -64,6 +64,9 @@ export const CONFLUENCE_READ_SCOPES = [
 
 export const RECONNECT_MESSAGE = "Atlassian access was revoked or has expired. Reconnect it from Sources.";
 const REFRESH_MARGIN_MS = 5 * 60_000;
+/** After losing a refresh race, how often and how long to wait for the winner's saved pair. */
+const RACE_POLLS = 4;
+const RACE_POLL_MS = 250;
 
 export class AtlassianAuthError extends Error {
   constructor(message = RECONNECT_MESSAGE) {
@@ -239,10 +242,15 @@ export async function refreshAtlassianToken(sourceId: string, deps: AtlassianDep
   try {
     token = await requestAtlassianToken({ grant_type: "refresh_token", refresh_token: decrypt(source.refreshToken) }, deps);
   } catch (err) {
-    // Lost a race: someone else rotated the token a moment ago and ours is no longer valid.
+    // Lost a race: someone else rotated the token a moment ago and ours is no longer valid. The
+    // winner may not have saved its pair yet, so look a few times before asking for a reconnect.
     if (err instanceof AtlassianAuthError) {
-      const latest = await prisma.source.findUnique({ where: { id: source.id }, select: { accessToken: true, refreshToken: true } });
-      if (latest?.accessToken && latest.refreshToken && latest.refreshToken !== source.refreshToken) return decrypt(latest.accessToken);
+      const sleep = deps.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
+      for (let attempt = 0; attempt < RACE_POLLS; attempt++) {
+        const latest = await prisma.source.findUnique({ where: { id: source.id }, select: { accessToken: true, refreshToken: true } });
+        if (latest?.accessToken && latest.refreshToken && latest.refreshToken !== source.refreshToken) return decrypt(latest.accessToken);
+        if (attempt < RACE_POLLS - 1) await sleep(RACE_POLL_MS);
+      }
     }
     throw err;
   }

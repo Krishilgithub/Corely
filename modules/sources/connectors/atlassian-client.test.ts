@@ -177,7 +177,35 @@ describeDb("Atlassian client: rotating refresh tokens (Postgres)", () => {
     const api = fakeAtlassian();
     api.state.refresh = new Map([["refresh-3", "access-4"]]);
     api.state.refreshes = 2;
-    const [a, b] = await Promise.all([refreshAtlassianToken(fx.source.id, { fetch: api.fetch, sleep }), refreshAtlassianToken(fx.source.id, { fetch: api.fetch, sleep })]);
+    // Force the worst interleaving instead of relying on scheduling: the winner exchanges the
+    // refresh token first but is held before saving; the loser is then refused (invalid_grant),
+    // finds the old pair still stored, waits, and only then is the winner allowed to save.
+    let consumed!: () => void;
+    const tokenConsumed = new Promise<void>(resolve => (consumed = resolve));
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => (release = resolve));
+    const winnerFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const res = await api.fetch(input, init);
+      if (String(input) === ATLASSIAN_TOKEN_URL) {
+        consumed();
+        await gate;
+      }
+      return res;
+    }) as typeof fetch;
+    const loserFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input) === ATLASSIAN_TOKEN_URL) await tokenConsumed;
+      return api.fetch(input, init);
+    }) as typeof fetch;
+    const winner = refreshAtlassianToken(fx.source.id, { fetch: winnerFetch, sleep });
+    const loserWaits: number[] = [];
+    const loserSleep = async (ms: number) => {
+      loserWaits.push(ms);
+      release();
+      await winner;
+    };
+    const loser = refreshAtlassianToken(fx.source.id, { fetch: loserFetch, sleep: loserSleep });
+    const [a, b] = await Promise.all([winner, loser]);
+    expect(loserWaits).toEqual([250]); // saw the old pair once, waited, then found the winner's
     expect(api.state.refreshes).toBe(3); // single-use: only one exchange succeeded
     expect([a, b]).toEqual(["access-4", "access-4"]);
     const row = await prisma.source.findUniqueOrThrow({ where: { id: fx.source.id } });
