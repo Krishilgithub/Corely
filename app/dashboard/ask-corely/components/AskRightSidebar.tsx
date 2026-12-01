@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Users, Folder, Database, Search, Sparkles, Trash2, Download, Pencil, MoreHorizontal, SquarePen, Lock } from "lucide-react";
+import { Users, MessagesSquare, Brain, Link2, Search, Sparkles, Trash2, Download, Pencil, MoreHorizontal, SquarePen, Lock, ChevronRight } from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Dialog } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/confirm";
@@ -25,6 +25,26 @@ interface ChatSessionInfo {
   /** The caller may rename and delete it. */
   canManage?: boolean;
   canShare?: boolean;
+  /** Where it was asked: the web app, or the Slack / Teams bot, or the API. */
+  channel?: "web" | "slack" | "teams" | "api";
+}
+
+const CHANNEL_LABEL: Record<string, string> = { slack: "Slack", teams: "Teams", api: "API" };
+
+/**
+ * The small line under a conversation's title: who it belongs to (when it isn't the caller),
+ * whether it is shared, where it was asked, and when it last changed.
+ * Conversations whose owner has left (or that predate ownership) have no owner to name,
+ * so they show only the date rather than a bare "No owner".
+ */
+function convoMeta(session: ChatSessionInfo): string {
+  const parts: string[] = [];
+  if (session.isOwner === false && session.ownerName) parts.push(`Shared by ${session.ownerName}`);
+  else if (session.isOwner !== false && session.visibility === "workspace") parts.push("Shared");
+  const channel = session.channel ? CHANNEL_LABEL[session.channel] : undefined;
+  if (channel) parts.push(channel);
+  parts.push(new Date(session.updatedAt).toLocaleDateString([], { month: "short", day: "numeric" }));
+  return parts.join(" · ");
 }
 
 interface SessionsPage {
@@ -264,7 +284,8 @@ export default function AskRightSidebar({
     }
   };
 
-  const countLabel = hasMore ? `${sessions.length}+` : String(sessions.length);
+  // The context counts know the full total; the list only knows what it has loaded so far.
+  const countLabel = !serverQuery && stats ? String(stats.sessions) : hasMore ? `${sessions.length}+` : String(sessions.length);
 
   /** Close the action sheet, then run the chosen action once it has gone. */
   const runAction = (fn: (session: ChatSessionInfo) => void) => {
@@ -335,16 +356,7 @@ export default function AskRightSidebar({
                   onClick={() => setActiveSessionId(session.id)}
                 >
                   <span className="ac-convo-title">{session.title}</span>
-                  <span className="ac-convo-time">
-                    {session.isOwner === false
-                      ? session.ownerName
-                        ? `Shared by ${session.ownerName} · `
-                        : "No owner · "
-                      : session.visibility === "workspace"
-                        ? "Shared · "
-                        : ""}
-                    {new Date(session.updatedAt).toLocaleDateString([], { month: "short", day: "numeric" })}
-                  </span>
+                  <span className="ac-convo-time">{convoMeta(session)}</span>
                 </button>
                 {isSheet ? (
                   <button
@@ -528,14 +540,10 @@ export default function AskRightSidebar({
       aria-label="Conversations and context"
       data-lenis-prevent
     >
-      {/* Context */}
-      <section className="ui-card">
+      {/* Context: what Corely can draw on. Each row opens the page that manages it. */}
+      <section className="ui-card" aria-labelledby="ac-context-heading">
         <div className="ui-card-header">
-          <div className="ac-card-heading">
-            <h2 className="type-heading">Context</h2>
-            <span className="type-caption">Your workspace</span>
-          </div>
-          <Link href="/dashboard/sources" className="ac-card-view-all">View all</Link>
+          <h2 id="ac-context-heading" className="type-heading">Workspace context</h2>
         </div>
 
         {statsError && !stats ? (
@@ -543,26 +551,44 @@ export default function AskRightSidebar({
             <ErrorState compact title="Couldn't load workspace counts" onRetry={() => void loadStats()} />
           </div>
         ) : (
-          <div className="ac-card-rows">
-            <div className="ac-card-row">
-              <div className="ac-row-left"><Users size={16} /> People</div>
-              <span className="ui-badge">{stats?.people ?? "–"}</span>
-            </div>
-            <div className="ac-card-row">
-              <div className="ac-row-left"><Folder size={16} /> Chat sessions</div>
-              <span className="ui-badge">{stats?.sessions ?? "–"}</span>
-            </div>
-            <div className="ac-card-row">
-              <div className="ac-row-left"><Database size={16} /> Memories</div>
-              <span className="ui-badge">{stats?.memories ?? "–"}</span>
-            </div>
-            <div className="ac-card-row">
-              <div className="ac-row-left"><Database size={16} /> Data sources</div>
-              <StatusBadge tone={stats && stats.sources > 0 ? "success" : "neutral"} dot={!!stats && stats.sources > 0}>
-                {stats?.sources ?? "–"} connected
-              </StatusBadge>
-            </div>
-          </div>
+          <ul className="ac-card-rows">
+            <li>
+              <Link href="/dashboard/sources" className="ac-card-row ac-card-row--link">
+                <span className="ac-row-left"><Link2 size={16} aria-hidden="true" /> Data sources</span>
+                <span className="ac-row-right">
+                  <StatusBadge tone={stats && stats.sources > 0 ? "success" : "neutral"} dot={!!stats && stats.sources > 0}>
+                    {stats ? `${stats.sources} connected` : "–"}
+                  </StatusBadge>
+                  <ChevronRight size={14} className="ac-row-chevron" aria-hidden="true" />
+                </span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/dashboard/memory" className="ac-card-row ac-card-row--link">
+                <span className="ac-row-left"><Brain size={16} aria-hidden="true" /> Memories</span>
+                <span className="ac-row-right">
+                  <span className="ui-badge">{stats?.memories ?? "–"}</span>
+                  <ChevronRight size={14} className="ac-row-chevron" aria-hidden="true" />
+                </span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/dashboard/teams" className="ac-card-row ac-card-row--link">
+                <span className="ac-row-left"><Users size={16} aria-hidden="true" /> People</span>
+                <span className="ac-row-right">
+                  <span className="ui-badge">{stats?.people ?? "–"}</span>
+                  <ChevronRight size={14} className="ac-row-chevron" aria-hidden="true" />
+                </span>
+              </Link>
+            </li>
+            <li className="ac-card-row">
+              <span className="ac-row-left"><MessagesSquare size={16} aria-hidden="true" /> Conversations</span>
+              <span className="ac-row-right">
+                <span className="ui-badge">{stats?.sessions ?? "–"}</span>
+                <span className="ac-row-chevron-gap" aria-hidden="true" />
+              </span>
+            </li>
+          </ul>
         )}
       </section>
 
@@ -577,19 +603,21 @@ export default function AskRightSidebar({
         {list}
       </section>
 
-      {/* Call to action */}
-      <section className="ui-card ac-cta-card">
-        <div className="ac-cta-title">
-          <span className="ac-cta-icon" aria-hidden="true">
-            <Sparkles size={16} />
-          </span>
-          <h2 className="type-heading">Get the most out of Corely</h2>
-        </div>
-        <p className="ac-cta-desc">Connect more sources to improve answer accuracy.</p>
-        <Link href="/dashboard/sources" className="ui-btn ui-btn--secondary ui-btn--sm ac-cta-btn">
-          Manage sources
-        </Link>
-      </section>
+      {/* Call to action: only while there is nothing for Corely to search yet. */}
+      {stats && stats.sources === 0 && (
+        <section className="ui-card ac-cta-card">
+          <div className="ac-cta-title">
+            <span className="ac-cta-icon" aria-hidden="true">
+              <Sparkles size={16} />
+            </span>
+            <h2 className="type-heading">Connect your first source</h2>
+          </div>
+          <p className="ac-cta-desc">Corely answers from the tools you connect, like Slack, Google Drive or Jira.</p>
+          <Link href="/dashboard/sources" className="ui-btn ui-btn--primary ui-btn--sm ac-cta-btn">
+            Connect a source
+          </Link>
+        </section>
+      )}
 
       {renameDialog}
     </aside>

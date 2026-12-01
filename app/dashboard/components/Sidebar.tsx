@@ -81,6 +81,8 @@ function DesktopSidebar() {
   // Workspace card subtitle: only what is known (nothing made up while loading).
   const wsSubtitle = [knownPlan ? `${planLabel} plan` : null, user?.roleName || null].filter(Boolean).join(" · ") || undefined;
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : "U";
+  // Usage counts reset on the 1st (UTC), so the month is named in UTC as well.
+  const monthName = new Date().toLocaleDateString([], { month: "long", timeZone: "UTC" });
 
   const renderLink = (item: NavLink) => {
     const active = item.href === current;
@@ -163,17 +165,15 @@ function DesktopSidebar() {
         {/* Footer: plan, account, log out */}
         <div className="db-sidebar-footer">
           {usage && (
-            <div className="db-plan-card">
-              {/* Plain counts only: no plan limits are shown here */}
-              <div className="db-plan-head">
-                <span className="db-plan-tag">{planLabel} plan</span>
-              </div>
+            <div className="db-plan-card" aria-label="Workspace usage">
+              {/* Plain counts only: no plan limits are shown here. The plan itself is on the workspace card above. */}
               <div className="db-plan-row">
-                <span><FileText aria-hidden="true" /> Documents</span>
+                <span><FileText aria-hidden="true" /> Documents indexed</span>
                 <strong>{usage.docsIndexed.toLocaleString()}</strong>
               </div>
               <div className="db-plan-row">
-                <span><MessagesSquare aria-hidden="true" /> Chats this month</span>
+                {/* Name the month: on the 1st a bare "this month: 0" reads like a bug next to older chats. */}
+                <span><MessagesSquare aria-hidden="true" /> Chats in {monthName}</span>
                 <strong>{usage.chatsThisMonth.toLocaleString()}</strong>
               </div>
             </div>

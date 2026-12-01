@@ -64,6 +64,7 @@ export async function GET(request: NextRequest) {
         updatedAt: true,
         userId: true,
         visibility: true,
+        channel: true,
         user: { select: { name: true, email: true } },
       },
     });

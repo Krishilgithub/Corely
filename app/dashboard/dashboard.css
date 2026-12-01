@@ -252,15 +252,6 @@
   padding: 12px;
   margin-bottom: 4px;
 }
-.db-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.db-plan-tag {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-}
 .db-plan-name { font-size: 13px; font-weight: 500; color: var(--text-tertiary); }
 .db-plan-row {
   display: flex;
