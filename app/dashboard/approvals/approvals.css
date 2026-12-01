@@ -101,4 +101,4 @@
   /* Phones reach Automations from the menu; keep the header to the title and filter. */
   .apv .ui-page-header__actions { display: none; }
 }
-.apv-main > .ui-segmented { align-self: flex-start; }
+.apv-filter { align-self: flex-start; min-width: 200px; }

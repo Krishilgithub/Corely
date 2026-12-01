@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
-import { AlertTriangle, ArrowUpRight, Ban, Check, CheckCircle2, Hourglass, ShieldCheck, ChevronDown, ChevronRight, Clock, GitBranch, Globe, Loader2, Mail, MessageSquare, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Ban, Check, CheckCircle2, Hourglass, ShieldCheck, ChevronDown, ChevronRight, Clock, GitBranch, Globe, Loader2, Mail, MessageSquare, Sparkles, X, ListFilter } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatTile } from "@/components/ui/stat-tile";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/feedback";
@@ -177,15 +177,19 @@ export default function ApprovalsInbox() {
 
       <div className="apv-layout">
       <div className="apv-main">
-      <SegmentedControl<Tab>
-        label="Show"
-        value={tab}
-        onChange={setTab}
-        segments={[
-          { value: "pending", label: "Waiting", count: pendingCount },
-          { value: "decided", label: "Decided" },
-        ]}
-      />
+      <div className="apv-filter">
+        <Select
+          size="sm"
+          aria-label="Show"
+          leadingIcon={<ListFilter size={14} />}
+          value={tab}
+          onChange={(v) => setTab(v as Tab)}
+          options={[
+            { value: "pending", label: "Waiting for you", count: pendingCount },
+            { value: "decided", label: "Decided" },
+          ]}
+        />
+      </div>
 
       {error ? (
         <div className="ui-card">

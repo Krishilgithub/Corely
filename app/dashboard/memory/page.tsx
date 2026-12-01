@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { ErrorState, Pagination } from "@/components/ui/feedback";
 import { useConfirm } from "@/components/ui/confirm";
@@ -405,17 +404,17 @@ export default function MemoryPage() {
           <div className="mem-left-column">
             {/* Phones: search on top, then one sideways-scrolling row of category chips with "From" pinned at the end. */}
             <div className="mem-filters">
-            <SegmentedControl
-              label="Memory category"
-              className="mem-tabs-list"
-              segments={tabs}
-              value={category}
-              onChange={setCategory}
-            />
-
             <FilterToolbar
               search={{ value: searchInput, onChange: setSearchInput, placeholder: "Search memory" }}
               filters={[
+                {
+                  id: "category",
+                  label: "Category",
+                  options: tabs.slice(1),
+                  value: category,
+                  onChange: setCategory,
+                  emptyValue: "all",
+                },
                 {
                   id: "status",
                   label: "Status",

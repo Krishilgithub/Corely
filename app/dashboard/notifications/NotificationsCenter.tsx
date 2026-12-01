@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatTile } from "@/components/ui/stat-tile";
 import { EmptyState } from "@/components/ui/empty-state";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { ErrorState, Pagination } from "@/components/ui/feedback";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useRefreshHandler } from "@/lib/mobile";
@@ -193,14 +193,16 @@ export default function NotificationsCenter() {
       <div className="notif-layout">
       <div className="notif-main">
       <div className="notif-toolbar">
-        <SegmentedControl<Filter>
-          label="Show notifications"
-          className="notif-filter"
-          value={filter}
-          onChange={changeFilter}
-          segments={[
-            { value: "all", label: "All" },
-            { value: "unread", label: "Unread", count: data ? unreadCount : undefined },
+        <FilterToolbar
+          filters={[
+            {
+              id: "read",
+              label: "Show",
+              options: [{ value: "unread", label: "Unread only", count: data ? unreadCount : undefined }],
+              value: filter,
+              onChange: (v) => changeFilter(v as Filter),
+              emptyValue: "all",
+            },
           ]}
         />
       </div>

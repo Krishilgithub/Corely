@@ -2039,6 +2039,7 @@ html.vt-theme::view-transition-new(root) { animation: vt-reveal 520ms cubic-bezi
 .ui-select-option__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ui-select-option__desc { font-size: 12px; line-height: 16px; color: var(--text-tertiary); }
 .ui-select-option__check { color: var(--accent-fill); flex-shrink: 0; }
+.ui-select-option__count { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
 
 /* Segmented control (sliding pill) */
 .ui-segmented { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-secondary); border: 1px solid var(--hairline); max-width: 100%; overflow-x: auto; scrollbar-width: none; }

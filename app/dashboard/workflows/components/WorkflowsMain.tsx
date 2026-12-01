@@ -12,7 +12,6 @@ import { Avatar } from "../../teams/components/AvatarStack";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/feedback";
 import { UrlParamSync, initialUrlParam } from "../../components/UrlParamSync";
 import { StepGlyph, WorkflowIcon, stepProvider } from "./icons";
@@ -236,23 +235,23 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
       <div className="wf-table-card">
         <FilterToolbar
           className="wf-toolbar"
-          leading={
-            compact ? undefined : (
-              <SegmentedControl<Tab>
-                label="Filter by state"
-                size="sm"
-                value={tab}
-                onChange={setTab}
-                segments={[
-                  { value: "all", label: "All", count: counts.all },
-                  { value: "on", label: "On", count: counts.on },
-                  { value: "off", label: "Off", count: counts.off },
-                ]}
-              />
-            )
-          }
           search={{ value: searchQuery, onChange: setSearchQuery, placeholder: "Search workflows" }}
           filters={[
+            ...(compact
+              ? []
+              : [
+                  {
+                    id: "state",
+                    label: "State",
+                    options: [
+                      { value: "on", label: "On", count: counts.on },
+                      { value: "off", label: "Off", count: counts.off },
+                    ],
+                    value: tab,
+                    onChange: (v: string) => setTab(v as Tab),
+                    emptyValue: "all",
+                  },
+                ]),
             {
               id: "trigger",
               label: "Trigger",

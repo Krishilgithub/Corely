@@ -341,16 +341,17 @@ export default function ProjectsPage() {
       )}
 
       <FilterToolbar
-        leading={compact ? undefined : (
-          <SegmentedControl
-            label="Filter by status"
-            size="sm"
-            value={filter}
-            onChange={setFilter}
-            segments={FILTERS.map(f => ({ value: f.value, label: f.label, count: counts[f.value] ?? 0 }))}
-          />
-        )}
         search={{ value: query, onChange: setQuery, placeholder: "Search projects" }}
+        filters={compact ? [] : [
+          {
+            id: "status",
+            label: "Status",
+            options: FILTERS.slice(1).map(f => ({ value: f.value, label: f.label, count: counts[f.value] ?? 0 })),
+            value: filter,
+            onChange: v => setFilter(v as typeof filter),
+            emptyValue: "all",
+          },
+        ]}
         actions={compact ? undefined : (
           <SegmentedControl
             label="View"

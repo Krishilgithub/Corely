@@ -28,7 +28,6 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { ErrorState, LoadMore } from "@/components/ui/feedback";
@@ -372,22 +371,18 @@ export default function InsightsPage() {
 
           {/* ── Category tabs + filters ── */}
           <div className="in-filters">
-            <SegmentedControl
-              label="Signal category"
-              segments={[ALL, ...CATEGORIES].map((c) => ({
-                value: c,
-                label: c === ALL ? "All signals" : c,
-                count: c === ALL ? insights.length : insights.filter((i) => i.category === c).length,
-              }))}
-              value={category}
-              onChange={setCategory}
-              className="in-tabs"
-            />
-
             <FilterToolbar
               search={{ value: searchQuery, onChange: setSearchQuery, placeholder: "Search signals..." }}
               onClearAll={clearFilters}
               filters={[
+                {
+                  id: "category",
+                  label: "Category",
+                  options: CATEGORIES.map((c) => ({ value: c, label: c, count: insights.filter((i) => i.category === c).length })),
+                  value: category,
+                  onChange: setCategory,
+                  emptyValue: ALL,
+                },
                 {
                   id: "priority",
                   label: "Priority",
