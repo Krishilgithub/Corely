@@ -20,7 +20,7 @@ export function MemoryStatsGrid({ stats, loading, links = {} }: { stats: MemoryS
         icon={<Brain />}
         label="Memory items"
         value={value(stats?.total)}
-        note="In force, visible to you"
+        note="Visible to you"
         href={links.total}
         loading={loading}
       />
@@ -29,7 +29,7 @@ export function MemoryStatsGrid({ stats, loading, links = {} }: { stats: MemoryS
         icon={<CheckCircle2 />}
         label="Decisions in force"
         value={value(stats ? stats.byCategory.decision ?? 0 : undefined)}
-        note="Ask Corely answers with these"
+        note="Used in answers"
         href={links.decisions}
         loading={loading}
       />
@@ -38,16 +38,16 @@ export function MemoryStatsGrid({ stats, loading, links = {} }: { stats: MemoryS
         icon={<CalendarPlus />}
         label="Added this month"
         value={value(stats?.addedThisMonth)}
-        note="This calendar month"
+        note={`Since ${new Date().toLocaleDateString([], { month: "short" })} 1`}
         href={links.addedThisMonth}
         loading={loading}
       />
       <StatTile
         well="neutral"
         icon={<FileSearch />}
-        label="Extracted from documents"
+        label="From documents"
         value={value(stats?.extracted)}
-        note="Pulled out by Corely"
+        note="Found by Corely"
         href={links.extracted}
         loading={loading}
       />

@@ -126,6 +126,92 @@ function Timeline({ p, wide = false }: { p: ProjectSummary; wide?: boolean }) {
   );
 }
 
+/**
+ * Under the list, a Vyapar-style pair: upcoming target dates (7 of 12 columns) beside a status
+ * breakdown (5 of 12). Each status row filters the list above.
+ */
+function ProjectsOverview({
+  projects,
+  counts,
+  onFilter,
+}: {
+  projects: ProjectSummary[];
+  counts: Record<string, number>;
+  onFilter: (f: "all" | ProjectStatus) => void;
+}) {
+  const upcoming = projects
+    .map(p => ({ p, t: projectTimeline(p) }))
+    .filter(({ p, t }) => t.kind !== "none" && p.status !== "completed" && p.status !== "archived")
+    .sort((a, b) => (a.t.kind === "none" || b.t.kind === "none" ? 0 : a.t.target.getTime() - b.t.target.getTime()))
+    .slice(0, 5);
+  const max = Math.max(1, ...FILTERS.slice(1).map(f => counts[f.value] ?? 0));
+
+  return (
+    <div className="pj-overview">
+      <section className="db-panel" aria-labelledby="pj-upcoming-title">
+        <div className="db-panel-header">
+          <h2 id="pj-upcoming-title" className="db-panel-title type-heading">
+            <CalendarClock aria-hidden="true" />
+            Coming up
+          </h2>
+          <span className="pj-sub">Target dates, soonest first</span>
+        </div>
+        <div className="db-panel-body">
+          {upcoming.length === 0 ? (
+            <p className="pj-sub pj-overview__empty">No open project has a target date yet. Add one when you edit a project.</p>
+          ) : (
+            <ul className="pj-upcoming">
+              {upcoming.map(({ p }) => (
+                <li key={p.id}>
+                  <Link href={`/dashboard/projects/${p.id}`} className="pj-upcoming__row">
+                    <ProjectTile p={p} />
+                    <span className="pj-upcoming__id">
+                      <span className="pj-name">{p.name}</span>
+                      <span className="pj-sub">{personName(p.owner) || "No owner"}</span>
+                    </span>
+                    <span className="pj-upcoming__time"><Timeline p={p} /></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <section className="db-panel" aria-labelledby="pj-status-title">
+        <div className="db-panel-header">
+          <h2 id="pj-status-title" className="db-panel-title type-heading">
+            <FolderKanban aria-hidden="true" />
+            By status
+          </h2>
+          <span className="pj-sub">{projects.length.toLocaleString()} projects</span>
+        </div>
+        <div className="db-panel-body">
+          <ul className="pj-status-bars">
+            {FILTERS.slice(1).map(f => {
+              const n = counts[f.value] ?? 0;
+              return (
+                <li key={f.value}>
+                  <button type="button" className="pj-status-bar" onClick={() => onFilter(f.value)} data-empty={n === 0 || undefined}>
+                    <span className="pj-status-bar__line">
+                      <span>{f.label}</span>
+                      <b>{n}</b>
+                    </span>
+                    <span className="pj-status-bar__track" aria-hidden="true">
+                      <span data-status={f.value} style={{ width: `${(n / max) * 100}%` }} />
+                    </span>
+                    <span className="sr-only">: show these projects</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function ProjectsPage() {
   const router = useRouter();
   const { hasPermission, isLoading: authLoading } = useAuth();
@@ -218,28 +304,28 @@ export default function ProjectsPage() {
         <StatTile
           icon={<FileText />}
           well="neutral"
-          label={compact ? "Documents" : "Linked documents"}
+          label="Documents"
           value={totals.documents}
           loading={loading}
-          note={compact ? undefined : "From the sources each project links"}
+          note={compact ? undefined : "From linked sources"}
           href={tileHref(p => p.counts.documents, "tab=sources")}
         />
         <StatTile
           icon={<Brain />}
           well="neutral"
-          label={compact ? "Memories" : "Project memories"}
+          label="Memories"
           value={totals.memories}
           loading={loading}
-          note={compact ? undefined : "Decisions, risks and milestones"}
+          note={compact ? undefined : "Decisions and risks"}
           href={tileHref(p => p.counts.memories, "tab=memory")}
         />
         <StatTile
           icon={<Inbox />}
           well={totals.suggestions > 0 ? "warning" : "neutral"}
-          label={compact ? "To review" : "Suggestions to review"}
+          label="To review"
           value={totals.suggestions}
           loading={loading}
-          note={compact ? undefined : totals.suggestions > 0 ? "Documents that may belong to a project" : "Nothing waiting"}
+          note={compact ? undefined : totals.suggestions > 0 ? "Suggested documents" : "Nothing waiting"}
           noteTone={totals.suggestions > 0 ? "warning" : "neutral"}
           href={tileHref(p => p.counts.suggestions, "tab=sources&docs=suggested")}
         />
@@ -420,6 +506,10 @@ export default function ProjectsPage() {
             </li>
           ))}
         </ul>
+      )}
+
+      {!compact && !loading && !error && projects.length > 0 && (
+        <ProjectsOverview projects={projects} counts={counts} onFilter={setFilter} />
       )}
 
       <ProjectFormModal

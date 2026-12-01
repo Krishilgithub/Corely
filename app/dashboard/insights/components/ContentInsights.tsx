@@ -25,6 +25,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/feedback";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
+import { StatTile } from "@/components/ui/stat-tile";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useRefreshHandler } from "@/lib/mobile";
 import { formatTimeAgo } from "../../components/time-ago";
@@ -66,9 +67,6 @@ export function severityTone(severity: string): StatusTone {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Most severe first: the order of the summary strip. */
-const SEVERITIES = ["critical", "high", "medium", "low"] as const;
-
 /** Evidence links for one insight: the documents or memories it is based on, with the quoted words. */
 export function EvidenceList({ evidence }: { evidence: ContentInsight["evidence"] }) {
   return (
@@ -105,6 +103,8 @@ export function EvidenceList({ evidence }: { evidence: ContentInsight["evidence"
 /** The content-insights view of the Insights page (AI-05). */
 export function ContentInsights({ canWrite }: { canWrite: boolean }) {
   const [data, setData] = useState<ContentResponse | null>(null);
+  // Every insight, open and resolved, for the KPI row and the breakdown (not just the filtered list).
+  const [all, setAll] = useState<ContentInsight[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("open");
@@ -120,7 +120,12 @@ export function ContentInsights({ canWrite }: { canWrite: boolean }) {
       const params = new URLSearchParams({ status });
       if (kind) params.set("kind", kind);
       if (showDismissed) params.set("dismissed", "1");
-      setData(await apiFetch<ContentResponse>(`/api/insights/content?${params}`));
+      const [list, everything] = await Promise.all([
+        apiFetch<ContentResponse>(`/api/insights/content?${params}`),
+        apiFetch<ContentResponse>("/api/insights/content?status=all"),
+      ]);
+      setData(list);
+      setAll(everything.insights);
       setError(null);
     } catch (err) {
       setError(errorMessage(err, "Couldn't load insights."));
@@ -177,16 +182,61 @@ export function ContentInsights({ canWrite }: { canWrite: boolean }) {
   };
 
   const insights = useMemo(() => data?.insights ?? [], [data]);
-  // Severity counts for the list as filtered now (not a workspace-wide total).
-  const severityCounts = useMemo(
-    () => SEVERITIES.map((sev) => ({ sev, n: insights.filter((i) => i.severity === sev).length })).filter((x) => x.n > 0),
-    [insights]
-  );
+  const stats = useMemo(() => {
+    const open = (all ?? []).filter((i) => i.status === "open" && !i.dismissed);
+    return {
+      open: open.length,
+      high: open.filter((i) => i.severity === "critical" || i.severity === "high").length,
+      blockers: open.filter((i) => i.kind === "blocker" || i.kind === "risk").length,
+      resolved: (all ?? []).filter((i) => i.status === "resolved").length,
+      byKind: Object.entries(KIND_META).map(([key, m]) => ({ key, ...m, n: open.filter((i) => i.kind === key).length })),
+    };
+  }, [all]);
+  const kindMax = Math.max(1, ...stats.byKind.map((k) => k.n));
   const lastRun = data?.generation.lastRun;
   const configured = data?.generation.configured ?? true;
 
   return (
     <section className="in-content" aria-label="Content insights" aria-busy={loading}>
+      <div className="in-kpis">
+        <StatTile
+          icon={<Lightbulb />}
+          label="Open insights"
+          value={all ? stats.open : "–"}
+          loading={!all && loading}
+          note={stats.open > 0 ? "Need a look" : "All clear"}
+          noteTone={stats.open > 0 ? "warning" : "success"}
+        />
+        <StatTile
+          icon={<AlertOctagon />}
+          well={stats.high > 0 ? "warning" : "neutral"}
+          label="High severity"
+          value={all ? stats.high : "–"}
+          loading={!all && loading}
+          note="Critical or high"
+          noteTone={stats.high > 0 ? "error" : "neutral"}
+        />
+        <StatTile
+          icon={<AlertTriangle />}
+          well="neutral"
+          label="Blockers and risks"
+          value={all ? stats.blockers : "–"}
+          loading={!all && loading}
+          note="Open now"
+        />
+        <StatTile
+          icon={<CheckCircle2 />}
+          well="success"
+          label="Resolved"
+          value={all ? stats.resolved : "–"}
+          loading={!all && loading}
+          note="By your team"
+          noteTone={stats.resolved > 0 ? "success" : "neutral"}
+        />
+      </div>
+
+      <div className="in-layout">
+      <div className="in-main">
       <div className="in-content__bar">
         <FilterToolbar
           filters={[
@@ -225,29 +275,6 @@ export function ContentInsights({ canWrite }: { canWrite: boolean }) {
             ) : undefined
           }
         />
-        <p className="type-caption in-content__meta">
-          {!configured
-            ? "Content insights need an AI key on the server (ANTHROPIC_API_KEY). Ask your administrator."
-            : lastRun
-              ? lastRun.failed
-                ? "The last run failed. It runs again after the next sync and every night."
-                : lastRun.status === "queued" || lastRun.status === "running"
-                  ? "A run is in progress."
-                  : `Last checked ${lastRun.finishedAt ? formatTimeAgo(lastRun.finishedAt) : "recently"}. Runs after syncs and every night.`
-              : "Runs after your sources sync and every night."}
-          {" "}Built only from content everyone in the workspace can see.
-        </p>
-        {severityCounts.length > 0 && (
-          <ul className="in-sev-strip" aria-label="Insights in this list by severity">
-            {severityCounts.map(({ sev, n }) => (
-              <li key={sev} className="in-sev-strip__item" data-severity={sev}>
-                <span className="in-sev-strip__dot" aria-hidden="true" />
-                <span className="in-sev-strip__n tabular">{n}</span>
-                {cap(sev)}
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
 
       {error && !data ? (
@@ -329,6 +356,54 @@ export function ContentInsights({ canWrite }: { canWrite: boolean }) {
           })}
         </ul>
       )}
+      </div>
+
+      <aside className="ui-card in-rail" aria-label="Insights overview">
+        <section className="in-rail__section" aria-labelledby="in-kind-title">
+          <h3 id="in-kind-title" className="in-rail__heading">Open by kind</h3>
+          <ul className="in-kind-bars">
+            {stats.byKind.map((k) => {
+              const Icon = k.icon;
+              return (
+                <li key={k.key}>
+                  <button
+                    type="button"
+                    className="in-kind-bar"
+                    aria-pressed={kind === k.key}
+                    data-empty={k.n === 0 || undefined}
+                    onClick={() => setKind(kind === k.key ? "" : k.key)}
+                  >
+                    <span className="in-kind-bar__line">
+                      <Icon size={14} aria-hidden="true" />
+                      <span>{k.label}</span>
+                      <b className="tabular">{k.n}</b>
+                    </span>
+                    <span className="in-kind-bar__track" aria-hidden="true">
+                      <span data-kind={k.key} style={{ width: `${(k.n / kindMax) * 100}%` }} />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+        <section className="in-rail__section" aria-labelledby="in-how-title">
+          <h3 id="in-how-title" className="in-rail__heading">How Corely finds these</h3>
+        <p className="type-caption in-rail__text">
+          {!configured
+            ? "Content insights need an AI key on the server (ANTHROPIC_API_KEY). Ask your administrator."
+            : lastRun
+              ? lastRun.failed
+                ? "The last run failed. It runs again after the next sync and every night."
+                : lastRun.status === "queued" || lastRun.status === "running"
+                  ? "A run is in progress."
+                  : `Last checked ${lastRun.finishedAt ? formatTimeAgo(lastRun.finishedAt) : "recently"}. Runs after syncs and every night.`
+              : "Runs after your sources sync and every night."}
+          {" "}Built only from content everyone in the workspace can see.
+        </p>
+        </section>
+      </aside>
+      </div>
     </section>
   );
 }
