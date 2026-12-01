@@ -252,15 +252,6 @@
   padding: 12px;
   margin-bottom: 4px;
 }
-.db-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.db-plan-tag {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-}
 .db-plan-name { font-size: 13px; font-weight: 500; color: var(--text-tertiary); }
 .db-plan-row {
   display: flex;
@@ -637,6 +628,14 @@ html[data-sidebar="collapsed"] .db-sidebar .db-user-menu { right: auto; width: 2
   gap: 16px;
 }
 .db-stats-grid > * { min-width: 0; }
+/* Five KPI tiles across (Vyapar home). Wraps to 3 + 2 on narrower desktops. */
+.db-stats-grid--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* Narrower: three tiles, then two wider ones, so the row has no gap. */
+@media (max-width: 1280px) and (min-width: 1025px) {
+  .db-stats-grid--5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .db-stats-grid--5 > * { grid-column: span 2; }
+  .db-stats-grid--5 > :nth-child(n+4) { grid-column: span 3; }
+}
 .db-stat-card {
   text-decoration: none;
   color: inherit;

@@ -382,22 +382,21 @@ export default function SourcesMain() {
         <div className="src-main">
           {/* ── Filter bar ───────────────────────────────────── */}
           <FilterToolbar
-            leading={
-              <SegmentedControl
-                label="Filter by status"
-                value={statusFilter}
-                onChange={setStatusFilter}
-                segments={[
-                  { value: "all", label: "All", count: sources.length },
+            search={{ value: searchQuery, onChange: setSearchQuery, placeholder: "Search sources" }}
+            filters={[
+              {
+                id: "status",
+                label: "Status",
+                emptyValue: "all",
+                value: statusFilter,
+                onChange: (v) => setStatusFilter(v as StatusFilter),
+                options: [
                   { value: "synced", label: "Synced", count: syncedCount },
                   { value: "syncing", label: "Syncing", count: syncingCount },
                   { value: "failed", label: "Failed", count: failedCount },
                   { value: "never", label: "Never synced", count: neverCount },
-                ]}
-              />
-            }
-            search={{ value: searchQuery, onChange: setSearchQuery, placeholder: "Search sources" }}
-            filters={[
+                ],
+              },
               {
                 id: "type",
                 label: "Type",

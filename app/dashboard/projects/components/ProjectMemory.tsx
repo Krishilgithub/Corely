@@ -12,7 +12,6 @@ import { apiFetch, errorMessage } from "@/lib/client-api";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { SOURCE_LABEL } from "../types";
@@ -198,19 +197,17 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
         />
       )}
       <FilterToolbar
-        leading={compact ? undefined : (
-          <SegmentedControl<"all" | MemoryType>
-            label="Filter by type"
-            size="sm"
-            value={type}
-            onChange={setType}
-            segments={[
-              { value: "all", label: "All", count: total },
-              ...(Object.keys(MEMORY_META) as MemoryType[]).map(t => ({ value: t, label: MEMORY_META[t].plural, count: counts[t] ?? 0 })),
-            ]}
-          />
-        )}
         search={{ value: query, onChange: setQuery, placeholder: "Search memory" }}
+        filters={compact ? [] : [
+          {
+            id: "type",
+            label: "Type",
+            options: (Object.keys(MEMORY_META) as MemoryType[]).map(t => ({ value: t, label: MEMORY_META[t].plural, count: counts[t] ?? 0 })),
+            value: type,
+            onChange: v => setType(v as "all" | MemoryType),
+            emptyValue: "all",
+          },
+        ]}
         actions={canManage && (
           <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setAdding(v => !v)}>
             <Plus /> Add memory

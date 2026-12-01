@@ -18,6 +18,7 @@ import {
   AlertTriangle,
   Info,
   Copy,
+  Crown,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
@@ -134,6 +135,9 @@ export default function TeamsPage() {
     return ids.size;
   }, [teams]);
   const emptyTeams = teams.filter((t) => t.members === 0).length;
+  // Teams by size, largest first, for the "Largest team" tile and the size bars.
+  const bySize = useMemo(() => [...teams].sort((a, b) => b.members - a.members), [teams]);
+  const largest = bySize[0];
 
   const fetchTeams = useCallback(async () => {
     setLoading(true);
@@ -554,7 +558,7 @@ export default function TeamsPage() {
             value={peopleInTeams}
             loading={loading}
             label="People in teams"
-            note="Each person counted once"
+            note="Counted once"
             href={canManage ? "/dashboard/settings/members" : undefined}
           />
           <StatTile
@@ -562,10 +566,19 @@ export default function TeamsPage() {
             well={emptyTeams > 0 ? "warning" : "neutral"}
             value={emptyTeams}
             loading={loading}
-            label="Teams with no members"
-            note={emptyTeams > 0 ? "Add people from the team's page" : "Every team has people"}
+            label="Empty teams"
+            note={emptyTeams > 0 ? "Add people" : "All staffed"}
             noteTone={emptyTeams > 0 ? "warning" : "neutral"}
             href="/dashboard/teams?members=none"
+          />
+          <StatTile
+            icon={<Crown />}
+            well="neutral"
+            value={largest?.members ?? 0}
+            loading={loading}
+            label="Largest team"
+            note={largest ? largest.name : "No teams yet"}
+            href={largest ? `/dashboard/teams/${largest.id}` : undefined}
           />
         </div>
       )}
@@ -611,15 +624,42 @@ export default function TeamsPage() {
         <div className={`tm-table-container ${viewMode === "grid" || compact ? "is-grid" : ""}`}>{renderBody()}</div>
 
         <div className="tm-sidebar">
-          <div className="ui-card tm-side-card">
-            <div className="tm-side-header">
-              <span className="type-heading">Team metrics</span>
-              <span className="ui-badge ui-badge--neutral">Not measured yet</span>
-            </div>
-            <div className="type-caption">
-              Health, knowledge coverage, collaboration and activity scores are not measured yet, so they are not shown. Member
-              counts come from the people assigned to each team.
-            </div>
+          <div className="ui-card tm-panel">
+            <section className="tm-panel__section" aria-labelledby="tm-size-title">
+              <div className="tm-panel__head">
+                <h2 id="tm-size-title" className="tm-panel__heading">Team size</h2>
+                <span className="type-caption">Members</span>
+              </div>
+              {bySize.length === 0 ? (
+                <p className="type-caption">No teams yet.</p>
+              ) : (
+                <ul className="tm-size-bars">
+                  {bySize.slice(0, 6).map((t) => (
+                    <li key={t.id}>
+                      <Link href={`/dashboard/teams/${t.id}`} className="tm-size-bar">
+                        <span className="tm-size-bar__line">
+                          <span>{t.name}</span>
+                          <b className="tabular">{t.members}</b>
+                        </span>
+                        <span className="tm-size-bar__track" aria-hidden="true">
+                          <span style={{ width: `${(t.members / Math.max(1, largest?.members ?? 1)) * 100}%` }} />
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section className="tm-panel__section" aria-labelledby="tm-metrics-title">
+              <div className="tm-panel__head">
+                <h2 id="tm-metrics-title" className="tm-panel__heading">Team metrics</h2>
+                <span className="ui-badge ui-badge--neutral">Not measured yet</span>
+              </div>
+              <p className="type-caption tm-panel__text">
+                Health, knowledge coverage and activity scores aren&apos;t measured yet, so they aren&apos;t shown. Member counts come
+                from the people assigned to each team.
+              </p>
+            </section>
           </div>
         </div>
       </div>

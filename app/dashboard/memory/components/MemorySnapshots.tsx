@@ -104,9 +104,9 @@ export function MemorySnapshots({ canWrite }: { canWrite: boolean }) {
   const diff = compare?.diff;
 
   return (
-    <div className="ui-card mem-sidebar-card">
+    <section className="mem-panel-section" aria-labelledby="mem-snap-title">
       <div className="mem-sidebar-card-header mem-snap-header">
-        <h3 className="type-heading">Snapshots</h3>
+        <h3 id="mem-snap-title" className="mem-panel-heading">Snapshots</h3>
         {canWrite && (
           <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => setCreating(true)}>
             <Camera /> Save snapshot
@@ -217,6 +217,6 @@ export function MemorySnapshots({ canWrite }: { canWrite: boolean }) {
           )}
         </div>
       </Dialog>
-    </div>
+    </section>
   );
 }

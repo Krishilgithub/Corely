@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { Check, ExternalLink, Link2, Loader2, Plus, RefreshCw, RotateCcw, X, FileText } from "lucide-react";
+import { Check, ExternalLink, Link2, Loader2, Plus, RefreshCw, RotateCcw, X, FileText, ListFilter } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm";
 import { ErrorState, LoadMore } from "@/components/ui/feedback";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Select } from "@/components/ui/select";
 import { SourceLogo } from "@/components/ui/source-logo";
 import LinkSourcesModal from "./LinkSourcesModal";
 import { SOURCE_LABEL, type ProjectLink } from "../types";
@@ -203,20 +203,22 @@ export default function ProjectSources({ projectId, links, canManage, onChanged 
             <div className="type-caption">What Corely counts as part of this project, and how it knows.</div>
           </div>
           <FilterToolbar
-            leading={
-              <SegmentedControl<DocStatus>
-                label="Filter documents"
+            search={{ value: query, onChange: setQuery, placeholder: "Search titles" }}
+            actions={
+              <Select
                 size="sm"
+                aria-label="Show documents"
+                leadingIcon={<ListFilter size={14} />}
                 value={status}
-                onChange={setStatus}
-                segments={(["confirmed", "suggested", "rejected"] as DocStatus[]).map(s => ({
+                onChange={v => setStatus(v as DocStatus)}
+                options={(["confirmed", "suggested", "rejected"] as DocStatus[]).map(s => ({
                   value: s,
                   label: s === "confirmed" ? "In project" : s === "suggested" ? "To review" : "Rejected",
                   count: counts[s] ?? 0,
                 }))}
+                menuWidth={200}
               />
             }
-            search={{ value: query, onChange: setQuery, placeholder: "Search titles" }}
           />
         </div>
 

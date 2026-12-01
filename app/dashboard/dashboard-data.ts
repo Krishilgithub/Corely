@@ -185,6 +185,7 @@ export async function getDashboardData(opts: {
     totalQuestions,
     usersCount,
     projectsCount,
+    memoriesCount,
     sources,
     notifications,
     docsBySource,
@@ -198,6 +199,10 @@ export async function getDashboardData(opts: {
     prisma.chatMessage.count({ where: { session: chatScope, sender: "user" } }),
     prisma.user.count({ where: activeMemberWhere(workspaceId) }),
     prisma.project.count({ where: { workspaceId } }),
+    // Memories this user can see: workspace-wide ones plus those from sources they can read.
+    prisma.orgMemory.count({
+      where: { workspaceId, OR: [{ sourceDocumentId: null }, { sourceDocument: { sourceId: { in: visible } } }] },
+    }),
     prisma.source.findMany({
       where: { workspaceId },
       orderBy: { createdAt: "asc" },
@@ -356,6 +361,7 @@ export async function getDashboardData(opts: {
       // Questions = messages people sent to Corely. Chats = chat sessions started.
       questionsInRange,
       chatsInRange,
+      memories: memoriesCount,
     },
     onboarding,
     suggestedQuestions: suggestedQuestions(shownSources.filter((s) => visibleSet.has(s.id)).map((s) => s.type)),

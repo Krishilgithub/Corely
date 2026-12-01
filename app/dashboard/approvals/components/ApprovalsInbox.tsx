@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
-import { ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronRight, Clock, GitBranch, Globe, Loader2, Mail, MessageSquare, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Ban, Check, CheckCircle2, Hourglass, ShieldCheck, ChevronDown, ChevronRight, Clock, GitBranch, Globe, Loader2, Mail, MessageSquare, Sparkles, X, ListFilter } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { StatTile } from "@/components/ui/stat-tile";
+import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/feedback";
@@ -72,6 +73,20 @@ export default function ApprovalsInbox() {
   const [reason, setReason] = useState("");
   const focused = useRef<HTMLLIElement | null>(null);
 
+  // Recent decisions (the last 100), for the tiles and the "By tool" breakdown.
+  const [decided, setDecided] = useState<ApprovalItem[] | null>(null);
+  const loadDecided = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ approvals: ApprovalItem[] }>("/api/approvals?status=decided&limit=100");
+      setDecided(data.approvals);
+    } catch {
+      setDecided([]);
+    }
+  }, []);
+  useEffect(() => {
+    loadDecided();
+  }, [loadDecided]);
+
   const load = useCallback(async () => {
     try {
       const data = await apiFetch<{ approvals: ApprovalItem[]; pendingCount: number }>(`/api/approvals?status=${tab}`);
@@ -99,6 +114,7 @@ export default function ApprovalsInbox() {
       return tab === "pending" ? prev.filter((i) => i.id !== updated.id) : prev.map((i) => (i.id === updated.id ? updated : i));
     });
     setPendingCount((n) => Math.max(0, n - 1));
+    loadDecided();
   });
 
   const confirmReject = async () => {
@@ -120,17 +136,60 @@ export default function ApprovalsInbox() {
             <GitBranch size={16} aria-hidden="true" /> Automations
           </Link>
         }
-      >
-        <SegmentedControl<Tab>
-          label="Show"
+      />
+
+      {/* Vyapar-style KPI row: what is waiting, then how recent decisions went. */}
+      <div className="apv-stats">
+        <StatTile
+          icon={<Hourglass strokeWidth={1.9} />}
+          well={pendingCount > 0 ? "warning" : "neutral"}
+          label="Waiting for you"
+          value={pendingCount}
+          note={pendingCount > 0 ? "Needs a decision" : "All clear"}
+          noteTone={pendingCount > 0 ? "warning" : "success"}
+        />
+        <StatTile
+          icon={<ShieldCheck strokeWidth={1.9} />}
+          well="success"
+          label="Approved and run"
+          value={decided?.filter((d) => d.status === "executed" || d.status === "approved").length ?? 0}
+          loading={decided === null}
+          note="Recent"
+        />
+        <StatTile
+          icon={<Ban strokeWidth={1.9} />}
+          well="neutral"
+          label="Rejected"
+          value={decided?.filter((d) => d.status === "rejected").length ?? 0}
+          loading={decided === null}
+          note="Recent"
+        />
+        <StatTile
+          icon={<AlertTriangle strokeWidth={1.9} />}
+          well={decided?.some((d) => d.status === "failed") ? "warning" : "neutral"}
+          label="Failed or expired"
+          value={decided?.filter((d) => d.status === "failed" || d.status === "expired").length ?? 0}
+          loading={decided === null}
+          note="Recent"
+          noteTone={decided?.some((d) => d.status === "failed") ? "error" : "neutral"}
+        />
+      </div>
+
+      <div className="apv-layout">
+      <div className="apv-main">
+      <div className="apv-filter">
+        <Select
+          size="sm"
+          aria-label="Show"
+          leadingIcon={<ListFilter size={14} />}
           value={tab}
-          onChange={setTab}
-          segments={[
-            { value: "pending", label: "Waiting", count: pendingCount },
+          onChange={(v) => setTab(v as Tab)}
+          options={[
+            { value: "pending", label: "Waiting for you", count: pendingCount },
             { value: "decided", label: "Decided" },
           ]}
         />
-      </PageHeader>
+      </div>
 
       {error ? (
         <div className="ui-card">
@@ -253,6 +312,10 @@ export default function ApprovalsInbox() {
           })}
         </ul>
       )}
+      </div>
+
+      <ApprovalsRail decided={decided} pending={tab === "pending" ? items : null} />
+      </div>
 
       <Dialog
         open={rejecting !== null}
@@ -280,5 +343,61 @@ export default function ApprovalsInbox() {
         </div>
       </Dialog>
     </div>
+  );
+}
+
+/** Right column: which tools the requests are for, and what approving does. */
+function ApprovalsRail({ decided, pending }: { decided: ApprovalItem[] | null; pending: ApprovalItem[] | null }) {
+  const all = [...(pending ?? []), ...(decided ?? [])];
+  const byTool = new Map<string, { provider: string; label: string; count: number }>();
+  for (const a of all) {
+    const key = a.provider;
+    const row = byTool.get(key) ?? { provider: a.provider, label: a.provider === "http" ? "HTTP" : a.provider.charAt(0).toUpperCase() + a.provider.slice(1), count: 0 };
+    row.count++;
+    byTool.set(key, row);
+  }
+  const rows = [...byTool.values()].sort((a, b) => b.count - a.count);
+  const max = Math.max(1, ...rows.map((r) => r.count));
+
+  return (
+    <aside className="apv-rail" aria-label="Approval summary">
+      <section className="ui-card apv-rail-card">
+        <div className="apv-rail-head">
+          <h2 className="type-heading">By tool</h2>
+          <span className="type-caption">Waiting and recent</span>
+        </div>
+        {decided === null ? (
+          <div className="ui-skeleton" style={{ height: 96, borderRadius: 10 }} />
+        ) : rows.length === 0 ? (
+          <p className="type-caption">No requests yet. They appear when a workflow step or an Ask Corely answer wants to act in a tool.</p>
+        ) : (
+          <ul className="apv-bars">
+            {rows.map((r) => (
+              <li key={r.provider}>
+                <div className="apv-bars__top">
+                  <span className="apv-bars__name"><ProviderIcon provider={r.provider} /> {r.label}</span>
+                  <strong>{r.count}</strong>
+                </div>
+                <div className="apv-bars__track"><span style={{ width: `${(r.count / max) * 100}%` }} /></div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="ui-card apv-rail-card">
+        <div className="apv-rail-head">
+          <h2 className="type-heading">How approvals work</h2>
+        </div>
+        <ul className="apv-how">
+          <li><Clock aria-hidden="true" /> Workflow steps that post, create or send wait here until someone decides.</li>
+          <li><Sparkles aria-hidden="true" /> Ask Corely can propose an action; it runs only after you approve it.</li>
+          <li><Check aria-hidden="true" /> Approving runs it straight away. Rejecting sends nothing.</li>
+        </ul>
+        <Link href="/dashboard/workflows" className="apv-rail-link">
+          Open Automations <ChevronRight aria-hidden="true" />
+        </Link>
+      </section>
+    </aside>
   );
 }

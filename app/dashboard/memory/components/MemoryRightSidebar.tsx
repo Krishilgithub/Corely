@@ -22,113 +22,99 @@ export function MemoryRightSidebar({ stats, sourceChartData, canWrite }: MemoryR
 
   return (
     <div className="mem-right-column">
-      {/* Where synced documents went: they are not memory. */}
-      <div className="ui-card mem-sidebar-card">
-        <div className="mem-insights-banner">
-          <div className="mem-insights-banner-header">
-            <Database size={16} />
-            <span className="mem-insights-banner-title">Looking for synced documents?</span>
-          </div>
-          <p className="mem-insights-banner-desc">
-            Memory holds the decisions, facts and notes your team saved, and what Corely pulled out of your documents.
-            The documents themselves are listed under Sources.
-          </p>
-          <Link href="/dashboard/sources" className="ui-btn ui-btn--secondary ui-btn--sm">
-            Open Sources <ArrowRight />
-          </Link>
-        </div>
-      </div>
-
-      <div className="ui-card mem-sidebar-card">
-        <div className="mem-sidebar-card-header">
-          <h3 className="type-heading">Memory by category</h3>
-        </div>
-
-        <div className="mem-category-list">
-          {categories.map((c) => {
-            const meta = categoryMeta(c);
-            const count = stats?.byCategory[c] ?? 0;
-            return (
-              <div key={c} className="mem-category-item">
-                <div className="mem-category-row-top">
-                  <div className="mem-category-name-wrapper">
-                    {meta.icon}
-                    <span>{meta.plural}</span>
+      <div className="ui-card mem-panel">
+        <section className="mem-panel-section" aria-labelledby="mem-cat-title">
+          <h3 id="mem-cat-title" className="mem-panel-heading">By category</h3>
+          <div className="mem-category-list">
+            {categories.map((c) => {
+              const meta = categoryMeta(c);
+              const count = stats?.byCategory[c] ?? 0;
+              return (
+                <div key={c} className="mem-category-item">
+                  <div className="mem-category-row-top">
+                    <div className="mem-category-name-wrapper">
+                      {meta.icon}
+                      <span>{meta.plural}</span>
+                    </div>
+                    <span className="mem-category-value">{count.toLocaleString()}</span>
                   </div>
-                  <span className="mem-category-value">{count.toLocaleString()}</span>
+                  <div className="mem-category-bar-bg" aria-hidden="true">
+                    <div className="mem-category-bar-fill" style={{ width: share(count, total) }} />
+                  </div>
                 </div>
-                <div className="mem-category-bar-bg" aria-hidden="true">
-                  <div className="mem-category-bar-fill" style={{ width: share(count, total) }} />
-                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="mem-panel-section" aria-labelledby="mem-origin-title">
+          <h3 id="mem-origin-title" className="mem-panel-heading">Where it comes from</h3>
+          <div className="mem-donut-wrap">
+            <div className="mem-donut" aria-hidden="true">
+              <svg viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="40" fill="transparent" stroke="var(--surface-secondary)" strokeWidth="11" />
+                {sourceChartData.map((s) => (
+                  <circle
+                    key={s.name}
+                    className="mem-donut-slice"
+                    cx="50"
+                    cy="50"
+                    r="40"
+                    fill="transparent"
+                    stroke={s.color}
+                    strokeWidth="11"
+                    strokeDasharray={s.dash}
+                    strokeDashoffset={s.offset}
+                  />
+                ))}
+              </svg>
+              <div className="mem-donut-center">
+                <span className="type-metric">{total.toLocaleString()}</span>
+                <span className="type-caption">Entries</span>
               </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <MemorySnapshots canWrite={canWrite} />
-
-      <div className="ui-card mem-sidebar-card">
-        <div className="mem-sidebar-card-header">
-          <h3 className="type-heading">Where memory comes from</h3>
-        </div>
-
-        <div className="mem-donut-wrap">
-          <div className="mem-donut" aria-hidden="true">
-            <svg viewBox="0 0 100 100">
-              <circle cx="50" cy="50" r="40" fill="transparent" stroke="var(--surface-secondary)" strokeWidth="11" />
-              {sourceChartData.map((s) => (
-                <circle
-                  key={s.name}
-                  className="mem-donut-slice"
-                  cx="50"
-                  cy="50"
-                  r="40"
-                  fill="transparent"
-                  stroke={s.color}
-                  strokeWidth="11"
-                  strokeDasharray={s.dash}
-                  strokeDashoffset={s.offset}
-                />
-              ))}
-            </svg>
-            <div className="mem-donut-center">
-              <span className="type-metric">{total.toLocaleString()}</span>
-              <span className="type-caption">Entries</span>
             </div>
-          </div>
 
-          {sourceChartData.length > 0 ? (
-            <ul className="mem-legend" aria-label="Memory entries by origin">
-              {sourceChartData.map((s) => (
-                <li key={s.name} className="mem-legend-item">
-                  <span className="mem-legend-dot" style={{ background: s.color }} />
-                  <span className="mem-legend-count">{s.count.toLocaleString()}</span>
-                  <span className="mem-legend-name">{s.name}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="type-caption">Nothing saved yet.</p>
-          )}
-        </div>
-      </div>
-
-      <div className="ui-card mem-sidebar-card">
-        <div className="mem-insights-banner">
-          <div className="mem-insights-banner-header">
-            <Sparkles size={16} />
-            <span className="mem-insights-banner-title">Insights</span>
+            {sourceChartData.length > 0 ? (
+              <ul className="mem-legend" aria-label="Memory entries by origin">
+                {sourceChartData.map((s) => (
+                  <li key={s.name} className="mem-legend-item">
+                    <span className="mem-legend-dot" style={{ background: s.color }} />
+                    <span className="mem-legend-name">{s.name}</span>
+                    <span className="mem-legend-count">{s.count.toLocaleString()}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="type-caption">Nothing saved yet.</p>
+            )}
           </div>
-          <p className="mem-insights-banner-desc">
-            {insights > 0
-              ? `${insights.toLocaleString()} insight ${insights === 1 ? "entry is" : "entries are"} saved in memory. Insights also lists the blockers, risks and stale knowledge Corely found.`
-              : "Open Insights for the blockers, risks and stale knowledge Corely found in your synced data."}
-          </p>
-          <Link href="/dashboard/insights" className="ui-btn ui-btn--secondary ui-btn--sm">
-            See insights <ArrowRight />
+        </section>
+
+        <MemorySnapshots canWrite={canWrite} />
+
+        {/* Related pages: synced documents live in Sources, and Insights lists what Corely flagged. */}
+        <nav className="mem-panel-section mem-panel-links" aria-label="Related pages">
+          <Link href="/dashboard/sources" className="mem-panel-link">
+            <Database size={16} aria-hidden="true" />
+            <span>
+              <strong>Looking for synced documents?</strong>
+              <span className="type-caption">They are listed under Sources, not in memory.</span>
+            </span>
+            <ArrowRight size={16} aria-hidden="true" />
           </Link>
-        </div>
+          <Link href="/dashboard/insights" className="mem-panel-link">
+            <Sparkles size={16} aria-hidden="true" />
+            <span>
+              <strong>Insights</strong>
+              <span className="type-caption">
+                {insights > 0
+                  ? `${insights.toLocaleString()} saved here. See the blockers and risks Corely found.`
+                  : "Blockers, risks and stale knowledge Corely found."}
+              </span>
+            </span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </nav>
       </div>
     </div>
   );

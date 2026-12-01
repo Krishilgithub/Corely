@@ -1,7 +1,9 @@
 "use client";
 
-import { FileText, FilePlus, MessageSquare, Plug } from "lucide-react";
+import { Brain, FileText, MessageSquare, Plug, ShieldCheck } from "lucide-react";
 import { StatTile, type StatTone } from "@/components/ui/stat-tile";
+import type { WellTone } from "@/components/ui/kpi-tile";
+import { usePendingApprovals } from "../approvals/use-pending-approvals";
 
 interface StatsData {
   documentsIndexed: number;
@@ -10,59 +12,79 @@ interface StatsData {
   sourcesWithErrors: number;
   questionsInRange: number;
   chatsInRange: number;
+  memories: number;
 }
 
 interface Tile {
   icon: React.ReactNode;
+  well: WellTone;
   value: number;
   label: string;
-  // Plain sub-label: the real time window or a real status. Never a made-up trend.
+  // One short factual note: the real time window or a real status. Never a made-up trend.
   note: string;
   noteTone?: StatTone;
   href: string;
 }
 
-// Home KPI tiles. Every number is a real count from dashboard-data.ts.
-// dateWindow says which window the date filter applies, e.g. "Last 7 days".
-export default function StatsCards({ data, dateWindow }: { data: StatsData; dateWindow: string }) {
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// Home KPI tiles (Vyapar-style row of five). Every number is a real count from dashboard-data.ts.
+// windowShort is the date filter's window in a few words, e.g. "today" or "this week".
+export default function StatsCards({ data, windowShort }: { data: StatsData; windowShort: string }) {
+  const pending = usePendingApprovals();
   const tiles: Tile[] = [
     {
-      icon: <FileText strokeWidth={2} />,
+      icon: <FileText strokeWidth={1.9} />,
+      well: "accent",
       value: data.documentsIndexed,
-      label: "Indexed documents",
-      note: "All time",
-      href: "/dashboard/sources",
-    },
-    {
-      icon: <FilePlus strokeWidth={2} />,
-      value: data.documentsInRange,
       label: "Documents indexed",
-      note: dateWindow,
+      note: `+${data.documentsInRange.toLocaleString()} ${windowShort}`,
+      noteTone: data.documentsInRange > 0 ? "success" : "neutral",
       href: "/dashboard/sources",
     },
     {
-      icon: <MessageSquare strokeWidth={2} />,
+      icon: <MessageSquare strokeWidth={1.9} />,
+      well: "accent",
       value: data.questionsInRange,
-      label: "Questions asked",
-      note: `${dateWindow} · ${data.chatsInRange} chat${data.chatsInRange === 1 ? "" : "s"} started`,
+      label: `Questions ${windowShort}`,
+      note: plural(data.chatsInRange, "chat"),
       href: "/dashboard/ask-corely",
     },
     {
-      icon: <Plug strokeWidth={2} />,
+      icon: <Plug strokeWidth={1.9} />,
+      well: data.sourcesWithErrors > 0 ? "warning" : "success",
       value: data.sourcesConnected,
       label: "Connected sources",
-      note: data.sourcesWithErrors > 0 ? `${data.sourcesWithErrors} with sync errors` : "No sync errors",
+      note: data.sourcesWithErrors > 0 ? `${data.sourcesWithErrors} failing` : "All healthy",
       noteTone: data.sourcesWithErrors > 0 ? "error" : "success",
       href: "/dashboard/sources",
+    },
+    {
+      icon: <Brain strokeWidth={1.9} />,
+      well: "neutral",
+      value: data.memories,
+      label: "Memories",
+      note: "Visible to you",
+      href: "/dashboard/memory",
+    },
+    {
+      icon: <ShieldCheck strokeWidth={1.9} />,
+      well: pending > 0 ? "warning" : "neutral",
+      value: pending,
+      label: "Waiting approval",
+      note: pending > 0 ? "Needs you" : "All clear",
+      noteTone: pending > 0 ? "warning" : "success",
+      href: "/dashboard/approvals",
     },
   ];
 
   return (
-    <div className="db-stats-grid">
-      {tiles.map(t => (
+    <div className="db-stats-grid db-stats-grid--5">
+      {tiles.map((t) => (
         <StatTile
-          key={t.label}
+          key={t.href + t.label}
           icon={t.icon}
+          well={t.well}
           label={t.label}
           value={t.value}
           note={t.note}

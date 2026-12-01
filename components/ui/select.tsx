@@ -12,6 +12,8 @@ export type SelectOption = {
   description?: string;
   icon?: ReactNode;
   disabled?: boolean;
+  /** A number shown at the right of the option, e.g. how many items the filter would show. */
+  count?: number;
 };
 
 type Props = {
@@ -281,6 +283,7 @@ export function Select({
                           <span className="ui-select-option__label">{o.label}</span>
                           {o.description && <span className="ui-select-option__desc">{o.description}</span>}
                         </span>
+                        {o.count !== undefined && <span className="ui-select-option__count">{o.count.toLocaleString()}</span>}
                         {isSel && <Check size={15} className="ui-select-option__check" />}
                       </div>
                     );

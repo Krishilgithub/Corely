@@ -301,12 +301,24 @@
 @media (max-width: 1679px) {
   /* The table needs the full width; the sidebar cards move below it. */
   .wf-page-grid { grid-template-columns: minmax(0, 1fr); }
+  /* Below the table, Vyapar-style pair: recent runs (5 of 12) beside templates (7 of 12),
+     with the approvals notice across the top. */
   .wf-sidebar {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    align-items: start;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: stretch;
   }
+  .wf-sidebar > .wfs-approvals { grid-column: 1 / -1; }
+  /* An empty run log centres its message in the card instead of leaving a gap below it. */
+  .wf-sidebar > #wf-recent-runs { display: flex; flex-direction: column; }
+  .wf-sidebar > #wf-recent-runs > .wf-activity-empty { flex: 1; }
+  .wf-sidebar .wf-template-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wf-sidebar .wf-template-item { align-items: flex-start; flex-direction: column; justify-content: space-between; }
+  .wf-sidebar .wf-template-item > .ui-btn { align-self: flex-start; margin-left: 44px; }
   .wf-loading { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1100px) {
+  .wf-sidebar { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .wf-sidebar { grid-template-columns: minmax(0, 1fr); }

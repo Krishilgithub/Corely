@@ -143,18 +143,11 @@ export function SourceItem({
                 ? "This sync hasn't reported progress for over 15 minutes and has probably stopped."
                 : source.errorMessage || "The last sync failed without an error message."}
             </span>
-            {manage && syncable && (
-              <span className="src-source__error-actions">
-                <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => actions.onSync(source)} disabled={syncStarting}>
-                  <RefreshCw aria-hidden="true" className={syncStarting ? "animate-spin" : ""} />
-                  {status === "stalled" ? "Sync again" : "Retry sync"}
-                </button>
-                {connector && (
-                  <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={() => actions.onReconnect(source)}>
-                    <PlugZap aria-hidden="true" /> Reconnect {connector.name}
-                  </button>
-                )}
-              </span>
+            {/* Retrying is the card's main button below; here only the way to fix access. */}
+            {manage && syncable && connector && (
+              <button type="button" className="src-source__error-link" onClick={() => actions.onReconnect(source)}>
+                <PlugZap aria-hidden="true" /> Reconnect {connector.name}
+              </button>
             )}
           </div>
         </div>
@@ -213,13 +206,21 @@ export function SourceItem({
           ) : (
             <button
               type="button"
-              className={`ui-btn ui-btn--sm ${status === "never" ? "ui-btn--primary" : "ui-btn--secondary"}`}
+              className={`ui-btn ui-btn--sm ${status === "never" || failed ? "ui-btn--primary" : "ui-btn--secondary"}`}
               disabled={busy}
               aria-label={busy ? `Syncing ${source.name}` : `Sync ${source.name} now`}
               onClick={() => actions.onSync(source)}
             >
               <RefreshCw aria-hidden="true" className={busy ? "animate-spin" : ""} />
-              {busy ? "Syncing…" : status === "never" ? "Run first sync" : "Sync now"}
+              {busy
+                ? "Syncing…"
+                : status === "never"
+                  ? "Run first sync"
+                  : status === "stalled"
+                    ? "Sync again"
+                    : status === "error"
+                      ? "Retry sync"
+                      : "Sync now"}
             </button>
           )}
         </div>

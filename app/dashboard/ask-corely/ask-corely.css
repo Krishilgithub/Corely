@@ -51,7 +51,6 @@
   scrollbar-color: var(--border-strong) transparent;
 }
 .ac-thread-inner {
-  max-width: 1120px;
   min-height: 100%;
   margin: 0 auto;
   padding: 4px 4px 8px;
@@ -589,8 +588,6 @@
 .ac-composer-form {
   grid-area: composer;
   width: 100%;
-  max-width: 1120px;
-  justify-self: center;
 }
 .ac-input-wrapper {
   background: var(--surface);
@@ -749,54 +746,75 @@
 }
 .ac-side > .ui-card { flex-shrink: 0; }
 
-.ac-card-heading {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-.ac-card-view-all {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color 150ms ease-out;
-}
-.ac-card-view-all:hover { color: var(--text-primary); text-decoration: underline; text-underline-offset: 2px; }
-
-/* Context rows: label on the left, count badge on the right */
-.ac-card-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 20px;
-  border-top: 1px solid var(--divider);
-}
-.ac-card-row:first-of-type { border-top: none; }
-.ac-row-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--text-secondary);
-}
-.ac-row-left svg { flex-shrink: 0; color: var(--icon-secondary); }
-.ac-card-rows { padding: 4px 0; }
-
-/* Recent conversations: grows to fill the sidebar, list scrolls inside */
-.ac-convo-card {
+/* One panel: counts strip on top, then the conversation list filling the rest. */
+.ac-panel {
   flex: 1 1 0;
-  min-height: 280px;
+  min-height: 320px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-.ac-side > .ac-convo-card { flex-shrink: 1; }
+.ac-side > .ac-panel { flex-shrink: 1; }
+
+/* Three counts side by side; each opens the page that manages it. */
+.ac-stats {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--divider);
+}
+.ac-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 150ms ease-out;
+}
+.ac-stat:hover { background: var(--surface-hover); }
+.ac-stat:focus-visible { outline: 2px solid var(--accent-border); outline-offset: -2px; }
+.ac-stat-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.ac-stat-dot { width: 7px; height: 7px; border-radius: 9999px; background: var(--success); }
+.ac-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+.ac-stat-label svg { flex-shrink: 0; color: var(--icon-secondary); }
+.ac-stat:hover .ac-stat-label { color: var(--text-secondary); }
+.ac-stats-error { border-bottom: 1px solid var(--divider); }
+
+.ac-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 20px 2px;
+  flex-shrink: 0;
+}
+.ac-panel .ac-convo-search { border-bottom: 1px solid var(--divider); padding-top: 10px; }
+
 .ac-convo-search {
   position: relative;
   flex-shrink: 0;
@@ -997,8 +1015,6 @@
     "thread"
     "composer";
 }
-.ac-page-grid--wide .ac-thread-inner,
-.ac-page-grid--wide .ac-composer-form { max-width: 1200px; }
 
 /* Phone-only pieces stay hidden on desktop. */
 .ac-empty-title,
@@ -1465,8 +1481,6 @@
 
   /* Right column */
   .ac-side .ui-card { border-radius: var(--radius-lg, 14px); }
-  .ac-card-row { transition: background-color var(--dur-fast, 150ms) ease-out; }
-  .ac-card-row:hover { background: var(--surface-hover); }
   .ac-convo-item.active { box-shadow: inset 2px 0 0 var(--accent-fill); }
   .ac-cta-card {
     background:
