@@ -108,7 +108,7 @@ export default function ProjectAsk({ projectId, projectName }: { projectId: stri
                 <div style={{ minWidth: 0, flex: 1 }}>
                   {t.pending ? (
                     <div className="pj-stack" role="status">
-                      <TextShimmer className="type-body">Reading {projectName}&apos;s documents and memory…</TextShimmer>
+                      <TextShimmer className="type-body">{`Reading ${projectName}'s documents and memory…`}</TextShimmer>
                       <div className="ui-skeleton" style={{ height: 12, width: "70%" }} />
                       <div className="ui-skeleton" style={{ height: 12, width: "45%" }} />
                     </div>

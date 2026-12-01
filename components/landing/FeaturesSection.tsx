@@ -6,6 +6,7 @@ import { Bell, Brain, Code2, Lock, MessageSquareQuote, MessagesSquare, Workflow 
 import { SpotlightCard } from "@/components/ui/fx";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { cn } from "@/lib/utils";
+import { Highlighter } from "@/components/ui/uibrik/highlighter";
 import { SectionHeader, revealProps } from "./primitives";
 
 /* Each card describes something the product does today (see learning/ for the implementation notes). */
@@ -104,7 +105,11 @@ export default function FeaturesSection() {
           eyebrow="The product"
           title={
             <>
-              One place to ask. <span className="sm:block">Every answer traced to the source.</span>
+              One place to ask.{" "}
+              <span className="sm:block">
+                {/* A marker sweeps behind the key phrase as it scrolls in (uibrik Highlighter). */}
+                Every answer <Highlighter>traced to the source.</Highlighter>
+              </span>
             </>
           }
           description="Corely indexes what your team writes across its tools, answers with citations, and keeps track of what was decided."

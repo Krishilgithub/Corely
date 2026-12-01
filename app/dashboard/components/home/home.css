@@ -372,3 +372,6 @@
 .hm-desk .db-panel-body:has(> .hm-empty) { display: flex; flex-direction: column; }
 
 .hm-skel-rows { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; }
+
+/* Plan usage (Arc UsageMeter) at the foot of Source health. */
+.hm-plan-usage { margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--hairline); }

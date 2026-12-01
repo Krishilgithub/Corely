@@ -9,10 +9,9 @@ import ProductPreview from "./ProductPreview";
 import { ctaArrow, ctaPrimary, ctaSecondary } from "./primitives";
 import { ConnectorMark, LANDING_CONNECTORS } from "./connectors";
 import BlurText from "@/components/ui/reactbits/BlurText";
-import ShinyText from "@/components/ui/reactbits/ShinyText";
 import Magnet from "@/components/ui/reactbits/Magnet";
 import LogoLoop, { type LogoItem } from "@/components/ui/reactbits/LogoLoop";
-import { useThemeColors } from "@/components/ui/reactbits/use-theme-colors";
+import { AnnouncementPill } from "@/components/ui/uibrik/announcement-pill";
 
 const rise = (delay = 0) => ({
   initial: { opacity: 0, y: 14 },
@@ -28,28 +27,14 @@ const LOOP_LOGOS: LogoItem[] = LANDING_CONNECTORS.map((c) => ({
 }));
 
 export default function HeroSection() {
-  const shine = useThemeColors({ base: "--text-secondary", bright: "--brand-text" }, { base: "#525252", bright: "#6D28D9" });
   return (
     <section className="relative overflow-hidden pt-32 pb-16 lg:pt-40 lg:pb-24 max-[1024px]:pt-28">
       <AuroraBackground variant="both" pattern="lines" intensity="vivid" focus="top" />
 
       <div className="relative max-w-6xl mx-auto px-6 flex flex-col items-center text-center">
         <motion.div {...rise()}>
-          <Link
-            href="#features"
-            className="group inline-flex max-w-full items-center gap-2 h-8 pl-1 pr-3 rounded-full border border-hairline bg-[color-mix(in_srgb,var(--surface)_80%,transparent)] backdrop-blur-sm shadow-elev-xs text-sm hover:border-border-strong transition-colors duration-150"
-          >
-            <span className="inline-flex items-center h-6 px-2 rounded-full bg-accent-soft text-accent-text text-xs font-semibold">New</span>
-            <ShinyText
-              text="Ask Corely from Slack and Microsoft Teams"
-              color={shine.base}
-              shineColor={shine.bright}
-              speed={2.6}
-              delay={2.4}
-              className="truncate font-medium"
-            />
-            <ArrowRight className="size-3.5 shrink-0 text-icon-secondary transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
-          </Link>
+          {/* A band of light runs along the border once, and again on hover (uibrik AnnouncementPill). */}
+          <AnnouncementPill href="#features">Ask Corely from Slack and Microsoft Teams</AnnouncementPill>
         </motion.div>
 
         {/* Each word sharpens in from a blur (React Bits BlurText); the second line keeps the brand gradient. */}

@@ -1,0 +1,62 @@
+/* usage-meter.module.css from Arc (https://uiarc.dev, MIT). Copied in; Arc tokens mapped to Corely tokens. */
+/* Categories are steps of the accent, strongest first, so the meter reads as one allowance rather than a rainbow. Free space is the track itself. */
+.meter { --segment-0: var(--brand); --segment-1: color-mix(in oklab, var(--brand) 62%, var(--surface)); --segment-2: color-mix(in oklab, var(--brand) 36%, var(--surface)); --segment-3: color-mix(in oklab, var(--brand) 22%, var(--surface)); display: grid; min-width: 0; gap: 1rem; color: var(--text-primary); }
+.top { display: flex; min-width: 0; min-height: 28px; align-items: center; justify-content: space-between; gap: .75rem; }
+/* A long label wraps beside the status mark instead of hiding its end. */
+.title { min-width: 0; color: var(--text-primary); font-size: .9375rem; font-weight: 500; letter-spacing: -.01em; line-height: 1.4; text-wrap: balance; }
+
+/* The status mark hugs its words: its width springs to each message and grows from the right edge, so the text never slides. */
+.badge { display: inline-flex; flex: none; height: 28px; justify-content: flex-end; overflow: hidden; border-radius: 9999px; background: var(--surface-secondary); color: var(--text-secondary); font-size: .75rem; font-weight: 500; line-height: 1; transition: background-color 200ms cubic-bezier(.22,1,.36,1), color 200ms cubic-bezier(.22,1,.36,1); }
+.badgeInner { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 0 .75rem; white-space: nowrap; }
+.badgeIcon { display: grid; place-items: center; }
+.badge[data-status="near"] { background: color-mix(in oklab, var(--warning) 14%, var(--surface)); color: var(--text-primary); }
+.badge[data-status="near"] .badgeIcon { color: var(--warning); }
+.badge[data-status="over"] { background: color-mix(in oklab, var(--error) 12%, var(--surface)); color: var(--text-primary); }
+.badge[data-status="over"] .badgeIcon { color: var(--error); }
+
+.total { display: flex; min-width: 0; align-items: baseline; gap: .5rem; margin: 0; }
+.amount { flex: none; font-family: var(--font-display); font-size: 1.75rem; font-weight: 500; letter-spacing: -.03em; line-height: 1.1; }
+.caption { min-width: 0; flex: 1; color: var(--text-secondary); font-size: .8125rem; }
+.swap { position: relative; display: block; min-width: 0; }
+.swapText { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The bar leaves room above and below the track for the limit marker. */
+.bar { position: relative; padding-block: 5px; }
+.track { position: relative; height: 14px; overflow: hidden; border-radius: 9999px; background: color-mix(in oklab, var(--text-primary) 7%, var(--surface)); isolation: isolate; -webkit-tap-highlight-color: transparent; }
+.segment { position: absolute; inset: 0; transition: opacity 150ms cubic-bezier(.22,1,.36,1); }
+.segment[data-index="0"], .swatch[data-index="0"] { background: var(--segment-0); }
+.segment[data-index="1"], .swatch[data-index="1"] { background: var(--segment-1); }
+.segment[data-index="2"], .swatch[data-index="2"] { background: var(--segment-2); }
+.segment[data-index="3"], .swatch[data-index="3"] { background: var(--segment-3); }
+.segment[data-highlight="off"] { opacity: .28; }
+/* Past the limit the used colours stay, struck through by a hatch; highlighting the overage floods it with the danger colour. */
+.overflow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hatch { fill: var(--surface); }
+.overTint { fill: var(--error); opacity: 0; transition: opacity 150ms cubic-bezier(.22,1,.36,1); }
+.overflow[data-highlight="on"] .overTint { opacity: 1; }
+.limit { position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; border-radius: 1px; background: var(--text-primary); pointer-events: none; }
+
+/* The legend doubles as the keyboard path: arrow keys move between categories, focus previews one, a press pins it. */
+.legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 2px; margin: 0 calc(.5rem * -1); }
+.item { display: grid; min-width: 0; justify-items: start; gap: 2px; padding: .5rem; border: 0; border-radius: calc(14px - 6px); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 150ms cubic-bezier(.22,1,.36,1), opacity 150ms cubic-bezier(.22,1,.36,1); }
+@media (hover: hover) and (pointer: fine) { .item:hover { background: var(--surface-secondary); } }
+.item[aria-pressed="true"] { background: var(--surface-secondary); }
+.item[data-highlight="off"] { opacity: .45; }
+.itemHead { display: flex; min-width: 0; max-width: 100%; align-items: center; gap: .5rem; color: var(--text-secondary); font-size: .8125rem; line-height: 1.4; }
+.itemLabel { min-width: 0; flex: 1; }
+.key { display: grid; width: 12px; height: 12px; flex: none; place-items: center; }
+.swatch { grid-area: 1 / 1; width: 10px; height: 10px; border-radius: 3px; }
+.swatch[data-index="free"] { background: color-mix(in oklab, var(--text-primary) 7%, var(--surface)); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.keyIcon { grid-area: 1 / 1; display: grid; place-items: center; color: var(--error); }
+.itemValue { display: flex; align-items: baseline; gap: 4px; padding-left: 20px; color: var(--text-primary); font-size: .9375rem; font-weight: 500; line-height: 1.4; }
+.itemUnit { color: var(--text-secondary); font-size: .8125rem; font-weight: 400; }
+
+/* A rolling number: each digit is a clipped wheel that feathers at its edges, and new columns open from zero width. */
+.ticker { position: relative; display: inline-flex; align-items: flex-start; white-space: nowrap; font-variant-numeric: tabular-nums; user-select: none; }
+.column { --feather: .16em; position: relative; display: inline-block; overflow: hidden; margin-block: calc(var(--feather) * -1); padding-block: var(--feather); mask-image: linear-gradient(to bottom, transparent, #000 calc(var(--feather) * 1.5), #000 calc(100% - var(--feather) * 1.5), transparent); }
+.sizer { visibility: hidden; }
+.glyph { position: absolute; inset: var(--feather) 0; text-align: center; }
+.symbol { display: inline-block; overflow-x: clip; }
+
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .badge, .segment, .item, .overTint { transition: none; } }
