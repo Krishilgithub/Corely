@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Users, MessagesSquare, Brain, Link2, Search, Sparkles, Trash2, Download, Pencil, MoreHorizontal, SquarePen, Lock, ChevronRight } from "lucide-react";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { Users, Brain, Link2, Search, Sparkles, Trash2, Download, Pencil, MoreHorizontal, SquarePen, Lock } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/confirm";
 import { ErrorState, LoadMore } from "@/components/ui/feedback";
@@ -540,65 +539,43 @@ export default function AskRightSidebar({
       aria-label="Conversations and context"
       data-lenis-prevent
     >
-      {/* Context: what Corely can draw on. Each row opens the page that manages it. */}
-      <section className="ui-card" aria-labelledby="ac-context-heading">
-        <div className="ui-card-header">
-          <h2 id="ac-context-heading" className="type-heading">Workspace context</h2>
-        </div>
-
+      {/* One panel: what Corely can draw on (a strip of counts that open their pages),
+          then the conversation list, which fills the rest of the height. */}
+      <section className="ui-card ac-panel" aria-label="Workspace context and conversations">
         {statsError && !stats ? (
-          <div className="ac-card-pad">
+          <div className="ac-card-pad ac-stats-error">
             <ErrorState compact title="Couldn't load workspace counts" onRetry={() => void loadStats()} />
           </div>
         ) : (
-          <ul className="ac-card-rows">
+          <ul className="ac-stats" aria-label="Workspace context">
             <li>
-              <Link href="/dashboard/sources" className="ac-card-row ac-card-row--link">
-                <span className="ac-row-left"><Link2 size={16} aria-hidden="true" /> Data sources</span>
-                <span className="ac-row-right">
-                  <StatusBadge tone={stats && stats.sources > 0 ? "success" : "neutral"} dot={!!stats && stats.sources > 0}>
-                    {stats ? `${stats.sources} connected` : "–"}
-                  </StatusBadge>
-                  <ChevronRight size={14} className="ac-row-chevron" aria-hidden="true" />
+              <Link href="/dashboard/sources" className="ac-stat" title="Connected data sources">
+                <span className="ac-stat-value">
+                  {stats && stats.sources > 0 && <span className="ac-stat-dot" aria-hidden="true" />}
+                  {stats?.sources ?? "–"}
                 </span>
+                <span className="ac-stat-label"><Link2 size={13} aria-hidden="true" /> Sources</span>
               </Link>
             </li>
             <li>
-              <Link href="/dashboard/memory" className="ac-card-row ac-card-row--link">
-                <span className="ac-row-left"><Brain size={16} aria-hidden="true" /> Memories</span>
-                <span className="ac-row-right">
-                  <span className="ui-badge">{stats?.memories ?? "–"}</span>
-                  <ChevronRight size={14} className="ac-row-chevron" aria-hidden="true" />
-                </span>
+              <Link href="/dashboard/memory" className="ac-stat" title="Memories Corely can use">
+                <span className="ac-stat-value">{stats?.memories ?? "–"}</span>
+                <span className="ac-stat-label"><Brain size={13} aria-hidden="true" /> Memories</span>
               </Link>
             </li>
             <li>
-              <Link href="/dashboard/teams" className="ac-card-row ac-card-row--link">
-                <span className="ac-row-left"><Users size={16} aria-hidden="true" /> People</span>
-                <span className="ac-row-right">
-                  <span className="ui-badge">{stats?.people ?? "–"}</span>
-                  <ChevronRight size={14} className="ac-row-chevron" aria-hidden="true" />
-                </span>
+              <Link href="/dashboard/teams" className="ac-stat" title="People in this workspace">
+                <span className="ac-stat-value">{stats?.people ?? "–"}</span>
+                <span className="ac-stat-label"><Users size={13} aria-hidden="true" /> People</span>
               </Link>
-            </li>
-            <li className="ac-card-row">
-              <span className="ac-row-left"><MessagesSquare size={16} aria-hidden="true" /> Conversations</span>
-              <span className="ac-row-right">
-                <span className="ui-badge">{stats?.sessions ?? "–"}</span>
-                <span className="ac-row-chevron-gap" aria-hidden="true" />
-              </span>
             </li>
           </ul>
         )}
-      </section>
 
-      {/* Conversations */}
-      <section className="ui-card ac-convo-card" aria-labelledby="ac-convo-heading">
-        <div className="ui-card-header">
-          <h2 id="ac-convo-heading" className="type-heading">Recent conversations</h2>
+        <div className="ac-panel-head">
+          <h2 id="ac-convo-heading" className="type-heading">Conversations</h2>
           {!loading && !listError && sessions.length > 0 && <span className="ui-badge">{countLabel}</span>}
         </div>
-
         {searchBox}
         {list}
       </section>
