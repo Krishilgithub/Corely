@@ -2217,6 +2217,13 @@ html.vt-theme::view-transition-new(root) { animation: vt-reveal 520ms cubic-bezi
 .ui-stat__foot { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
 .ui-stat__label { flex: 1 1 auto; min-width: 0; font-size: 13.5px; line-height: 18px; font-weight: 500; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-stat__note { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 1; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
+/* Narrow tiles: the note drops under the label instead of cutting either short. */
+.ui-stat { container-type: inline-size; }
+@container (max-width: 250px) {
+  .ui-stat__foot { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .ui-stat__label { white-space: normal; }
+  .ui-stat__note { max-width: 100%; }
+}
 .ui-stat__note[data-tone="success"] { color: var(--success); }
 .ui-stat__note[data-tone="warning"] { color: var(--warning); }
 .ui-stat__note[data-tone="error"] { color: var(--error); }

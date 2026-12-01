@@ -630,7 +630,12 @@ html[data-sidebar="collapsed"] .db-sidebar .db-user-menu { right: auto; width: 2
 .db-stats-grid > * { min-width: 0; }
 /* Five KPI tiles across (Vyapar home). Wraps to 3 + 2 on narrower desktops. */
 .db-stats-grid--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-@media (max-width: 1280px) { .db-stats-grid--5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Narrower: three tiles, then two wider ones, so the row has no gap. */
+@media (max-width: 1280px) and (min-width: 1025px) {
+  .db-stats-grid--5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .db-stats-grid--5 > * { grid-column: span 2; }
+  .db-stats-grid--5 > :nth-child(n+4) { grid-column: span 3; }
+}
 .db-stat-card {
   text-decoration: none;
   color: inherit;
