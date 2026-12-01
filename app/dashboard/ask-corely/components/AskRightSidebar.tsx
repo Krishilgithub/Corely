@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Users, Brain, Link2, Search, Sparkles, Trash2, Download, Pencil, MoreHorizontal, SquarePen, Lock } from "lucide-react";
+import { Users, Brain, Link2, Search, Sparkles, Trash2, Download, Pencil, MoreHorizontal, SquarePen, Lock, PanelRightClose, Copy, Check, MessagesSquare } from "lucide-react";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { SourceLogo } from "@/components/ui/source-logo";
 import { Dialog } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/confirm";
 import { ErrorState, LoadMore } from "@/components/ui/feedback";
@@ -74,6 +76,114 @@ interface AskRightSidebarProps {
   variant?: "panel" | "sheet";
   /** Starts a new, empty conversation (shown at the top of the phone sheet). */
   onNewConversation?: () => void;
+  /** Hides the panel (the button at the end of its tab bar). */
+  onCollapse?: () => void;
+}
+
+type InspectorTab = "chats" | "details" | "workspace";
+
+/** What the Details tab shows for the open conversation, worked out from its messages. */
+interface ConvoDetails {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  visibility: "private" | "workspace";
+  channel: string;
+  ownerName: string | null;
+  isOwner: boolean;
+  questions: number;
+  citations: number;
+  helpful: number;
+  notHelpful: number;
+  /** Citations per source, largest first. Restricted citations are grouped together. */
+  bySource: { key: string; label: string; type: string | null; count: number }[];
+}
+
+interface ChatDetailResponse {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  visibility?: "private" | "workspace";
+  channel?: string;
+  ownerName?: string | null;
+  isOwner?: boolean;
+  messages: { sender: string; feedback: string | null; sources: unknown }[];
+}
+
+const CHANNEL_NAME: Record<string, string> = { web: "Corely web app", slack: "Slack", teams: "Microsoft Teams", api: "API" };
+
+function summarize(d: ChatDetailResponse): ConvoDetails {
+  let questions = 0, citations = 0, helpful = 0, notHelpful = 0;
+  const groups = new Map<string, { key: string; label: string; type: string | null; count: number }>();
+  for (const m of d.messages) {
+    if (m.sender === "user") {
+      questions++;
+      continue;
+    }
+    if (m.feedback === "positive") helpful++;
+    else if (m.feedback === "negative") notHelpful++;
+    if (!Array.isArray(m.sources)) continue;
+    for (const raw of m.sources) {
+      if (!raw || typeof raw !== "object") continue;
+      const c = raw as Record<string, unknown>;
+      citations++;
+      const restricted = c.restricted === true;
+      const type = typeof c.sourceType === "string" ? c.sourceType : null;
+      const name = typeof c.sourceName === "string" && c.sourceName ? c.sourceName : null;
+      const key = restricted ? "restricted" : String(c.sourceId ?? name ?? type ?? "other");
+      const label = restricted ? "Sources you can't open" : name ?? (type ? type.replace(/_/g, " ") : "Other");
+      const g = groups.get(key) ?? { key, label, type: restricted ? null : type, count: 0 };
+      g.count++;
+      groups.set(key, g);
+    }
+  }
+  return {
+    id: d.id,
+    createdAt: d.createdAt,
+    updatedAt: d.updatedAt,
+    visibility: d.visibility ?? "private",
+    channel: d.channel ?? "web",
+    ownerName: d.ownerName ?? null,
+    isOwner: d.isOwner !== false,
+    questions,
+    citations,
+    helpful,
+    notHelpful,
+    bySource: [...groups.values()].sort((a, b) => b.count - a.count),
+  };
+}
+
+function timeAgo(iso: string): string {
+  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+/** An id in a monospace chip with a copy button that confirms with a check. */
+function CopyId({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      toast.error("Couldn't copy. Select the id and copy it instead.");
+    }
+  };
+  return (
+    <span className="ac-insp-id">
+      <code title={value}>{value.slice(0, 8).toUpperCase()}…</code>
+      <button type="button" className="ac-insp-copy" onClick={() => void copy()} aria-label={copied ? `${label} copied` : `Copy ${label}`} title={copied ? "Copied" : `Copy ${label}`}>
+        {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      </button>
+    </span>
+  );
 }
 
 /** Time for a closing sheet to finish (and step back over its history entry) before the next opens. */
@@ -92,9 +202,28 @@ export default function AskRightSidebar({
   refreshTrigger,
   variant = "panel",
   onNewConversation,
+  onCollapse,
 }: AskRightSidebarProps) {
   const confirm = useConfirm();
   const isSheet = variant === "sheet";
+  const [tab, setTab] = useState<InspectorTab>("chats");
+
+  // ── Details of the open conversation (Details tab) ──────────────────────────
+  const [details, setDetails] = useState<ConvoDetails | null>(null);
+  const [detailsError, setDetailsError] = useState(false);
+  const [detailsRetry, setDetailsRetry] = useState(0);
+  useEffect(() => {
+    if (isSheet || tab !== "details" || !activeSessionId) return;
+    let alive = true;
+    setDetailsError(false);
+    apiFetch<ChatDetailResponse>(`/api/chats/${activeSessionId}`)
+      .then((d) => alive && setDetails(summarize(d)))
+      .catch(() => alive && setDetailsError(true));
+    return () => {
+      alive = false;
+    };
+  }, [isSheet, tab, activeSessionId, refreshTrigger, detailsRetry]);
+  const shownDetails = details && details.id === activeSessionId ? details : null;
 
   // ── Context counts ──────────────────────────────────────────────────────────
   const [stats, setStats] = useState<ContextStats | null>(null);
@@ -533,68 +662,194 @@ export default function AskRightSidebar({
     );
   }
 
-  return (
-    <aside
-      className="ac-side"
-      aria-label="Conversations and context"
-      data-lenis-prevent
-    >
-      {/* One panel: what Corely can draw on (a strip of counts that open their pages),
-          then the conversation list, which fills the rest of the height. */}
-      <section className="ui-card ac-panel" aria-label="Workspace context and conversations">
-        {statsError && !stats ? (
-          <div className="ac-card-pad ac-stats-error">
-            <ErrorState compact title="Couldn't load workspace counts" onRetry={() => void loadStats()} />
-          </div>
-        ) : (
-          <ul className="ac-stats" aria-label="Workspace context">
-            <li>
-              <Link href="/dashboard/sources" className="ac-stat" title="Connected data sources">
-                <span className="ac-stat-value">
-                  {stats && stats.sources > 0 && <span className="ac-stat-dot" aria-hidden="true" />}
-                  {stats?.sources ?? "–"}
-                </span>
-                <span className="ac-stat-label"><Link2 size={13} aria-hidden="true" /> Sources</span>
-              </Link>
-            </li>
-            <li>
-              <Link href="/dashboard/memory" className="ac-stat" title="Memories Corely can use">
-                <span className="ac-stat-value">{stats?.memories ?? "–"}</span>
-                <span className="ac-stat-label"><Brain size={13} aria-hidden="true" /> Memories</span>
-              </Link>
-            </li>
-            <li>
-              <Link href="/dashboard/teams" className="ac-stat" title="People in this workspace">
-                <span className="ac-stat-value">{stats?.people ?? "–"}</span>
-                <span className="ac-stat-label"><Users size={13} aria-hidden="true" /> People</span>
-              </Link>
-            </li>
-          </ul>
-        )}
+  const statsTiles = (
+    <ul className="ac-insp-tiles" aria-label="What Corely can use">
+      <li>
+        <Link href="/dashboard/sources" className="ac-insp-tile" title="Connected data sources">
+          <strong>
+            {stats && stats.sources > 0 && <span className="ac-stat-dot" aria-hidden="true" />}
+            {stats?.sources ?? "–"}
+          </strong>
+          <span><Link2 size={13} aria-hidden="true" /> Sources</span>
+        </Link>
+      </li>
+      <li>
+        <Link href="/dashboard/memory" className="ac-insp-tile" title="Memories Corely can use">
+          <strong>{stats?.memories ?? "–"}</strong>
+          <span><Brain size={13} aria-hidden="true" /> Memories</span>
+        </Link>
+      </li>
+      <li>
+        <Link href="/dashboard/teams" className="ac-insp-tile" title="People in this workspace">
+          <strong>{stats?.people ?? "–"}</strong>
+          <span><Users size={13} aria-hidden="true" /> People</span>
+        </Link>
+      </li>
+      <li>
+        <button type="button" className="ac-insp-tile" onClick={() => setTab("chats")} title="Conversations you can open">
+          <strong>{stats?.sessions ?? "–"}</strong>
+          <span><MessagesSquare size={13} aria-hidden="true" /> Chats</span>
+        </button>
+      </li>
+    </ul>
+  );
 
-        <div className="ac-panel-head">
-          <h2 id="ac-convo-heading" className="type-heading">Conversations</h2>
-          {!loading && !listError && sessions.length > 0 && <span className="ui-badge">{countLabel}</span>}
-        </div>
-        {searchBox}
-        {list}
+  const d = shownDetails;
+  const detailsBody = !activeSessionId ? (
+    <section className="ac-insp-card ac-insp-empty">
+      <MessagesSquare size={22} aria-hidden="true" />
+      <h3>No conversation open</h3>
+      <p>Open a conversation from Chats, or ask a question, to see its details here.</p>
+      <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => setTab("chats")}>Show chats</button>
+    </section>
+  ) : detailsError && !d ? (
+    <section className="ac-insp-card">
+      <ErrorState compact title="Couldn't load this conversation" onRetry={() => setDetailsRetry((n) => n + 1)} />
+    </section>
+  ) : !d ? (
+    <section className="ac-insp-card" aria-busy="true" aria-label="Loading conversation details">
+      <div className="ac-insp-tiles">
+        {[0, 1, 2, 3].map((k) => <div key={k} className="ui-skeleton ac-insp-tile-skel" />)}
+      </div>
+    </section>
+  ) : (
+    <>
+      <section className="ac-insp-card" aria-labelledby="ac-insp-convo">
+        <h3 id="ac-insp-convo" className="ac-insp-title">This conversation</h3>
+        <ul className="ac-insp-tiles">
+          <li className="ac-insp-tile is-static"><strong>{d.questions}</strong><span>Questions</span></li>
+          <li className="ac-insp-tile is-static"><strong>{d.citations}</strong><span>Citations</span></li>
+          <li className="ac-insp-tile is-static">
+            <strong>{d.helpful}{d.notHelpful > 0 && <small> / {d.notHelpful}</small>}</strong>
+            <span>{d.notHelpful > 0 ? "Helpful / not" : "Helpful"}</span>
+          </li>
+          <li className="ac-insp-tile is-static"><strong>{timeAgo(d.updatedAt)}</strong><span>Last active</span></li>
+        </ul>
+        {d.bySource.length > 0 && (
+          <>
+            <h4 className="ac-insp-eyebrow">Cited from</h4>
+            <ul className="ac-insp-group">
+              {d.bySource.slice(0, 5).map((g) => (
+                <li key={g.key} className="ac-insp-row">
+                  <span className="ac-insp-row-label">
+                    {g.type ? <SourceLogo type={g.type} size={12} tileSize={22} /> : <Lock size={14} aria-hidden="true" />}
+                    <span>{g.label}</span>
+                  </span>
+                  <span className="ac-insp-row-value"><strong>{g.count}</strong> {g.count === 1 ? "citation" : "citations"}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
 
-      {/* Call to action: only while there is nothing for Corely to search yet. */}
-      {stats && stats.sources === 0 && (
-        <section className="ui-card ac-cta-card">
-          <div className="ac-cta-title">
-            <span className="ac-cta-icon" aria-hidden="true">
-              <Sparkles size={16} />
-            </span>
-            <h2 className="type-heading">Connect your first source</h2>
+      <section className="ac-insp-card" aria-labelledby="ac-insp-sharing">
+        <div className="ac-insp-title-row">
+          <h3 id="ac-insp-sharing" className="ac-insp-title">Sharing</h3>
+          <span className={`ac-insp-pill${d.visibility === "workspace" ? " is-on" : ""}`}>
+            {d.visibility === "workspace" ? "Shared with workspace" : "Private"}
+          </span>
+        </div>
+        <dl className="ac-insp-kv">
+          <div><dt>Owner</dt><dd>{d.isOwner ? "You" : d.ownerName ?? "Not recorded"}</dd></div>
+          <div><dt>Asked from</dt><dd>{CHANNEL_NAME[d.channel] ?? d.channel}</dd></div>
+          <div><dt>Started</dt><dd>{new Date(d.createdAt).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}</dd></div>
+        </dl>
+        <p className="ac-insp-why">
+          {d.visibility === "workspace"
+            ? "Everyone in your workspace can read it. Citations to sources they can't open stay hidden from them."
+            : d.isOwner
+              ? "Only you can read it. Share it from Chats to let your workspace read it."
+              : "It isn't shared with your workspace."}
+        </p>
+      </section>
+
+      <section className="ac-insp-card" aria-labelledby="ac-insp-records">
+        <h3 id="ac-insp-records" className="ac-insp-title">Linked records</h3>
+        <dl className="ac-insp-kv">
+          <div><dt>Conversation</dt><dd><CopyId value={d.id} label="conversation id" /></dd></div>
+          <div>
+            <dt>Export</dt>
+            <dd>
+              <a className="ac-insp-link" href={`/api/chats/${d.id}/export`} download>
+                <Download size={14} aria-hidden="true" /> Markdown
+              </a>
+            </dd>
           </div>
-          <p className="ac-cta-desc">Corely answers from the tools you connect, like Slack, Google Drive or Jira.</p>
-          <Link href="/dashboard/sources" className="ui-btn ui-btn--primary ui-btn--sm ac-cta-btn">
-            Connect a source
-          </Link>
-        </section>
-      )}
+        </dl>
+        <p className="ac-insp-foot">Copy the id to find this conversation through the Corely API or when you report a problem.</p>
+      </section>
+    </>
+  );
+
+  return (
+    <aside className="ac-side" aria-label="Conversations and context" data-lenis-prevent>
+      {/* One inspector panel, in the style of a macOS / iPadOS inspector: a segmented tab bar,
+          then grouped inset cards. Chats is the conversation list; Details describes the open
+          conversation; Workspace shows what Corely can draw on. */}
+      <section className="ac-inspector" aria-label="Conversations and context">
+        <div className="ac-insp-bar">
+          <SegmentedControl<InspectorTab>
+            label="Panel view"
+            value={tab}
+            onChange={setTab}
+            segments={[
+              { value: "chats", label: "Chats" },
+              { value: "details", label: "Details" },
+              { value: "workspace", label: "Workspace" },
+            ]}
+            className="ac-insp-tabs"
+          />
+          {onCollapse && (
+            <button type="button" className="ac-insp-collapse" onClick={onCollapse} aria-label="Hide panel" title="Hide panel">
+              <PanelRightClose size={17} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div className="ac-insp-body">
+          {tab === "chats" && (
+            <section className="ac-insp-card ac-insp-card--list" aria-labelledby="ac-convo-heading">
+              <div className="ac-insp-title-row">
+                <h3 id="ac-convo-heading" className="ac-insp-title">Conversations</h3>
+                {!loading && !listError && sessions.length > 0 && <span className="ac-insp-count">{countLabel}</span>}
+              </div>
+              {searchBox}
+              {list}
+            </section>
+          )}
+
+          {tab === "details" && detailsBody}
+
+          {tab === "workspace" && (
+            <>
+              <section className="ac-insp-card" aria-labelledby="ac-insp-ws">
+                <h3 id="ac-insp-ws" className="ac-insp-title">What Corely can use</h3>
+                {statsError && !stats ? (
+                  <ErrorState compact title="Couldn't load workspace counts" onRetry={() => void loadStats()} />
+                ) : (
+                  statsTiles
+                )}
+                <p className="ac-insp-foot">Answers only use sources and memories you can open. Select a tile to manage it.</p>
+              </section>
+              {stats && stats.sources === 0 && (
+                <section className="ac-insp-card ac-cta-card">
+                  <div className="ac-cta-title">
+                    <span className="ac-cta-icon" aria-hidden="true">
+                      <Sparkles size={16} />
+                    </span>
+                    <h3 className="ac-insp-title">Connect your first source</h3>
+                  </div>
+                  <p className="ac-cta-desc">Corely answers from the tools you connect, like Slack, Google Drive or Jira.</p>
+                  <Link href="/dashboard/sources" className="ui-btn ui-btn--primary ui-btn--sm ac-cta-btn">
+                    Connect a source
+                  </Link>
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      </section>
 
       {renameDialog}
     </aside>
