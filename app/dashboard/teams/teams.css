@@ -151,7 +151,7 @@
 /* ── KPI row ─────────────────────────────────────────────── */
 .tm-stats-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
 .tm-members-cell { display: flex; align-items: center; gap: 10px; }
@@ -624,11 +624,13 @@
 @media (max-width: 1679px) {
   /* Give the table the full width; insight cards move below it. */
   .tm-main-grid { grid-template-columns: minmax(0, 1fr); }
-  .tm-sidebar {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    align-items: start;
-  }
+  /* Under the table, the panel's two sections sit side by side. */
+  .tm-panel { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .tm-panel__section + .tm-panel__section { border-top: none; border-left: 1px solid var(--hairline); }
+}
+@media (max-width: 900px) {
+  .tm-panel { grid-template-columns: minmax(0, 1fr); }
+  .tm-panel__section + .tm-panel__section { border-left: none; border-top: 1px solid var(--hairline); }
 }
 
 @media (max-width: 1024px) {
@@ -803,3 +805,19 @@
   .tm-page .tm-stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tm-page .ui-page-header__actions .ui-btn { flex: 0 1 auto; }
 }
+
+/* ── One overview panel: team size bars, then the metrics note ── */
+.tm-panel { padding: 0; overflow: hidden; }
+.tm-panel__section { display: flex; flex-direction: column; gap: 12px; padding: 20px; min-width: 0; }
+.tm-panel__section + .tm-panel__section { border-top: 1px solid var(--hairline); }
+.tm-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tm-panel__heading { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--text-primary); }
+.tm-panel__text { margin: 0; }
+.tm-size-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.tm-size-bar { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 10px; color: inherit; text-decoration: none; transition: background-color 150ms ease-out; }
+.tm-size-bar:hover { background: var(--surface-hover); }
+.tm-size-bar__line { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.tm-size-bar__line > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-size-bar__line b { color: var(--text-primary); font-weight: 600; }
+.tm-size-bar__track { height: 6px; border-radius: 9999px; background: var(--divider); overflow: hidden; }
+.tm-size-bar__track > span { display: block; height: 100%; border-radius: inherit; background: var(--accent-fill); }

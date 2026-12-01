@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { format, formatDistanceToNow } from "date-fns";
-import { Bell, CheckCheck, ChevronRight } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Bell, BellDot, CheckCheck, ChevronRight, Inbox, Mail, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
+import { StatTile } from "@/components/ui/stat-tile";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ErrorState, Pagination } from "@/components/ui/feedback";
@@ -14,6 +16,7 @@ import { useRefreshHandler } from "@/lib/mobile";
 import { Skeleton } from "../components/Skeleton";
 import { TopBarActions } from "../components/mobile/TopBarActions";
 import { formatTimeAgo } from "../components/time-ago";
+import { usePendingApprovals } from "../approvals/use-pending-approvals";
 import {
   type AppNotification,
   type NotificationPage,
@@ -25,6 +28,7 @@ import {
 import { groupByDay } from "./notification-groups";
 
 const PAGE_SIZE = 20;
+
 type Filter = "all" | "unread";
 
 export default function NotificationsCenter() {
@@ -120,6 +124,9 @@ export default function NotificationsCenter() {
 
   const unreadCount = data?.unreadCount ?? 0;
   const items = data?.notifications ?? [];
+  const today = new Date().toDateString();
+  const todayCount = items.filter(n => new Date(n.createdAt).toDateString() === today).length;
+  const pending = usePendingApprovals();
 
   return (
     <div className="db-content notif-page">
@@ -155,6 +162,36 @@ export default function NotificationsCenter() {
         }
       />
 
+      <div className="notif-kpis">
+        <StatTile
+          icon={<BellDot />}
+          well={unreadCount > 0 ? "accent" : "neutral"}
+          label="Unread"
+          value={data ? unreadCount : "–"}
+          loading={!data && loading}
+          note={unreadCount > 0 ? "Need a look" : "All caught up"}
+          noteTone={unreadCount > 0 ? "warning" : "success"}
+        />
+        <StatTile
+          icon={<Inbox />}
+          well="neutral"
+          label="Today"
+          value={data ? todayCount : "–"}
+          loading={!data && loading}
+          note="On this page"
+        />
+        <StatTile
+          icon={<Bell />}
+          well="neutral"
+          label="All notifications"
+          value={data ? data.total : "–"}
+          loading={!data && loading}
+          note={filter === "unread" ? "Unread only" : "Newest first"}
+        />
+      </div>
+
+      <div className="notif-layout">
+      <div className="notif-main">
       <div className="notif-toolbar">
         <SegmentedControl<Filter>
           label="Show notifications"
@@ -253,6 +290,34 @@ export default function NotificationsCenter() {
           <Pagination page={page} pageSize={PAGE_SIZE} total={data?.total ?? 0} onPageChange={setPage} />
         </>
       )}
+      </div>
+
+      <aside className="ui-card notif-rail" aria-label="Notifications overview">
+        <section className="notif-rail__section notif-rail__intro">
+          <h2 className="notif-rail__heading">Related</h2>
+          <p className="type-caption notif-rail__text">Syncs, approvals, team changes and insights land here.</p>
+        </section>
+        <section className="notif-rail__section">
+          <Link href="/dashboard/approvals" className="notif-rail__link">
+            <ShieldCheck size={16} aria-hidden="true" />
+            <span>
+              <strong>Waiting for approval</strong>
+              <span className="type-caption">{pending > 0 ? `${pending} action${pending === 1 ? "" : "s"} need${pending === 1 ? "s" : ""} you` : "Nothing waiting"}</span>
+            </span>
+            {pending > 0 && <span className="ui-badge ui-badge--warning tabular">{pending}</span>}
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+          <Link href="/dashboard/profile" className="notif-rail__link">
+            <Mail size={16} aria-hidden="true" />
+            <span>
+              <strong>Email digest</strong>
+              <span className="type-caption">Choose how often Corely emails you a summary.</span>
+            </span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </section>
+      </aside>
+      </div>
     </div>
   );
 }
