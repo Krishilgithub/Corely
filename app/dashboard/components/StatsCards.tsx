@@ -3,6 +3,8 @@
 import { Brain, FileText, MessageSquare, Plug, ShieldCheck } from "lucide-react";
 import { StatTile, type StatTone } from "@/components/ui/stat-tile";
 import type { WellTone } from "@/components/ui/kpi-tile";
+import ShinyText from "@/components/ui/reactbits/ShinyText";
+import { useThemeColors } from "@/components/ui/reactbits/use-theme-colors";
 import { usePendingApprovals } from "../approvals/use-pending-approvals";
 
 interface StatsData {
@@ -21,7 +23,7 @@ interface Tile {
   value: number;
   label: string;
   // One short factual note: the real time window or a real status. Never a made-up trend.
-  note: string;
+  note: React.ReactNode;
   noteTone?: StatTone;
   href: string;
 }
@@ -32,6 +34,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // windowShort is the date filter's window in a few words, e.g. "today" or "this week".
 export default function StatsCards({ data, windowShort }: { data: StatsData; windowShort: string }) {
   const pending = usePendingApprovals();
+  const warn = useThemeColors({ base: "--warning", shine: "--text-primary" }, { base: "#A16207", shine: "#171717" });
   const tiles: Tile[] = [
     {
       icon: <FileText strokeWidth={1.9} />,
@@ -72,7 +75,8 @@ export default function StatsCards({ data, windowShort }: { data: StatsData; win
       well: pending > 0 ? "warning" : "neutral",
       value: pending,
       label: "Waiting approval",
-      note: pending > 0 ? "Needs you" : "All clear",
+      // A slow shine on "Needs you" draws the eye without a badge (React Bits ShinyText).
+      note: pending > 0 ? <ShinyText text="Needs you" color={warn.base} shineColor={warn.shine} speed={2.4} delay={3} /> : "All clear",
       noteTone: pending > 0 ? "warning" : "success",
       href: "/dashboard/approvals",
     },
