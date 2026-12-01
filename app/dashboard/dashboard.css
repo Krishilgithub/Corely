@@ -628,6 +628,9 @@ html[data-sidebar="collapsed"] .db-sidebar .db-user-menu { right: auto; width: 2
   gap: 16px;
 }
 .db-stats-grid > * { min-width: 0; }
+/* Five KPI tiles across (Vyapar home). Wraps to 3 + 2 on narrower desktops. */
+.db-stats-grid--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1280px) { .db-stats-grid--5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .db-stat-card {
   text-decoration: none;
   color: inherit;

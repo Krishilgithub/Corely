@@ -44,8 +44,8 @@ const WELL_CLASS: Record<WellTone, string> = {
 };
 
 /**
- * StatTile: KPI tile. Gradient icon well + label on top, a big count-up number,
- * a note line. Optional href turns it into a link with a pointer spotlight.
+ * StatTile: KPI tile. Gradient icon well on top, a big count-up number, then the label
+ * with a short note beside it. Optional href turns it into a link with a pointer spotlight.
  *
  *   <StatTile icon={<FileText />} label="Indexed documents" value={34} note="All time" href="/dashboard/sources" />
  *   <StatTile icon={<Plug />} label="Connected sources" value={5} note="1 with sync errors" noteTone="error" />
@@ -63,15 +63,16 @@ export function StatTile({
   loading = false,
   className,
 }: StatTileProps) {
+  // Layout (Vyapar-style KPI tile): icon well on top, the big number, then the label with
+  // one short note beside it. The arrow in the corner marks a tile that opens a page.
   const body = (
     <>
       <div className="ui-stat__head">
         {icon && (
-          <span className={cn("ui-icon-well ui-icon-well--sm", WELL_CLASS[well])} aria-hidden="true">
+          <span className={cn("ui-icon-well ui-stat__well", WELL_CLASS[well])} aria-hidden="true">
             {icon}
           </span>
         )}
-        <span className="ui-stat__label">{label}</span>
         {href && <ArrowUpRight className="ui-stat__go" aria-hidden="true" />}
       </div>
       <div className="ui-stat__body">
@@ -86,12 +87,15 @@ export function StatTile({
               {typeof value === "number" ? <CountUp value={value} format={format} /> : value}
               {unit && <span className="ui-stat__unit">{unit}</span>}
             </span>
-            {note && (
-              <span className="ui-stat__note" data-tone={noteTone}>
-                {noteTone !== "neutral" && <span className="ui-dot" aria-hidden="true" />}
-                {note}
-              </span>
-            )}
+            <span className="ui-stat__foot">
+              <span className="ui-stat__label">{label}</span>
+              {note && (
+                <span className="ui-stat__note" data-tone={noteTone} title={typeof note === "string" ? note : undefined}>
+                  {noteTone !== "neutral" && <span className="ui-dot" aria-hidden="true" />}
+                  {note}
+                </span>
+              )}
+            </span>
           </>
         )}
       </div>

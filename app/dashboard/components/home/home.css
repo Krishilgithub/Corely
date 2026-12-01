@@ -173,17 +173,48 @@
 .hm-ask-keys svg { width: 12px; height: 12px; }
 
 /* ── PANEL GRID ────────────────────────────────────────────────────────────── */
+/* 12 columns, cards in pairs (7 + 5 or 5 + 7), like the Vyapar home. Each cell stretches its card. */
 .hm-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 20px;
   align-items: stretch;
 }
 .hm-grid > * { min-width: 0; }
-.hm-span-full { grid-column: 1 / -1; }
+.hm-cell { display: flex; flex-direction: column; min-width: 0; }
+.hm-cell > * { flex: 1; min-width: 0; }
+.hm-span-5 { grid-column: span 5; }
+.hm-span-7 { grid-column: span 7; }
+.hm-span-12, .hm-span-full { grid-column: 1 / -1; }
 @media (max-width: 1180px) {
-  .hm-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .hm-span-5, .hm-span-7 { grid-column: span 6; }
 }
+
+/* Panel caption next to the title ("Last 7 days · 12 total") */
+.hm-panel-caption { font-size: 12.5px; line-height: 16px; font-weight: 500; color: var(--text-tertiary); margin-left: 4px; }
+
+/* Ingestion chart */
+.hm-chart-body { padding: 16px 20px 12px; min-height: 272px; }
+.hm-chart-skel { height: 240px; border-radius: 12px; }
+
+/* Source health: donut + legend, then the sources that need a look */
+.hm-health { display: flex; align-items: center; gap: 24px; padding: 4px 0 16px; }
+.hm-donut { position: relative; width: 148px; height: 148px; flex-shrink: 0; }
+.hm-donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.hm-donut-center strong { font-size: 26px; line-height: 30px; font-weight: 650; letter-spacing: -0.02em; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.hm-donut-center span { font-size: 12px; color: var(--text-tertiary); }
+.hm-legend { list-style: none; margin: 0; padding: 0; flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hm-legend li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--text-secondary); }
+.hm-legend li[data-empty] { opacity: 0.55; }
+.hm-legend-dot { width: 10px; height: 10px; border-radius: 9999px; flex-shrink: 0; }
+.hm-legend-label { flex: 1; min-width: 0; }
+.hm-legend strong { font-weight: 650; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.hm-health-list { list-style: none; margin: 0 -8px; padding: 12px 0 0; border-top: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 2px; }
+.hm-health-row { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px; color: inherit; text-decoration: none; transition: background-color var(--dur-fast, 150ms) ease-out; }
+.hm-health-row:hover { background: var(--surface-hover); }
+.hm-health-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hm-health-name { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-health-sub { font-size: 12px; line-height: 16px; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── PANELS: one calm card header pattern ───────────────────────────────────── */
 .hm-desk .db-panel {

@@ -1,5 +1,31 @@
 /* Approvals inbox and Ask proposal cards (AI-03 / AI-18). */
-.apv { display: flex; flex-direction: column; gap: 20px; }
+.apv { display: flex; flex-direction: column; gap: 24px; }
+
+/* KPI row, then the inbox (wide) beside a summary rail, like the Vyapar home's card pairs. */
+.apv-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.apv-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+.apv-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.apv-rail { display: flex; flex-direction: column; gap: 16px; min-width: 0; position: sticky; top: calc(var(--db-topbar-h) + 16px); }
+.apv-rail-card { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.apv-rail-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.apv-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.apv-bars__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--text-secondary); }
+.apv-bars__top strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.apv-bars__name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.apv-bars__name .apv-icon, .apv-bars__name > span:first-child { transform: scale(0.85); }
+.apv-bars__track { height: 6px; margin-top: 6px; border-radius: 9999px; background: var(--surface-secondary, var(--surface-hover)); overflow: hidden; }
+.apv-bars__track span { display: block; height: 100%; border-radius: inherit; background: var(--accent-fill); }
+.apv-how { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; line-height: 19px; color: var(--text-secondary); }
+.apv-how li { display: flex; gap: 10px; }
+.apv-how svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; color: var(--icon-secondary); }
+.apv-rail-link { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; font-size: 13px; font-weight: 600; color: var(--text-secondary); text-decoration: none; }
+.apv-rail-link:hover { color: var(--text-primary); }
+.apv-rail-link svg { width: 14px; height: 14px; }
+@media (max-width: 1180px) {
+  .apv-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .apv-layout { grid-template-columns: minmax(0, 1fr); }
+  .apv-rail { position: static; }
+}
 .apv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .apv-skel { height: 168px; border-radius: var(--radius-lg); }
 
@@ -75,3 +101,4 @@
   /* Phones reach Automations from the menu; keep the header to the title and filter. */
   .apv .ui-page-header__actions { display: none; }
 }
+.apv-main > .ui-segmented { align-self: flex-start; }

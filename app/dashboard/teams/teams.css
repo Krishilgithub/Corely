@@ -776,7 +776,7 @@
   /* KPI tiles: compact, three across. */
   .tm-page .tm-stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .tm-page .tm-stats-grid .ui-stat { min-height: 0; padding: 12px; gap: 8px; border-radius: 14px; }
-  .tm-page .tm-stats-grid .ui-stat__head .ui-icon-well--sm { display: none; }
+  .tm-page .tm-stats-grid .ui-stat__well { display: none; }
   .tm-page .tm-stats-grid .ui-stat__label { font-size: 12px; line-height: 15px; white-space: normal; }
   .tm-page .tm-stats-grid .ui-stat__value { font-size: 22px; line-height: 26px; }
   .tm-page .tm-stats-grid .ui-stat__note { display: none; }

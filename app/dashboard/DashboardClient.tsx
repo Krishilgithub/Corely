@@ -6,7 +6,7 @@ import InsightsPanel from "./components/InsightsPanel";
 import AskCorelyBox from "./components/home/AskCorelyBox";
 import GettingStarted from "./components/home/GettingStarted";
 import RecentQuestionsPanel from "./components/home/RecentQuestionsPanel";
-import SourcesPanel from "./components/home/SourcesPanel";
+import { IngestionChartPanel, SourceHealthPanel } from "./components/home/HomeCharts";
 import HomeInsightsCard from "./components/home/HomeInsightsCard";
 import MobileHome from "./components/home/MobileHome";
 import { useRefreshHandler } from "@/lib/mobile";
@@ -24,6 +24,14 @@ import type { DashboardData } from "./dashboard-data";
 
 // Same list as DATE_RANGES in dashboard-data.ts.
 const DATE_RANGES = ["Today", "This Week", "This Month", "All Time"] as const;
+
+// The date filter in a few words, for tile labels ("Questions today").
+const WINDOW_SHORT: Record<string, string> = {
+  "Today": "today",
+  "This Week": "this week",
+  "This Month": "this month",
+  "All Time": "all time",
+};
 
 function getTimeGreeting(): string {
   const hour = new Date().getHours();
@@ -257,14 +265,23 @@ export default function DashboardClient({
 
         <GettingStarted steps={onboarding} />
 
-        <StatsCards data={stats} dateWindow={initialData.dateWindow} />
+        {/* Vyapar-style home: a row of five KPI tiles, then pairs of cards on a 12-column grid
+            (a chart beside a list, a breakdown beside what needs attention). */}
+        <StatsCards data={stats} windowShort={WINDOW_SHORT[dateRange] ?? dateRange.toLowerCase()} />
 
         <div className="hm-grid">
-          {initialData.insights && <InsightsPanel data={initialData.insights} total={initialData.insightsTotal} />}
-          {initialData.insights && <HomeInsightsCard variant="panel" />}
-          <ActivityFeedPanel data={initialData.activity} />
-          <RecentQuestionsPanel data={initialData.recentQuestions} />
-          {initialData.sources && <SourcesPanel data={initialData.sources} />}
+          <div className="hm-cell hm-span-7"><IngestionChartPanel /></div>
+          <div className="hm-cell hm-span-5"><RecentQuestionsPanel data={initialData.recentQuestions} /></div>
+          {initialData.sources && (
+            <div className="hm-cell hm-span-5"><SourceHealthPanel data={initialData.sources} /></div>
+          )}
+          {initialData.insights && (
+            <div className="hm-cell hm-span-7"><InsightsPanel data={initialData.insights} total={initialData.insightsTotal} /></div>
+          )}
+          <div className={`hm-cell ${initialData.insights ? "hm-span-7" : "hm-span-12"}`}><ActivityFeedPanel data={initialData.activity} /></div>
+          {initialData.insights && (
+            <div className="hm-cell hm-span-5"><HomeInsightsCard variant="panel" /></div>
+          )}
         </div>
       </div>
       {phone}
