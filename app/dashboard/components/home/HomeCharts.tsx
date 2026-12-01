@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts";
 import { BarChart3, ChevronRight, Plug } from "lucide-react";
 import { SourceLogo } from "@/components/ui/source-logo";
@@ -11,10 +11,10 @@ import type { HomeSource } from "../../dashboard-data";
 import { formatTimeAgo } from "../time-ago";
 import PanelEmpty from "./PanelEmpty";
 
-type Day = { date: string; documents: number };
+export type Day = { date: string; documents: number };
 
 /** Measures its box so recharts gets real pixel sizes (no ResponsiveContainer warnings on first paint). */
-function useBoxWidth() {
+export function useBoxWidth() {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [w, setW] = useState(0);
   useEffect(() => {
@@ -25,6 +25,37 @@ function useBoxWidth() {
   }, [el]);
   return [setEl, w] as const;
 }
+
+/** Bars of documents indexed per day. Shared by the Home chart and the Sources overview. */
+export function IngestionBars({ data, width, height }: { data: (Day & { label: string })[]; width: number; height: number }) {
+  const fillId = `ingest-bar-${useId().replace(/:/g, "")}`;
+  return (
+    <BarChart width={width} height={height} data={data} margin={{ top: 8, right: 4, left: -12, bottom: 0 }}>
+      <defs>
+        <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" style={{ stopColor: "var(--accent-fill)", stopOpacity: 1 }} />
+          <stop offset="100%" style={{ stopColor: "var(--accent-fill)", stopOpacity: 0.35 }} />
+        </linearGradient>
+      </defs>
+      <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--hairline)" />
+      <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} tick={{ fill: "var(--text-tertiary)" }} />
+      <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} fontSize={12} tick={{ fill: "var(--text-tertiary)" }} />
+      <Tooltip
+        cursor={{ fill: "var(--surface-hover)", radius: 6 }}
+        contentStyle={{ background: "var(--surface-raised, var(--surface))", border: "1px solid var(--hairline)", borderRadius: 10, fontSize: 12 }}
+        labelStyle={{ color: "var(--text-secondary)" }}
+        itemStyle={{ color: "var(--text-primary)" }}
+        formatter={(v) => [`${v} documents`, ""]}
+        separator=""
+      />
+      <Bar dataKey="documents" fill={`url(#${fillId})`} radius={[6, 6, 0, 0]} maxBarSize={36} />
+    </BarChart>
+  );
+}
+
+/** Adds a short weekday label ("Mon") to each UTC day. */
+export const withWeekday = (days: Day[]) =>
+  days.map((d) => ({ ...d, label: new Date(d.date + "T00:00:00Z").toLocaleDateString([], { weekday: "short", timeZone: "UTC" }) }));
 
 /**
  * "Documents indexed · last 7 days": one bar per day (UTC), from GET /api/sources/ingestion.
@@ -41,14 +72,7 @@ export function IngestionChartPanel() {
       .catch(() => setFailed(true));
   }, []);
 
-  const data = useMemo(
-    () =>
-      (days ?? []).map((d) => ({
-        ...d,
-        label: new Date(d.date + "T00:00:00Z").toLocaleDateString([], { weekday: "short", timeZone: "UTC" }),
-      })),
-    [days]
-  );
+  const data = useMemo(() => withWeekday(days ?? []), [days]);
   const total = data.reduce((s, d) => s + d.documents, 0);
 
   return (
@@ -70,26 +94,7 @@ export function IngestionChartPanel() {
         ) : days === null || width === 0 ? (
           <div className="ui-skeleton hm-chart-skel" />
         ) : (
-          <BarChart width={width} height={240} data={data} margin={{ top: 8, right: 4, left: -12, bottom: 0 }}>
-            <defs>
-              <linearGradient id="hm-bar" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" style={{ stopColor: "var(--accent-fill)", stopOpacity: 1 }} />
-                <stop offset="100%" style={{ stopColor: "var(--accent-fill)", stopOpacity: 0.35 }} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--hairline)" />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} tick={{ fill: "var(--text-tertiary)" }} />
-            <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} fontSize={12} tick={{ fill: "var(--text-tertiary)" }} />
-            <Tooltip
-              cursor={{ fill: "var(--surface-hover)", radius: 6 }}
-              contentStyle={{ background: "var(--surface-raised, var(--surface))", border: "1px solid var(--hairline)", borderRadius: 10, fontSize: 12 }}
-              labelStyle={{ color: "var(--text-secondary)" }}
-              itemStyle={{ color: "var(--text-primary)" }}
-              formatter={(v) => [`${v} documents`, ""]}
-              separator=""
-            />
-            <Bar dataKey="documents" fill="url(#hm-bar)" radius={[6, 6, 0, 0]} maxBarSize={36} />
-          </BarChart>
+          <IngestionBars data={data} width={width} height={240} />
         )}
       </div>
     </section>

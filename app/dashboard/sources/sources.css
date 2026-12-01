@@ -457,9 +457,7 @@
 
 /* ── Right rail ───────────────────────────────────────────── */
 .src-rail { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.src-rail-card .ui-card-header { padding: 14px 20px; }
 .src-overview-body { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.src-rail-card h2 { margin: 0; }
 .src-donut-wrap { position: relative; width: 112px; height: 112px; flex-shrink: 0; }
 .src-donut { width: 100%; height: 100%; transform: rotate(-90deg); }
 .src-donut__arc { transition: stroke-dasharray 0.3s ease, stroke-dashoffset 0.3s ease; }
@@ -486,25 +484,31 @@
   --src-ring-idle: var(--border-strong);
 }
 
-.src-chart-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; }
-.src-chart-value { display: flex; align-items: baseline; gap: 6px; }
-.src-chart {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
-  grid-template-rows: 120px auto;
-  column-gap: 8px; row-gap: 6px;
-}
-.src-chart__y { position: relative; }
-.src-chart__y span {
-  position: absolute; left: 0; transform: translateY(-50%);
-  font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-tertiary);
-}
-.src-chart__plot { width: 100%; height: 120px; overflow: visible; display: block; }
-.src-chart__x {
-  grid-column: 2;
-  display: flex; justify-content: space-between;
-  font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-tertiary);
-}
+.src-chart-value { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.src-chart-value .src-kpi__hint { margin-left: auto; }
+.src-chart { min-height: 150px; margin: 0 -4px; }
+.src-chart-skel { height: 150px; border-radius: 12px; }
+
+/* One panel, three sections divided by hairlines. */
+.src-rail-card { padding: 0; overflow: hidden; }
+.src-rail-section { padding: 20px; }
+.src-rail-section + .src-rail-section { border-top: 1px solid var(--hairline); }
+.src-rail-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.src-rail-heading { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--text-primary); }
+.src-rail-section > .src-rail-heading { margin-bottom: 14px; }
+.src-legend-label { flex: 1; }
+
+/* Largest sources: a name and count over a thin bar. */
+.src-top-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.src-top-item { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.src-top-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.src-top-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.src-top-line strong { font-size: 13px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.src-top-bar { height: 6px; border-radius: 9999px; background: var(--divider); overflow: hidden; }
+.src-top-bar span { display: block; height: 100%; border-radius: inherit; background: var(--accent-fill); }
+
+/* The status, search, type and view controls fit on one line. */
+.src-main .ui-filter-toolbar__search { flex: 1 1 160px; min-width: 140px; }
 
 .src-recent-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; max-height: 320px; overflow-y: auto; scrollbar-width: thin; }
 .src-recent-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -522,13 +526,15 @@
 /* Right rail moves below the main content; its cards sit side by side. */
 @media (max-width: 1280px) {
   .src-page-grid { grid-template-columns: minmax(0, 1fr); }
-  .src-rail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .src-rail-card { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .src-rail-section + .src-rail-section { border-top: none; border-left: 1px solid var(--hairline); }
 }
 @media (max-width: 1024px) {
   .src-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 768px) {
-  .src-rail { grid-template-columns: minmax(0, 1fr); }
+  .src-rail-card { grid-template-columns: minmax(0, 1fr); }
+  .src-rail-section + .src-rail-section { border-left: none; border-top: 1px solid var(--hairline); }
   .src-provider-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
@@ -652,8 +658,7 @@
   }
   .src-rail { gap: 12px; }
   .src-rail-card { border-radius: 14px; }
-  .src-rail-card .ui-card-header { padding: 12px 16px; }
-  .src-rail-card .ui-card-body { padding: 16px; }
+  .src-rail-section { padding: 16px; }
   .src-overview-body { justify-content: flex-start; gap: 24px; }
   .src-donut-wrap { width: 96px; height: 96px; }
   .src-recent-list { max-height: none; overflow: visible; }
