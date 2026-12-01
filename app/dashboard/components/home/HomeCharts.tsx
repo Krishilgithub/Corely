@@ -8,6 +8,7 @@ import { SourceLogo } from "@/components/ui/source-logo";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import { apiFetch } from "@/lib/client-api";
 import type { HomeSource } from "../../dashboard-data";
+import PlanUsageMeter from "./PlanUsageMeter";
 import { formatTimeAgo } from "../time-ago";
 import PanelEmpty from "./PanelEmpty";
 
@@ -185,6 +186,7 @@ export function SourceHealthPanel({ data }: { data: HomeSource[] }) {
                 );
               })}
             </ul>
+            <PlanUsageMeter sources={data} />
           </>
         )}
       </div>

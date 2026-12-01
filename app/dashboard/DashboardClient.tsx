@@ -17,6 +17,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { PageHeader } from "@/components/ui/page-header";
 import { ErrorState } from "@/components/ui/feedback";
 import { AuroraBackground, GradientText } from "@/components/ui/fx";
+import BlurText from "@/components/ui/reactbits/BlurText";
 import { formatHomeDate } from "./components/home/ask-suggestions";
 import "./components/home/home.css";
 // Type-only import: dashboard-data.ts is server code (it imports Prisma).
@@ -79,9 +80,12 @@ function HomeHero({
         className="hm-hero-header"
         eyebrow={<span className="hm-date">{today ?? "\u00a0"}</span>}
         title={
-          <>
-            {title} <GradientText>{name}</GradientText>
-          </>
+          // The greeting sharpens in word by word (React Bits BlurText). Keyed on the text so it plays
+          // once the viewer's own greeting replaces the server's "Welcome".
+          <span>
+            <BlurText key={title} as="span" text={title} trigger="load" delay={80} blur={8} distance={14} className="inline-flex" />{" "}
+            <GradientText>{name}</GradientText>
+          </span>
         }
         subtitle={subtitle}
         actions={actions}

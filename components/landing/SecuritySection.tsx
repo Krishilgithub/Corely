@@ -1,5 +1,6 @@
 "use client";
 
+import { ScrollHighlight } from "@/components/ui/uibrik/scroll-highlight";
 import { motion } from "framer-motion";
 import { Database, FileClock, Fingerprint, KeyRound, Lock, ScrollText, ShieldCheck, Users } from "lucide-react";
 import { AuroraBackground } from "@/components/ui/fx";
@@ -64,9 +65,11 @@ export default function SecuritySection() {
               <h2 className="text-3xl sm:text-[36px] lg:text-[44px] font-semibold tracking-[-0.03em] leading-[1.08] text-text-primary [text-wrap:balance]">
                 Enterprise controls, stated plainly.
               </h2>
-              <p className="text-base leading-relaxed text-text-secondary">
-                Corely is built for IT teams who need to know exactly who can see what. These controls are on every plan.
-              </p>
+              {/* Each word lights up as the paragraph scrolls past (uibrik ScrollHighlight). */}
+              <ScrollHighlight
+                text="Corely is built for IT teams who need to know exactly who can see what. These controls are on every plan."
+                className="text-lg leading-relaxed font-medium text-text-primary"
+              />
               <div className="mt-2 w-full rounded-xl border border-dashed border-border-strong bg-surface-secondary p-4 text-sm leading-relaxed text-text-secondary">
                 <span className="font-semibold text-text-primary">Not yet: </span>
                 Corely has not completed a SOC 2 audit, and does not yet offer a choice of data region or an on-premise

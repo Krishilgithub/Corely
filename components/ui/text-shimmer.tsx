@@ -1,11 +1,7 @@
-import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
-
 /**
- * Text with a soft light sweeping across it. Use it for short "working"
- * labels, such as "Corely is thinking". The sweep stops for people who
- * prefer reduced motion. Styles: .ui-shimmer in app/globals.css.
+ * Text with a calm light sweeping across it, for short "working" labels such as "Writing the
+ * answer…". Uses Arc's TextShimmer (components/ui/arc/text-shimmer.tsx): the sweep pauses when
+ * off screen or in a background tab, a changed label rises into place, and it stops for people
+ * who prefer reduced motion.
  */
-export function TextShimmer({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn("ui-shimmer", className)}>{children}</span>;
-}
+export { TextShimmer, type TextShimmerProps } from "./arc/text-shimmer";

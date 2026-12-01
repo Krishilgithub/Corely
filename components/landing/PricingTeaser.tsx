@@ -5,6 +5,7 @@ import { ArrowRight, Check } from "lucide-react";
 import { motion } from "framer-motion";
 import { PLANS, PLAN_ORDER, planLimitLines } from "@/lib/billing/plans";
 import { cn } from "@/lib/utils";
+import GlareHover from "@/components/ui/reactbits/GlareHover";
 import { SectionHeader, ctaArrow, revealProps } from "./primitives";
 
 /* Plans and prices from lib/billing/plans.ts: the same numbers the app enforces. Full detail on /pricing. */
@@ -24,38 +25,48 @@ export default function PricingTeaser() {
             const featured = id === "team";
             const price = plan.priceAnnualMonthlyUsd;
             return (
-              <motion.div
-                key={id}
-                {...revealProps}
-                transition={{ ...revealProps.transition, delay: i * 0.05 }}
-                className={cn(
-                  "relative flex flex-col rounded-2xl border bg-surface p-6",
-                  featured ? "border-accent-border shadow-[0_0_0_4px_var(--accent-wash)]" : "border-hairline"
-                )}
-              >
-                {featured && <span className="ui-badge ui-badge--accent absolute top-5 right-5">Free trial</span>}
-                <h3 className="text-base font-semibold text-text-primary">{plan.name}</h3>
-                <div className="mt-3 flex items-baseline gap-1">
-                  {price === null ? (
-                    <span className="text-3xl font-semibold tracking-tight text-text-primary">Custom</span>
-                  ) : (
-                    <>
-                      <span className="text-3xl font-semibold tracking-tight tabular-nums text-text-primary">${price}</span>
-                      {price > 0 && <span className="text-xs font-medium text-text-tertiary">/seat/mo, yearly</span>}
-                    </>
-                  )}
-                </div>
-                <p className="mt-2 text-sm text-text-secondary min-h-10">{plan.tagline}</p>
-                <ul className="mt-5 flex flex-col gap-2.5">
-                  {planLimitLines(plan)
-                    .slice(0, 3)
-                    .map((line) => (
-                      <li key={line} className="flex items-start gap-2 text-[13px] text-text-secondary">
-                        <Check className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden="true" />
-                        {line}
-                      </li>
-                    ))}
-                </ul>
+              <motion.div key={id} {...revealProps} transition={{ ...revealProps.transition, delay: i * 0.05 }} className="flex">
+                {/* A soft brand glare sweeps across the card on hover (React Bits GlareHover). */}
+                <GlareHover
+                  width="100%"
+                  borderRadius="16px"
+                  glareColor="var(--brand-300)"
+                  glareOpacity={0.28}
+                  glareSize={180}
+                  blendMode="normal"
+                  className="!grid !place-items-stretch"
+                >
+                  <div
+                    className={cn(
+                      "relative flex h-full flex-col rounded-2xl border bg-surface p-6",
+                      featured ? "border-accent-border shadow-[inset_0_0_0_3px_var(--accent-wash)]" : "border-hairline"
+                    )}
+                  >
+                    {featured && <span className="ui-badge ui-badge--accent absolute top-5 right-5">Free trial</span>}
+                    <h3 className="text-base font-semibold text-text-primary">{plan.name}</h3>
+                    <div className="mt-3 flex items-baseline gap-1">
+                      {price === null ? (
+                        <span className="text-3xl font-semibold tracking-tight text-text-primary">Custom</span>
+                      ) : (
+                        <>
+                          <span className="text-3xl font-semibold tracking-tight tabular-nums text-text-primary">${price}</span>
+                          {price > 0 && <span className="text-xs font-medium text-text-tertiary">/seat/mo, yearly</span>}
+                        </>
+                      )}
+                    </div>
+                    <p className="mt-2 text-sm text-text-secondary min-h-10">{plan.tagline}</p>
+                    <ul className="mt-5 flex flex-col gap-2.5">
+                      {planLimitLines(plan)
+                        .slice(0, 3)
+                        .map((line) => (
+                          <li key={line} className="flex items-start gap-2 text-[13px] text-text-secondary">
+                            <Check className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+                            {line}
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                </GlareHover>
               </motion.div>
             );
           })}

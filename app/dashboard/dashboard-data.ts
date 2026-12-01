@@ -65,6 +65,8 @@ export interface HomeSource {
   status: string;
   lastSyncedAt: string | null;
   itemsIndexed: number;
+  /** Documents from this source in Corely's index (what the plan's document limit counts). */
+  documents: number;
 }
 
 // Where a notification without its own link should take the user.
@@ -191,6 +193,7 @@ export async function getDashboardData(opts: {
     docsBySource,
     newMembers,
     recentQuestionRows,
+    allDocsBySource,
   ] = await Promise.all([
     prisma.document.count({ where: { workspaceId, sourceId: { in: visible } } }),
     prisma.document.count({ where: { workspaceId, sourceId: { in: visible }, indexedAt: { gte: gteDate } } }),
@@ -229,6 +232,8 @@ export async function getDashboardData(opts: {
       take: 5,
       select: { id: true, text: true, createdAt: true, sessionId: true, session: { select: { title: true } } },
     }),
+    // Documents per visible source, for the plan usage meter on Source health.
+    prisma.document.groupBy({ by: ["sourceId"], where: { workspaceId, sourceId: { in: visible } }, _count: { _all: true } }),
   ]);
 
   // Home lists the sources this user may read, plus the ones they administer.
@@ -335,6 +340,7 @@ export async function getDashboardData(opts: {
     createdAt: m.createdAt.toISOString(),
   }));
 
+  const docCountBySource = new Map(allDocsBySource.map((g) => [g.sourceId, g._count._all]));
   const homeSources: HomeSource[] | null = can.readSources
     ? shownSources.map((s) => ({
         id: s.id,
@@ -343,6 +349,7 @@ export async function getDashboardData(opts: {
         status: (s.status || "idle").toLowerCase(),
         lastSyncedAt: s.lastSyncedAt ? s.lastSyncedAt.toISOString() : null,
         itemsIndexed: s.itemsIndexed,
+        documents: docCountBySource.get(s.id) ?? 0,
       }))
     : null;
 
