@@ -51,7 +51,6 @@
   scrollbar-color: var(--border-strong) transparent;
 }
 .ac-thread-inner {
-  max-width: 1120px;
   min-height: 100%;
   margin: 0 auto;
   padding: 4px 4px 8px;
@@ -589,8 +588,6 @@
 .ac-composer-form {
   grid-area: composer;
   width: 100%;
-  max-width: 1120px;
-  justify-self: center;
 }
 .ac-input-wrapper {
   background: var(--surface);
@@ -1018,8 +1015,6 @@
     "thread"
     "composer";
 }
-.ac-page-grid--wide .ac-thread-inner,
-.ac-page-grid--wide .ac-composer-form { max-width: 1200px; }
 
 /* Phone-only pieces stay hidden on desktop. */
 .ac-empty-title,

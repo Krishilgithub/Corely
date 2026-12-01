@@ -168,13 +168,16 @@ html[data-sidebar="collapsed"] .db-user-row { justify-content: center; padding: 
 
 /* ── Page canvas (desktop only) ───────────────────────────── */
 /* No outer page card: pages sit on the canvas and their own cards carry the borders.
+   Every page uses the full width between the sidebar and the window edge, with the same
+   gutter on both sides (--db-page-gutter); no page caps its own width.
    Vertical padding stays 12 + 18 = 30px, which full-height pages (Ask Corely) rely on. */
 @media (min-width: 1025px) {
-  .db-layout { background: var(--canvas); }
-  .db-page-wrapper { padding: calc(var(--db-topbar-h) + 12px) 16px 18px; }
+  .db-layout { background: var(--canvas); --db-page-gutter: 32px; }
+  .db-page-wrapper { padding: calc(var(--db-topbar-h) + 12px) var(--db-page-gutter) 18px; }
   .db-page-shell {
-    max-width: 1360px;
-    margin: 0 auto;
+    width: 100%;
+    max-width: none;
+    margin: 0;
     min-height: calc(100vh - var(--db-topbar-h) - 30px);
     background: transparent;
     border: 0;
