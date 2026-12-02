@@ -11,6 +11,7 @@ import "./settings/settings-layout.css";
 import "./components/mobile/mobile-shell.css";
 // Desktop shell (sidebar, top bar, page canvas). Last, so it refines the rules above.
 import "./components/shell.css";
+import "./components/apple.css";
 import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
 import { Toaster } from "sonner";

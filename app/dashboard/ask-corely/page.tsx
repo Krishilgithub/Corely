@@ -138,6 +138,7 @@ function AskCorelyContent() {
             activeSessionId={activeSessionId}
             setActiveSessionId={selectSession}
             refreshTrigger={refreshTrigger}
+            onCollapse={toggleContext}
           />
         )}
       </div>

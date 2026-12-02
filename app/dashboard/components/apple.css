@@ -1,0 +1,138 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Apple-style design layer for the dashboard.
+   Loaded last (after shell.css). It changes the materials, not the layout:
+   - Grouped canvas (#F2F2F7 / black) so white or #1C1C1E cards read as
+     inset groups, like iOS Settings and macOS System Settings.
+   - Larger continuous-feeling radii, softer shadows in light, hairlines in dark.
+   - iOS segmented controls, vibrant popovers, macOS sidebar selection.
+   - Title Case section labels and sentence-case table headers (Apple HIG
+     avoids all-caps except for small grouped-list headers).
+   Scoped to pages that render the dashboard shell (.db-layout).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Tokens ─────────────────────────────────────────────────── */
+:root:has(.db-layout) {
+  --font-sans-stack: -apple-system, BlinkMacSystemFont, var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+
+  --canvas: #F2F2F7;                 /* iOS systemGroupedBackground */
+  --surface: #FFFFFF;
+  --surface-secondary: #F2F2F5;
+  --surface-hover: #EDEDF1;
+  --surface-sunken: #E9E9EE;
+  --hairline: #E3E3E8;
+  --divider: #ECECF0;
+  --border-strong: #D1D1D6;          /* iOS systemGray4 */
+  --sidebar-bg: #F7F7FA;
+  --topbar-bg: rgba(242, 242, 247, 0.72);
+
+  --radius-sm: 9px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 20px;
+
+  --apple-card-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.04), 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px -6px rgb(0 0 0 / 0.06);
+  --apple-card-shadow-hover: 0 0 0 0.5px rgb(0 0 0 / 0.05), 0 2px 4px rgb(0 0 0 / 0.05), 0 12px 28px -10px rgb(0 0 0 / 0.14);
+  --apple-thumb: #FFFFFF;
+  --apple-thumb-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 3px 1px rgb(0 0 0 / 0.04), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+  --apple-track: rgb(118 118 128 / 0.12);   /* iOS tertiarySystemFill */
+  --apple-material: rgb(255 255 255 / 0.78);
+}
+
+:root.dark:has(.db-layout) {
+  --canvas: #000000;
+  --surface: #1C1C1E;                /* iOS secondarySystemGroupedBackground (dark) */
+  --surface-secondary: #2C2C2E;
+  --surface-hover: #2A2A2D;
+  --surface-raised: #1C1C1E;
+  --surface-sunken: #141416;
+  --hairline: rgb(255 255 255 / 0.08);
+  --divider: rgb(255 255 255 / 0.06);
+  --border-strong: #3A3A3C;
+  --sidebar-bg: #0B0B0C;
+  --topbar-bg: rgba(0, 0, 0, 0.7);
+
+  --apple-card-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.06);
+  --apple-card-shadow-hover: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 12px 28px -12px rgb(0 0 0 / 0.8);
+  --apple-thumb: #636366;
+  --apple-thumb-shadow: 0 3px 8px rgb(0 0 0 / 0.3), 0 0 0 0.5px rgb(255 255 255 / 0.06);
+  --apple-track: rgb(118 118 128 / 0.24);
+  --apple-material: rgb(30 30 32 / 0.78);
+}
+
+:root:has(.db-layout) body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* ── Cards: inset groups ────────────────────────────────────── */
+.db-layout :is(.db-panel, .ui-card, .ui-stat, .ui-kpi) {
+  border-color: transparent;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--apple-card-shadow);
+}
+.dark .db-layout :is(.db-panel, .ui-card, .ui-stat, .ui-kpi) { border-color: var(--hairline); box-shadow: none; }
+.db-layout :is(.ui-card--interactive, .ui-stat--link, .ui-kpi):hover {
+  border-color: transparent;
+  box-shadow: var(--apple-card-shadow-hover);
+}
+.dark .db-layout :is(.ui-card--interactive, .ui-stat--link, .ui-kpi):hover { border-color: var(--border-strong); }
+/* Panel headers sit on the card like a grouped-list header: a hairline that stops short of the edges. */
+.db-layout .db-panel-header { border-bottom-color: var(--divider); }
+.db-layout .ui-stat__well.ui-icon-well { border-radius: 12px; }
+
+/* ── Type: clearer hierarchy ────────────────────────────────── */
+.db-layout .type-title { font-size: 30px; line-height: 36px; letter-spacing: -0.026em; font-weight: 700; }
+.db-layout .type-heading { font-size: 17px; line-height: 22px; letter-spacing: -0.02em; font-weight: 600; }
+.db-layout .ui-stat__value { font-weight: 700; letter-spacing: -0.035em; }
+
+/* ── Controls ───────────────────────────────────────────────── */
+.db-layout .ui-btn { border-radius: 10px; }
+.db-layout .ui-icon-btn { border-radius: 10px; }
+.db-layout .ui-btn--primary {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(0 0 0 / 0.12);
+}
+.db-layout .ui-btn:active:not(:disabled), .db-layout .ui-icon-btn:active:not(:disabled) { transform: scale(0.97); }
+.db-layout .ui-input { border-radius: 10px; }
+.db-layout .ui-input:focus, .db-layout .ui-input:focus-visible {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-fill) 22%, transparent);
+}
+
+/* iOS segmented control: borderless tinted track, raised white thumb. */
+.ui-segmented { border-color: transparent; background: var(--apple-track, var(--surface-secondary)); padding: 2px; border-radius: 9px; }
+.ui-segmented__item { border-radius: 7px; font-weight: 500; }
+.ui-segmented__item[aria-checked="true"] { font-weight: 600; }
+.ui-segmented__pill { background: var(--apple-thumb, var(--surface)); box-shadow: var(--apple-thumb-shadow); border-radius: 7px; }
+
+/* ── Menus and popovers: vibrant material ───────────────────── */
+.ui-popover {
+  border-radius: 14px;
+  background: var(--apple-material, var(--surface-raised));
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  border-color: var(--hairline);
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.06), 0 10px 40px -8px rgb(0 0 0 / 0.22);
+}
+.ui-menu-item { border-radius: 8px; }
+
+/* ── Dialogs ────────────────────────────────────────────────── */
+.ui-dialog { border-radius: 22px; border-color: transparent; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 30px 60px -12px rgb(0 0 0 / 0.3); }
+.dark .ui-dialog { border-color: var(--hairline); }
+
+/* ── Sidebar: macOS source-list selection ───────────────────── */
+.db-nav-section-label {
+  text-transform: none; letter-spacing: -0.005em;
+  font-size: 12px; font-weight: 600; color: var(--text-tertiary);
+}
+.db-nav-item { border-radius: 9px; }
+.db-nav-active {
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent-fill) 12%, transparent);
+  box-shadow: none;
+}
+.dark .db-nav-active { background: color-mix(in srgb, var(--accent-fill) 22%, transparent); }
+.db-nav-active::before { display: none; }
+.db-plan-card { border-radius: 14px; border-color: transparent; box-shadow: var(--apple-card-shadow); }
+
+/* ── Tables: sentence-case headers on a quiet band ──────────── */
+.db-layout .ui-table th { text-transform: none; letter-spacing: -0.005em; font-size: 12.5px; font-weight: 600; }
