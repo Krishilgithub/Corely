@@ -69,6 +69,23 @@ what those products do, the gap in Corely, and what changed. Principles only; no
     2026-12-02). Vertical padding still totals 30 px for Ask Corely's full-height layout.
 22. QA seed notifications now carry real icon types (UserPlus, Sparkles, CheckCircle2, AlertTriangle).
 
+## Third pass (Ask Corely answers and the sidebar)
+
+23. **Answer format.** Answers read at 15 px with a 25 px line height, section headings are 15.5 px semibold with
+    clear space above, and list items breathe (Claude, ChatGPT, Perplexity). Inline citations are small numbered
+    markers with the source logo; the title lives in the hover preview.
+24. **Citations never break a line badly.** The renderer moves a full stop in front of its markers ("hours. [1]")
+    and wraps the last word, the punctuation and the chips in one unbreakable run, so a chip never starts a line
+    and a full stop never sits alone (MarkdownAnswer.tsx, link-citations.test.ts).
+25. **Sources** are white cards with a hairline: number, origin and date on top, the title, two lines of the passage
+    that was used, then type and freshness. Dates drop the year inside the current year (Glean, Perplexity).
+26. **Sidebar** rows are 32 px with 17 px icons in tertiary grey; hover is a faint neutral tint; the current page is
+    a raised white pill with its icon in the brand colour (Linear, Notion, Attio). Section labels are 12 px and
+    quiet; the usage rows and the profile row share the same hover.
+27. **Sidebar toggle.** The stock panel icon is replaced by a custom glyph: a window with its left pane drawn in and
+    a chevron that points the way the sidebar will move. The pane fades when collapsed. Ctrl/⌘ + \ toggles it and
+    the tooltip says so (Notion, Linear).
+
 ## Rules to keep
 
 - A page has one solid primary button. Buttons repeated in cards or rows are secondary, ghost or soft-tinted.
