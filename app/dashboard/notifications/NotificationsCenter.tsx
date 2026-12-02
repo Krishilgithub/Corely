@@ -289,7 +289,7 @@ export default function NotificationsCenter() {
               </section>
             ))}
           </div>
-          <Pagination page={page} pageSize={PAGE_SIZE} total={data?.total ?? 0} onPageChange={setPage} />
+          <Pagination page={page} pageSize={PAGE_SIZE} total={data?.total ?? 0} onPageChange={setPage} noun="notifications" />
         </>
       )}
       </div>

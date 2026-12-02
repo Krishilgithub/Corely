@@ -119,9 +119,8 @@
 .pj-min0 { min-width: 0; }
 .pj-inline-icon { vertical-align: -1px; }
 .pj-pick-chevron { color: var(--icon-secondary); flex-shrink: 0; }
-.pj-more { padding: 12px; border-top: 1px solid var(--hairline); }
-.pj-more .ui-load-more { padding: 0; }
-.pj-more .ui-load-more .ui-btn { width: 100%; }
+.pj-more { padding: 4px 12px; border-top: 1px solid var(--hairline); }
+.pj-more:empty { display: none; }
 
 /* Loading placeholders */
 .pj-skel-row { height: 64px; }

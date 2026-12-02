@@ -88,6 +88,19 @@ describeDb("/api/documents access (DB)", () => {
     expect(overlap).toEqual([]);
   });
 
+  it("pages with limit and offset and reports the total", async () => {
+    actAs(fx.users.dev);
+    const all = await (await listDocuments(req("/api/documents?limit=500"))).json();
+    const first = await (await listDocuments(req("/api/documents?limit=2&offset=0"))).json();
+    const second = await (await listDocuments(req("/api/documents?limit=2&offset=2"))).json();
+    expect(first.data.total).toBe(all.data.documents.length);
+    expect(second.data.total).toBe(all.data.documents.length);
+    expect(first.data.documents.map((d: { id: string }) => d.id)).toEqual(all.data.documents.slice(0, 2).map((d: { id: string }) => d.id));
+    expect(second.data.documents.map((d: { id: string }) => d.id)).toEqual(all.data.documents.slice(2, 4).map((d: { id: string }) => d.id));
+    // Without offset the response stays as before (no total).
+    expect(all.data).not.toHaveProperty("total");
+  });
+
   it("GET one document checks visibility (404 for someone else's mailbox)", async () => {
     actAs(fx.users.admin);
     expect((await getDocument(req("/x"), ctx(fx.docs.devGmail))).status).toBe(404);

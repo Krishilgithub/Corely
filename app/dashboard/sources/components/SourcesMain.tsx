@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { useAuth } from "../../../lib/auth-context";
 import { useConfirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ErrorState } from "@/components/ui/feedback";
+import { ErrorState, Pagination } from "@/components/ui/feedback";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import type { WellTone } from "@/components/ui/kpi-tile";
 import { PageHeader } from "@/components/ui/page-header";
@@ -228,6 +229,9 @@ export default function SourcesMain() {
     .filter(({ source }) => typeFilter === "all" || source.type === typeFilter)
     .filter(({ source }) => source.name.toLowerCase().includes(searchQuery.trim().toLowerCase()))
     .map(({ source }) => source);
+
+  // Cards sit three or four to a row, so pages hold multiples of 12.
+  const paged = usePagedList(filtered, { pageSize: 12, pageSizeOptions: [12, 24, 48, 96], resetKey: `${statusFilter}|${typeFilter}|${searchQuery}` });
 
   // /dashboard/sources?status=…&view=… — the KPI tiles and the overview rail link to the list filtered
   // to what they count (UrlParamSync applies it, also while the page is open). Keeps the chosen view.
@@ -468,7 +472,7 @@ export default function SourcesMain() {
           {/* Phones: one tappable row per source; the ⋯ button opens the action sheet. */}
           {loaded && filtered.length > 0 && (
             <ul className="src-m-list" aria-label="Connected sources">
-              {filtered.map((s) => (
+              {paged.pageRows.map((s) => (
                 <SourceCompactRow
                   key={s.id}
                   source={s}
@@ -497,21 +501,22 @@ export default function SourcesMain() {
                   <span className="src-list-head__actions" />
                 </div>
                 <ul className="src-list__items">
-                  {filtered.map((s) => (
+                  {paged.pageRows.map((s) => (
                     <SourceItem key={s.id} source={s} mode="row" canWrite={canWrite} syncStarting={syncStarting.has(s.id)} actions={actions} />
                   ))}
                 </ul>
               </div>
             ) : (
               <ul className="src-grid src-hide-compact">
-                {filtered.map((s) => (
+                {paged.pageRows.map((s) => (
                   <SourceItem key={s.id} source={s} mode="card" canWrite={canWrite} syncStarting={syncStarting.has(s.id)} actions={actions} />
                 ))}
               </ul>
             )
           )}
 
-          {loaded && filtered.length > 0 && (
+          {loaded && filtered.length > 12 && <Pagination {...paged.pagination} noun="sources" />}
+          {loaded && filtered.length > 0 && filtered.length <= 12 && (
             <p className="src-list-footer" aria-live="polite">
               Showing {filtered.length} of {sources.length} source{sources.length !== 1 ? "s" : ""}
             </p>

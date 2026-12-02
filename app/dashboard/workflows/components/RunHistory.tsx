@@ -7,7 +7,9 @@ import { Check, ChevronDown, ChevronRight, Loader2, Play, RotateCcw, Square } fr
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { ErrorState } from "@/components/ui/feedback";
+import { ErrorState, Pagination } from "@/components/ui/feedback";
+
+const RUNS_PER_PAGE = 10;
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { ACTIVE_RUN, RUN_STATUS_LABEL, RUN_STATUS_TONE, STEP_STATUS_LABEL, type RunItem, type StepStatus, type WorkflowItem } from "./types";
 
@@ -47,24 +49,33 @@ export function RunHistory({
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(initialRunId ?? null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
 
   const load = useCallback(async () => {
     if (!workflow) return;
     try {
-      const data = await apiFetch<{ runs: RunItem[] }>(`/api/workflows/${workflow.id}/runs`);
+      const qs = new URLSearchParams({ limit: String(RUNS_PER_PAGE), offset: String((page - 1) * RUNS_PER_PAGE) });
+      const data = await apiFetch<{ runs: RunItem[]; total?: number }>(`/api/workflows/${workflow.id}/runs?${qs}`);
       setRuns(data.runs);
+      setTotal(data.total ?? data.runs.length);
       setError(null);
     } catch (err) {
       setError(errorMessage(err, "Couldn't load runs."));
     }
-  }, [workflow]);
+  }, [workflow, page]);
 
+  // Opening the dialog starts on the newest runs.
   useEffect(() => {
     if (!open) return;
+    setPage(1);
     setRuns(null);
     setExpanded(initialRunId ?? null);
-    load();
-  }, [open, load, initialRunId]);
+  }, [open, workflow, initialRunId]);
+
+  useEffect(() => {
+    if (open) load();
+  }, [open, load]);
 
   // Refresh while something is in progress.
   const active = runs?.some((r) => ACTIVE_RUN.includes(r.status));
@@ -81,7 +92,9 @@ export function RunHistory({
       const data = await apiFetch<{ run: { id: string } }>(`/api/workflows/${workflow.id}/run`, { method: "POST", json: {} });
       setExpanded(data.run.id);
       toast.success("Run started", { description: "Steps that need approval will wait in Approvals." });
-      await load();
+      // The new run is the newest, so it is on the first page.
+      if (page === 1) await load();
+      else setPage(1);
       onChanged();
     } catch (err) {
       toast.error("Couldn't start the run", { description: errorMessage(err) });
@@ -221,6 +234,9 @@ export function RunHistory({
             );
           })}
         </ul>
+      )}
+      {!error && runs && runs.length > 0 && (
+        <Pagination page={page} pageSize={RUNS_PER_PAGE} total={total} onPageChange={setPage} noun="runs" />
       )}
     </Dialog>
   );

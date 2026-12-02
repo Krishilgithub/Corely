@@ -11,7 +11,8 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ErrorState } from "@/components/ui/feedback";
+import { ErrorState, Pagination } from "@/components/ui/feedback";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { Dialog } from "@/components/ui/dialog";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { apiFetch, errorMessage } from "@/lib/client-api";
@@ -89,7 +90,7 @@ export default function ApprovalsInbox() {
 
   const load = useCallback(async () => {
     try {
-      const data = await apiFetch<{ approvals: ApprovalItem[]; pendingCount: number }>(`/api/approvals?status=${tab}`);
+      const data = await apiFetch<{ approvals: ApprovalItem[]; pendingCount: number }>(`/api/approvals?status=${tab}&limit=100`);
       setItems(data.approvals);
       setPendingCount(data.pendingCount);
       setError(null);
@@ -104,9 +105,17 @@ export default function ApprovalsInbox() {
   }, [load]);
   useRefreshHandler(load);
 
+  // The newest 100 requests, ten to a page. A link to one request (?id=) opens the page it is on.
+  const paged = usePagedList(items ?? [], { resetKey: tab });
+  const { pageSize, setPage } = paged;
+  const focusIndex = focusId && items ? items.findIndex((i) => i.id === focusId) : -1;
+  useEffect(() => {
+    if (focusIndex >= 0) setPage(Math.floor(focusIndex / pageSize) + 1);
+  }, [focusIndex, pageSize, setPage]);
+
   useEffect(() => {
     if (focusId && items?.some((i) => i.id === focusId)) focused.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [focusId, items]);
+  }, [focusId, items, paged.page]);
 
   const { busy, decide } = useDecision((updated) => {
     setItems((prev) => {
@@ -215,7 +224,7 @@ export default function ApprovalsInbox() {
         </div>
       ) : (
         <ul className="apv-list" aria-label={tab === "pending" ? "Waiting for approval" : "Decided"}>
-          {items.map((item) => {
+          {paged.pageRows.map((item) => {
             const isOpen = open === item.id;
             const link = resultLink(item.result);
             const err = typeof item.result?.error === "string" ? item.result.error : null;
@@ -312,6 +321,7 @@ export default function ApprovalsInbox() {
           })}
         </ul>
       )}
+      {!error && items && items.length > 0 && <Pagination {...paged.pagination} noun="requests" />}
       </div>
 
       <ApprovalsRail decided={decided} pending={tab === "pending" ? items : null} />

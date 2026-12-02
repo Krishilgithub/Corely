@@ -329,7 +329,7 @@ export default function AuditLogTab() {
 
         {!error && !loading && (
           <div className="settings-pagination settings-pagination--bare">
-            <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+            <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} noun="events" />
           </div>
         )}
 
@@ -439,7 +439,7 @@ export default function AuditLogTab() {
 
         {!error && !loading && (
           <div className="settings-pagination">
-            <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+            <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} noun="events" />
           </div>
         )}
       </div>

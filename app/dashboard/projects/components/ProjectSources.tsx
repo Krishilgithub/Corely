@@ -5,7 +5,10 @@ import { formatDistanceToNow } from "date-fns";
 import { Check, ExternalLink, Link2, Loader2, Plus, RefreshCw, RotateCcw, X, FileText, ListFilter } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm";
-import { ErrorState, LoadMore } from "@/components/ui/feedback";
+import { ErrorState, Pagination } from "@/components/ui/feedback";
+
+/** The documents API returns 25 rows a page. */
+const DOCS_PER_PAGE = 25;
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
@@ -62,25 +65,23 @@ export default function ProjectSources({ projectId, links, canManage, onChanged 
   const [busy, setBusy] = useState<string | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
   const confirm = useConfirm();
 
-  const load = useCallback(async (p = 1, append = false) => {
+  const load = useCallback(async (p = 1): Promise<void> => {
     const params = new URLSearchParams({ status, page: String(p) });
     if (query.trim()) params.set("q", query.trim());
-    if (append) setLoadingMore(true);
     try {
       const data = await apiFetch<DocPage>(`/api/projects/${projectId}/documents?${params}`);
+      // A change that empties the last page steps back to the new last page.
+      if (data.items.length === 0 && data.total > 0 && p > 1) return load(Math.ceil(data.total / DOCS_PER_PAGE));
       setLoadError(null);
       setCounts(data.counts);
       setTotal(data.total);
       setPage(p);
-      setRows(prev => (append && prev ? [...prev, ...data.items] : data.items));
+      setRows(data.items);
     } catch (err) {
-      if (append) toast.error("Couldn't load more documents", { description: errorMessage(err) });
+      if (p > 1) toast.error("Couldn't load this page of documents", { description: errorMessage(err) });
       else setLoadError(errorMessage(err, "Couldn't load this project's documents."));
-    } finally {
-      setLoadingMore(false);
     }
   }, [projectId, status, query]);
 
@@ -98,7 +99,7 @@ export default function ProjectSources({ projectId, links, canManage, onChanged 
           ? row.status === "rejected" ? `Restored "${row.title}" to the project` : `Added "${row.title}" to the project`
           : row.status === "suggested" ? `Rejected "${row.title}"` : `Removed "${row.title}" from the project`
       );
-      await load(1);
+      await load(page);
       onChanged();
     } catch (err) {
       toast.error("Couldn't update this document", { description: errorMessage(err) });
@@ -276,14 +277,9 @@ export default function ProjectSources({ projectId, links, canManage, onChanged 
             ))}
           </div>
         )}
-        {!loadError && rows && rows.length < total && (
+        {!loadError && rows && rows.length > 0 && (
           <div className="pj-more">
-            <LoadMore
-              hasMore
-              loading={loadingMore}
-              onLoadMore={() => load(page + 1, true)}
-              label={`Show more (${(total - rows.length).toLocaleString()} left)`}
-            />
+            <Pagination page={page} pageSize={DOCS_PER_PAGE} total={total} onPageChange={p => void load(p)} noun="documents" />
           </div>
         )}
       </div>

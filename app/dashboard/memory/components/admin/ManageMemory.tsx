@@ -646,7 +646,7 @@ export function ManageMemory() {
           </table>
         )}
 
-        {!error && total > 0 && <Pagination className="mem-pagination" page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />}
+        {!error && total > 0 && <Pagination className="mem-pagination" page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} noun="memories" />}
       </section>
 
       {/* Phones: one memory's actions. */}
