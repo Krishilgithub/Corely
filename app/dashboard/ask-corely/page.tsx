@@ -139,6 +139,7 @@ function AskCorelyContent() {
             setActiveSessionId={selectSession}
             refreshTrigger={refreshTrigger}
             onCollapse={toggleContext}
+            onNewConversation={startNewFromSheet}
           />
         )}
       </div>

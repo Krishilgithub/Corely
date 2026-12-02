@@ -811,8 +811,16 @@ export default function AskRightSidebar({
           {tab === "chats" && (
             <section className="ac-insp-card ac-insp-card--list" aria-labelledby="ac-convo-heading">
               <div className="ac-insp-title-row">
-                <h3 id="ac-convo-heading" className="ac-insp-title">Conversations</h3>
-                {!loading && !listError && sessions.length > 0 && <span className="ac-insp-count">{countLabel}</span>}
+                <span className="ac-insp-title-group">
+                  <h3 id="ac-convo-heading" className="ac-insp-title">Conversations</h3>
+                  {!loading && !listError && sessions.length > 0 && <span className="ac-insp-count">{countLabel}</span>}
+                </span>
+                {onNewConversation && (
+                  <button type="button" className="ac-insp-new" onClick={onNewConversation} title="Start a new conversation">
+                    <SquarePen size={15} aria-hidden="true" />
+                    New
+                  </button>
+                )}
               </div>
               {searchBox}
               {list}
