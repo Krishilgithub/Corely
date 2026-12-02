@@ -12,6 +12,8 @@ import "./components/mobile/mobile-shell.css";
 // Desktop shell (sidebar, top bar, page canvas). Last, so it refines the rules above.
 import "./components/shell.css";
 import "./components/apple.css";
+// SaaS polish (Stripe, Vercel, Linear, Attio, Notion lessons). Last, so it refines everything above.
+import "./components/polish.css";
 import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
 import { Toaster } from "sonner";

@@ -18,7 +18,7 @@ const [path, out, width = '390', theme = 'light', full = '0'] = process.argv.sli
   if (theme === 'dark') await p.evaluate(() => { try { localStorage.setItem('theme', 'dark'); } catch {} document.documentElement.classList.add('dark'); });
   if (path !== '/dashboard') await p.goto('http://localhost:3200' + path, { waitUntil: 'networkidle', timeout: 120000 });
   if (theme === 'dark') await p.evaluate(() => document.documentElement.classList.add('dark'));
-  await p.waitForTimeout(1200);
+  await p.waitForTimeout(+(process.env.SHOT_WAIT || 1200));
   const sw = await p.evaluate(() => document.documentElement.scrollWidth);
   await p.screenshot({ path: out, fullPage: full === '1' });
   console.log(`saved ${out} | sideways overflow: ${sw > +width ? sw + 'px' : 'none'} | ${errs.length ? errs.join(' | ') : 'no errors'}`);

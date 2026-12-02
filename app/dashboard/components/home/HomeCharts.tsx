@@ -34,8 +34,8 @@ export function IngestionBars({ data, width, height }: { data: (Day & { label: s
     <BarChart width={width} height={height} data={data} margin={{ top: 8, right: 4, left: -12, bottom: 0 }}>
       <defs>
         <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" style={{ stopColor: "var(--accent-fill)", stopOpacity: 1 }} />
-          <stop offset="100%" style={{ stopColor: "var(--accent-fill)", stopOpacity: 0.35 }} />
+          <stop offset="0%" style={{ stopColor: "var(--accent-fill)", stopOpacity: 0.9 }} />
+          <stop offset="100%" style={{ stopColor: "var(--accent-fill)", stopOpacity: 0.55 }} />
         </linearGradient>
       </defs>
       <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--hairline)" />
@@ -49,7 +49,7 @@ export function IngestionBars({ data, width, height }: { data: (Day & { label: s
         formatter={(v) => [`${v} documents`, ""]}
         separator=""
       />
-      <Bar dataKey="documents" fill={`url(#${fillId})`} radius={[6, 6, 0, 0]} maxBarSize={36} />
+      <Bar dataKey="documents" fill={`url(#${fillId})`} radius={[4, 4, 0, 0]} maxBarSize={24} />
     </BarChart>
   );
 }
