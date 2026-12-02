@@ -245,3 +245,14 @@
   border-color: var(--hairline); box-shadow: none;
 }
 .db-layout .hm-ask .ui-btn--primary:disabled { background: var(--surface-secondary); }
+
+/* ── Page canvas: no double gutters (desktop) ────────────────────────── */
+/* The shell's gutter plus each page's own 24px padding left about 56px empty on each side and a
+   36px band under the top bar. One 20px gutter now, and the page starts 20px under the top bar.
+   Vertical padding still totals 30px, which Ask Corely's full-height layout relies on. */
+@media (min-width: 1025px) {
+  .db-layout { --db-page-gutter: 20px; }
+  .db-layout .db-page-wrapper { padding: calc(var(--db-topbar-h) + 20px) var(--db-page-gutter) 10px; }
+  .db-layout .db-content { padding: 0 0 20px; gap: 20px; }
+  .db-layout .db-content.ac-page { padding: 0; }
+}

@@ -64,7 +64,10 @@ what those products do, the gap in Corely, and what changed. Principles only; no
 19. **Settings sections** drop the eyebrow and icon tile on desktop (the nav already says where you are), with a
     20 px title.
 20. **Disabled primary buttons** are neutral grey instead of faded violet, so they read as unavailable.
-21. QA seed notifications now carry real icon types (UserPlus, Sparkles, CheckCircle2, AlertTriangle).
+21. **Page canvas:** the shell's 32 px gutter plus each page's own 24 px padding left about 56 px empty on both sides and
+    a 36 px band under the top bar. Desktop pages now use one 20 px gutter and start 20 px under the top bar (Krishil,
+    2026-12-02). Vertical padding still totals 30 px for Ask Corely's full-height layout.
+22. QA seed notifications now carry real icon types (UserPlus, Sparkles, CheckCircle2, AlertTriangle).
 
 ## Rules to keep
 
