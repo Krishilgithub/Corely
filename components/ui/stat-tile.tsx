@@ -44,8 +44,8 @@ const WELL_CLASS: Record<WellTone, string> = {
 };
 
 /**
- * StatTile: KPI tile. Gradient icon well on top, a big count-up number, then the label
- * with a short note beside it. Optional href turns it into a link with a pointer spotlight.
+ * StatTile: KPI tile. A label row (small icon + label) on top, a count-up number, then
+ * one short note. Optional href turns it into a link with a pointer spotlight.
  *
  *   <StatTile icon={<FileText />} label="Indexed documents" value={34} note="All time" href="/dashboard/sources" />
  *   <StatTile icon={<Plug />} label="Connected sources" value={5} note="1 with sync errors" noteTone="error" />
@@ -63,8 +63,9 @@ export function StatTile({
   loading = false,
   className,
 }: StatTileProps) {
-  // Layout (Vyapar-style KPI tile): icon well on top, the big number, then the label with
-  // one short note beside it. The arrow in the corner marks a tile that opens a page.
+  // Layout (metric-card pattern used by Stripe, Vercel and Linear): a quiet label row on top
+  // (small icon, label, and the arrow for a tile that opens a page), then the number, then one
+  // short factual note. Inside a .ui-metrics strip the tiles share one panel with dividers.
   const body = (
     <>
       <div className="ui-stat__head">
@@ -73,13 +74,14 @@ export function StatTile({
             {icon}
           </span>
         )}
+        <span className="ui-stat__label">{label}</span>
         {href && <ArrowUpRight className="ui-stat__go" aria-hidden="true" />}
       </div>
       <div className="ui-stat__body">
         {loading ? (
           <>
-            <ShimmerSkeleton width={88} height={32} radius={8} />
-            <ShimmerSkeleton width="60%" height={14} radius={6} />
+            <ShimmerSkeleton width={88} height={28} radius={8} />
+            <ShimmerSkeleton width="60%" height={12} radius={6} />
           </>
         ) : (
           <>
@@ -87,15 +89,12 @@ export function StatTile({
               {typeof value === "number" ? <CountUp value={value} format={format} /> : value}
               {unit && <span className="ui-stat__unit">{unit}</span>}
             </span>
-            <span className="ui-stat__foot">
-              <span className="ui-stat__label">{label}</span>
-              {note && (
-                <span className="ui-stat__note" data-tone={noteTone} title={typeof note === "string" ? note : undefined}>
-                  {noteTone !== "neutral" && <span className="ui-dot" aria-hidden="true" />}
-                  {note}
-                </span>
-              )}
-            </span>
+            {note && (
+              <span className="ui-stat__note" data-tone={noteTone} title={typeof note === "string" ? note : undefined}>
+                {noteTone !== "neutral" && <span className="ui-dot" aria-hidden="true" />}
+                {note}
+              </span>
+            )}
           </>
         )}
       </div>

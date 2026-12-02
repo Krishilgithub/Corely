@@ -88,13 +88,14 @@ async function main() {
   await prisma.team.create({ data: { workspaceId: ws, name: "Product", members: 1, icon: "Compass", iconBg: "#E0F2FE", iconColor: "#0284C7", healthColor: "#16A34A", collab: "Medium", knowColor: "#0EA5E9", focus: "SSO", focusBg: "#E0F2FE", focusColor: "#0284C7", users: { connect: [{ id: users[1].id }] } } });
   void teamA;
 
-  for (const [title, message, link, read] of [
-    ["Slack sync failed", "Slack rejected the token. Reconnect Slack to resume syncing.", "/dashboard/sources", false],
-    ["Engineering Drive synced", "118 items indexed.", "/dashboard/sources", false],
-    ["New project memory", "3 decisions extracted from Atlas Migration.", "/dashboard/projects", true],
-    ["Priya joined the workspace", "Priya Raman accepted the invite.", "/dashboard/teams", true],
+  // Icon types match what lib/notifications.ts callers send, so QA screenshots show real icons.
+  for (const [title, message, link, read, iconType] of [
+    ["Slack sync failed", "Slack rejected the token. Reconnect Slack to resume syncing.", "/dashboard/sources", false, "AlertTriangle"],
+    ["Engineering Drive synced", "118 items indexed.", "/dashboard/sources", false, "CheckCircle2"],
+    ["New project memory", "3 decisions extracted from Atlas Migration.", "/dashboard/projects", true, "Sparkles"],
+    ["Priya joined the workspace", "Priya Raman accepted the invite.", "/dashboard/teams", true, "UserPlus"],
   ] as const) {
-    await prisma.notification.create({ data: { workspaceId: ws, userId: admin.id, title, message, link, isRead: read, iconType: "Bell" } });
+    await prisma.notification.create({ data: { workspaceId: ws, userId: admin.id, title, message, link, isRead: read, iconType } });
   }
   for (const [action, details, d] of [["password.change", "Admin changed their password", 1], ["source.connect", "Connected Acme Notion", 3], ["source.connect", "Connected Engineering Drive", 3], ["member.invite", "Invited priya@acme-qa.test", 5]] as const) {
     await prisma.auditLog.create({ data: { workspaceId: ws, userId: admin.id, action, details, createdAt: days(d) } });

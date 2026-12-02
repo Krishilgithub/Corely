@@ -79,11 +79,13 @@ export function formatSourceType(type?: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function formatDate(iso?: string | null): string | null {
+/** "Nov 14, 2026", or with `short` "Nov 14" when the date is in the current year (source cards are narrow). */
+function formatDate(iso?: string | null, short = false): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" });
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString([], { year: short && sameYear ? undefined : "numeric", month: "short", day: "numeric" });
 }
 
 // ─── Preview card ─────────────────────────────────────────────────────────────
@@ -262,16 +264,25 @@ export function Citation({
         aria-controls={open ? popId : undefined}
         onClick={onTrigger}
       >
-        <span className="ac-source-num">{index}</span>
+        {/* Card layout (Perplexity/Glean-style): where it's from on top, the title, a two-line
+            excerpt of the matched passage, then freshness. Clicking opens the full preview. */}
+        <span className="ac-source-head">
+          <span className="ac-source-num">{index}</span>
+          <span className="ac-source-type">
+            <SourceLogo type={source.sourceType || source.type} size={14} tile={false} />
+            <span className="ac-source-origin">{source.sourceName || toolLabel(source) || formatSourceType(source.type)}</span>
+          </span>
+          {formatDate(source.updatedAt, true) && (
+            <span className="ac-source-date">{formatDate(source.updatedAt, true)}</span>
+          )}
+        </span>
         <span className="ac-source-main">
           <span className="ac-source-title">{source.title}</span>
+          {source.snippet && <span className="ac-source-snippet">{source.snippet}</span>}
           <span className="ac-source-meta">
-            <span className="ac-source-type">
-              <SourceLogo type={source.sourceType || source.type} size={14} tile={false} />
-              {formatSourceType(source.type)}
-            </span>
+            <span className="ac-source-kind">{formatSourceType(source.type)}</span>
             {source.confidenceLabel && (
-              <StatusBadge tone={toneForConfidence(source.confidenceLabel)}>
+              <StatusBadge tone={toneForConfidence(source.confidenceLabel)} dot>
                 {source.confidenceLabel} · {source.confidenceScore}%
               </StatusBadge>
             )}
