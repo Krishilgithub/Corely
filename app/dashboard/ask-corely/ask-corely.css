@@ -12,8 +12,8 @@
   overflow: hidden;
 }
 
-/* Header on top across both columns, then the chat on the left
-   and the context sidebar on the right. */
+/* Chat column on the left (header, thread, composer); the context
+   sidebar runs the full height on the right, from the top of the page. */
 .ac-page-grid {
   flex: 1;
   min-height: 0;
@@ -21,7 +21,7 @@
   grid-template-columns: minmax(0, 1fr) 280px;
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "header   header"
+    "header   side"
     "thread   side"
     "composer side";
   column-gap: 24px;
