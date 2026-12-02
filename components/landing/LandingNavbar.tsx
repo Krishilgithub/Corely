@@ -9,7 +9,7 @@ import { useTheme } from "@/components/ThemeProvider";
 import { useBackToClose } from "@/lib/use-back-to-close";
 
 const NAV_LINKS = [
-  { label: "Product", href: "/#features" },
+  { label: "Product", href: "/#modes" },
   { label: "Integrations", href: "/#integrations" },
   { label: "Security", href: "/#security" },
   { label: "Pricing", href: "/pricing" },
@@ -44,6 +44,38 @@ export default function LandingNavbar({ variant = "home" }: { variant?: "home" |
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
   const close = () => setMenuOpen(false);
+
+  // On the home page the bar is see-through, with white text, while it sits over the full-screen hero.
+  // Over a dark section (data-nav-dark) it turns dark too.
+  const [overHero, setOverHero] = useState(() => variant === "home" && pathname === "/");
+  const [overDark, setOverDark] = useState(false);
+  useEffect(() => {
+    const hero = variant === "home" ? document.querySelector("[data-hero]") : null;
+    const darks = variant === "home" ? Array.from(document.querySelectorAll("[data-nav-dark]")) : [];
+    if (!hero && darks.length === 0) {
+      setOverHero(false);
+      setOverDark(false);
+      return;
+    }
+    const update = () => {
+      setOverHero(!!hero && hero.getBoundingClientRect().bottom > 64);
+      setOverDark(
+        darks.some((el) => {
+          const r = el.getBoundingClientRect();
+          return r.top <= 32 && r.bottom > 32;
+        })
+      );
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [variant, pathname]);
+  const over = overHero && !menuOpen;
+  const home = variant === "home";
 
   // Back closes the menu instead of leaving the page.
   useBackToClose(menuOpen, close);
@@ -104,13 +136,19 @@ export default function LandingNavbar({ variant = "home" }: { variant?: "home" |
       />
     )}
     <header
-      className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-6xl rounded-xl border border-hairline bg-[color-mix(in_srgb,var(--surface)_80%,transparent)] backdrop-blur-md shadow-2xs transition-colors max-[1024px]:top-[max(12px,env(safe-area-inset-top))] max-[1024px]:w-[calc(100%-24px)] ${
-        menuOpen ? "max-md:flex max-md:flex-col max-md:max-h-[calc(100dvh-24px-env(safe-area-inset-top))] max-md:bg-surface" : ""
-      }`}
+      data-over-hero={over || undefined}
+      data-tone={home && !over && overDark && !menuOpen ? "dark" : undefined}
+      className={
+        home
+          ? `lp-nav fixed inset-x-0 top-0 z-50 border-b transition-[background-color,border-color,color] duration-300 pt-[env(safe-area-inset-top)] ${
+              over ? "border-transparent bg-transparent" : "border-hairline bg-[color-mix(in_srgb,var(--canvas)_82%,transparent)] backdrop-blur-md"
+            } ${menuOpen ? "max-md:flex max-md:flex-col max-md:max-h-[100dvh] max-md:bg-surface" : ""}`
+          : `fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-6xl rounded-xl border border-hairline bg-[color-mix(in_srgb,var(--surface)_80%,transparent)] backdrop-blur-md shadow-2xs transition-colors max-[1024px]:top-[max(12px,env(safe-area-inset-top))] max-[1024px]:w-[calc(100%-24px)]`
+      }
     >
-      <div className="flex items-center justify-between gap-3 h-16 px-3 sm:px-4 shrink-0">
+      <div className={`flex items-center justify-between gap-3 h-16 shrink-0 ${home ? "w-full max-w-[1320px] mx-auto px-5" : "px-3 sm:px-4"}`}>
         {/* Brand */}
-        <Link href="/" className="flex items-center gap-2.5 rounded-lg p-1 text-text-primary shrink-0">
+        <Link href="/" className="lp-nav__brand flex items-center gap-2.5 rounded-lg p-1 shrink-0 text-text-primary">
           <CorelyLogo size={24} />
           <span className="text-lg font-bold tracking-tight">Corely</span>
         </Link>
@@ -122,7 +160,7 @@ export default function LandingNavbar({ variant = "home" }: { variant?: "home" |
                 <Link
                   key={link.label}
                   href={link.href}
-                  className="px-3 py-2 rounded-md text-sm font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-colors duration-150"
+                  className="lp-nav__link px-3 py-2 rounded-md text-sm font-medium text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-colors duration-150"
                 >
                   {link.label}
                 </Link>
@@ -133,13 +171,13 @@ export default function LandingNavbar({ variant = "home" }: { variant?: "home" |
               <ThemeToggle />
               <Link
                 href="/login"
-                className="hidden sm:inline-flex items-center h-10 px-4 rounded-md text-sm font-medium text-text-primary hover:bg-surface-hover transition-colors duration-150 active:scale-95"
+                className="lp-nav__link hidden sm:inline-flex items-center h-10 px-4 rounded-md text-sm font-medium text-text-primary hover:bg-surface-hover transition-colors duration-150 active:scale-95"
               >
                 Sign in
               </Link>
               <Link
                 href="/signup"
-                className="group hidden sm:inline-flex items-center gap-2 h-10 px-4 rounded-md bg-accent-fill text-accent-fg text-sm font-semibold shadow-2xs hover:bg-[var(--accent-fill-hover)] transition-all duration-150 active:scale-95"
+                className="lp-nav__cta group hidden sm:inline-flex items-center gap-2 h-10 px-4 rounded-md bg-accent-fill text-accent-fg text-sm font-semibold shadow-2xs hover:bg-[var(--accent-fill-hover)] transition-all duration-150 active:scale-95"
               >
                 Sign up
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
