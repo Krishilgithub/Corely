@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
-import { ErrorState } from "@/components/ui/feedback";
+import { ErrorState, Pagination } from "@/components/ui/feedback";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
 import { format } from "date-fns";
@@ -256,6 +257,8 @@ export default function ProjectsPage() {
     });
   }, [projects, filter, query]);
 
+  const paged = usePagedList(visible, { resetKey: `${filter}|${query}` });
+
   const totals = useMemo(() => ({
     active: projects.filter(p => p.status === "active").length,
     documents: projects.reduce((n, p) => n + p.counts.documents, 0),
@@ -389,7 +392,7 @@ export default function ProjectsPage() {
         </div>
       ) : compact ? (
         <ul className="pj-mlist" aria-label="Projects">
-          {visible.map(p => (
+          {paged.pageRows.map(p => (
             <li key={p.id}>
               <Link href={`/dashboard/projects/${p.id}`} className="pj-mcard press">
                 <span className="pj-mcard__head">
@@ -433,7 +436,7 @@ export default function ProjectsPage() {
               </tr>
             </thead>
             <tbody>
-              {visible.map(p => (
+              {paged.pageRows.map(p => (
                 <tr key={p.id} className="pj-tr">
                   <td>
                     <div className="pj-ident">
@@ -479,7 +482,7 @@ export default function ProjectsPage() {
         </div>
       ) : (
         <ul className="pj-grid" aria-label="Projects">
-          {visible.map(p => (
+          {paged.pageRows.map(p => (
             <li key={p.id}>
               <Link href={`/dashboard/projects/${p.id}`} className="pj-card fx-spotlight fx-spotlight--border" onPointerMove={trackSpotlight}>
                 <div className="pj-card__head">
@@ -508,6 +511,8 @@ export default function ProjectsPage() {
           ))}
         </ul>
       )}
+
+      {!loading && !error && visible.length > 0 && <Pagination {...paged.pagination} noun="projects" />}
 
       {!compact && !loading && !error && projects.length > 0 && (
         <ProjectsOverview projects={projects} counts={counts} onFilter={setFilter} />

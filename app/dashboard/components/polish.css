@@ -382,3 +382,15 @@
    groups them), so a chip never starts a line and punctuation never sits alone. */
 .ac-cite-run { white-space: nowrap; }
 .ac-cite-run .ac-preview { white-space: normal; }
+
+/* ── Pagination inside cards ─────────────────────────────────────────── */
+/* Card footers already have padding and a divider, so the control drops its own padding there. */
+.db-layout .settings-pagination .ui-pagination,
+.db-layout .in-table-footer .ui-pagination { padding: 0; flex: 1 1 auto; }
+.db-layout .in-table-footer__checked { color: var(--text-tertiary); }
+.db-layout .pj-more .ui-pagination { padding: 8px 4px; }
+/* Under a page-level list or table, the control sits close to it rather than a full gap away. */
+@media (min-width: 1025px) {
+  .db-layout .db-content > .ui-pagination,
+  .db-layout .src-main > .ui-pagination { margin-top: -10px; padding: 0 4px; }
+}

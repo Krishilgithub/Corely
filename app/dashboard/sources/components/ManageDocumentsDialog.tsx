@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ErrorState } from "@/components/ui/feedback";
+import { ErrorState, Pagination } from "@/components/ui/feedback";
 import { Select } from "@/components/ui/select";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { documentAccessLabel, sourceTypeLabel, type DocumentAccess, type Source } from "./source-utils";
@@ -24,11 +24,11 @@ interface ManageDoc {
 interface DocPage {
   documents?: ManageDoc[];
   hasMore?: boolean;
-  nextCursor?: string | null;
+  total?: number;
 }
 
-/** Documents fetched per request; "Show more" fetches the next page with the cursor. */
-const PAGE_SIZE = 50;
+/** Documents per page; the API returns the total so the dialog can number its pages. */
+const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
 
 function fileTypeLabel(t: string | null) {
@@ -38,8 +38,8 @@ function fileTypeLabel(t: string | null) {
 }
 
 /**
- * Documents indexed under one source: search by title (server side), page through with a
- * cursor, see who can open each one, delete (with confirmation), and add text by hand.
+ * Documents indexed under one source: search by title (server side), numbered pages of 25,
+ * see who can open each one, delete (with confirmation), and add text by hand.
  */
 export function ManageDocumentsDialog({
   source,
@@ -59,9 +59,8 @@ export function ManageDocumentsDialog({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [searched, setSearched] = useState("");
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   // Only the latest request may update the list (typing fires several).
   const requestRef = useRef(0);
@@ -75,52 +74,31 @@ export function ManageDocumentsDialog({
   const sourceId = source?.id ?? null;
   const toolName = source ? sourceTypeLabel(source.type) : "";
 
-  const pageUrl = (id: string, q: string, cursor?: string | null) => {
-    const params = new URLSearchParams({ sourceId: id, limit: String(PAGE_SIZE) });
-    if (q) params.set("q", q);
-    if (cursor) params.set("cursor", cursor);
-    return `/api/documents?${params.toString()}`;
-  };
-
-  // First page for a source and title search.
-  const load = useCallback(async (id: string, q: string) => {
+  // One page of a source's documents for a title search. A new source or search shows the
+  // skeleton; moving between pages keeps the current rows until the next ones arrive.
+  const load = useCallback(async (id: string, q: string, p = 1): Promise<void> => {
     const req = ++requestRef.current;
-    setDocs(null);
+    if (p === 1) setDocs(null);
     setLoadError(null);
-    setMoreError(null);
-    setNextCursor(null);
     try {
-      const data = await apiFetch<DocPage>(pageUrl(id, q));
+      const params = new URLSearchParams({ sourceId: id, limit: String(PAGE_SIZE), offset: String((p - 1) * PAGE_SIZE) });
+      if (q) params.set("q", q);
+      const data = await apiFetch<DocPage>(`/api/documents?${params.toString()}`);
       if (req !== requestRef.current) return;
-      setDocs(data?.documents ?? []);
-      setNextCursor(data?.hasMore ? data.nextCursor ?? null : null);
+      const rows = data?.documents ?? [];
+      const count = data?.total ?? rows.length;
+      // A delete that empties the last page steps back to the new last page.
+      if (rows.length === 0 && count > 0 && p > 1) return load(id, q, Math.ceil(count / PAGE_SIZE));
+      setDocs(rows);
+      setTotal(count);
+      setPage(p);
       setSearched(q);
     } catch (err) {
       if (req !== requestRef.current) return;
-      setLoadError(errorMessage(err, "Couldn't load the documents for this source."));
+      if (p > 1) toast.error("Couldn't load this page of documents", { description: errorMessage(err) });
+      else setLoadError(errorMessage(err, "Couldn't load the documents for this source."));
     }
   }, []);
-
-  const loadMore = async () => {
-    if (!sourceId || !nextCursor || loadingMore) return;
-    const req = requestRef.current;
-    setLoadingMore(true);
-    setMoreError(null);
-    try {
-      const data = await apiFetch<DocPage>(pageUrl(sourceId, searched, nextCursor));
-      if (req !== requestRef.current) return;
-      const more = data?.documents ?? [];
-      setDocs((prev) => {
-        const seen = new Set((prev ?? []).map((d) => d.id));
-        return [...(prev ?? []), ...more.filter((d) => !seen.has(d.id))];
-      });
-      setNextCursor(data?.hasMore ? data.nextCursor ?? null : null);
-    } catch (err) {
-      if (req === requestRef.current) setMoreError(errorMessage(err, "Couldn't load more documents."));
-    } finally {
-      setLoadingMore(false);
-    }
-  };
 
   useEffect(() => {
     if (!sourceId) return;
@@ -155,7 +133,8 @@ export function ManageDocumentsDialog({
     setDeletingId(doc.id);
     try {
       await apiFetch(`/api/documents/${doc.id}`, { method: "DELETE" });
-      setDocs((prev) => (prev ?? []).filter((d) => d.id !== doc.id));
+      // Reload the page so it fills up again from the next one.
+      void load(source.id, searched, page);
       toast.success(`Deleted “${doc.title}”`);
       onChanged();
     } catch (err) {
@@ -178,7 +157,8 @@ export function ManageDocumentsDialog({
         method: "POST",
         json: { sourceId: source.id, title: title.trim(), fileType: fileType || "manual_upload", rawContent: content.trim() },
       });
-      if (data?.document && !searched) setDocs((prev) => [data.document, ...(prev ?? [])]);
+      // New documents are the newest, so they appear on the first page.
+      if (data?.document && !searched) void load(source.id, "", 1);
       if (data?.warning) toast.warning(`“${title.trim()}” was saved with a problem`, { description: data.warning });
       else toast.success(`Indexed “${title.trim()}”`);
       setTitle("");
@@ -325,8 +305,7 @@ export function ManageDocumentsDialog({
         ) : (
           <>
             <p className="type-caption" aria-live="polite">
-              {nextCursor ? `Showing the first ${visible.length.toLocaleString()}` : `${visible.length.toLocaleString()}`} document
-              {visible.length === 1 && !nextCursor ? "" : "s"}
+              {total.toLocaleString()} document{total === 1 ? "" : "s"}
               {searched ? ` matching “${searched}”` : ""}. Items shared with specific people in {toolName || "their tool"} are listed only for them and for whoever connected this source.
             </p>
             <div className="ui-table-wrap">
@@ -390,28 +369,7 @@ export function ManageDocumentsDialog({
                 </tbody>
               </table>
             </div>
-            {(nextCursor || moreError) && (
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-                {moreError && <p className="type-caption" role="alert">{moreError}</p>}
-                <button
-                  type="button"
-                  className="ui-btn ui-btn--secondary ui-btn--sm"
-                  onClick={() => void loadMore()}
-                  disabled={loadingMore}
-                  aria-busy={loadingMore}
-                >
-                  {loadingMore ? (
-                    <>
-                      <Loader2 className="animate-spin" aria-hidden="true" /> Loading…
-                    </>
-                  ) : moreError ? (
-                    "Try again"
-                  ) : (
-                    "Show more"
-                  )}
-                </button>
-              </div>
-            )}
+            <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={(p) => sourceId && void load(sourceId, searched, p)} noun="documents" />
           </>
         )}
       </div>

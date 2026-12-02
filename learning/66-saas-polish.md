@@ -86,6 +86,17 @@ what those products do, the gap in Corely, and what changed. Principles only; no
     a chevron that points the way the sidebar will move. The pane fades when collapsed. Ctrl/⌘ + \ toggles it and
     the tooltip says so (Notion, Linear).
 
+## Pagination
+
+28. **One pagination control everywhere** (`Pagination` in components/ui/feedback.tsx): the range on the left
+    ("1–10 of 42 projects"), then rows per page where the list is loaded in full, previous, numbered pages with
+    gaps (1 … 4 5 6 … 12) and next. Phones show "Page 2 of 5" between large previous and next buttons (Stripe,
+    Linear). `usePagedList` pages a loaded list, goes back to page 1 when filters change and never strands you
+    on an empty page after a delete.
+29. **Server-paged lists** (Memory, Notifications, Audit log, project documents, source documents, run history) ask
+    the API for one page and its total. `/api/documents` takes `offset` (and returns `total`) alongside its cursor;
+    `/api/workflows/:id/runs` takes `offset` and returns `total`.
+
 ## Rules to keep
 
 - A page has one solid primary button. Buttons repeated in cards or rows are secondary, ghost or soft-tinted.
@@ -94,6 +105,8 @@ what those products do, the gap in Corely, and what changed. Principles only; no
 - Colour means status (success, warning, error) or brand selection. Don't add coloured icon wells for decoration.
 - Row actions in tables use `wf-row-actions` or `settings-table-actions` so they get hover/focus reveal for free.
 - Empty states use `EmptyState`; keep the text to one sentence and offer the next step.
+- Every list or table that can grow uses `Pagination` (with `usePagedList` when the list is loaded in full).
+  Short widget lists that link to a full page (Home panels, the Recent runs card) stay capped instead.
 
 ## Follow-ups worth doing
 

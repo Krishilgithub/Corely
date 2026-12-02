@@ -30,7 +30,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { SourceLogo } from "@/components/ui/source-logo";
-import { ErrorState, LoadMore } from "@/components/ui/feedback";
+import { ErrorState, Pagination } from "@/components/ui/feedback";
+import { PAGE_SIZE_OPTIONS, usePagedList } from "@/components/ui/use-paged-list";
 import { Dialog } from "@/components/ui/dialog";
 import { ListGroup, ListRow } from "@/components/ui/list-group";
 import { apiFetch, errorMessage } from "@/lib/client-api";
@@ -67,7 +68,6 @@ const PRIORITIES = ["Critical", "High", "Medium", "Low"] as const;
 const ALL = "All";
 // Priority filter value for "Critical, high or medium" (what the "Need action" tile counts).
 const NEED_ACTION = "action";
-const PAGE_SIZE = 10;
 // Address values: ?view=health, and in that view ?category= ?priority= ?about= (the KPI tiles link to them).
 const VIEWS = ["content", "health"] as const;
 const CATEGORY_VALUES = [ALL, ...CATEGORIES];
@@ -128,7 +128,6 @@ export default function InsightsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPriority, setSelectedPriority] = useState(ALL);
   const [selectedSource, setSelectedSource] = useState(ALL);
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const load = useCallback(async (opts?: { announce?: boolean }) => {
     setLoading(true);
@@ -209,12 +208,9 @@ export default function InsightsPage() {
     });
   }, [insights, category, selectedPriority, selectedSource, searchQuery]);
 
-  // Start from the first page whenever the filters change.
-  useEffect(() => {
-    setVisibleCount(PAGE_SIZE);
-  }, [category, selectedPriority, selectedSource, searchQuery]);
-
-  const visible = filtered.slice(0, visibleCount);
+  // Ten signals a page; any filter change starts again from the first page.
+  const paged = usePagedList(filtered, { resetKey: `${category}|${selectedPriority}|${selectedSource}|${searchQuery}` });
+  const visible = paged.pageRows;
   const filtersActive = category !== ALL || selectedPriority !== ALL || selectedSource !== ALL || searchQuery.trim() !== "";
 
   const clearFilters = () => {
@@ -492,15 +488,14 @@ export default function InsightsPage() {
 
               {!firstLoad && filtered.length > 0 && (
                 <div className="in-table-footer">
-                  <span className="type-caption">
-                    Showing {visible.length} of {filtered.length} signal{filtered.length === 1 ? "" : "s"}
-                    {data?.checkedAt && <> · checked {formatTimeAgo(data.checkedAt)}</>}
-                  </span>
-                  <LoadMore
-                    hasMore={visibleCount < filtered.length}
-                    onLoadMore={() => setVisibleCount((v) => v + PAGE_SIZE)}
-                    label="Show more"
-                  />
+                  {filtered.length > PAGE_SIZE_OPTIONS[0] ? (
+                    <Pagination {...paged.pagination} noun={filtered.length === 1 ? "signal" : "signals"} />
+                  ) : (
+                    <span className="type-caption">
+                      Showing {filtered.length} signal{filtered.length === 1 ? "" : "s"}
+                    </span>
+                  )}
+                  {data?.checkedAt && <span className="type-caption in-table-footer__checked">Checked {formatTimeAgo(data.checkedAt)}</span>}
                 </div>
               )}
             </section>
