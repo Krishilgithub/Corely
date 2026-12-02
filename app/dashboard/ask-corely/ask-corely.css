@@ -1593,6 +1593,18 @@
 .ac-insp-title { margin: 0; font-size: 15px; line-height: 20px; font-weight: 650; letter-spacing: -0.012em; color: var(--text-primary); }
 .ac-insp-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ac-insp-card--list > .ac-insp-title-row { padding: 16px 16px 10px; }
+.ac-insp-title-group { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+/* "New" lives with the list it adds to, as in iOS Mail and Notes: an accent-tinted capsule. */
+.ac-insp-new {
+  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px 0 10px; flex-shrink: 0;
+  border: 0; border-radius: 9999px; cursor: pointer;
+  font-family: inherit; font-size: 13px; font-weight: 600;
+  background: var(--accent-soft); color: var(--accent-text);
+  transition: background-color 150ms ease-out, transform 150ms ease-out;
+}
+.ac-insp-new:hover { background: color-mix(in srgb, var(--accent-fill) 18%, transparent); }
+.ac-insp-new:active { transform: scale(0.96); }
+.ac-insp-new:focus-visible { outline: 2px solid var(--accent-border); outline-offset: 2px; }
 .ac-insp-count {
   min-width: 26px; height: 22px; padding: 0 8px; border-radius: 9999px;
   display: inline-flex; align-items: center; justify-content: center;

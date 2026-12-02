@@ -21,8 +21,6 @@ import {
   Download,
   X,
   Check,
-  Plus,
-  PanelRightClose,
   PanelRightOpen,
   Square,
   RotateCcw,
@@ -938,31 +936,31 @@ export default function AskMain({
                 Export
               </button>
             )}
-            {onToggleContext && (
-              <button
-                type="button"
-                className="ui-icon-btn ac-context-toggle"
-                onClick={onToggleContext}
-                aria-expanded={contextIsDrawer ? contextOpen : undefined}
-                aria-pressed={contextIsDrawer ? undefined : !contextOpen}
-                aria-label={
-                  contextIsDrawer
-                    ? "Show conversations and context"
-                    : contextOpen ? "Hide context panel" : "Show context panel"
-                }
-                title={
-                  contextIsDrawer
-                    ? "Conversations and context"
-                    : contextOpen ? "Hide context panel" : "Show context panel"
-                }
-              >
-                {contextOpen && !contextIsDrawer ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
-              </button>
+            {/* Wide screens: the panel holds the conversation list and its own "New" button.
+                These two only appear while the panel is hidden, so neither is ever lost. */}
+            {onToggleContext && !contextIsDrawer && !contextOpen && (
+              <>
+                <button
+                  type="button"
+                  className="ui-icon-btn"
+                  onClick={() => startNewConversation(true)}
+                  aria-label="New conversation"
+                  title="New conversation"
+                >
+                  <SquarePen size={18} />
+                </button>
+                <button
+                  type="button"
+                  className="ui-icon-btn ac-context-toggle"
+                  onClick={onToggleContext}
+                  aria-pressed={false}
+                  aria-label="Show panel"
+                  title="Show panel"
+                >
+                  <PanelRightOpen size={18} />
+                </button>
+              </>
             )}
-            <button type="button" className="ui-btn ui-btn--primary" onClick={() => startNewConversation(true)}>
-              <Plus size={16} />
-              New conversation
-            </button>
           </>
         }
       />
