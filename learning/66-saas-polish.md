@@ -44,6 +44,28 @@ what those products do, the gap in Corely, and what changed. Principles only; no
 9. **Charts.** The Home "Documents indexed" bars were 36 px slabs with a strong gradient. Now 24 px bars with a 4 px
    radius and a softer fill, so the grid and values read first (Stripe).
 
+## Second pass (component by component)
+
+10. **Top bar "New"** is a neutral button with a violet plus, so the page's own primary is the only solid button
+    on screen. The workspace switcher reads as a sidebar row, not a card (Notion, Linear).
+11. **Panel headers** share one style on every page: 15 px semibold with a plain 16 px icon (the soft icon wells on
+    Home and the 17 px titles on Projects were inconsistent).
+12. **List rows** (Recent questions, Recent activity) lost the repeated 32 px boxed icon; activity glyphs are tinted
+    by type (failed red, synced green, joined blue, memory violet), as in the notification centre.
+13. **Home Ask box** is white with a hairline at rest, so it reads as a field you can type in, not a disabled well.
+14. **Status colours agree across pages:** synced is green in the Sources ring too, as on Home.
+15. **Notifications:** unread is a dot and a soft tint (no gradient and left bar), group labels are sentence case,
+    and "Mark read" appears on hover or focus.
+16. **Tables:** Projects' edit and Memory's edit/delete buttons are borderless and appear with the row; Memory's
+    title column takes the free width so titles stop truncating at about 150 px.
+17. **Ask Corely:** the "Sources & temporal confidence" heading is now "Sources" in sentence case; answer actions
+    (Copy, Share, Save to memory, Export, Regenerate) are quieter; inline citation chips are more compact.
+18. **Automations templates** are a divided list with the Use button on the right, not cards nested in a card.
+19. **Settings sections** drop the eyebrow and icon tile on desktop (the nav already says where you are), with a
+    20 px title.
+20. **Disabled primary buttons** are neutral grey instead of faded violet, so they read as unavailable.
+21. QA seed notifications now carry real icon types (UserPlus, Sparkles, CheckCircle2, AlertTriangle).
+
 ## Rules to keep
 
 - A page has one solid primary button. Buttons repeated in cards or rows are secondary, ghost or soft-tinted.
@@ -55,8 +77,7 @@ what those products do, the gap in Corely, and what changed. Principles only; no
 
 ## Follow-ups worth doing
 
-- Memory timeline: give the Memory column more width (Category/From/Time are fixed-width) so titles don't truncate at
-  about 150 px.
+- Teams header has four buttons; Export CSV and Members and roles could move into a "…" menu.
 - Keyboard shortcuts in tooltips and menus (Raycast/Linear), for example `N` for New and `/` for search.
 - Sparklines inside KPI tiles where a real time series exists (documents indexed, questions per day).
 

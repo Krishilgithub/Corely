@@ -1046,7 +1046,7 @@ export default function AskMain({
                     {sources.length > 0 && (
                       <div className="ac-r-source-wrap">
                         <span className="ac-r-source-label">
-                          Sources &amp; temporal confidence
+                          Sources
                           <span className="ui-badge">{sources.length}</span>
                         </span>
                         <div className="ac-source-grid">

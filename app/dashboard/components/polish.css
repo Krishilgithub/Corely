@@ -139,3 +139,109 @@
 
 /* An empty list says so where the list starts, not in the middle of a tall card (Linear). */
 .db-layout .wf-sidebar > #wf-recent-runs > .wf-activity-empty { flex: 0 0 auto; }
+
+/* ═══ Second pass: component by component ═══════════════════════════════ */
+
+/* ── Shell ───────────────────────────────────────────────────────────── */
+/* Top bar "New" is a quiet create menu (Linear, Notion), so each page's own primary button
+   stays the one solid action on screen. */
+.db-layout .db-new-btn.ui-btn--primary {
+  background: var(--surface); color: var(--text-primary); border-color: var(--hairline);
+  box-shadow: 0 1px 0 0 rgb(0 0 0 / 0.04);
+}
+.db-layout .db-new-btn.ui-btn--primary:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.db-layout .db-new-btn.ui-btn--primary svg { color: var(--accent-text); }
+/* Workspace switcher reads as a sidebar row, not a card (Notion, Linear). */
+.db-layout .db-ws-card { background: transparent; border-color: transparent; box-shadow: none; }
+.db-layout .db-ws-card:hover { background: var(--surface-hover); border-color: transparent; box-shadow: none; }
+
+/* ── Panels: one header style everywhere ─────────────────────────────── */
+/* 15px titles with a plain 16px icon; the soft icon wells on Home were decoration. */
+.db-layout .db-panel-title { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.012em; gap: 8px; }
+.db-layout .db-panel-title > svg,
+.db-layout .hm-desk .db-panel-title > svg {
+  width: 16px; height: 16px; padding: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--icon-secondary, var(--text-tertiary));
+}
+
+/* ── List rows: icons only where they carry meaning ──────────────────── */
+/* The repeated 32px boxed icon became a plain glyph; the row's text leads (Linear inbox). */
+.db-layout .db-row-icon, .db-layout .hm-desk .db-row-icon {
+  width: 20px; height: 20px; border: 0; background: none; border-radius: 0; color: var(--icon-secondary, var(--text-tertiary));
+  align-self: flex-start; margin-top: 1px;
+}
+.db-layout .db-row-icon svg { width: 16px; height: 16px; }
+/* Activity rows tint the glyph by what happened (same types as notifications). */
+.db-layout .db-row-icon[data-type="AlertTriangle"] { color: var(--error); }
+.db-layout .db-row-icon[data-type="CheckCircle2"] { color: var(--success); }
+.db-layout .db-row-icon[data-type="UserPlus"] { color: var(--info); }
+.db-layout .db-row-icon[data-type="Sparkles"] { color: var(--brand-text); }
+
+/* ── Home: Ask box ───────────────────────────────────────────────────── */
+/* A field you type in looks enabled at rest: white with a hairline, not a grey well. */
+.db-layout .hm-ask-form { background: var(--surface); border-color: var(--border-strong); min-height: 56px; }
+.db-layout .hm-ask-form:hover { border-color: color-mix(in srgb, var(--accent-fill) 35%, var(--border-strong)); }
+
+/* ── Sources ─────────────────────────────────────────────────────────── */
+/* Status colours mean the same thing on every page: synced is green, as on Home. */
+.db-layout .src-rail { --src-ring-synced: var(--success); }
+
+/* ── Notifications: unread is a dot and a bolder title (Linear inbox) ── */
+.db-layout .notif-item[data-unread="true"] { background: color-mix(in srgb, var(--accent-wash) 55%, var(--surface)); }
+.db-layout .notif-item[data-unread="true"]::after { display: none; }
+.db-layout .notif-group__label { text-transform: none; letter-spacing: -0.005em; font-size: 13px; }
+@media (hover: hover) and (pointer: fine) {
+  .db-layout .notif-item .notif-item__mark { opacity: 0; transition: opacity var(--dur-fast, 150ms) ease-out; }
+  .db-layout .notif-item:is(:hover, :focus-within) .notif-item__mark { opacity: 1; }
+}
+
+/* ── Projects and Memory tables ──────────────────────────────────────── */
+@media (hover: hover) and (pointer: fine) {
+  .db-layout .ui-table tbody tr .pj-edit-btn { opacity: 0; transition: opacity var(--dur-fast, 150ms) ease-out; }
+  .db-layout .ui-table tbody tr:is(:hover, :focus-within) .pj-edit-btn { opacity: 1; }
+}
+.db-layout :is(.pj-edit-btn, .mem-td-actions .ui-icon-btn) { border-color: transparent; background: transparent; box-shadow: none; }
+.db-layout :is(.pj-edit-btn, .mem-td-actions .ui-icon-btn):hover { background: var(--surface-hover); }
+/* Memory: the title column gets the width; the others shrink to their content (Attio). */
+@media (min-width: 641px) {
+  .db-layout .mem-data-table :is(.mem-col-category, .mem-col-source, .mem-col-time, .mem-col-actions) { width: 1%; white-space: nowrap; }
+  .db-layout .mem-data-table :is(th, td):not(:first-child) { padding-left: 12px; padding-right: 12px; }
+}
+.db-layout .mem-row-icon { width: 28px; height: 28px; border-radius: 8px; border: 0; }
+
+/* ── Ask Corely ──────────────────────────────────────────────────────── */
+/* "Sources" heading in sentence case; answer actions are quiet until pointed at (ChatGPT, Glean). */
+.db-layout .ac-r-source-label { text-transform: none; letter-spacing: -0.005em; font-size: 13px; color: var(--text-secondary); }
+.db-layout .ac-action-btn.ui-btn { color: var(--text-tertiary); font-weight: 500; font-size: 13px; height: 30px; padding: 0 8px; gap: 6px; }
+.db-layout .ac-action-btn.ui-btn:hover { color: var(--text-primary); }
+.db-layout .ac-action-btn.ui-btn svg { width: 15px; height: 15px; }
+/* Inline citations stay compact so punctuation doesn't wrap onto its own line. */
+.db-layout .ac-cite { max-width: 150px; height: 19px; margin: 0 0 0 3px; background: var(--surface-secondary); border-color: transparent; }
+
+/* ── Automations: templates are a list, not cards inside a card ──────── */
+@media (min-width: 1025px) {
+  .db-layout .wf-sidebar .wf-template-list { display: flex; flex-direction: column; gap: 0; padding: 0; }
+  .db-layout .wf-sidebar .wf-template-item {
+    flex-direction: row; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 20px; border: 0; border-radius: 0; border-top: 1px solid var(--divider); box-shadow: none;
+  }
+  .db-layout .wf-sidebar .wf-template-item:first-child { border-top: 0; }
+  .db-layout .wf-sidebar .wf-template-item:hover { background: var(--surface-hover); box-shadow: none; }
+  .db-layout .wf-sidebar .wf-template-item > .ui-btn { align-self: center; margin-left: 0; flex-shrink: 0; }
+}
+.db-layout .wf-template-item .wf-icon-box { background: var(--surface-secondary); border-color: transparent; box-shadow: none; }
+
+/* ── Settings section header: the nav already says where you are (Vercel) ─ */
+@media (min-width: 1025px) {
+  .db-layout .settings-section-head__eyebrow { display: none; }
+  .db-layout .settings-section-head__icon { display: none; }
+  .db-layout .settings-section-head .type-heading { font-size: 20px; line-height: 26px; font-weight: 650; letter-spacing: -0.02em; }
+  .db-layout .settings-section-head .type-subtitle { color: var(--text-tertiary); }
+}
+
+/* ── Disabled buttons read as unavailable, not as a faded brand colour (Linear) ─ */
+.db-layout .ui-btn--primary:disabled, .db-layout .ui-btn--primary[aria-disabled="true"] {
+  opacity: 1; background: var(--surface-secondary); color: var(--text-disabled, var(--text-tertiary));
+  border-color: var(--hairline); box-shadow: none;
+}
+.db-layout .hm-ask .ui-btn--primary:disabled { background: var(--surface-secondary); }
