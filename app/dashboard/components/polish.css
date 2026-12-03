@@ -394,3 +394,8 @@
   .db-layout .db-content > .ui-pagination,
   .db-layout .src-main > .ui-pagination { margin-top: -10px; padding: 0 4px; }
 }
+
+/* Settings used its own 24px padding inside the shell's 20px gutter (44px each side). One gutter, like every page. */
+@media (min-width: 1025px) {
+  .db-layout .settings-outer { padding: 0 0 20px; }
+}

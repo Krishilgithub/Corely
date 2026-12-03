@@ -97,6 +97,29 @@ what those products do, the gap in Corely, and what changed. Principles only; no
     the API for one page and its total. `/api/documents` takes `offset` (and returns `total`) alongside its cursor;
     `/api/workflows/:id/runs` takes `offset` and returns `total`.
 
+## Apple Human Interface Guidelines pass
+
+Code: [hig.css](../app/dashboard/components/hig.css), loaded after polish.css. Principles from Apple's HIG
+(clarity, deference, depth, consistency); no Apple artwork, fonts or trademarks.
+
+30. **Large titles** are 28 px bold with tight tracking, and the uppercase eyebrow above them is gone (the sidebar
+    already says where you are). Home keeps its date above the greeting, in sentence case. Small labels are
+    sentence case everywhere.
+31. **System colours.** Success, error, warning and info use Apple's system palette: the accessible darker variants
+    in light mode and the vibrant ones in dark mode.
+32. **Gray, not outlined.** Secondary buttons, icon buttons, search fields, the top bar's New button and Home's
+    suggested questions use iOS translucent gray fills instead of white boxes with borders. The page's one filled
+    accent button stays the only strong control.
+33. **Filter pop-ups.** Empty filters read "Status ⌄" in a gray capsule (an Apple pop-up button) instead of a dashed
+    "+ Status" chip.
+34. **Controls.** Switches use iOS proportions with a soft thumb shadow, badges are capsules, menus highlight the
+    hovered item in the accent colour as macOS menus do, and toasts are a material banner.
+35. **Depth and motion.** Every control shows the same accent focus halo. Transitions use Apple's ease-out curve,
+    Reduce Motion turns them off, and the Home Ask box's animated border only moves while you use it.
+36. **Consistency.** Every icon uses one stroke weight (like a single SF Symbols weight), scrollbars are thin, and
+    text selection uses the accent tint.
+37. **Settings canvas.** Settings dropped its own 24 px padding, so it uses the same 20 px gutter as every page.
+
 ## Rules to keep
 
 - A page has one solid primary button. Buttons repeated in cards or rows are secondary, ghost or soft-tinted.
@@ -105,6 +128,7 @@ what those products do, the gap in Corely, and what changed. Principles only; no
 - Colour means status (success, warning, error) or brand selection. Don't add coloured icon wells for decoration.
 - Row actions in tables use `wf-row-actions` or `settings-table-actions` so they get hover/focus reveal for free.
 - Empty states use `EmptyState`; keep the text to one sentence and offer the next step.
+- Secondary controls are gray fills (`--hig-fill`), not outlined boxes; use the system colour tokens for status.
 - Every list or table that can grow uses `Pagination` (with `usePagedList` when the list is loaded in full).
   Short widget lists that link to a full page (Home panels, the Recent runs card) stay capped instead.
 
