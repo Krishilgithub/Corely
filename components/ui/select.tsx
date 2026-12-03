@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, Plus, Search, X } from "lucide-react";
+import { Check, ChevronDown, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type SelectOption = {
@@ -191,9 +191,10 @@ export function Select({
             onClick={() => (open ? close() : openMenu())}
             onKeyDown={e => { if (["ArrowDown", "Enter", " "].includes(e.key) && !open) { e.preventDefault(); openMenu(); } }}
           >
-            {isEmpty ? <Plus size={14} /> : leadingIcon}
+            {/* A pop-up button: the filter's name and a chevron until a value is picked (Apple HIG). */}
+            {!isEmpty && leadingIcon}
             <span className="ui-filter-chip__label">{chipText}</span>
-            {!isEmpty && <span className="ui-filter-chip__value">{selected?.label}</span>}
+            {isEmpty ? <ChevronDown size={14} className="ui-filter-chip__chevron" aria-hidden="true" /> : <span className="ui-filter-chip__value">{selected?.label}</span>}
           </button>
           {!isEmpty && (
             <button type="button" className="ui-filter-chip__clear" onClick={() => onChange(emptyValue)} aria-label={`Clear ${chipText} filter`}>

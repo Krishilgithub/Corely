@@ -14,6 +14,7 @@ import "./components/shell.css";
 import "./components/apple.css";
 // SaaS polish (Stripe, Vercel, Linear, Attio, Notion lessons). Last, so it refines everything above.
 import "./components/polish.css";
+import "./components/hig.css";
 import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
 import { Toaster } from "sonner";

@@ -1,0 +1,210 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Apple Human Interface Guidelines pass for the dashboard (loaded last).
+
+   apple.css gave the dashboard Apple materials: the grouped canvas, inset
+   cards and vibrant popovers. This layer takes the HIG's principles further:
+
+   - Clarity: one system type ramp with bold large titles, no all-caps
+     eyebrows, and semantic colours taken from Apple's system palette
+     (accessible variants in light, vibrant variants in dark).
+   - Deference: controls recede. Search fields and secondary buttons are
+     gray fills rather than outlined boxes, filter pop-ups are capsules,
+     and decoration on Home only moves while you use it.
+   - Depth: one elevation model (canvas → card → material) and an iOS-style
+     focus halo; motion uses Apple's spring-like ease-out curve and respects
+     Reduce Motion.
+   - Consistency: one icon stroke weight (like a single SF Symbols weight),
+     iOS switch proportions, capsule badges and thin overlay scrollbars.
+
+   Principles only. No Apple artwork, fonts or trademarks are used: the
+   font stack prefers the visitor's system font and falls back to Geist.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Foundations ─────────────────────────────────────────────── */
+:root:has(.db-layout) {
+  /* Apple system colours, accessible (darker) variants for text on light backgrounds. */
+  --success: #248A3D;               /* systemGreen, accessible */
+  --success-soft: rgb(52 199 89 / 0.14);
+  --error: #D70015;                 /* systemRed, accessible */
+  --error-soft: rgb(255 59 48 / 0.11);
+  --warning: #A05A00;               /* systemYellow/Orange, accessible */
+  --warning-soft: rgb(255 204 0 / 0.2);
+  --info: #0040DD;                  /* systemBlue, accessible */
+  --info-soft: rgb(0 122 255 / 0.11);
+
+  /* iOS fills: translucent grays that read on both the canvas and white cards. */
+  --hig-fill: rgb(118 118 128 / 0.12);          /* tertiarySystemFill */
+  --hig-fill-hover: rgb(118 118 128 / 0.18);    /* secondarySystemFill */
+  --hig-fill-press: rgb(118 118 128 / 0.24);
+  --hig-label-2: rgb(60 60 67 / 0.6);           /* secondaryLabel */
+  --hig-separator: rgb(60 60 67 / 0.14);
+
+  /* Motion: the ease-out curve iOS uses for sheets and navigation. */
+  --hig-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --hig-dur: 280ms;
+  --hig-focus: 0 0 0 3.5px color-mix(in srgb, var(--accent-fill) 32%, transparent);
+}
+
+:root.dark:has(.db-layout) {
+  --success: #30D158;
+  --success-soft: rgb(48 209 88 / 0.16);
+  --error: #FF453A;
+  --error-soft: rgb(255 69 58 / 0.16);
+  --warning: #FFD60A;
+  --warning-soft: rgb(255 214 10 / 0.14);
+  --info: #409CFF;
+  --info-soft: rgb(10 132 255 / 0.18);
+
+  --hig-fill: rgb(118 118 128 / 0.24);
+  --hig-fill-hover: rgb(118 118 128 / 0.32);
+  --hig-fill-press: rgb(118 118 128 / 0.4);
+  --hig-label-2: rgb(235 235 245 / 0.6);
+  --hig-separator: rgb(84 84 88 / 0.6);
+  --hig-focus: 0 0 0 3.5px color-mix(in srgb, var(--accent-fill) 45%, transparent);
+}
+
+.db-layout ::selection { background: color-mix(in srgb, var(--accent-fill) 24%, transparent); }
+
+/* One icon weight across the dashboard, like a single SF Symbols weight. */
+.db-layout svg.lucide { stroke-width: 1.75; }
+
+/* Thin overlay-style scrollbars (macOS). */
+.db-layout, .db-layout * { scrollbar-width: thin; scrollbar-color: rgb(118 118 128 / 0.35) transparent; }
+
+/* ── Typography: large titles and no all-caps ────────────────── */
+@media (min-width: 1025px) {
+  /* Large title: bold, tight tracking. The sidebar already says which section you are in,
+     so the small uppercase eyebrow above it goes. */
+  .db-layout .ui-page-header .type-title { font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.024em; }
+  .db-layout .ui-page-header__eyebrow { display: none; }
+  .db-layout .ui-page-header .type-subtitle,
+  .db-layout .ui-page-header__description { color: var(--hig-label-2); }
+}
+/* Small labels read in sentence case (HIG: avoid all caps outside tiny grouped-list headers). */
+.db-layout .type-label,
+.db-layout .type-eyebrow:not(.ui-page-header__eyebrow) { text-transform: none; letter-spacing: -0.005em; }
+.db-layout .type-label { font-size: 12.5px; color: var(--hig-label-2); }
+
+/* ── Buttons: filled, gray and plain ─────────────────────────── */
+/* Filled (primary): flat accent, no gloss. */
+.db-layout .ui-btn--primary { box-shadow: none; }
+.db-layout .ui-btn--primary:hover:not(:disabled) { background: var(--accent-fill-hover); }
+/* Gray (secondary): a translucent fill instead of an outlined white box. */
+.db-layout .ui-btn--secondary {
+  background: var(--hig-fill); border-color: transparent; box-shadow: none; color: var(--text-primary);
+}
+.db-layout .ui-btn--secondary:hover:not(:disabled) { background: var(--hig-fill-hover); border-color: transparent; }
+.db-layout .ui-btn--secondary:active:not(:disabled) { background: var(--hig-fill-press); }
+/* Icon buttons follow the same gray style. */
+.db-layout .ui-icon-btn:not(.ui-icon-btn--sm) { background: var(--hig-fill); border-color: transparent; box-shadow: none; }
+.db-layout .ui-icon-btn:not(.ui-icon-btn--sm):hover:not(:disabled) { background: var(--hig-fill-hover); border-color: transparent; }
+/* Toolbar items in the top bar are plain glyphs (macOS toolbar), with a fill only on hover. */
+.db-layout .db-topbar .ui-icon-btn:not(.ui-icon-btn--sm) { background: transparent; }
+.db-layout .db-topbar .ui-icon-btn:not(.ui-icon-btn--sm):hover:not(:disabled) { background: var(--hig-fill); }
+.db-layout .db-topbar .db-new-btn { background: var(--hig-fill); border-color: transparent; box-shadow: none; }
+.db-layout .db-topbar .db-new-btn:hover:not(:disabled) { background: var(--hig-fill-hover); }
+/* Plain (ghost) keeps its text-only look with a fill on hover. */
+.db-layout .ui-btn--ghost:hover:not(:disabled) { background: var(--hig-fill); }
+
+.db-layout :is(.ui-btn, .ui-icon-btn, .ui-pagination__btn, .ui-filter-chip__main) {
+  transition: background-color 160ms var(--hig-ease), color 160ms var(--hig-ease), transform 160ms var(--hig-ease), box-shadow 160ms var(--hig-ease);
+}
+.db-layout :is(.ui-btn, .ui-icon-btn, .ui-switch, .ui-pagination__btn, .ui-filter-chip__main):focus-visible {
+  outline: none; box-shadow: var(--hig-focus);
+}
+
+/* ── Text fields: filled search fields ───────────────────────── */
+/* iOS and macOS search fields are gray-filled with a glyph and no border; they turn white
+   with a focus halo while you type. */
+.db-layout .ui-filter-toolbar__search .ui-input,
+.db-layout input[type="search"].ui-input,
+.db-layout .db-search-bar {
+  background: var(--hig-fill); border-color: transparent; box-shadow: none;
+}
+.db-layout .ui-filter-toolbar__search .ui-input:hover,
+.db-layout input[type="search"].ui-input:hover,
+.db-layout .db-search-bar:hover { background: var(--hig-fill-hover); border-color: transparent; }
+.db-layout .ui-filter-toolbar__search .ui-input:focus,
+.db-layout input[type="search"].ui-input:focus {
+  background: var(--surface); border-color: transparent; box-shadow: var(--hig-focus);
+}
+.db-layout .db-search-bar:focus-visible { background: var(--surface); border-color: transparent; box-shadow: var(--hig-focus); }
+.db-layout .ui-filter-toolbar__search .ui-input::placeholder,
+.db-layout input[type="search"].ui-input::placeholder { color: var(--hig-label-2); }
+.db-layout .db-search-kbd { background: var(--surface); border-color: transparent; box-shadow: 0 0 0 0.5px var(--hig-separator); }
+/* Other text fields keep their outline, with the same halo on focus. */
+.db-layout .ui-input:focus-visible, .db-layout .ui-input:focus { box-shadow: var(--hig-focus); }
+
+/* ── Filter pop-ups: capsules instead of dashed chips ────────── */
+.db-layout .ui-filter-chip { border: 0; border-radius: 9999px; background: var(--hig-fill); height: 30px; }
+.db-layout .ui-filter-chip:hover { background: var(--hig-fill-hover); }
+.db-layout .ui-filter-chip__main { color: var(--text-primary); padding: 0 12px; border-radius: 9999px; }
+.db-layout .ui-filter-chip__main svg { color: var(--hig-label-2); }
+.db-layout .ui-filter-chip.is-active { border: 0; background: var(--accent-soft); }
+.db-layout .ui-filter-chip.is-active .ui-filter-chip__main { padding-right: 4px; }
+.db-layout .ui-filter-chip__clear { border-radius: 9999px; }
+
+/* ── Badges: capsules with system colours ────────────────────── */
+.db-layout .ui-badge { border-radius: 9999px; border-color: transparent; font-weight: 600; }
+.db-layout .ui-badge--neutral { background: var(--hig-fill); color: var(--text-secondary); }
+
+/* ── Switch: iOS proportions (51 × 31 at 0.75 scale) ─────────── */
+.db-layout .ui-switch { width: 40px; height: 24px; border: 0; background: var(--hig-fill-press); transition: background-color 220ms var(--hig-ease); }
+.db-layout .ui-switch--on { background: var(--accent-fill); }
+.db-layout .ui-switch__thumb {
+  top: 2px; left: 2px; width: 20px; height: 20px;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.15), 0 1px 1px rgb(0 0 0 / 0.06), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+  transition: transform 260ms var(--hig-ease);
+}
+.db-layout .ui-switch--on .ui-switch__thumb { transform: translateX(16px); }
+
+/* ── Segmented controls, tabs and menus ──────────────────────── */
+.db-layout .ui-segmented { background: var(--hig-fill); }
+.db-layout .ui-segmented__pill { transition: transform 260ms var(--hig-ease), width 260ms var(--hig-ease); }
+.db-layout .ui-menu-item:hover, .db-layout .ui-menu-item:focus-visible { background: var(--accent-fill); color: var(--accent-fg); }
+.db-layout .ui-menu-item:hover svg, .db-layout .ui-menu-item:focus-visible svg { color: currentColor; }
+.db-layout .ui-menu-item--danger:hover, .db-layout .ui-menu-item--danger:focus-visible { background: var(--error); color: #FFFFFF; }
+
+/* ── Cards and lists: one elevation model ────────────────────── */
+/* Inset-grouped rows already indent their separators past the leading icon, like iOS lists;
+   they use the system separator colour here. */
+.db-layout .ui-list-row__main { border-bottom-color: var(--hig-separator); }
+/* Pressing a card or row gives the subtle iOS highlight rather than a jump. */
+.db-layout :is(.ui-card--interactive, .ui-stat--link):active { transform: scale(0.995); }
+
+/* ── Sheets, alerts and toasts ───────────────────────────────── */
+.db-layout .ui-dialog { transition-timing-function: var(--hig-ease); }
+.ui-dialog__title { letter-spacing: -0.02em; }
+/* Toasts read like a system banner: a vibrant material capsule. */
+.db-toast[data-sonner-toast] {
+  border-radius: 16px !important;
+  background: var(--apple-material, var(--surface-raised)) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  border: 0 !important;
+  box-shadow: 0 0 0 0.5px var(--hig-separator), 0 12px 32px -8px rgb(0 0 0 / 0.22) !important;
+}
+
+/* ── Home: decoration that moves only while you use it ───────── */
+/* The Ask box's animated border rests until you focus the box, and its halo is fainter. */
+.db-layout .hm-ask-glow:not(:focus-within)::before,
+.db-layout .hm-ask-glow:not(:focus-within)::after { animation-play-state: paused; }
+.db-layout .hm-ask-glow:not(:focus-within)::after { opacity: 0.14; }
+
+/* ── Reduce Motion ───────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .db-layout *, .db-layout *::before, .db-layout *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+
+/* Filter pop-up chevron sits after the name, in the secondary label colour. */
+.db-layout .ui-filter-chip__chevron { color: var(--hig-label-2); margin-left: -2px; }
+
+/* Home keeps its date above the large title, as Apple's Today views do, in sentence case. */
+@media (min-width: 1025px) {
+  .db-layout .hm-hero-header .ui-page-header__eyebrow {
+    display: block; text-transform: none; letter-spacing: -0.005em; font-size: 13px; font-weight: 600; color: var(--hig-label-2);
+  }
+}
+/* Suggested questions are gray capsules, like suggestion chips in Apple apps. */
+.db-layout .hm-ask-chip { background: var(--hig-fill); border-color: transparent; box-shadow: none; }
+.db-layout .hm-ask-chip:hover { background: var(--hig-fill-hover); border-color: transparent; }
