@@ -101,6 +101,42 @@ describeDb("source settings: learning, pickers, project scopes (DB)", () => {
     expect((row!.config as Record<string, unknown>).memoryExtraction).toBeUndefined();
   });
 
+  it("the source's manager can change the sync schedule; it moves nextSyncAt and audits it", async () => {
+    actAs(fx.users.admin);
+    const id = fx.sources.adminSlack.id;
+    const lastSyncedAt = new Date(Date.now() - 10 * 60_000);
+    await prisma.source.update({ where: { id }, data: { lastSyncedAt, scheduleEnabled: true, syncIntervalMinutes: 60 } });
+
+    const daily = await saveConfig(req({ schedule: { enabled: true, intervalMinutes: 1440 } }), sid(id));
+    expect(daily.status).toBe(200);
+    let row = await prisma.source.findUnique({ where: { id } });
+    expect(row!.syncIntervalMinutes).toBe(1440);
+    expect(row!.nextSyncAt!.getTime()).toBe(lastSyncedAt.getTime() + 1440 * 60_000);
+    // A schedule-only save leaves visibility alone and queues no sync.
+    expect((await daily.json()).data.syncQueued).toBe(false);
+    expect((row!.config as Record<string, unknown>).permissions).toBeUndefined();
+
+    const off = await saveConfig(req({ schedule: { enabled: false, intervalMinutes: 1440 } }), sid(id));
+    expect(off.status).toBe(200);
+    row = await prisma.source.findUnique({ where: { id } });
+    expect(row!.scheduleEnabled).toBe(false);
+    expect(row!.nextSyncAt).toBeNull();
+    const audits = await prisma.auditLog.findMany({ where: { workspaceId: fx.workspace.id, targetId: id, action: "source.update" } });
+    expect(audits.some((a) => (a.details ?? "").includes('"schedule":"off"'))).toBe(true);
+
+    // Only the listed intervals are accepted.
+    expect((await saveConfig(req({ schedule: { enabled: true, intervalMinutes: 1 } }), sid(id))).status).toBe(400);
+    await prisma.source.update({ where: { id }, data: { scheduleEnabled: true, syncIntervalMinutes: 60, nextSyncAt: null } });
+  });
+
+  it("someone who can't manage the source can't change its schedule", async () => {
+    actAs(fx.users.dev);
+    const res = await saveConfig(req({ schedule: { enabled: false, intervalMinutes: 60 } }), sid(fx.sources.adminSlack.id));
+    expect(res.status).toBe(403);
+    const row = await prisma.source.findUnique({ where: { id: fx.sources.adminSlack.id } });
+    expect(row!.scheduleEnabled).toBe(true);
+  });
+
   it("saves SharePoint sites and Google calendars only on their own source types, and queues a sync", async () => {
     actAs(fx.users.admin);
     const sites = await saveConfig(req({ siteIds: ["contoso.sharepoint.com,1,2"], siteNames: ["Marketing"] }), sid(created.onedrive));

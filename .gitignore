@@ -50,3 +50,4 @@ next-env.d.ts
 
 # Local MCP / agent tool config: holds personal tokens and machine paths
 .mcp.json
+/ui-check/

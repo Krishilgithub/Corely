@@ -96,7 +96,6 @@
   --lp-amber: #d97706;
   --lp-emerald: #059669;
   --lp-rose: #e11d48;
-  --lp-ray: #7c3aed;
   --lp-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .dark {
@@ -105,7 +104,6 @@
   --lp-amber: #fbbf24;
   --lp-emerald: #34d399;
   --lp-rose: #fb7185;
-  --lp-ray: #a78bfa;
 }
 
 /* Section headline: large, medium weight, tight */
@@ -361,47 +359,125 @@
   mix-blend-mode: overlay;
   opacity: 0.35;
 }
-.lp-burst__spin { animation: lp-spin 140s linear infinite; transform-origin: 0 0; }
-@keyframes lp-spin { to { transform: rotate(360deg); } }
+.lp-burst__orbit {
+  fill: none;
+  stroke: rgba(76, 29, 149, 0.16);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.dark .lp-burst__orbit { stroke: rgba(255, 255, 255, 0.1); }
+/* A short bright stretch of the orbit that travels round it. */
+.lp-burst__comet {
+  fill: none;
+  stroke: var(--lp-violet);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 7 93;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.55;
+  animation: lp-orbit linear infinite;
+}
+.dark .lp-burst__comet { stroke: #c4b5fd; opacity: 0.7; }
+@keyframes lp-orbit { to { stroke-dashoffset: -100; } }
 .lp-burst__core {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 84px;
-  height: 84px;
+  width: 88px;
+  height: 88px;
   border-radius: 999px;
   background: #fff;
   box-shadow:
-    0 0 0 10px rgba(255, 255, 255, 0.45),
-    0 0 60px 20px color-mix(in srgb, var(--lp-violet) 35%, transparent),
-    0 12px 30px -8px rgba(30, 10, 80, 0.35);
+    0 0 0 8px rgba(255, 255, 255, 0.55),
+    0 0 0 9px rgba(76, 29, 149, 0.08),
+    0 0 70px 24px color-mix(in srgb, var(--lp-violet) 30%, transparent),
+    0 14px 30px -10px rgba(30, 10, 80, 0.35);
   --logo-stone: #8b5cf6;
   --logo-charcoal: #2b0a5e;
 }
-.lp-burst__tile {
-  border-radius: 12px !important;
-  background: var(--surface) !important;
-  box-shadow: 0 8px 20px -8px rgba(30, 10, 80, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.04);
-  transition: transform 0.25s ease;
+.dark .lp-burst__core {
+  box-shadow:
+    0 0 0 8px rgba(255, 255, 255, 0.06),
+    0 0 0 9px rgba(255, 255, 255, 0.1),
+    0 0 80px 28px color-mix(in srgb, var(--lp-violet) 45%, transparent);
 }
-.group:hover .lp-burst__tile { transform: scale(1.15); }
+/* Soft rings that ripple out of Corely. */
+.lp-burst__pulse {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 88px;
+  height: 88px;
+  margin: -44px 0 0 -44px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--lp-violet) 45%, transparent);
+  animation: lp-pulse 4s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes lp-pulse {
+  from { transform: scale(1); opacity: 0.7; }
+  to { transform: scale(2.6); opacity: 0; }
+}
+.lp-burst__tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 15px;
+  background: linear-gradient(180deg, #fff, #f7f5fb);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 0 0 1px rgba(30, 10, 80, 0.06),
+    0 10px 24px -10px rgba(30, 10, 80, 0.35);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+.dark .lp-burst__tile {
+  background: linear-gradient(180deg, #232329, #18181c);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.08) inset,
+    0 12px 28px -10px rgba(0, 0, 0, 0.7);
+}
+.group:hover .lp-burst__tile {
+  transform: translateY(-2px) scale(1.12);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 0 0 1px color-mix(in srgb, var(--lp-violet) 30%, transparent),
+    0 16px 32px -12px color-mix(in srgb, var(--lp-violet) 60%, transparent);
+}
 .lp-burst__label {
   position: absolute;
   left: 50%;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   transform: translateX(-50%);
   white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 999px;
   font-size: 11px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--text-primary);
+  background: var(--surface);
+  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.2), 0 0 0 1px var(--hairline);
   opacity: 0;
   transition: opacity 0.2s ease;
   pointer-events: none;
+  z-index: 20;
 }
 .group:hover .lp-burst__label { opacity: 1; }
-@media (max-width: 640px) {
-  .lp-burst__tile { width: 34px !important; height: 34px !important; }
-  .lp-burst__core { width: 64px; height: 64px; }
+.lp-burst__place { left: var(--xs); top: var(--ys); }
+@media (min-width: 640px) {
+  .lp-burst__place { left: var(--x); top: var(--y); }
+}
+@media (max-width: 639.98px) {
+  .lp-burst__orbits { transform: scale(0.88); } /* matches PHONE_SCALE in ConnectorBurst.tsx */
+  .lp-burst__tile { width: 36px; height: 36px; border-radius: 10px; }
+  .lp-burst__mark img { width: 20px !important; height: 20px !important; }
+  .lp-burst__mark svg { width: 20px; height: 20px; }
+  .lp-burst__core, .lp-burst__pulse { width: 60px; height: 60px; }
+  .lp-burst__pulse { margin: -30px 0 0 -30px; }
 }
 
 /* ── Dark controls ──────────────────────────────────────────── */
@@ -486,6 +562,8 @@
   .lp-float,
   .lp-flow-line,
   .lp-marquee__track,
-  .lp-burst__spin { animation: none !important; }
+  .lp-burst__comet,
+  .lp-burst__pulse { animation: none !important; }
+  .lp-burst__pulse { display: none; }
   .lp-marquee { overflow-x: auto; }
 }

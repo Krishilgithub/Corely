@@ -2,38 +2,59 @@
 
 import { motion } from "framer-motion";
 import CorelyLogo from "@/components/icons/corely-logo";
-import { ConnectorMark, LANDING_CONNECTORS } from "./connectors";
-
-/* Deterministic pseudo-random numbers (an integer hash), so the server and the browser draw the same picture. */
-function rand(i: number) {
-  let h = Math.imul(i + 1, 2654435761);
-  h ^= h >>> 15;
-  h = Math.imul(h, 2246822519);
-  h ^= h >>> 13;
-  return (h >>> 0) / 4294967296;
-}
+import { SourceLogo } from "@/components/ui/source-logo";
+import { LANDING_CONNECTORS } from "./connectors";
 
 /* Trig results can differ in the last digits between Node and the browser; round before they reach the markup. */
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-/* Rays from the centre: angle, length (as a fraction of the radius) and opacity. */
-const RAYS = Array.from({ length: 96 }, (_, i) => ({
-  a: (i / 96) * Math.PI * 2 + rand(i) * 0.05,
-  l: r2(0.35 + rand(i + 300) * 0.65),
-  o: r2(0.25 + rand(i + 600) * 0.6),
-}));
+/*
+ * Three orbits around Corely. Radii are a percentage of the stage on each axis, so the orbits are
+ * ellipses on the wide stage and circles on the square phone stage. `start` turns each ring so
+ * tiles on neighbouring rings don't line up. On phones the whole picture is drawn at PHONE_SCALE so
+ * the outer tiles keep clear of the screen edge.
+ */
+const PHONE_SCALE = 0.88;
+const ORBITS = [
+  { r: 19, count: 6, start: -90, speed: 14 },
+  { r: 32, count: 6, start: -60, speed: 22 },
+  { r: 45, count: 9, start: -70, speed: 30 },
+];
 
-/* Connector positions on three loose rings around the centre (percent of the stage). */
-const PLACES = LANDING_CONNECTORS.map((c, i) => {
-  const ring = i % 3;
-  const perRing = Math.ceil(LANDING_CONNECTORS.length / 3);
-  const k = Math.floor(i / 3);
-  const a = (k / perRing) * Math.PI * 2 + ring * 0.7 + rand(i) * 0.35;
-  const r = [0.36, 0.62, 0.88][ring] + (rand(i + 50) - 0.5) * 0.08;
-  return { ...c, x: r2(50 + Math.cos(a) * r * 46), y: r2(50 + Math.sin(a) * r * 44), delay: r2(0.15 + rand(i + 90) * 0.5) };
+/*
+ * Tiles are spaced by distance along the orbit, not by angle, so they don't bunch at the ends of
+ * the wide ellipse. `aspect` is the stage's width over height: 16:9 from the sm breakpoint, 1 on phones.
+ */
+function placesOnOrbit(r: number, count: number, startDeg: number, aspect: number) {
+  const steps = 720;
+  const pts: { t: number; len: number }[] = [];
+  let len = 0;
+  let prev = { x: r * aspect, y: 0 };
+  for (let s = 0; s <= steps; s++) {
+    const t = (startDeg * Math.PI) / 180 + (s / steps) * Math.PI * 2;
+    const p = { x: Math.cos(t) * r * aspect, y: Math.sin(t) * r };
+    if (s > 0) len += Math.hypot(p.x - prev.x, p.y - prev.y);
+    pts.push({ t, len });
+    prev = p;
+  }
+  return Array.from({ length: count }, (_, k) => {
+    const want = (k / count) * len;
+    const t = pts.find((p) => p.len >= want)?.t ?? pts[0].t;
+    return { x: r2(50 + Math.cos(t) * r), y: r2(50 + Math.sin(t) * r) };
+  });
+}
+
+const PLACES = ORBITS.flatMap((o, ring) => {
+  const first = ORBITS.slice(0, ring).reduce((n, prev) => n + prev.count, 0);
+  const wide = placesOnOrbit(o.r, o.count, o.start, 16 / 9);
+  const square = placesOnOrbit(o.r, o.count, o.start, 1);
+  return wide.flatMap((pos, k) => {
+    const c = LANDING_CONNECTORS[first + k];
+    return c ? [{ ...c, ...pos, xs: r2(50 + (square[k].x - 50) * PHONE_SCALE), ys: r2(50 + (square[k].y - 50) * PHONE_SCALE), delay: r2(0.25 + ring * 0.18 + k * 0.04) }] : [];
+  });
 });
 
-/* "Connected to what your team already uses": every connector, bursting out of Corely. */
+/* "Connected to what your team already uses": every connector, orbiting Corely. */
 export default function ConnectorBurst() {
   return (
     <section id="integrations" className="lp-burst relative isolate overflow-hidden py-24 lg:py-32 scroll-mt-16">
@@ -56,39 +77,37 @@ export default function ConnectorBurst() {
       </div>
 
       <motion.div
-        className="relative mx-auto mt-8 aspect-[4/3] w-full max-w-[1100px] sm:aspect-[16/9]"
+        className="relative mx-auto mt-10 aspect-square w-full max-w-[1100px] sm:aspect-[16/9]"
         initial="hidden"
         whileInView="shown"
         viewport={{ once: true, margin: "-120px" }}
       >
-        {/* Rays */}
-        <svg className="lp-burst__rays absolute inset-0 size-full" viewBox="-100 -100 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <defs>
-            <radialGradient id="lp-ray" cx="0" cy="0" r="100" gradientUnits="userSpaceOnUse">
-              <stop offset="0" stopColor="var(--lp-ray)" stopOpacity="1" />
-              <stop offset="1" stopColor="var(--lp-ray)" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <g className="lp-burst__spin">
-            {RAYS.map((r, i) => (
-              <motion.line
-                key={i}
-                x1={0}
-                y1={0}
-                x2={r2(Math.cos(r.a) * r.l * 100)}
-                y2={r2(Math.sin(r.a) * r.l * 100)}
-                stroke="url(#lp-ray)"
-                strokeWidth={0.25}
-                strokeOpacity={r.o}
-                variants={{ hidden: { pathLength: 0 }, shown: { pathLength: 1 } }}
-                transition={{ duration: 1.2, delay: r2(rand(i + 7) * 0.4), ease: [0.22, 1, 0.36, 1] }}
+        {/* Orbits, each with a light travelling round it */}
+        <svg className="lp-burst__orbits absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          {ORBITS.map((o, i) => (
+            <motion.g
+              key={o.r}
+              variants={{ hidden: { opacity: 0 }, shown: { opacity: 1 } }}
+              transition={{ duration: 1, delay: 0.1 + i * 0.15 }}
+            >
+              <ellipse cx={50} cy={50} rx={o.r} ry={o.r} className="lp-burst__orbit" />
+              <ellipse
+                cx={50}
+                cy={50}
+                rx={o.r}
+                ry={o.r}
+                pathLength={100}
+                className="lp-burst__comet"
+                style={{ animationDuration: `${o.speed}s`, animationDelay: `${-i * 5}s` }}
               />
-            ))}
-          </g>
+            </motion.g>
+          ))}
         </svg>
 
         {/* Corely in the middle */}
         <div className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2">
+          <span aria-hidden="true" className="lp-burst__pulse" />
+          <span aria-hidden="true" className="lp-burst__pulse" style={{ animationDelay: "-2s" }} />
           <motion.div
             className="lp-burst__core"
             variants={{ hidden: { scale: 0.6, opacity: 0 }, shown: { scale: 1, opacity: 1 } }}
@@ -100,16 +119,22 @@ export default function ConnectorBurst() {
 
         {/* Connectors */}
         {PLACES.map((p) => (
-          <div key={p.type} className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: `${p.x}%`, top: `${p.y}%` }}>
+          <div
+            key={p.type}
+            className="lp-burst__place absolute z-10 -translate-x-1/2 -translate-y-1/2"
+            style={{ "--x": `${p.x}%`, "--y": `${p.y}%`, "--xs": `${p.xs}%`, "--ys": `${p.ys}%` } as React.CSSProperties}
+          >
             <motion.div
               variants={{
-                hidden: { opacity: 0, scale: 0.4, x: (50 - p.x) * 8, y: (50 - p.y) * 5 },
+                hidden: { opacity: 0, scale: 0.5, x: (50 - p.x) * 6, y: (50 - p.y) * 4 },
                 shown: { opacity: 1, scale: 1, x: 0, y: 0 },
               }}
-              transition={{ duration: 1, delay: p.delay, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.9, delay: p.delay, ease: [0.22, 1, 0.36, 1] }}
             >
               <div className="lp-float group relative" style={{ animationDelay: `${-p.delay * 9}s` }}>
-                <ConnectorMark type={p.type} name={p.name} size={22} tileSize={46} className="lp-burst__tile" />
+                <span className="lp-burst__tile" title={p.name}>
+                  <SourceLogo type={p.type} tile={false} size={26} className="lp-burst__mark" />
+                </span>
                 <span className="lp-burst__label">{p.name}</span>
               </div>
             </motion.div>
@@ -117,7 +142,7 @@ export default function ConnectorBurst() {
         ))}
       </motion.div>
 
-      <p className="relative mx-auto mt-6 max-w-4xl px-5 text-center text-[13px] leading-relaxed text-text-tertiary">
+      <p className="relative mx-auto mt-8 max-w-4xl px-5 text-center text-[13px] leading-relaxed text-text-tertiary">
         {LANDING_CONNECTORS.map((c) => c.name).join(" · ")}
       </p>
     </section>

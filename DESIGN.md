@@ -320,7 +320,7 @@ tokens are generated into [app/theme.css](app/theme.css) and mapped onto the old
 | `--canvas` | `#F7F7F8` (off-white so cards lift) | `#0B0B0D` |
 | `--surface` | `#FFFFFF` | `#131316` |
 | `--hairline` | `#E7E7EA` | `#232329` |
-| `--text-secondary` / `--text-tertiary` | `#525252` / `#737373` | `#C9C9D1` / `#A1A1AA` |
+| `--text-secondary` / `--text-tertiary` | `#525252` / `#68686D` | `#C9C9D1` / `#A1A1AA` |
 | `--accent-fill` → `--brand` | `#6D28D9` | `#7E42F0` |
 | `--accent-text` → `--brand-text` (brand-coloured text, ≥ 4.5:1 on canvas) | `#6D28D9` | `#C4B7FF` |
 | `--accent-soft` → `--brand-soft` (selected tint) | `#F7F5FF` | violet at 16% |

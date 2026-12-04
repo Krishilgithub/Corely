@@ -41,7 +41,7 @@
 
     --text-primary: #171717;
     --text-secondary: #525252;
-    --text-tertiary: #737373;
+    --text-tertiary: #68686D;            /* ≥ 4.5:1 on canvas, hover and sunken surfaces (axe color-contrast) */
     --text-disabled: #A3A3A3;
     --text-inverse: #FFFFFF;
 

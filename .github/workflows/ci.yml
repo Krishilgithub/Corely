@@ -1,5 +1,6 @@
 # Continuous integration for Corely: lint, typecheck, tests (with Postgres + pgvector),
-# production build, dependency audit and secret scan on every push and pull request.
+# production build, a UI check of every page (screenshots, page errors, sideways scroll, axe),
+# dependency audit and secret scan on every push and pull request.
 name: CI
 
 on:
@@ -96,6 +97,95 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://ci-dummy.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-dummy-anon-key
           SUPABASE_SERVICE_ROLE_KEY: ci-dummy-service-role-key
+
+  ui:
+    name: UI screenshots and accessibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: corely
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/corely
+      PGPASSWORD: postgres
+      NEXT_PUBLIC_APP_URL: http://localhost:3200
+      JWT_SECRET: ci-ui-only-not-a-real-secret-0123456789abcdef
+      ENCRYPTION_KEYS: ci:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      CRON_SECRET: ci-ui-only-cron-secret
+      EMAIL_PROVIDER: log
+      QA_EMAIL: admin@acme-qa.test
+      QA_PASSWORD: CiOnlyPassw0rd!
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare database
+        run: |
+          psql -h localhost -U postgres -d corely -v ON_ERROR_STOP=1 \
+            -c 'CREATE EXTENSION IF NOT EXISTS vector' \
+            -c 'CREATE EXTENSION IF NOT EXISTS pg_trgm' \
+            -c 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp"'
+          npx prisma generate
+          npx prisma db push --accept-data-loss
+          for f in $(ls prisma/sql/*.sql 2>/dev/null | sort); do
+            if head -n 5 "$f" | grep -q "NOT APPLIED AUTOMATICALLY"; then continue; fi
+            psql -h localhost -U postgres -d corely -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+
+      - name: Build
+        run: npm run build
+
+      - name: Start the app and seed a workspace
+        run: |
+          npx next start -p 3200 > next.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3200/api/health > /dev/null && break; sleep 2; done
+          curl -sf -X POST http://localhost:3200/api/auth/register -H 'content-type: application/json' \
+            -d "{\"name\":\"QA Admin\",\"company\":\"Acme QA\",\"email\":\"$QA_EMAIL\",\"password\":\"$QA_PASSWORD\"}" > /dev/null
+          npx tsx scripts/qa/seed-qa.ts "$QA_EMAIL"
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Check every page (screenshots, page errors, sideways scroll, axe)
+        run: node scripts/qa/ui-check.mjs
+        env:
+          BASE_URL: http://localhost:3200
+          OUT_DIR: ui-check
+
+      - name: Summary
+        if: always()
+        run: test -f ui-check/report.md && cat ui-check/report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-check
+          path: |
+            ui-check/
+            next.log
+          retention-days: 14
 
   audit:
     name: Dependency audit

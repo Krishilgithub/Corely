@@ -8,6 +8,8 @@
  *   sharedRoleIds:    role ids of this workspace, used when permissions is "roles"
  *   memoryExtraction: "off" stops automatic memory extraction for the source, "on" resumes it (the
  *                     same Source.config key the memory admin API writes, lib/memory/admin.ts)
+ *   schedule:         { enabled, intervalMinutes } — scheduled syncs on or off and how often
+ *                     (lib/source-schedule.ts). Sync now and change webhooks still work when off.
  *
  * Only the fields sent are changed. A real scope change (different folders or repositories) queues
  * a sync at once (trigger "manual"; it also pulls forward a delayed first sync from connect) and
@@ -28,6 +30,7 @@ import { logAudit } from "@/lib/audit";
 import { enqueueSourceSync, isSyncableSourceType, registerBuiltInJobHandlers, runJobById, defaultWorkerId } from "@/lib/jobs";
 import { EXTRACTION_CONFIG_KEY, isSourceExtractionOff } from "@/lib/memory/types";
 import { publicSourceConfig } from "../../public-config";
+import { SYNC_INTERVAL_MINUTES, nextSyncAfterChange } from "@/lib/source-schedule";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -55,6 +58,12 @@ const configSchema = z.object({
   memoryExtraction: z.enum(["on", "off"]).optional(),
   permissions: z.enum(["everyone", "roles", "private", "admins"]).optional(),
   sharedRoleIds: z.array(z.string().uuid()).max(50).optional(),
+  schedule: z
+    .object({
+      enabled: z.boolean(),
+      intervalMinutes: z.number().int().min(5).max(10080),
+    })
+    .optional(),
 });
 
 export async function POST(
@@ -69,7 +78,7 @@ export async function POST(
     if (!parsed.success) {
       return errorResponse(parsed.error.issues[0]?.message || "Invalid settings", 400);
     }
-    const { folderIds, folderNames, selectedRepos, siteIds, siteNames, calendarIds, calendarNames, memoryExtraction, sharedRoleIds } = parsed.data;
+    const { folderIds, folderNames, selectedRepos, siteIds, siteNames, calendarIds, calendarNames, memoryExtraction, sharedRoleIds, schedule } = parsed.data;
     const permissions = parsed.data.permissions === "admins" ? "private" : parsed.data.permissions;
 
     const access = await getSourceForUser(user, sourceId);
@@ -81,6 +90,14 @@ export async function POST(
     }
     if (calendarIds !== undefined && source.type !== "google_calendar") {
       return errorResponse("Calendars can only be chosen for Google Calendar sources", 400);
+    }
+
+    if (schedule !== undefined && !isSyncableSourceType(source.type)) {
+      return errorResponse("This source doesn't sync on a schedule", 400);
+    }
+    // A listed interval, or the one the source already has (connectors set their own, e.g. Salesforce).
+    if (schedule !== undefined && !SYNC_INTERVAL_MINUTES.includes(schedule.intervalMinutes) && schedule.intervalMinutes !== source.syncIntervalMinutes) {
+      return errorResponse("Choose one of the listed sync intervals", 400);
     }
 
     const visibilityChange = permissions !== undefined || sharedRoleIds !== undefined;
@@ -146,14 +163,23 @@ export async function POST(
       delete updatedConfig.folderName;
     }
 
+    const scheduleChanged =
+      schedule !== undefined &&
+      (schedule.enabled !== source.scheduleEnabled || schedule.intervalMinutes !== source.syncIntervalMinutes);
+
     const updatedSource = await prisma.source.update({
       where: { id: source.id },
       data: {
         config: updatedConfig as Prisma.InputJsonObject,
+        ...(scheduleChanged && {
+          scheduleEnabled: schedule.enabled,
+          syncIntervalMinutes: schedule.intervalMinutes,
+          nextSyncAt: nextSyncAfterChange(schedule.enabled, schedule.intervalMinutes, source.lastSyncedAt),
+        }),
         // A new scope clears the old error; the sync queued below reports its own outcome.
         ...(scopeChanged && { errorMessage: null, ...(source.status === "syncing" ? {} : { status: "idle" }) }),
       },
-      select: { id: true, name: true, type: true, status: true, config: true },
+      select: { id: true, name: true, type: true, status: true, config: true, scheduleEnabled: true, syncIntervalMinutes: true, nextSyncAt: true },
     });
 
     // Index the new scope now instead of waiting for the schedule. The connectors compare the
@@ -186,6 +212,7 @@ export async function POST(
         ...(visibilityChange ? { visibility: nextVisibility, roles: nextVisibility === "roles" ? nextRoleIds.length : 0 } : {}),
         ...(scopeChanged ? { scopeChanged: true } : {}),
         ...(learningChanged ? { memoryExtraction } : {}),
+        ...(scheduleChanged ? { schedule: schedule.enabled ? schedule.intervalMinutes : "off" } : {}),
       }),
       request,
     });

@@ -670,3 +670,30 @@
 @media (max-width: 400px) {
   .src-connect-dialog .src-planned__list { grid-template-columns: minmax(0, 1fr); }
 }
+.src-schedule__select { flex-shrink: 0; width: 180px; }
+@media (max-width: 560px) {
+  .src-schedule .src-learning__row { flex-wrap: wrap; }
+  .src-schedule__select { width: 100%; }
+}
+
+/* GitHub "Live updates" tab (GitHubWebhookPanel.tsx) */
+.src-webhook { display: flex; flex-direction: column; gap: 16px; }
+.src-webhook__status { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-md, 10px); background: var(--success-soft, var(--surface-sunken)); color: var(--success, var(--text-primary)); }
+.src-webhook__status.is-warning { background: var(--warning-soft, var(--surface-sunken)); color: var(--warning, var(--text-primary)); }
+.src-webhook__status > svg { flex-shrink: 0; margin-top: 2px; }
+.src-webhook__status .type-body { color: var(--text-primary); }
+.src-webhook__errors { margin: 6px 0 0; padding-left: 16px; color: var(--text-secondary); }
+.src-webhook__fields { display: flex; flex-direction: column; border: 1px solid var(--hairline); border-radius: var(--radius-md, 10px); }
+.src-webhook__field { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 12px; }
+.src-webhook__label { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+.src-webhook__field + .src-webhook__field { border-top: 1px solid var(--hairline); }
+.src-webhook__value { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.src-webhook__value code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12.5px; color: var(--text-primary); }
+.src-webhook__value code.is-masked { letter-spacing: 1px; color: var(--text-tertiary); }
+.src-webhook__icon-btn { width: 32px; padding: 0; justify-content: center; flex-shrink: 0; }
+.src-webhook__events { display: flex; flex-wrap: wrap; gap: 6px; }
+.src-webhook__rotate { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.src-webhook__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .src-webhook__field { grid-template-columns: 1fr; gap: 4px; }
+}

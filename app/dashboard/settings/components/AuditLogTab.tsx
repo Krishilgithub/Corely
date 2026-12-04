@@ -409,7 +409,7 @@ export default function AuditLogTab() {
         ) : rows.length === 0 ? (
           emptyState
         ) : (
-          <div className="settings-table-scroll">
+          <div className="settings-table-scroll" tabIndex={0} role="region" aria-label="Audit log entries">
             <table className="ui-table settings-table">
               <thead>
                 <tr>

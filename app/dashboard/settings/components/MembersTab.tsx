@@ -515,7 +515,7 @@ export default function MembersTab() {
                   description={query ? "Try a different name, email or role." : "Invite someone to get started."}
                 />
               ) : (
-                <div className="settings-table-scroll">
+                <div className="settings-table-scroll" tabIndex={0} role="region" aria-label="Members">
                   <table className="ui-table settings-table">
                     <thead>
                       <tr>

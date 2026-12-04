@@ -27,6 +27,10 @@ export interface Source {
   canManage?: boolean;
   /** The caller may change who can see it. */
   canChangeVisibility?: boolean;
+  /** Scheduled syncs on or off, how often, and when the next one is due (GET /status). */
+  scheduleEnabled?: boolean;
+  syncIntervalMinutes?: number;
+  nextSyncAt?: string | null;
 }
 
 /**
