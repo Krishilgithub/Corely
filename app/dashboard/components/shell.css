@@ -43,6 +43,10 @@
 .db-ws-sub { font-size: 12px; line-height: 16px; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .db-ws-chevron { color: var(--icon-secondary); flex-shrink: 0; }
 .db-ws-menu { left: 0; right: auto; width: 264px; padding: 6px; top: calc(100% + 6px); }
+/* The open sidebar clips sideways overflow, so the menu matches the card's width there
+   and stays solid, so the nav labels under it don't show through. */
+html:not([data-sidebar="collapsed"]) .db-sidebar .db-ws-menu { left: -2px; right: -2px; width: auto; }
+.db-layout .db-ws-menu { background: var(--surface-raised, var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* ── Navigation ───────────────────────────────────────────── */
 .db-nav { gap: 0; padding: 10px 12px 12px; }
