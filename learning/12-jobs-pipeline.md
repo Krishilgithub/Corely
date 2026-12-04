@@ -57,4 +57,4 @@ By hand: set `CRON_SECRET`, then `curl -H "Authorization: Bearer $CRON_SECRET" h
 - **Wave 2**: move connectors onto the pipeline (accept `(sourceId, { runId, trigger, hint })`, call `upsertDocument`/`purgeUnseen` with `runId`, don't call `startSyncRun`/`finishSyncRun`, don't set Source.status), use `withRetry`/`fetchWithRetry`, register Drive `changes.watch` channels into `Source.syncCursor.driveChannel = { id, token, resourceId, expiration }` and renew them, and implement the change feeds.
 - OAuth callbacks (Notion, Gmail) still sync inline; they should call `enqueueSourceSync(source, "connect")`. The scheduler marks a source stuck in `syncing` as `error` after 30 min anyway.
 - Retrieval should filter `embedding_model = EMBEDDING_MODEL` (or NULL for legacy rows).
-- No UI yet for schedule settings (`scheduleEnabled`, `syncIntervalMinutes`); the defaults (on, 60 min) apply.
+- Schedule settings are in the source settings dialog (Sync schedule picker, [67](67-roadmap-quick-wins.md)); the defaults (on, 60 min) apply until someone changes them.

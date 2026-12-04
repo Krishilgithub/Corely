@@ -46,7 +46,7 @@ These tests run Octokit against a fake `fetch` (Link-header pagination, a rate-l
   - **GitHub webhooks**: automatic (above), or add them by hand. Use the URL and secret from `GET /api/sources/github/webhook?sourceId=…` (`https://corely.krishilagrawal.dev/api/webhooks/github?sid=<sourceId>`), content type JSON, and the events listed there. A GitHub App or org-wide hook can instead post to `/api/webhooks/github` with `GITHUB_WEBHOOK_SECRET`.
   - **Linear OAuth app** (Linear → Settings → API → OAuth applications). Callback `https://corely.krishilagrawal.dev/api/sources/linear/callback`, scope `read`. Set `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET`. Turn on webhooks with URL `https://corely.krishilagrawal.dev/api/webhooks/linear` and resource types Issues, Comments, Projects, Project updates and Documents, then put the signing secret in `LINEAR_WEBHOOK_SECRET`.
 - **Other areas**:
-  - The sources UI needs a "Webhook" panel for GitHub that uses `/api/sources/github/webhook`.
+  - Done: the source settings dialog has a "Live updates" tab that uses `/api/sources/github/webhook` ([67](67-roadmap-quick-wins.md)).
   - `GET /api/sources` should strip `config.webhookSecret`.
   - `[sourceId]/github/repos` lists only the first 100 repos and should paginate.
   - `[sourceId]/config` should queue a sync when the scope changes.
