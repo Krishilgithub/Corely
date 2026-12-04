@@ -1,15 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BrainCircuit, CalendarDays, Folder, GitBranch, Globe, Info, Lock, Search, ShieldCheck } from "lucide-react";
+import { BrainCircuit, CalendarDays, Folder, GitBranch, Globe, Info, Lock, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { formatDistanceToNowStrict } from "date-fns";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
 import { ErrorState, Switch } from "@/components/ui/feedback";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Select, type SelectOption } from "@/components/ui/select";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { SYNC_INTERVAL_OPTIONS, intervalLabel, schedulePickOf, type SchedulePick } from "@/lib/source-schedule";
 import { connectorFor, type ScopeKind } from "./catalog";
-import { VISIBILITY, isLearningPaused, sourceAccount, sourceTypeLabel, visibilityOf, type Source, type Visibility } from "./source-utils";
+import { GitHubWebhookPanel } from "./GitHubWebhookPanel";
+import { VISIBILITY, isLearningPaused, isSyncable, sourceAccount, sourceTypeLabel, visibilityOf, type Source, type Visibility } from "./source-utils";
 
 interface DriveFolder {
   id: string;
@@ -96,7 +100,7 @@ const SCOPE_ICON: Record<ScopeKind, typeof Folder> = { folders: Folder, repos: G
 type Role = { id: string; name: string };
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
-type Tab = "access" | "scope";
+type Tab = "access" | "scope" | "webhook";
 
 /**
  * Per-source settings: who can see the source (everyone, chosen roles or only its owner),
@@ -345,6 +349,54 @@ export function SourceSettingsDialog({
     }
   };
 
+  // The sync schedule is also saved at once, like learning.
+  const [scheduleSaving, setScheduleSaving] = useState(false);
+  const schedulePick: SchedulePick = source ? schedulePickOf(source) : "60";
+  const scheduleOptions = useMemo(() => {
+    const opts: SelectOption[] = [
+      { value: "off", label: "Off", description: "Only Sync now and live updates" },
+      ...SYNC_INTERVAL_OPTIONS.map((o) => ({ value: `${o.minutes}`, label: o.label })),
+    ];
+    // A connector may have set an interval the picker doesn't list (Salesforce, WhatsApp).
+    if (schedulePick !== "off" && !opts.some((o) => o.value === schedulePick)) {
+      opts.splice(1, 0, { value: schedulePick, label: intervalLabel(Number(schedulePick)) });
+    }
+    return opts;
+  }, [schedulePick]);
+  const setSchedule = async (pick: string) => {
+    if (!source || pick === schedulePick) return;
+    const enabled = pick !== "off";
+    const intervalMinutes = enabled ? Number(pick) : source.syncIntervalMinutes || 60;
+    setScheduleSaving(true);
+    try {
+      const saved = await apiFetch<{ scheduleEnabled: boolean; syncIntervalMinutes: number; nextSyncAt: string | null }>(
+        `/api/sources/${source.id}/config`,
+        // "Off" keeps the current interval for when the schedule is turned back on.
+        { method: "POST", json: { schedule: { enabled, intervalMinutes } } }
+      );
+      setSource({ ...source, scheduleEnabled: saved.scheduleEnabled, syncIntervalMinutes: saved.syncIntervalMinutes, nextSyncAt: saved.nextSyncAt });
+      toast.success(enabled ? `${source.name} syncs ${intervalLabel(intervalMinutes).toLowerCase()}` : `Scheduled syncs off for ${source.name}`, {
+        description: enabled
+          ? "Live updates from the tool still arrive in between."
+          : "Use Sync now to refresh it. Live updates from the tool still arrive.",
+      });
+      onSaved(false);
+    } catch (err) {
+      toast.error("Couldn't change the sync schedule", { description: errorMessage(err) });
+    } finally {
+      setScheduleSaving(false);
+    }
+  };
+  const nextSync = source?.nextSyncAt ? new Date(source.nextSyncAt) : null;
+  const scheduleCaption =
+    schedulePick === "off"
+      ? "Off: Corely syncs this source only when you press Sync now or the tool sends a change."
+      : source?.status === "syncing"
+        ? "Syncing now."
+        : !nextSync || nextSync.getTime() <= Date.now()
+          ? "The next sync is due now."
+          : `Next sync in ${formatDistanceToNowStrict(nextSync)}.`;
+
   return (
     <Dialog
       open={open}
@@ -352,7 +404,11 @@ export function SourceSettingsDialog({
       dismissible={!saving}
       size="lg"
       title={source ? `${source.name} settings` : "Source settings"}
-      description={source ? `Choose who can see this ${typeName} source${scopeKind ? ` and which ${scopeLabel} Corely indexes` : ""}.` : undefined}
+      description={
+        source
+          ? `Choose who can see this ${typeName} source${scopeKind ? `, which ${scopeLabel} Corely indexes` : ""}${canManage && isSyncable(source.type) ? `${scopeKind ? "," : ""} and how often it syncs` : ""}.`
+          : undefined
+      }
       footer={
         <>
           <button type="button" className="ui-btn ui-btn--secondary" onClick={onClose} disabled={saving}>
@@ -399,6 +455,7 @@ export function SourceSettingsDialog({
               segments={[
                 { value: "access", label: "Who can see it" },
                 { value: "scope", label: SCOPE[scopeKind].tab },
+                ...(source.type === "github" ? [{ value: "webhook" as const, label: "Live updates" }] : []),
               ]}
             />
           )}
@@ -496,6 +553,37 @@ export function SourceSettingsDialog({
             </section>
           )}
 
+          {tab === "access" && canManage && isSyncable(source.type) && (
+            <section className="src-learning src-schedule" aria-labelledby="src-schedule-title">
+              <div className="src-learning__row">
+                <span
+                  className={`ui-icon-well ui-icon-well--sm ${schedulePick === "off" ? "ui-icon-well--muted" : "ui-icon-well--accent"}`}
+                  aria-hidden="true"
+                >
+                  <RefreshCw />
+                </span>
+                <span className="src-learning__text">
+                  <span id="src-schedule-title" className="type-body src-strong">
+                    Sync schedule
+                  </span>
+                  <span className="type-caption">{scheduleCaption}</span>
+                </span>
+                <Select
+                  aria-label="Sync schedule"
+                  className="src-schedule__select"
+                  size="sm"
+                  value={schedulePick}
+                  onChange={(v) => void setSchedule(v)}
+                  options={scheduleOptions}
+                  disabled={scheduleSaving}
+                  menuWidth={240}
+                />
+              </div>
+            </section>
+          )}
+
+          {tab === "webhook" && canManage && source.type === "github" && <GitHubWebhookPanel sourceId={source.id} />}
+
           {tab === "scope" && scopeKind && scopeText && (
             <fieldset className="src-option-list">
               <legend className="type-heading src-legend-title">What Corely indexes</legend>
@@ -572,7 +660,7 @@ export function SourceSettingsDialog({
                       </div>
                       <p className="type-caption" aria-live="polite">
                         {selected.length === 0 ? `Choose at least one of your ${scopeLabel}.` : `${selected.length} selected.`}
-                        {scopeKind === "repos" && items.length >= 100 ? " Only your 100 most recently updated repositories are listed." : ""}
+                        {scopeKind === "repos" && items.length >= 1000 ? " Showing your 1,000 most recently updated repositories. Search to find others." : ""}
                       </p>
                     </>
                   )}

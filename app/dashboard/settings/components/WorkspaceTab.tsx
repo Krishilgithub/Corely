@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Building2 } from "lucide-react";
 import { apiFetch, errorMessage } from "@/lib/client-api";
@@ -198,12 +199,13 @@ export default function WorkspaceTab() {
           </form>
 
           <NotAvailableCard
-            items={[
-              "Billing and changing plans",
-              "Data retention rules",
-              "Workspace logo",
-              "Deleting the workspace",
-            ]}
+            items={["Workspace logo"]}
+            note={
+              <>
+                Plans and invoices are in <Link href="/dashboard/settings/billing">Billing</Link>. Data retention and
+                deleting the workspace are in <Link href="/dashboard/settings/data">Data &amp; privacy</Link>.
+              </>
+            }
           />
         </>
       )}

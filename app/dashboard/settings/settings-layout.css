@@ -1284,3 +1284,11 @@ label.settings-row { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .settings-main-col { animation: none; }
 }
+
+/* Links inside the "Not available yet" note point to where a feature lives instead. */
+.settings-unavailable .settings-row-desc a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.settings-table-scroll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-md); }
