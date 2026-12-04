@@ -300,6 +300,8 @@ Sources: [learning/coordination/design-brief.md](learning/coordination/design-br
 [app/globals.css](app/globals.css). Shell: [shell.css](app/dashboard/components/shell.css).
 
 **Principles.** The look should say calm, precise, trustworthy and premium (Linear, Vercel and Attio level polish).
+The SaaS polish rules (one KPI strip per page, one solid primary per view, quiet tables with hover actions, colour only
+for status) are in [66](learning/66-saas-polish.md) and [polish.css](app/dashboard/components/polish.css).
 
 - One brand: deep violet `#6D28D9` (primary) with sky `#0EA5E9` (secondary, used sparingly for gradients, glows
   and the second chart series; never text on its own). Never hard-code a brand hex anywhere; see "Changing the brand colours" below.

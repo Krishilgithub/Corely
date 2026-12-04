@@ -56,7 +56,7 @@ export default function ActivityFeedPanel({ data }: { data?: ActivityItem[] }) {
                   {activity.source ? (
                     <SourceLogo type={activity.source} size={18} tileSize={32} />
                   ) : (
-                    <span className="db-row-icon" aria-hidden="true">
+                    <span className="db-row-icon" data-type={activity.iconType ?? undefined} aria-hidden="true">
                       <Icon strokeWidth={2} />
                     </span>
                   )}

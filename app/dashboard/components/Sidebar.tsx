@@ -8,7 +8,7 @@ import { useState, useEffect, type KeyboardEvent as ReactKeyboardEvent } from "r
 import { motion, useReducedMotion } from "framer-motion";
 import { apiFetch } from "@/lib/client-api";
 import { useIsCompact } from "@/lib/mobile";
-import { PanelLeftClose, LogOut, FileText, MessagesSquare } from "lucide-react";
+import { LogOut, FileText, MessagesSquare } from "lucide-react";
 import CorelyLogo from "@/components/icons/corely-logo";
 import { usePendingApprovals } from "../approvals/use-pending-approvals";
 import { DesktopWorkspaceSwitcher } from "./WorkspaceSwitcher";
@@ -40,6 +40,27 @@ type Usage = { plan: string; docsIndexed: number; chatsThisMonth: number };
  * tint and a 3px indicator on the left that glides between items (framer-motion layoutId).
  * Collapsed (html[data-sidebar="collapsed"], 72px) it becomes an icon rail.
  */
+
+/**
+ * Sidebar toggle glyph: a window outline whose left pane is drawn in and a chevron that points
+ * the way the sidebar will move. Replaces the stock panel icon, which read as a generic menu.
+ */
+function SidebarToggleIcon({ collapsed }: { collapsed: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true" className="db-collapse-icon">
+      <rect x="2.75" y="3.75" width="14.5" height="12.5" rx="3" stroke="currentColor" strokeWidth="1.5" />
+      <rect className="db-collapse-icon__pane" x="4.25" y="5.25" width="3.5" height="9.5" rx="1.25" fill="currentColor" />
+      <path
+        d={collapsed ? "M11.25 7.75 13.5 10l-2.25 2.25" : "M13.5 7.75 11.25 10l2.25 2.25"}
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export default function Sidebar() {
   const compact = useIsCompact();
   return compact ? null : <DesktopSidebar />;
@@ -75,6 +96,22 @@ function DesktopSidebar() {
     else document.documentElement.removeAttribute("data-sidebar");
     try { localStorage.setItem("corely-sidebar", next ? "collapsed" : "expanded"); } catch {}
   };
+
+  // Ctrl/⌘ + \ toggles the sidebar (the shortcut Notion and Linear users already know).
+  const [modKey, setModKey] = useState("Ctrl");
+  useEffect(() => {
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) setModKey("⌘");
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "\\" && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        document.getElementById("db-collapse-btn")?.click();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const knownPlan = usage?.plan || workspace?.plan || null;
   const planLabel = (knownPlan || "Free").replace(/^\w/, c => c.toUpperCase());
@@ -127,13 +164,17 @@ function DesktopSidebar() {
             <span className="db-logo-text">Corely</span>
           </Link>
           <button
+            id="db-collapse-btn"
             type="button"
             className="db-collapse-btn"
             onClick={toggleCollapsed}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-keyshortcuts="Control+Backslash Meta+Backslash"
+            aria-expanded={!collapsed}
+            aria-controls="db-sidebar"
+            title={`${collapsed ? "Expand" : "Collapse"} sidebar (${modKey} \\)`}
           >
-            <PanelLeftClose size={18} />
+            <SidebarToggleIcon collapsed={collapsed} />
           </button>
         </div>
 

@@ -12,7 +12,8 @@ import { Avatar } from "../../teams/components/AvatarStack";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
-import { Switch } from "@/components/ui/feedback";
+import { Pagination, Switch } from "@/components/ui/feedback";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { UrlParamSync, initialUrlParam } from "../../components/UrlParamSync";
 import { StepGlyph, WorkflowIcon, stepProvider } from "./icons";
 import { RUN_STATUS_LABEL, RUN_STATUS_TONE, TRIGGER_ICON, TRIGGER_LABEL, type RunStatus, type TriggerType, type WorkflowItem, type WorkflowPermissionsInfo } from "./types";
@@ -109,6 +110,8 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
       return [wf.title, wf.desc, wf.triggerSummary, wf.ownerName].some((v) => v?.toLowerCase().includes(q));
     });
   }, [workflows, tab, selectedTrigger, lastRun, searchQuery]);
+
+  const paged = usePagedList(filtered, { resetKey: `${tab}|${selectedTrigger}|${lastRun}|${searchQuery}` });
 
   const clearFilters = () => {
     setTab("all");
@@ -276,7 +279,7 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
           compact ? <div className="ui-card">{empty}</div> : empty
         ) : compact ? (
           <ul className="wf-mlist" aria-label="Workflows">
-            {filtered.map((wf) => (
+            {paged.pageRows.map((wf) => (
               <li key={wf.id}>
                 <button type="button" className="wf-mcard wf-mcard--action press" onClick={() => setSheetFor(wf)} aria-haspopup="dialog" aria-label={`${wf.title}, ${wf.enabled ? "on" : "off"}. Actions`}>
                   <span className="wf-mcard__head">
@@ -317,7 +320,7 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((wf) => (
+                {paged.pageRows.map((wf) => (
                   <tr key={wf.id}>
                     <td className="wf-col-main">
                       <div className="wf-cell-flex">
@@ -353,6 +356,7 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
             </table>
           </div>
         )}
+        {filtered.length > 0 && <Pagination {...paged.pagination} noun="workflows" />}
       </div>
 
       {compact && (

@@ -475,7 +475,7 @@ export default function TeamsPage() {
           </ul>
         )}
         <div className="tm-pagination-wrap">
-          <Pagination page={currentPage} pageSize={ITEMS_PER_PAGE} total={filteredTeams.length} onPageChange={setCurrentPage} />
+          <Pagination page={currentPage} pageSize={ITEMS_PER_PAGE} total={filteredTeams.length} onPageChange={setCurrentPage} noun="teams" />
         </div>
       </>
     );

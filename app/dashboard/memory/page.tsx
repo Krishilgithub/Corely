@@ -602,7 +602,7 @@ export default function MemoryPage() {
               )}
 
               {!error && total > 0 && (
-                <Pagination className="mem-pagination" page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+                <Pagination className="mem-pagination" page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} noun="memories" />
               )}
             </section>
           </div>

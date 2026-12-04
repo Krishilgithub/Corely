@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { Lock, Search, ShieldCheck, UserCheck, UserCog, UserMinus, UserPlus, UserX, Users } from "lucide-react";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
-import { ErrorState } from "@/components/ui/feedback";
+import { ErrorState, Pagination } from "@/components/ui/feedback";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/select";
 import { Dialog } from "@/components/ui/dialog";
@@ -124,6 +125,8 @@ export default function MembersTab() {
       (m) => (m.name || "").toLowerCase().includes(q) || m.email.toLowerCase().includes(q) || m.roleName.toLowerCase().includes(q)
     );
   }, [members, query]);
+
+  const paged = usePagedList(filtered, { resetKey: query });
 
   const memberCounts = useMemo(() => {
     // Deactivated people still count against their role (they keep it when reactivated).
@@ -325,7 +328,7 @@ export default function MembersTab() {
                 title={query ? `${filtered.length} of ${members.length} people` : `${members.length} ${members.length === 1 ? "person" : "people"}`}
                 footer="Deactivated people can't sign in to this workspace. You can't deactivate or remove yourself or the last person who can manage members, and people who connected sources must disconnect them before removal."
               >
-                {filtered.map((m) => (
+                {paged.pageRows.map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -358,6 +361,11 @@ export default function MembersTab() {
                   </button>
                 ))}
               </ListGroup>
+            )}
+            {!membersLoading && !membersError && filtered.length > 0 && (
+              <div className="settings-pagination settings-pagination--bare">
+                <Pagination {...paged.pagination} noun="people" />
+              </div>
             )}
           </>
         )}
@@ -519,7 +527,7 @@ export default function MembersTab() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filtered.map((m) => (
+                      {paged.pageRows.map((m) => (
                         <tr key={m.id}>
                           <td>
                             <div className="settings-member">
@@ -596,6 +604,11 @@ export default function MembersTab() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              )}
+              {filtered.length > 0 && (
+                <div className="settings-pagination">
+                  <Pagination {...paged.pagination} noun="people" />
                 </div>
               )}
               <p className="settings-table-note type-caption">

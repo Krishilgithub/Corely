@@ -1,9 +1,10 @@
 /**
- * GET  /api/documents?sourceId=&q=&limit=100&cursor=<documentId>
+ * GET  /api/documents?sourceId=&q=&limit=100&cursor=<documentId>   (or &offset=<n> for numbered pages)
  *      Document metadata (never rawContent) the caller may read: a readable source and, for
  *      documents restricted in their tool, a matching principal (CON-02). Newest first.
  *      Each document carries `access: { mode, principals }`.
  *      Returns { documents, hasMore, nextCursor }; pass nextCursor back as `cursor`.
+ *      With `offset` (and no cursor) it skips that many rows and also returns `total`.
  * POST /api/documents  { sourceId, title, fileType?, rawContent }
  *      Index a hand-written document into a source the caller may manage (sources:write).
  */
@@ -64,13 +65,21 @@ export async function GET(request: NextRequest) {
       ? !!(await prisma.document.findFirst({ where: { ...where, id: cursor }, select: { id: true } }))
       : false;
 
-    const rows = await prisma.document.findMany({
-      where,
-      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-      take: limit + 1,
-      ...(cursorValid && cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      select: DOCUMENT_LIST_SELECT,
-    });
+    // Numbered pages (the Manage documents dialog): offset instead of a cursor, plus the total.
+    const rawOffset = Number.parseInt(params.get("offset") ?? "", 10);
+    const offset = !cursorValid && Number.isFinite(rawOffset) && rawOffset > 0 ? rawOffset : 0;
+    const wantsTotal = params.has("offset");
+
+    const [rows, total] = await Promise.all([
+      prisma.document.findMany({
+        where,
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+        take: limit + 1,
+        ...(cursorValid && cursor ? { cursor: { id: cursor }, skip: 1 } : offset ? { skip: offset } : {}),
+        select: DOCUMENT_LIST_SELECT,
+      }),
+      wantsTotal ? prisma.document.count({ where }) : Promise.resolve(undefined),
+    ]);
 
     const hasMore = rows.length > limit;
     const documents = hasMore ? rows.slice(0, limit) : rows;
@@ -78,6 +87,7 @@ export async function GET(request: NextRequest) {
       documents: await withAccessSummary(documents),
       hasMore,
       nextCursor: hasMore ? documents[documents.length - 1].id : null,
+      ...(total !== undefined ? { total } : {}),
     });
   } catch (error) {
     return documentRouteError(error, "GET /api/documents");

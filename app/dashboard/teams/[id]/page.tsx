@@ -8,7 +8,8 @@ import { useAuth } from "../../../lib/auth-context";
 import { ArrowLeft, Trash2, Info, Mail, MoreHorizontal, Pencil, Search, Shield, UserMinus, UserPlus, Users } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Dialog } from "@/components/ui/dialog";
-import { ErrorState } from "@/components/ui/feedback";
+import { ErrorState, Pagination } from "@/components/ui/feedback";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { useConfirm } from "@/components/ui/confirm";
 import { apiFetch, ApiError, errorMessage } from "@/lib/client-api";
 import { useIsCompact, useRefreshHandler } from "@/lib/mobile";
@@ -216,6 +217,9 @@ export default function TeamDetailsPage() {
       .filter((m) => !q || (m.name || "").toLowerCase().includes(q) || m.email.toLowerCase().includes(q));
   }, [workspaceMembers, team, pickQuery]);
 
+  const teamUsers = useMemo(() => team?.users ?? [], [team]);
+  const paged = usePagedList(teamUsers);
+
   const everyoneInTeam = !wsLoading && !wsError && workspaceMembers.length > 0 &&
     workspaceMembers.every((m) => (team?.users || []).some((u) => u.id === m.id));
 
@@ -323,7 +327,7 @@ export default function TeamDetailsPage() {
           </div>
           {team.users.length > 0 && compact ? (
             <div className="ui-list-group__card tm-mlist">
-              {team.users.map((member) => {
+              {paged.pageRows.map((member) => {
                 const removable = canManage && member.id !== currentUser?.id;
                 const body = (
                   <>
@@ -369,7 +373,7 @@ export default function TeamDetailsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {team.users.map((member) => (
+                  {paged.pageRows.map((member) => (
                     <tr key={member.id}>
                       <td>
                         <div className="tm-member-cell">
@@ -428,6 +432,7 @@ export default function TeamDetailsPage() {
               />
             </div>
           )}
+          {teamUsers.length > 0 && <Pagination {...paged.pagination} noun="members" />}
         </section>
 
         {/* Sidebar */}

@@ -1,0 +1,401 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   SaaS polish layer (loaded last, after apple.css).
+   Lessons from Stripe, Vercel, Linear, Attio and Notion, applied as principles
+   (no product's look is copied). The write-up is learning/66-saas-polish.md.
+
+   1. Metrics read as one strip, not a wall of cards (Stripe, Vercel).
+   2. Colour carries status, not decoration: icons are quiet, dots and notes say what's wrong (Linear).
+   3. Tables are lists, not spreadsheets: no header band, quiet headers, actions on hover (Linear, Attio).
+   4. Notices are quiet until something is wrong (Stripe).
+   5. Chrome recedes so content leads (Notion, Linear).
+   Scoped to the dashboard shell (.db-layout). Behaviour, data and permissions are unchanged.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Metric tiles ─────────────────────────────────────────────────── */
+/* Label row on top (small quiet icon + label), then the number, then one note. */
+.db-layout .ui-stat {
+  min-height: 0; padding: 16px 18px 18px; gap: 10px; justify-content: flex-start;
+}
+.db-layout .ui-stat__head { align-items: center; gap: 8px; }
+.db-layout .ui-stat__well.ui-icon-well {
+  width: 18px; height: 18px; border-radius: 0; background: none; box-shadow: none; border: 0;
+  color: var(--icon-secondary, var(--text-tertiary));
+}
+.db-layout .ui-stat__well.ui-icon-well::before, .db-layout .ui-stat__well.ui-icon-well::after { display: none; }
+.db-layout .ui-stat__well.ui-icon-well svg { width: 16px; height: 16px; stroke-width: 1.9; }
+.db-layout .ui-stat__label {
+  flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 18px; font-weight: 500;
+  color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.db-layout .ui-stat__go { opacity: 0; width: 15px; height: 15px; }
+.db-layout .ui-stat--link:hover .ui-stat__go, .db-layout .ui-stat--link:focus-visible .ui-stat__go { opacity: 1; }
+.db-layout .ui-stat__body { gap: 4px; }
+.db-layout .ui-stat__value { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.03em; }
+.db-layout .ui-stat__note { max-width: 100%; font-size: 12.5px; line-height: 16px; font-weight: 500; }
+.db-layout .ui-stat__note[data-tone="neutral"] { color: var(--text-tertiary); }
+
+/* Desktop: a page's KPI tiles share one panel with hairline dividers (one row, equal columns).
+   Phones keep their own grids from each page's CSS. */
+@media (min-width: 1025px) {
+  .db-layout :is(.db-stats-grid, .tm-stats-grid, .pj-kpis, .wf-kpi-grid, .apv-stats, .notif-kpis,
+                 .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid):has(> .ui-stat) {
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none;
+    gap: 0; background: var(--surface); border-radius: var(--radius-xl); overflow: hidden;
+    box-shadow: var(--apple-card-shadow);
+  }
+  .dark .db-layout :is(.db-stats-grid, .tm-stats-grid, .pj-kpis, .wf-kpi-grid, .apv-stats, .notif-kpis,
+                       .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid):has(> .ui-stat) {
+    box-shadow: 0 0 0 1px var(--hairline);
+  }
+  .db-layout :is(.db-stats-grid, .tm-stats-grid, .pj-kpis, .wf-kpi-grid, .apv-stats, .notif-kpis,
+                 .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid) > .ui-stat {
+    border: 0; border-radius: 0; box-shadow: none; transform: none;
+    border-left: 1px solid var(--divider);
+  }
+  .db-layout :is(.db-stats-grid, .tm-stats-grid, .pj-kpis, .wf-kpi-grid, .apv-stats, .notif-kpis,
+                 .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid) > .ui-stat:first-child { border-left: 0; }
+  .db-layout :is(.db-stats-grid, .tm-stats-grid, .pj-kpis, .wf-kpi-grid, .apv-stats, .notif-kpis,
+                 .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid) > .ui-stat--link:hover {
+    background: var(--surface-hover); box-shadow: none; transform: none;
+  }
+}
+
+/* ── 2. Page header: content leads, chrome recedes ───────────────────── */
+.db-layout .ui-page-header .type-title { font-size: 26px; line-height: 32px; font-weight: 650; letter-spacing: -0.024em; }
+.db-layout .ui-page-header__eyebrow { font-size: 11.5px; letter-spacing: 0.04em; color: var(--text-tertiary); }
+.db-layout .ui-page-header__desc { font-size: 14px; line-height: 20px; color: var(--text-tertiary); max-width: 720px; }
+.db-layout .ui-page-header__actions { gap: 8px; }
+.db-layout .ui-page-header__actions .ui-btn { height: 34px; padding: 0 12px; font-size: 13.5px; font-weight: 550; }
+.db-layout .ui-page-header__actions .ui-icon-btn { width: 34px; height: 34px; }
+
+/* ── 3. Tables: lists, not spreadsheets ──────────────────────────────── */
+.db-layout .ui-table th {
+  background: transparent; color: var(--text-tertiary); font-weight: 500; font-size: 12.5px;
+  padding-top: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--divider);
+}
+.db-layout .ui-table td { padding-top: 11px; padding-bottom: 11px; border-bottom-color: var(--divider); }
+.db-layout .ui-table tbody tr:hover { background: color-mix(in srgb, var(--surface-hover) 70%, transparent); }
+/* Row actions appear with the row (hover or keyboard focus), so the list stays calm. Touch keeps them visible. */
+@media (hover: hover) and (pointer: fine) {
+  .db-layout .ui-table tbody tr .wf-row-actions { opacity: 0; transition: opacity var(--dur-fast, 150ms) ease-out; }
+  .db-layout .ui-table tbody tr:is(:hover, :focus-within) .wf-row-actions { opacity: 1; }
+}
+.db-layout .wf-row-actions .ui-icon-btn { border-color: transparent; background: transparent; box-shadow: none; }
+.db-layout .wf-row-actions .ui-icon-btn:hover { background: var(--surface-hover); border-color: transparent; }
+
+/* ── 4. Notices: quiet until something is wrong ──────────────────────── */
+.db-layout .wf-notice {
+  background: var(--surface); border-color: transparent; box-shadow: var(--apple-card-shadow);
+  padding: 12px 16px; border-radius: 14px; align-items: center;
+}
+.dark .db-layout .wf-notice { box-shadow: 0 0 0 1px var(--hairline); }
+.db-layout .wf-notice__title { font-size: 13.5px; line-height: 18px; margin-bottom: 1px; }
+.db-layout .wf-notice__text { font-size: 13px; line-height: 18px; color: var(--text-tertiary); }
+
+/* ── 5. Sidebar: the workspace card and usage rows sit flat ──────────── */
+.db-layout .db-plan-card { background: transparent; box-shadow: none; border-color: transparent; padding-left: 10px; padding-right: 10px; }
+.db-layout .db-plan-row { color: var(--text-tertiary); }
+
+/* ── 6. One primary action per view (Vercel, Stripe) ─────────────────── */
+/* Buttons inside repeated cards use the soft brand tint, so the page's own primary button stays the
+   only solid one. Sentence-case meta labels read calmer than all-caps. */
+.db-layout .src-source--card .ui-btn--primary {
+  background: var(--accent-soft); color: var(--accent-text); box-shadow: none;
+  border-color: color-mix(in srgb, var(--accent-fill) 18%, transparent);
+}
+.db-layout .src-source--card .ui-btn--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-fill) 16%, var(--surface));
+}
+.db-layout .src-source--card .src-source__label { text-transform: none; letter-spacing: 0; font-size: 12px; }
+
+/* ── 7. Empty states: calm, short, with the next step (Linear, Notion) ── */
+.db-layout .ui-empty { gap: 8px; padding: 48px 24px; }
+.db-layout .ui-empty > .ui-icon-well {
+  width: 40px; height: 40px; border-radius: 12px; margin-bottom: 4px;
+  background: var(--surface-secondary); color: var(--text-tertiary); box-shadow: none; border: 0;
+}
+.db-layout .ui-empty > .ui-icon-well::before, .db-layout .ui-empty > .ui-icon-well::after { display: none; }
+.db-layout .ui-empty > .ui-icon-well svg { width: 20px; height: 20px; }
+.db-layout .ui-empty .type-heading { font-size: 15px; line-height: 20px; }
+.db-layout .ui-empty .ui-empty__text { font-size: 13.5px; line-height: 20px; color: var(--text-tertiary); }
+
+/* ── 8. Settings: quiet navigation and editable cells (Linear, Vercel) ─ */
+.db-layout .settings-nav-section__title {
+  text-transform: none; letter-spacing: -0.005em; font-size: 12px; font-weight: 600; color: var(--text-tertiary);
+}
+/* A cell you can edit looks like text until you point at it, then shows its control. */
+@media (hover: hover) and (pointer: fine) {
+  .db-layout .ui-table .settings-role-select:not(:hover):not(:focus) { border-color: transparent; background-color: transparent; box-shadow: none; }
+  .db-layout .ui-table tbody tr .settings-table-actions > * { opacity: 0; transition: opacity var(--dur-fast, 150ms) ease-out; }
+  .db-layout .ui-table tbody tr:is(:hover, :focus-within) .settings-table-actions > * { opacity: 1; }
+}
+.db-layout .settings-member-action.ui-icon-btn { width: 32px; height: 32px; border-color: transparent; background: transparent; box-shadow: none; }
+.db-layout .settings-member-action.ui-icon-btn:hover { background: var(--surface-hover); }
+
+/* Phones and tablets: tiles are narrow, so labels wrap instead of cutting off. */
+@media (max-width: 1024px) {
+  .db-layout .ui-stat__label { white-space: normal; overflow: visible; }
+}
+
+/* An empty list says so where the list starts, not in the middle of a tall card (Linear). */
+.db-layout .wf-sidebar > #wf-recent-runs > .wf-activity-empty { flex: 0 0 auto; }
+
+/* ═══ Second pass: component by component ═══════════════════════════════ */
+
+/* ── Shell ───────────────────────────────────────────────────────────── */
+/* Top bar "New" is a quiet create menu (Linear, Notion), so each page's own primary button
+   stays the one solid action on screen. */
+.db-layout .db-new-btn.ui-btn--primary {
+  background: var(--surface); color: var(--text-primary); border-color: var(--hairline);
+  box-shadow: 0 1px 0 0 rgb(0 0 0 / 0.04);
+}
+.db-layout .db-new-btn.ui-btn--primary:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.db-layout .db-new-btn.ui-btn--primary svg { color: var(--accent-text); }
+/* Workspace switcher reads as a sidebar row, not a card (Notion, Linear). */
+.db-layout .db-ws-card { background: transparent; border-color: transparent; box-shadow: none; }
+.db-layout .db-ws-card:hover { background: var(--surface-hover); border-color: transparent; box-shadow: none; }
+
+/* ── Panels: one header style everywhere ─────────────────────────────── */
+/* 15px titles with a plain 16px icon; the soft icon wells on Home were decoration. */
+.db-layout .db-panel-title { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.012em; gap: 8px; }
+.db-layout .db-panel-title > svg,
+.db-layout .hm-desk .db-panel-title > svg {
+  width: 16px; height: 16px; padding: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--icon-secondary, var(--text-tertiary));
+}
+
+/* ── List rows: icons only where they carry meaning ──────────────────── */
+/* The repeated 32px boxed icon became a plain glyph; the row's text leads (Linear inbox). */
+.db-layout .db-row-icon, .db-layout .hm-desk .db-row-icon {
+  width: 20px; height: 20px; border: 0; background: none; border-radius: 0; color: var(--icon-secondary, var(--text-tertiary));
+  align-self: flex-start; margin-top: 1px;
+}
+.db-layout .db-row-icon svg { width: 16px; height: 16px; }
+/* Activity rows tint the glyph by what happened (same types as notifications). */
+.db-layout .db-row-icon[data-type="AlertTriangle"] { color: var(--error); }
+.db-layout .db-row-icon[data-type="CheckCircle2"] { color: var(--success); }
+.db-layout .db-row-icon[data-type="UserPlus"] { color: var(--info); }
+.db-layout .db-row-icon[data-type="Sparkles"] { color: var(--brand-text); }
+
+/* ── Home: Ask box ───────────────────────────────────────────────────── */
+/* A field you type in looks enabled at rest: white with a hairline, not a grey well. */
+.db-layout .hm-ask-form { background: var(--surface); border-color: var(--border-strong); min-height: 56px; }
+.db-layout .hm-ask-form:hover { border-color: color-mix(in srgb, var(--accent-fill) 35%, var(--border-strong)); }
+
+/* ── Sources ─────────────────────────────────────────────────────────── */
+/* Status colours mean the same thing on every page: synced is green, as on Home. */
+.db-layout .src-rail { --src-ring-synced: var(--success); }
+
+/* ── Notifications: unread is a dot and a bolder title (Linear inbox) ── */
+.db-layout .notif-item[data-unread="true"] { background: color-mix(in srgb, var(--accent-wash) 55%, var(--surface)); }
+.db-layout .notif-item[data-unread="true"]::after { display: none; }
+.db-layout .notif-group__label { text-transform: none; letter-spacing: -0.005em; font-size: 13px; }
+@media (hover: hover) and (pointer: fine) {
+  .db-layout .notif-item .notif-item__mark { opacity: 0; transition: opacity var(--dur-fast, 150ms) ease-out; }
+  .db-layout .notif-item:is(:hover, :focus-within) .notif-item__mark { opacity: 1; }
+}
+
+/* ── Projects and Memory tables ──────────────────────────────────────── */
+@media (hover: hover) and (pointer: fine) {
+  .db-layout .ui-table tbody tr .pj-edit-btn { opacity: 0; transition: opacity var(--dur-fast, 150ms) ease-out; }
+  .db-layout .ui-table tbody tr:is(:hover, :focus-within) .pj-edit-btn { opacity: 1; }
+}
+.db-layout :is(.pj-edit-btn, .mem-td-actions .ui-icon-btn) { border-color: transparent; background: transparent; box-shadow: none; }
+.db-layout :is(.pj-edit-btn, .mem-td-actions .ui-icon-btn):hover { background: var(--surface-hover); }
+/* Memory: the title column gets the width; the others shrink to their content (Attio). */
+@media (min-width: 641px) {
+  .db-layout .mem-data-table :is(.mem-col-category, .mem-col-source, .mem-col-time, .mem-col-actions) { width: 1%; white-space: nowrap; }
+  .db-layout .mem-data-table :is(th, td):not(:first-child) { padding-left: 12px; padding-right: 12px; }
+}
+.db-layout .mem-row-icon { width: 28px; height: 28px; border-radius: 8px; border: 0; }
+
+/* ── Ask Corely ──────────────────────────────────────────────────────── */
+/* "Sources" heading in sentence case; answer actions are quiet until pointed at (ChatGPT, Glean). */
+.db-layout .ac-r-source-label { text-transform: none; letter-spacing: -0.005em; font-size: 13px; color: var(--text-secondary); }
+.db-layout .ac-action-btn.ui-btn { color: var(--text-tertiary); font-weight: 500; font-size: 13px; height: 30px; padding: 0 8px; gap: 6px; }
+.db-layout .ac-action-btn.ui-btn:hover { color: var(--text-primary); }
+.db-layout .ac-action-btn.ui-btn svg { width: 15px; height: 15px; }
+/* Inline citations stay compact so punctuation doesn't wrap onto its own line. */
+.db-layout .ac-cite { max-width: 150px; height: 19px; margin: 0 0 0 3px; background: var(--surface-secondary); border-color: transparent; }
+
+/* ── Automations: templates are a list, not cards inside a card ──────── */
+@media (min-width: 1025px) {
+  .db-layout .wf-sidebar .wf-template-list { display: flex; flex-direction: column; gap: 0; padding: 0; }
+  .db-layout .wf-sidebar .wf-template-item {
+    flex-direction: row; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 20px; border: 0; border-radius: 0; border-top: 1px solid var(--divider); box-shadow: none;
+  }
+  .db-layout .wf-sidebar .wf-template-item:first-child { border-top: 0; }
+  .db-layout .wf-sidebar .wf-template-item:hover { background: var(--surface-hover); box-shadow: none; }
+  .db-layout .wf-sidebar .wf-template-item > .ui-btn { align-self: center; margin-left: 0; flex-shrink: 0; }
+}
+.db-layout .wf-template-item .wf-icon-box { background: var(--surface-secondary); border-color: transparent; box-shadow: none; }
+
+/* ── Settings section header: the nav already says where you are (Vercel) ─ */
+@media (min-width: 1025px) {
+  .db-layout .settings-section-head__eyebrow { display: none; }
+  .db-layout .settings-section-head__icon { display: none; }
+  .db-layout .settings-section-head .type-heading { font-size: 20px; line-height: 26px; font-weight: 650; letter-spacing: -0.02em; }
+  .db-layout .settings-section-head .type-subtitle { color: var(--text-tertiary); }
+}
+
+/* ── Disabled buttons read as unavailable, not as a faded brand colour (Linear) ─ */
+.db-layout .ui-btn--primary:disabled, .db-layout .ui-btn--primary[aria-disabled="true"] {
+  opacity: 1; background: var(--surface-secondary); color: var(--text-disabled, var(--text-tertiary));
+  border-color: var(--hairline); box-shadow: none;
+}
+.db-layout .hm-ask .ui-btn--primary:disabled { background: var(--surface-secondary); }
+
+/* ── Page canvas: no double gutters (desktop) ────────────────────────── */
+/* The shell's gutter plus each page's own 24px padding left about 56px empty on each side and a
+   36px band under the top bar. One 20px gutter now, and the page starts 20px under the top bar.
+   Vertical padding still totals 30px, which Ask Corely's full-height layout relies on. */
+@media (min-width: 1025px) {
+  .db-layout { --db-page-gutter: 20px; }
+  .db-layout .db-page-wrapper { padding: calc(var(--db-topbar-h) + 20px) var(--db-page-gutter) 10px; }
+  .db-layout .db-content { padding: 0 0 20px; gap: 20px; }
+  .db-layout .db-content.ac-page { padding: 0; }
+}
+
+/* ── Ask Corely: answer format ───────────────────────────────────────── */
+/* Reading rhythm closer to Claude, ChatGPT and Perplexity: 15px body with 1.65 line height,
+   section headings that separate clearly, and lists that breathe. */
+@media (min-width: 1025px) {
+  .db-layout .ac-md { font-size: 15px; line-height: 25px; }
+  .db-layout .ac-md > * + * { margin-top: 14px; }
+  .db-layout .ac-md > p:first-child { font-size: 15.5px; }
+  .db-layout .ac-md :is(h1, h2, h3) { font-size: 15.5px; line-height: 22px; font-weight: 650; letter-spacing: -0.01em; }
+  .db-layout .ac-md > * + :is(h1, h2, h3) { margin-top: 24px; }
+  .db-layout .ac-md > :is(h1, h2, h3) + * { margin-top: 8px; }
+  .db-layout .ac-md li + li { margin-top: 6px; }
+  .db-layout .ac-md :is(ul, ol) { padding-left: 22px; }
+  .db-layout .ac-md li::marker { color: var(--text-tertiary); font-weight: 500; }
+  .db-layout .ac-md code { font-size: 13px; padding: 1px 5px; border-radius: 5px; }
+}
+/* Inline citations are small numbered markers (logo + number); the title is in the hover preview.
+   Long titles inside the sentence broke lines and pushed punctuation onto its own line. */
+.db-layout .ac-cite {
+  height: 18px; max-width: none; padding: 0 5px 0 4px; gap: 3px; margin: 0 0 0 2px;
+  vertical-align: 2px; border-radius: 6px; border-color: transparent; background: var(--surface-secondary);
+}
+.db-layout .ac-cite-title { display: none; }
+.db-layout .ac-cite-num { font-size: 11px; color: var(--text-secondary); }
+.db-layout .ac-cite-wrap + .ac-cite-wrap .ac-cite { margin-left: 2px; }
+
+/* ── Ask Corely: sources ─────────────────────────────────────────────── */
+/* Cards that tell you whether to trust and open them: origin and date, the title, the passage
+   that was used, and freshness. White cards with a hairline, not grey wells. */
+.db-layout .ac-r-source-label { font-size: 13px; letter-spacing: -0.005em; text-transform: none; color: var(--text-secondary); font-weight: 600; }
+.db-layout .ac-source-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.db-layout .ac-r-source-badge {
+  flex-direction: column; align-items: stretch; gap: 6px; height: 100%;
+  padding: 12px 14px; background: var(--surface); border: 1px solid var(--hairline); border-radius: 12px; box-shadow: none;
+}
+.db-layout .ac-r-source-badge:hover, .db-layout .ac-r-source-badge[aria-expanded="true"] {
+  background: var(--surface); border-color: var(--border-strong); box-shadow: var(--shadow-sm); transform: none;
+}
+.db-layout .ac-source-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.db-layout .ac-source-num {
+  min-width: 18px; height: 18px; border-radius: 5px; font-size: 11px;
+  background: var(--accent-soft); border-color: transparent; color: var(--accent-text);
+}
+.db-layout .ac-source-type { flex: 1 1 auto; min-width: 0; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+.db-layout .ac-source-origin { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-layout .ac-source-date { flex-shrink: 0; font-size: 12px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.db-layout .ac-source-main { gap: 4px; flex: 1 1 auto; }
+.db-layout .ac-source-title { font-size: 14px; line-height: 20px; font-weight: 600; }
+.db-layout .ac-source-snippet {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 12.5px; line-height: 18px; color: var(--text-tertiary);
+}
+.db-layout .ac-source-meta { margin-top: auto; padding-top: 4px; }
+.db-layout .ac-source-kind { font-size: 12px; color: var(--text-tertiary); }
+.db-layout .ac-source-meta .ui-badge { font-size: 11.5px; }
+
+/* ── Sidebar ─────────────────────────────────────────────────────────── */
+/* Denser, quieter navigation in the spirit of Linear, Notion and Attio: 32px rows, 17px icons,
+   secondary text that darkens on hover, and a selected row drawn as a raised white pill (the
+   brand colour stays on its icon). The toggle is a custom panel glyph whose chevron points the
+   way the sidebar will move, so it no longer rotates as a whole. Ctrl/⌘ + \ toggles it. */
+@media (min-width: 1025px) {
+  .db-layout .db-sidebar-header { padding: 0 10px 0 16px; }
+  .db-layout .db-logo-tile { width: 28px; height: 28px; border-radius: 8px; }
+  .db-layout .db-logo-text { font-size: 15px; font-weight: 650; letter-spacing: -0.015em; }
+
+  .db-layout .db-collapse-btn { width: 30px; height: 30px; border-radius: 8px; color: var(--icon-tertiary, var(--text-tertiary)); }
+  .db-layout .db-collapse-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
+  .db-layout .db-collapse-btn:focus-visible { outline: 2px solid var(--accent-fill); outline-offset: 1px; }
+  html[data-sidebar="collapsed"] .db-layout .db-collapse-btn,
+  html[data-sidebar="collapsed"] .db-collapse-btn { transform: none; }
+  .db-collapse-icon { display: block; }
+  .db-collapse-icon__pane { transition: opacity 180ms ease-out; opacity: 0.9; }
+  html[data-sidebar="collapsed"] .db-collapse-icon__pane { opacity: 0.35; }
+  .db-collapse-btn:hover .db-collapse-icon__pane { opacity: 1; }
+
+  .db-layout .db-nav { padding: 8px 10px 10px; }
+  .db-layout .db-nav-section { gap: 1px; }
+  .db-layout .db-nav-section + .db-nav-section { margin-top: 14px; }
+  .db-layout .db-nav-section-label {
+    padding: 0 10px 4px; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--text-tertiary);
+  }
+  .db-layout .db-nav-item {
+    height: 32px; min-height: 32px; padding: 0 10px; gap: 10px; border-radius: 8px;
+    font-size: 14px; font-weight: 500; color: var(--text-secondary);
+    transition: background-color 120ms ease-out, color 120ms ease-out;
+  }
+  .db-layout .db-nav-item svg { width: 17px; height: 17px; color: var(--text-tertiary); }
+  .db-layout .db-nav-item:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); color: var(--text-primary); }
+  .db-layout .db-nav-item:hover svg { color: var(--text-secondary); }
+  .db-layout .db-nav-item:active { transform: none; }
+  .db-layout .db-nav-item.active,
+  .db-layout .db-nav-item.active:hover { background: transparent; color: var(--text-primary); font-weight: 600; }
+  .db-layout .db-nav-item.active svg { color: var(--accent-text); }
+  .db-layout .db-nav-active {
+    border-radius: 8px; background: var(--surface);
+    box-shadow: 0 0 0 1px var(--hairline), 0 1px 2px rgba(16, 24, 40, 0.06);
+  }
+  .dark .db-layout .db-nav-active { background: color-mix(in srgb, var(--text-primary) 9%, transparent); box-shadow: 0 0 0 1px var(--hairline); }
+  .db-layout .db-nav-count {
+    min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; font-weight: 600;
+    background: var(--warning-soft); color: var(--warning);
+  }
+
+  .db-layout .db-ws-card { padding: 6px 8px 6px 6px; border-radius: 10px; }
+  .db-layout .db-ws-card:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+
+  .db-layout .db-sidebar-footer { padding-top: 8px; }
+  .db-layout .db-plan-row { font-size: 12.5px; }
+  .db-layout .db-user-row { border-radius: 8px; }
+  .db-layout .db-user-row:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+  .db-layout .db-user-avatar { width: 30px; height: 30px; font-size: 13px; }
+  .db-layout .db-logout-btn { width: 30px; height: 30px; border-radius: 8px; color: var(--text-tertiary); }
+  .db-layout .db-logout-btn:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); color: var(--text-primary); }
+
+  /* Collapsed rail: centred 36px squares, a short divider between groups, and the toggle under the logo. */
+  html[data-sidebar="collapsed"] .db-layout .db-sidebar-header { padding: 14px 0 8px; gap: 10px; }
+  html[data-sidebar="collapsed"] .db-layout .db-nav { padding: 8px 12px 10px; }
+  html[data-sidebar="collapsed"] .db-layout .db-nav-item { height: 36px; min-height: 36px; width: 36px; margin: 0 auto; }
+  html[data-sidebar="collapsed"] .db-layout .db-nav-section + .db-nav-section { margin: 10px 8px 0; padding-top: 10px; }
+}
+
+/* A sentence's last word, its full stop and its citation chips wrap as one unit (MarkdownAnswer
+   groups them), so a chip never starts a line and punctuation never sits alone. */
+.ac-cite-run { white-space: nowrap; }
+.ac-cite-run .ac-preview { white-space: normal; }
+
+/* ── Pagination inside cards ─────────────────────────────────────────── */
+/* Card footers already have padding and a divider, so the control drops its own padding there. */
+.db-layout .settings-pagination .ui-pagination,
+.db-layout .in-table-footer .ui-pagination { padding: 0; flex: 1 1 auto; }
+.db-layout .in-table-footer__checked { color: var(--text-tertiary); }
+.db-layout .pj-more .ui-pagination { padding: 8px 4px; }
+/* Under a page-level list or table, the control sits close to it rather than a full gap away. */
+@media (min-width: 1025px) {
+  .db-layout .db-content > .ui-pagination,
+  .db-layout .src-main > .ui-pagination { margin-top: -10px; padding: 0 4px; }
+}
+
+/* Settings used its own 24px padding inside the shell's 20px gutter (44px each side). One gutter, like every page. */
+@media (min-width: 1025px) {
+  .db-layout .settings-outer { padding: 0 0 20px; }
+}
