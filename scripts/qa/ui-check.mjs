@@ -40,6 +40,7 @@ const DASHBOARD_PAGES = [
   "/dashboard/notifications",
   "/dashboard/settings/workspace",
   "/dashboard/settings/members",
+  "/dashboard/settings/ai",
   "/dashboard/settings/billing",
   "/dashboard/settings/audit-logs",
   "/dashboard/profile",
