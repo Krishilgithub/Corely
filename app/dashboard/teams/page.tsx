@@ -27,6 +27,7 @@ import { ActionSheet, MoreButton } from "@/app/dashboard/components/mobile/Actio
 import { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "../components/DataTable";
 import { PageHeader } from "@/components/ui/page-header";
+import { MoreMenu } from "@/components/ui/more-menu";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { StatTile } from "@/components/ui/stat-tile";
 import { trackSpotlight } from "@/components/ui/fx";
@@ -496,16 +497,23 @@ export default function TeamsPage() {
           )
         ) : (
           <>
-            <button type="button" className="ui-btn ui-btn--secondary" onClick={handleExportCSV} disabled={teams.length === 0}>
-              <Download size={16} aria-hidden="true" />
-              Export CSV
-            </button>
+            {canManage ? (
+              /* The less-used actions sit behind "…", so the header keeps one secondary and one primary button. */
+              <MoreMenu
+                label="More team actions"
+                items={[
+                  { label: "Members and roles", icon: <Shield aria-hidden="true" />, href: "/dashboard/settings/members" },
+                  { label: "Export CSV", icon: <Download aria-hidden="true" />, disabled: teams.length === 0, onSelect: handleExportCSV },
+                ]}
+              />
+            ) : (
+              <button type="button" className="ui-btn ui-btn--secondary" onClick={handleExportCSV} disabled={teams.length === 0}>
+                <Download size={16} aria-hidden="true" />
+                Export CSV
+              </button>
+            )}
             {canManage && (
               <>
-                <Link href="/dashboard/settings/members" className="ui-btn ui-btn--secondary">
-                  <Shield size={16} aria-hidden="true" />
-                  Members and roles
-                </Link>
                 <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setShowInviteModal(true)}>
                   <UserPlus size={16} aria-hidden="true" />
                   Invite member

@@ -19,6 +19,7 @@ import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
 import { Toaster } from "sonner";
 import { CommandPalette } from "./components/CommandPalette";
+import { GlobalShortcuts } from "./components/GlobalShortcuts";
 import { ConfirmProvider } from "@/components/ui/confirm";
 import MobileTopBar from "./components/mobile/MobileTopBar";
 import { MobileChrome, PageShell } from "./components/mobile/MobileShell";
@@ -58,6 +59,7 @@ export default function DashboardLayout({
           }}
         />
         <CommandPalette />
+        <GlobalShortcuts />
       </div>
     </ConfirmProvider>
   );

@@ -236,3 +236,6 @@
 }
 
 /* Notion and Linear marks are black; keep them visible on the dark palette. */
+/* Shortcut hint (G then key), right-aligned like a menu shortcut. */
+.cmdk-palette .cmdk-item-kbd { margin-left: auto; padding-left: 12px; }
+.cmdk-palette .cmdk-item-kbd .ui-kbd { background: var(--surface-secondary); border-color: transparent; }
