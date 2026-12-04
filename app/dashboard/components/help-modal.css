@@ -27,3 +27,10 @@
 @media (prefers-reduced-motion: reduce) {
   .hm-help .db-help-resource:hover .hm-help-chevron { transform: none; }
 }
+/* "Go to" shortcuts: two columns, so ten pages stay short. */
+.hm-help .hm-help-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0; }
+.hm-help .hm-help-grid .db-help-row:nth-child(odd) { border-right: 1px solid var(--hairline); }
+.hm-help .db-help-keys .ui-kbd-group .ui-kbd { background: var(--surface); }
+.hm-help .hm-help-grid .db-help-row:nth-last-child(2):nth-child(odd) { border-bottom: none; }
+.hm-help .db-help-group + .db-help-group { margin-top: 14px; }
+.hm-help .db-help-group-title { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text-secondary); margin: 0 0 6px; }
