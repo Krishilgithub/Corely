@@ -685,6 +685,7 @@
 .src-webhook__errors { margin: 6px 0 0; padding-left: 16px; color: var(--text-secondary); }
 .src-webhook__fields { display: flex; flex-direction: column; border: 1px solid var(--hairline); border-radius: var(--radius-md, 10px); }
 .src-webhook__field { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 12px; }
+.src-webhook__label { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
 .src-webhook__field + .src-webhook__field { border-top: 1px solid var(--hairline); }
 .src-webhook__value { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .src-webhook__value code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12.5px; color: var(--text-primary); }

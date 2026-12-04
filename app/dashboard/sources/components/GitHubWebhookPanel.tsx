@@ -106,7 +106,7 @@ export function GitHubWebhookPanel({ sourceId }: { sourceId: string }) {
 
   const field = (key: string, label: string, value: string, opts: { secret?: boolean } = {}) => (
     <div className="src-webhook__field">
-      <span className="type-label">{label}</span>
+      <span className="src-webhook__label">{label}</span>
       <div className="src-webhook__value">
         <code className={opts.secret && !showSecret ? "is-masked" : undefined}>
           {opts.secret && !showSecret ? "•".repeat(24) : value}
@@ -174,7 +174,7 @@ export function GitHubWebhookPanel({ sourceId }: { sourceId: string }) {
         {field("type", "Content type", data.contentType)}
         {field("secret", "Secret", data.secret, { secret: true })}
         <div className="src-webhook__field">
-          <span className="type-label">Events</span>
+          <span className="src-webhook__label">Events</span>
           <div className="src-webhook__events">
             {data.events.map((e) => (
               <span key={e} className="ui-badge ui-badge--neutral">
