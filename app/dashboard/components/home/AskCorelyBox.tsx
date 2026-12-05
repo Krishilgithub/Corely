@@ -7,6 +7,7 @@ import { ArrowRight, Info, Sparkles, CornerDownLeft } from "lucide-react";
 import { GlowBorder } from "@/components/ui/fx";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { suggestionSource } from "./ask-suggestions";
+import type { HomeSuggestion } from "../../dashboard-data";
 
 // Home's quick question box (the hero). Submitting opens Ask Corely with the question,
 // which starts a new chat and sends it (see the /dashboard/ask-corely?q= contract).
@@ -15,12 +16,15 @@ export default function AskCorelyBox({
   sourcesConnected,
   hasIndexedContent,
   canConnectSources,
+  fromContent = false,
 }: {
-  suggestions: string[];
+  suggestions: HomeSuggestion[];
   sourcesConnected: number;
   // True once any source has finished a sync or any document is indexed.
   hasIndexedContent: boolean;
   canConnectSources: boolean;
+  /** The first suggestions were written from the user's own recent documents. */
+  fromContent?: boolean;
 }) {
   const router = useRouter();
   const [question, setQuestion] = useState("");
@@ -90,24 +94,25 @@ export default function AskCorelyBox({
               <p id={hintId} className="hm-ask-hint">
                 <Info aria-hidden="true" />
                 <span>
-                  Nothing is indexed yet, so answers will be empty.{" "}
-                  <Link href="/dashboard/sources" className="db-inline-link">Run Sync now in Sources</Link> first.
+                  Corely is still indexing your first source, so answers may be empty for a few minutes.{" "}
+                  <Link href="/dashboard/sources" className="db-inline-link">See progress in Sources</Link>
                 </span>
               </p>
             )}
             <div className="hm-ask-foot">
               {suggestions.length > 0 && (
-                <div className="hm-ask-suggestions" role="group" aria-label="Suggested questions">
+                <div className="hm-ask-suggestions" role="group" aria-label={fromContent ? "Questions from your documents" : "Suggested questions"}>
+                  {fromContent && <span className="hm-ask-from">From your documents</span>}
                   {suggestions.map((s) => {
-                    const source = suggestionSource(s);
+                    const source = s.source ?? suggestionSource(s.text);
                     return (
-                      <button key={s} type="button" className="hm-ask-chip" onClick={() => ask(s)}>
+                      <button key={s.text} type="button" className="hm-ask-chip" onClick={() => ask(s.text)}>
                         {source ? (
                           <SourceLogo type={source} size={12} tileSize={20} />
                         ) : (
                           <Sparkles className="hm-ask-chip-icon" aria-hidden="true" />
                         )}
-                        <span>{s}</span>
+                        <span>{s.text}</span>
                       </button>
                     );
                   })}

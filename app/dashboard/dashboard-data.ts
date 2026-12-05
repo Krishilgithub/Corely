@@ -5,6 +5,10 @@ import { canManageSource, getVisibleSourceIds } from "@/lib/source-access";
 import { chatReadWhere } from "@/lib/chat-access";
 import { sanitizeNotificationText } from "@/app/api/notifications/sanitize";
 import { activeMemberWhere } from "@/app/api/workspace/members/helpers";
+import { documentAclWhere, getDocumentAccessContext } from "@/lib/document-access";
+import { questionsFromDocuments, type HomeSuggestion } from "@/lib/first-run";
+
+export type { HomeSuggestion };
 
 // Server-only helper. It builds everything the dashboard home shows from real
 // database rows. Both app/dashboard/page.tsx and GET /api/dashboard use it.
@@ -92,18 +96,36 @@ const GENERIC_QUESTIONS = [
   "Who owns our onboarding process?",
 ];
 
-function suggestedQuestions(types: string[]): string[] {
-  const picked: string[] = [];
+/**
+ * Suggested questions: ones written from the user's own recent documents first (guided first run),
+ * then questions about the connected tools, then general ones, up to four.
+ */
+function suggestedQuestions(types: string[], fromContent: HomeSuggestion[]): HomeSuggestion[] {
+  const picked: HomeSuggestion[] = fromContent.slice(0, 4);
+  const has = (text: string) => picked.some((p) => p.text === text);
   for (const t of types) {
+    if (picked.length >= 3) break;
     const q = QUESTIONS_BY_SOURCE[t];
-    if (q && !picked.includes(q)) picked.push(q);
-    if (picked.length === 3) break;
+    if (q && !has(q)) picked.push({ text: q, source: t });
   }
   for (const q of GENERIC_QUESTIONS) {
     if (picked.length >= 4) break;
-    picked.push(q);
+    if (!has(q)) picked.push({ text: q, source: null });
   }
   return picked.slice(0, 4);
+}
+
+/** Recent documents the user may open, newest first, for questions drawn from their own content. */
+async function recentReadableDocuments(accessUser: Parameters<typeof getDocumentAccessContext>[0]) {
+  const ctx = await getDocumentAccessContext(accessUser);
+  if (ctx.sourceIds.length === 0) return [];
+  const rows = await prisma.document.findMany({
+    where: { AND: [documentAclWhere(ctx), { indexStatus: "indexed" }] },
+    orderBy: [{ sourceUpdatedAt: { sort: "desc", nulls: "last" } }, { indexedAt: "desc" }],
+    take: 40,
+    select: { title: true, fileType: true, source: { select: { type: true } } },
+  });
+  return rows.map((r) => ({ title: r.title, fileType: r.fileType, sourceType: r.source.type }));
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -244,6 +266,7 @@ export async function getDashboardData(opts: {
   // Connectors write lowercase ("error"), so compare without case.
   const errorSources = shownSources.filter((s) => (s.status || "").toLowerCase() === "error").length;
   const hasFinishedSync = sources.some((s) => s.lastSyncedAt) || totalDocuments > 0;
+  const contentQuestions = totalDocuments > 0 ? questionsFromDocuments(await recentReadableDocuments(accessUser)) : [];
 
   // ── Activity feed: real events only ──
   const sourceById = new Map(shownSources.map((s) => [s.id, s]));
@@ -301,7 +324,7 @@ export async function getDashboardData(opts: {
     {
       id: "sync",
       title: "Finish a first sync",
-      desc: "Open Sources and press Sync now. Syncs run when you start them.",
+      desc: "Corely starts indexing as soon as a source is connected. Watch it here.",
       done: hasFinishedSync,
       href: "/dashboard/sources",
       allowed: can.manageSources,
@@ -315,20 +338,20 @@ export async function getDashboardData(opts: {
       allowed: true,
     },
     {
-      id: "project",
-      title: "Create a project",
-      desc: "Group the documents and memory for one piece of work.",
-      done: projectsCount > 0,
-      href: "/dashboard/projects",
-      allowed: can.manageProjects,
-    },
-    {
       id: "invite",
       title: "Invite a teammate",
       desc: "Let others ask questions across the same sources.",
       done: usersCount > 1,
       href: "/dashboard/teams?invite=1",
       allowed: can.invite,
+    },
+    {
+      id: "project",
+      title: "Create a project",
+      desc: "Group the documents and memory for one piece of work.",
+      done: projectsCount > 0,
+      href: "/dashboard/projects",
+      allowed: can.manageProjects,
     },
   ];
 
@@ -371,7 +394,12 @@ export async function getDashboardData(opts: {
       memories: memoriesCount,
     },
     onboarding,
-    suggestedQuestions: suggestedQuestions(shownSources.filter((s) => visibleSet.has(s.id)).map((s) => s.type)),
+    suggestedQuestions: suggestedQuestions(
+      shownSources.filter((s) => visibleSet.has(s.id)).map((s) => s.type),
+      contentQuestions
+    ),
+    /** True when the suggestions start with questions written from the user's own documents. */
+    suggestionsFromContent: contentQuestions.length > 0,
     sources: homeSources,
     recentQuestions,
     insights: allInsights ? allInsights.slice(0, 4) : null,

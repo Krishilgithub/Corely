@@ -94,6 +94,8 @@ export interface PendingPrompt {
   /** Unique per request, so the same question can be sent again later but never twice. */
   id: number;
   text: string;
+  /** Limit this question (and the composer after it) to these sources. */
+  sourceIds?: string[];
 }
 
 // ─── Preset Prompts ───────────────────────────────────────────────────────────
@@ -696,7 +698,18 @@ export default function AskMain({
       abortRef.current?.abort();
       busyRef.current = false;
     }
-    void send({ display: pendingPrompt.text, question: pendingPrompt.text });
+    const sourceIds = pendingPrompt.sourceIds;
+    void send({ display: pendingPrompt.text, question: pendingPrompt.text, ...(sourceIds ? { scopeIds: sourceIds } : {}) });
+    if (sourceIds) {
+      // Show the filter in the composer so follow-up questions stay on the same sources.
+      // Ids the user can't read are left out by /api/sources (and ignored by /api/ask).
+      apiFetch<{ sources: ScopeSource[] }>("/api/sources")
+        .then(({ sources }) => {
+          const picked = sources.filter((s) => sourceIds.includes(s.id));
+          if (picked.length) setScope(picked);
+        })
+        .catch(() => {});
+    }
   }, [pendingPrompt, onPromptConsumed, send]);
 
   // ─── File Attachment ─────────────────────────────────────────────────────────

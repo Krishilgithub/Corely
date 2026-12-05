@@ -37,6 +37,7 @@ model Workspace {
   jobs               Job[]
   syncRuns           SyncRun[]
   llmUsage           LlmUsage[]
+  answerMetrics      AnswerMetric[]
 
   // Wave 2: lifecycle, billing and identity
   deletionRequestedAt  DateTime?        @map("deletion_requested_at")
@@ -207,17 +208,50 @@ model ChatSession {
 }
 
 model ChatMessage {
-  id             String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  sessionId      String      @map("session_id") @db.Uuid
+  id             String        @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  sessionId      String        @map("session_id") @db.Uuid
   sender         String
   text           String
   sources        Json?
   feedback       String?
-  createdAt      DateTime    @default(now()) @map("created_at")
-  session        ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  feedbackReason String?     @map("feedback_reason")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  session        ChatSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  feedbackReason String?       @map("feedback_reason")
+  metric         AnswerMetric?
 
   @@map("chat_messages")
+}
+
+/// How one saved answer was produced (answer quality loop): speed, retrieval strength, citations and
+/// tokens. Written by /api/ask after the answer is saved; read by Settings → Answer quality, which joins
+/// chat_messages.feedback to compare helpful and unhelpful answers. Holds numbers only, never text.
+model AnswerMetric {
+  id               String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  workspaceId      String      @map("workspace_id") @db.Uuid
+  messageId        String      @unique @map("message_id") @db.Uuid
+  userId           String?     @map("user_id") @db.Uuid
+  outcome          String // answered | no_knowledge | refusal
+  totalMs          Int         @map("total_ms") // question received → answer saved
+  firstTokenMs     Int?        @map("first_token_ms") // question received → first answer text sent
+  retrievalMs      Int?        @map("retrieval_ms")
+  chunks           Int         @default(0) // passages retrieved
+  documents        Int         @default(0) // distinct documents offered as sources
+  topScore         Float?      @map("top_score") // best fused retrieval score (0..1)
+  cited            Int         @default(0) // sources the answer cites
+  invalidCitations Int         @default(0) @map("invalid_citations")
+  unverifiedQuotes Int         @default(0) @map("unverified_quotes")
+  inputTokens      Int         @default(0) @map("input_tokens")
+  outputTokens     Int         @default(0) @map("output_tokens")
+  cacheReadTokens  Int         @default(0) @map("cache_read_tokens")
+  model            String?
+  rewritten        Boolean     @default(false) // follow-up rewritten into a standalone query
+  embeddingFailed  Boolean     @default(false) @map("embedding_failed") // fell back to keyword search
+  createdAt        DateTime    @default(now()) @map("created_at")
+  message          ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  workspace        Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@map("answer_metrics")
 }
 
 model DocumentChunk {

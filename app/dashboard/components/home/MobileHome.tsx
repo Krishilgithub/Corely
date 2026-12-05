@@ -28,12 +28,13 @@ import {
 } from "lucide-react";
 import { ListGroup, ListIcon, ListRow, type ListTone } from "@/components/ui/list-group";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import FirstRunNext from "./FirstRunNext";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { haptic } from "@/lib/mobile";
 // Type-only import: dashboard-data.ts is server code.
-import type { DashboardData, HomeInsight, HomeSource, OnboardingStep } from "../../dashboard-data";
+import type { DashboardData, HomeInsight, HomeSource, HomeSuggestion, OnboardingStep } from "../../dashboard-data";
 import { SIGNAL_ICONS, priorityTone } from "../InsightsPanel";
 import { formatTimeAgo } from "../time-ago";
 import HomeInsightsCard from "./HomeInsightsCard";
@@ -147,7 +148,7 @@ function AskField({
   hasIndexedContent,
   canConnectSources,
 }: {
-  suggestions: string[];
+  suggestions: HomeSuggestion[];
   disabled: boolean;
   hasIndexedContent: boolean;
   canConnectSources: boolean;
@@ -212,16 +213,16 @@ function AskField({
             <p className="mh-hint">
               <Info aria-hidden="true" />
               <span>
-                Nothing is indexed yet, so answers will be empty.{" "}
-                <Link href="/dashboard/sources" className="db-inline-link">Sync a source</Link> first.
+                Corely is still indexing your first source, so answers may be empty for a few minutes.{" "}
+                <Link href="/dashboard/sources" className="db-inline-link">See progress</Link>
               </span>
             </p>
           )}
           {suggestions.length > 0 && (
             <div className="mh-chips" role="group" aria-label="Suggested questions">
               {suggestions.map((s) => (
-                <button key={s} type="button" className="mh-chip press" onClick={() => ask(s)}>
-                  {s}
+                <button key={s.text} type="button" className="mh-chip press" onClick={() => ask(s.text)}>
+                  {s.text}
                 </button>
               ))}
             </div>
@@ -492,6 +493,15 @@ export default function MobileHome({
   const syncStep = onboarding.find((s) => s.id === "sync");
   const connectStep = onboarding.find((s) => s.id === "connect");
 
+  const guide = (
+    <FirstRunNext
+      steps={onboarding}
+      sources={data.sources}
+      suggestions={data.suggestedQuestions}
+      fromContent={data.suggestionsFromContent}
+    />
+  );
+
   const ask = (
     <AskField
       suggestions={data.suggestedQuestions}
@@ -506,6 +516,7 @@ export default function MobileHome({
       <div className="db-home-phone mh">
         <Header greeting={greeting} firstName={firstName} firstRun />
         <Checklist steps={onboarding} />
+        {guide}
         {ask}
         <ActivityList data={data.activity} />
       </div>
@@ -515,9 +526,13 @@ export default function MobileHome({
   return (
     <div className="db-home-phone mh">
       <Header greeting={greeting} firstName={firstName} firstRun={false} />
+      {/* Until the first sync finishes, the guided steps come first (everything else is still zero). */}
+      {!syncStep?.done && <Checklist steps={onboarding} />}
+      {!syncStep?.done && guide}
       {ask}
       <Overview data={data} dateRange={dateRange} />
-      <Checklist steps={onboarding} />
+      {syncStep?.done && <Checklist steps={onboarding} />}
+      {syncStep?.done && guide}
       {data.insights && <HomeInsightsCard variant="list" />}
       {data.insights && <Signals data={data.insights} total={data.insightsTotal} />}
       <Questions data={data.recentQuestions} />

@@ -159,7 +159,7 @@ export default function SourcesRightSidebar({ statusHref }: { statusHref: (statu
             <span className="type-caption">Documents</span>
           </div>
           {!loaded && loading ? (
-            <p className="type-caption src-recent-empty">Loading…</p>
+            <div className="ui-skeleton src-rail-skel" role="status" aria-label="Loading sources" />
           ) : !loaded && sourcesError ? (
             <p className="type-caption src-recent-empty">Couldn&apos;t load sources.</p>
           ) : largest.length === 0 ? (

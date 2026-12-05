@@ -935,3 +935,7 @@
   .in-rail { grid-template-columns: minmax(0, 1fr); }
   .in-rail__section + .in-rail__section { border-left: none; border-top: 1px solid var(--hairline); }
 }
+
+/* Side-card loading placeholders (same shimmer as the rest of the app, no "Loading..." text). */
+.in-side-skel { display: block; height: 14px; width: 60%; border-radius: 6px; margin: 4px 0; }
+.in-side-skel--chart { height: 140px; width: 100%; border-radius: 10px; margin-top: 12px; }

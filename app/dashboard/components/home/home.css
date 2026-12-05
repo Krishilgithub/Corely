@@ -131,6 +131,7 @@
   gap: 12px 16px;
 }
 .hm-ask-suggestions { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.hm-ask-from { display: inline-flex; align-items: center; min-height: 32px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 .hm-ask-chip {
   display: inline-flex;
   align-items: center;

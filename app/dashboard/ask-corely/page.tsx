@@ -7,6 +7,14 @@ import { useIsCompact } from "@/lib/mobile";
 import AskMain, { type PendingPrompt } from "./components/AskMain";
 import AskRightSidebar from "./components/AskRightSidebar";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** "&source=" ids from a link (comma separated, at most 20), or undefined for none. */
+function parseSourceIds(raw: string | null): string[] | undefined {
+  const ids = (raw ?? "").split(",").map((s) => s.trim()).filter((s) => UUID.test(s)).slice(0, 20);
+  return ids.length ? ids : undefined;
+}
+
 // useSearchParams needs a Suspense boundary in Next 15.
 export default function AskCorelyPage() {
   return (
@@ -25,6 +33,8 @@ function AskCorelyContent() {
 
   // "?q=" comes from links elsewhere (Topbar, command palette, Insights, ...).
   const urlQuestion = searchParams.get("q")?.trim() || null;
+  // "&source=<id>" (from "Ask about this source") limits that question to one source.
+  const urlSource = searchParams.get("source");
   const handledQuestion = useRef<string | null>(null);
   const promptCounter = useRef(0);
 
@@ -65,7 +75,9 @@ function AskCorelyContent() {
     handledQuestion.current = urlQuestion;
     setActiveSessionId(null);
     promptCounter.current += 1;
-    setPendingPrompt({ id: promptCounter.current, text: urlQuestion });
+    setPendingPrompt({ id: promptCounter.current, text: urlQuestion, sourceIds: parseSourceIds(urlSource) });
+    // urlSource always arrives with urlQuestion, so the question alone decides when to send.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlQuestion]);
 
   // "?new=1": start a fresh, empty conversation, then tidy "new" (and any old session) out of the URL.
