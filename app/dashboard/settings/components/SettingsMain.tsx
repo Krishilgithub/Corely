@@ -3,6 +3,7 @@
 import WorkspaceTab from "./WorkspaceTab";
 import MembersTab from "./MembersTab";
 import AiTab from "./AiTab";
+import AnswerQualityTab from "./AnswerQualityTab";
 import SecurityTab from "./SecurityTab";
 import ApiKeysTab from "./ApiKeysTab";
 import AuditLogTab from "./AuditLogTab";
@@ -17,6 +18,8 @@ export default function SettingsMain({ currentTabSlug }: { currentTabSlug: strin
       return <MembersTab />;
     case "ai":
       return <AiTab />;
+    case "quality":
+      return <AnswerQualityTab />;
     case "security":
       return <SecurityTab />;
     case "api-keys":

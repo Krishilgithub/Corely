@@ -1,4 +1,4 @@
-import { Bot, Building2, CreditCard, Database, FileClock, Fingerprint, Key, Shield, Users, type LucideIcon } from "lucide-react";
+import { Bot, Building2, CreditCard, Database, FileClock, Fingerprint, Gauge, Key, Shield, Users, type LucideIcon } from "lucide-react";
 import type { ListTone } from "@/components/ui/list-group";
 
 /** Section titles of the computer mini-nav, in order. */
@@ -28,6 +28,7 @@ export const SETTINGS_TABS: SettingsTab[] = [
   { slug: "workspace", label: "Workspace", icon: Building2, group: "Workspace", tone: "blue", section: "Workspace" },
   { slug: "members", label: "Members", icon: Users, group: "Workspace", tone: "green", section: "People & access" },
   { slug: "ai", label: "AI", icon: Bot, group: "Workspace", tone: "violet", section: "Workspace" },
+  { slug: "quality", label: "Answer quality", icon: Gauge, group: "Workspace", tone: "amber", section: "Workspace" },
   { slug: "billing", label: "Billing", icon: CreditCard, group: "Workspace", tone: "green", section: "Billing & usage" },
   { slug: "data", label: "Data & privacy", icon: Database, group: "Workspace", tone: "teal", section: "Data & compliance" },
   { slug: "security", label: "Security", icon: Shield, group: "Security & access", tone: "slate", section: "Security" },

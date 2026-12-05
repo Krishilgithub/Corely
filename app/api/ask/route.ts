@@ -18,6 +18,7 @@ import {
   wrapSource,
 } from "@/lib/prompt-safety";
 import { hybridSearch, resolveRetrievalScope, type RetrievedChunk } from "@/lib/retrieval";
+import { recordAnswerMetric } from "@/lib/answer-metrics";
 import { generateEmbedding } from "@/lib/embeddings";
 import { formatMemoriesForPrompt, searchMemories, type MemoryHit } from "@/lib/memory";
 import { buildHistory, rewriteQuery } from "@/lib/retrieval/rewrite";
@@ -126,6 +127,8 @@ interface DocGroup {
 
 export async function POST(request: NextRequest) {
   let turnSpan: Span | undefined;
+  // Answer quality loop: timings for answer_metrics (lib/answer-metrics.ts).
+  const startedAt = Date.now();
   try {
     const { user, workspace } = await auth();
 
@@ -214,6 +217,7 @@ export async function POST(request: NextRequest) {
     // AI-18: tools for this user (read-only lookups always; action proposals with workflows:run).
     const agent = await prepareAskAgent(user);
 
+    const retrievalStartedAt = Date.now();
     const retrieval = await tracer.startActiveSpan(
       "agent.retrieve",
       { attributes: { "openinference.span.kind": "RETRIEVER", "corely.sources.in_scope": scopedSourceIds.length } },
@@ -265,6 +269,17 @@ export async function POST(request: NextRequest) {
       }
     );
     const chunks = retrieval.chunks;
+    const retrievalMs = Date.now() - retrievalStartedAt;
+    const topScore = chunks.length ? Math.max(...chunks.map((c) => c.score)) : null;
+    const metricBase = {
+      workspaceId,
+      userId: user.id,
+      retrievalMs,
+      chunks: chunks.length,
+      topScore,
+      rewritten: retrieval.query !== question,
+      embeddingFailed: retrieval.diagnostics.embeddingFailed,
+    };
 
     // Organisational memory relevant to the question (AI-09): memory visibility and the document
     // ACLs of memories extracted from documents are applied by searchMemories; project-scoped when
@@ -296,6 +311,7 @@ export async function POST(request: NextRequest) {
                 data: { sessionId, sender: "corely", text: noKnowledgeText, sources: [] },
               });
               send({ type: "message_id", id: saved.id });
+              await recordAnswerMetric({ ...metricBase, messageId: saved.id, outcome: "no_knowledge", totalMs: Date.now() - startedAt });
               const session = await prisma.chatSession.findUnique({ where: { id: sessionId }, select: { title: true } });
               await prisma.chatSession.update({
                 where: { id: sessionId },
@@ -449,9 +465,15 @@ export async function POST(request: NextRequest) {
     let streamedModel: string = model;
     let streamedUsage = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
     let usageRecorded = false;
+    // Tokens across every tool round, for answer_metrics.
+    const answerTokens = { input: 0, output: 0, cacheRead: 0 };
+    let firstTokenAt: number | null = null;
     const recordUsage = async (usage: typeof streamedUsage, usedModel: string) => {
       if (usageRecorded) return;
       usageRecorded = true;
+      answerTokens.input += usage.input_tokens;
+      answerTokens.output += usage.output_tokens;
+      answerTokens.cacheRead += usage.cache_read_input_tokens;
       await recordLlmUsage({ ...usageCtx, feature: "ask", model: usedModel, usage });
     };
     const proposalIds: string[] = [];
@@ -476,6 +498,7 @@ export async function POST(request: NextRequest) {
         };
         const emitText = (text: string) => {
           if (!text) return;
+          if (firstTokenAt === null) firstTokenAt = Date.now();
           fullAnswer += text;
           send({ type: "text", text });
         };
@@ -583,6 +606,21 @@ export async function POST(request: NextRequest) {
               data: { sessionId, sender: "corely", text: check.text, sources: JSON.parse(JSON.stringify(sources)) },
             });
             send({ type: "message_id", id: saved.id });
+            await recordAnswerMetric({
+              ...metricBase,
+              messageId: saved.id,
+              outcome: final?.stop_reason === "refusal" ? "refusal" : "answered",
+              totalMs: Date.now() - startedAt,
+              firstTokenMs: firstTokenAt === null ? null : firstTokenAt - startedAt,
+              documents: baseSources.length,
+              cited: check.cited.length,
+              invalidCitations: check.invalid.length,
+              unverifiedQuotes: unverified.length,
+              inputTokens: answerTokens.input,
+              outputTokens: answerTokens.output,
+              cacheReadTokens: answerTokens.cacheRead,
+              model: final?.model ?? streamedModel,
+            });
             await attachProposalsToMessage(proposalIds, saved.id, workspaceId);
             const session = await prisma.chatSession.findUnique({ where: { id: sessionId }, select: { title: true } });
             await prisma.chatSession.update({

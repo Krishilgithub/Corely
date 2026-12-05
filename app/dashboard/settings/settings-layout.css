@@ -1289,3 +1289,12 @@ label.settings-row { cursor: pointer; }
   text-underline-offset: 2px;
 }
 .settings-table-scroll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-md); }
+
+/* ── Answer quality tab ── */
+.aq-toolbar { display: flex; justify-content: flex-end; }
+.aq-value { font-size: 15px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.aq-flip { transform: rotate(180deg); }
+.aq-insight { margin: 0; padding: 14px 20px; border-top: 1px solid var(--hairline); font-size: 13px; line-height: 19px; color: var(--text-primary); }
+.aq-insight--muted { color: var(--text-secondary); }
+@media (max-width: 640px) { .aq-toolbar { justify-content: stretch; } .aq-toolbar > * { width: 100%; } }
+.aq-card-head { padding: 16px 20px; border-bottom: 1px solid var(--hairline); }
