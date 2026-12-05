@@ -967,7 +967,8 @@ label.settings-row { cursor: pointer; }
   overflow-x: auto;
   white-space: pre;
 }
-.settings-code--wrap { white-space: pre-wrap; word-break: break-all; padding-right: 48px; }
+/* Shell examples keep their own line breaks (each ends in a backslash) and scroll sideways on phones instead of breaking mid-word. */
+.settings-code--wrap { white-space: pre; padding-right: 48px; }
 .settings-code-wrap { position: relative; }
 .settings-code-copy { position: absolute; top: 8px; right: 8px; background: var(--surface); border: 1px solid var(--hairline); }
 

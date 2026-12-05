@@ -323,6 +323,10 @@
 @media (max-width: 640px) {
   .wf-sidebar { grid-template-columns: minmax(0, 1fr); }
   .wf-template-item { flex-wrap: wrap; }
+  /* Phones: one template per row, with Use on the right like a list row. */
+  .wf-sidebar .wf-template-list { grid-template-columns: minmax(0, 1fr); }
+  .wf-sidebar .wf-template-item { flex-direction: row; flex-wrap: nowrap; align-items: center; }
+  .wf-sidebar .wf-template-item > .ui-btn { align-self: center; margin-left: 0; flex-shrink: 0; }
 
   /* Phones: workflow, then actions. Trigger and status move under the name. */
   .wf-table .wf-col-trigger,

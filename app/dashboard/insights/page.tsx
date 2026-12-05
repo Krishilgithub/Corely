@@ -540,7 +540,7 @@ export default function InsightsPage() {
                         <span className="in-legend-name">{d.name}</span>
                       </li>
                     ))}
-                    {pieData.length === 0 && <li className="type-caption">{firstLoad ? "Loading..." : "No signals"}</li>}
+                    {pieData.length === 0 && <li className="type-caption">{firstLoad ? <span className="ui-skeleton in-side-skel" role="status" aria-label="Loading" /> : "No signals yet."}</li>}
                   </ul>
                 </div>
               </div>
@@ -551,7 +551,7 @@ export default function InsightsPage() {
                 </div>
                 <p className="type-caption">Running totals of indexed documents and chats started, last 6 weeks.</p>
                 {!hasTimelineData ? (
-                  <p className="type-caption">{firstLoad ? "Loading..." : "No documents or chats yet."}</p>
+                  firstLoad ? <div className="ui-skeleton in-side-skel in-side-skel--chart" role="status" aria-label="Loading" /> : <p className="type-caption">No documents or chats yet.</p>
                 ) : (
                   <>
                     <div className="in-chart">
@@ -604,7 +604,7 @@ export default function InsightsPage() {
                   <h2 className="type-heading">By category</h2>
                 </div>
                 {categoryCounts.length === 0 ? (
-                  <p className="type-caption">{firstLoad ? "Loading..." : "No signals"}</p>
+                  firstLoad ? <div className="ui-skeleton in-side-skel" role="status" aria-label="Loading" /> : <p className="type-caption">No signals yet.</p>
                 ) : (
                   <ul className="in-progress-list">
                     {categoryCounts.map((cat) => {

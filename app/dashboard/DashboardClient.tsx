@@ -211,7 +211,7 @@ export default function DashboardClient({
         <PageHeader title={<>{greeting}, {firstName}</>} />
         <ErrorState
           title="We couldn't load your home page"
-          message={retrying ? "Trying again..." : "Something went wrong while counting your documents, sources and questions. Check your connection and try again."}
+          message={retrying ? "Trying again…" : "Something went wrong while counting your documents, sources and questions. Check your connection and try again."}
           onRetry={() => startRetry(() => router.refresh())}
         />
       </main>
