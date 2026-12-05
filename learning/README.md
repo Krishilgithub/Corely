@@ -89,6 +89,7 @@ One file per area, named `NN-area.md` (NN = wave, e.g. `10-auth-sessions.md`). U
 | [68-guided-first-run.md](68-guided-first-run.md) | Guided first run on Home: live indexing progress and first questions written from your own documents |
 | [69-answer-quality.md](69-answer-quality.md) | Answer quality loop: a metrics row per answer, Settings → Answer quality, golden retrieval questions in CI |
 | [70-ask-about-this.md](70-ask-about-this.md) | "Ask about this" from Sources, Memory and Insights, and source-scoped `?q=&source=` links into Ask Corely |
+| [71-adoption.md](71-adoption.md) | Settings → Adoption: use by team, unanswered questions (shared chats only), knowledge gaps, sources in answers |
 | [../brand.config.ts](../brand.config.ts) | Brand colours: one file, `npm run theme` regenerates app/theme.css and the icons (see DESIGN.md) |
 
 Add a row here when a note lands, using the file name the note actually has.
