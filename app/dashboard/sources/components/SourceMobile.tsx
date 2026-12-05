@@ -6,6 +6,7 @@ import {
   FileText,
   History,
   Loader2,
+  MessageSquare,
   MoreHorizontal,
   PlugZap,
   RefreshCw,
@@ -14,7 +15,9 @@ import {
   Unplug,
   Upload,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { Dialog } from "@/components/ui/dialog";
+import { askHref, sourceQuestion } from "@/lib/ask-links";
 import { ListGroup, ListRow } from "@/components/ui/list-group";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -126,6 +129,7 @@ export function SourceActionSheet({
   const failed = status === "error" || status === "stalled";
   const busy = status === "syncing" || syncStarting;
 
+  const router = useRouter();
   // Close the sheet first, then run the action (which may open another sheet or a confirm).
   const run = (fn: () => void) => () => {
     onClose();
@@ -176,6 +180,14 @@ export function SourceActionSheet({
                 value={visibilityLabel(source)}
                 hint={connector?.scope && manage ? "Who can see it and what to index" : "Who can see it"}
                 onClick={run(() => actions.onSettings(source, "access"))}
+              />
+            )}
+            {source.itemsIndexed > 0 && (
+              <ListRow
+                icon={MessageSquare}
+                tone="accent"
+                label="Ask about this source"
+                onClick={run(() => router.push(askHref(sourceQuestion(source), { sourceId: source.id })))}
               />
             )}
             <ListRow icon={History} tone="violet" label="Sync status" onClick={run(() => actions.onHistory(source))} />
