@@ -86,6 +86,7 @@ One file per area, named `NN-area.md` (NN = wave, e.g. `10-auth-sessions.md`). U
 | [65-design-public.md](65-design-public.md) | Sign-in layout with brand panel, landing page, pricing and inner pages; honest claims only |
 | [66-saas-polish.md](66-saas-polish.md) | Lessons from Stripe, Vercel, Linear, Attio and Notion: one KPI strip, quiet tables, one primary per view |
 | [67-roadmap-quick-wins.md](67-roadmap-quick-wins.md) | Sync schedule picker, GitHub Live updates tab, the UI check (screenshots, page errors, axe) in CI |
+| [68-guided-first-run.md](68-guided-first-run.md) | Guided first run on Home: live indexing progress and first questions written from your own documents |
 | [../brand.config.ts](../brand.config.ts) | Brand colours: one file, `npm run theme` regenerates app/theme.css and the icons (see DESIGN.md) |
 
 Add a row here when a note lands, using the file name the note actually has.

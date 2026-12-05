@@ -3,13 +3,29 @@
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, ArrowRight, Lock } from "lucide-react";
-import type { OnboardingStep } from "../../dashboard-data";
+import type { HomeSource, HomeSuggestion, OnboardingStep } from "../../dashboard-data";
+import FirstRunNext from "./FirstRunNext";
+
+/** What the guided part needs: sources to watch while indexing, and questions to try. */
+export interface FirstRunGuide {
+  sources: HomeSource[] | null;
+  suggestions: HomeSuggestion[];
+  fromContent: boolean;
+}
 
 const COLLAPSE_KEY = "corely.home.gettingStarted.collapsed";
 
 // Getting-started checklist. Every "done" comes from real workspace rows
 // (dashboard-data.ts), and the card disappears once all steps are done.
-export default function GettingStarted({ steps, collapsible = true }: { steps: OnboardingStep[]; collapsible?: boolean }) {
+export default function GettingStarted({
+  steps,
+  collapsible = true,
+  guide,
+}: {
+  steps: OnboardingStep[];
+  collapsible?: boolean;
+  guide?: FirstRunGuide;
+}) {
   const [collapsed, setCollapsed] = useState(false);
   const listId = useId();
 
@@ -129,6 +145,7 @@ export default function GettingStarted({ steps, collapsible = true }: { steps: O
           })}
         </ol>
       )}
+      {open && guide && <FirstRunNext steps={steps} {...guide} />}
     </section>
   );
 }

@@ -15,7 +15,7 @@ describeDb("dashboard home only shows what the user may read (DB)", () => {
       data: { workspaceId: fx.workspace.id, userId: fx.users.admin.id, title: "Shared", visibility: "workspace" },
     });
     await prisma.chatMessage.create({ data: { sessionId: shared.id, sender: "user", text: "What is our roadmap?" } });
-    await prisma.document.updateMany({ where: { workspaceId: fx.workspace.id }, data: { indexedAt: new Date() } });
+    await prisma.document.updateMany({ where: { workspaceId: fx.workspace.id }, data: { indexedAt: new Date(), indexStatus: "indexed" } });
   });
   afterAll(async () => {
     await fx?.cleanup();
@@ -44,6 +44,16 @@ describeDb("dashboard home only shows what the user may read (DB)", () => {
     // Slack, shared mailbox, finance drive: one document each.
     expect(data.stats.documentsIndexed).toBe(3);
     expect(JSON.stringify(data.activity)).not.toContain("Dev mailbox");
+  });
+
+  it("writes suggested questions only from documents the user may open", async () => {
+    const data = await dataFor(fx.users.finance);
+    const text = data.suggestedQuestions.map((q) => q.text).join(" | ");
+    expect(data.suggestionsFromContent).toBe(true);
+    expect(text).toContain("Doc in Finance Drive");
+    expect(text).not.toContain("Dev mailbox");
+    expect(text).not.toContain("Dev private Notion");
+    expect(text).not.toContain("Legacy restricted");
   });
 
   it("the owner sees their own", async () => {

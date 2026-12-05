@@ -1256,3 +1256,43 @@ html[data-sidebar="collapsed"] .db-sidebar .db-user-menu { right: auto; width: 2
   from { transform: rotate(360deg); }
   to { transform: rotate(0deg); }
 }
+
+/* ── HOME: guided first run (the current step's next action, under the checklist) ── */
+.db-start-next {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+}
+.db-start-next-head { display: flex; flex-direction: column; gap: 2px; }
+.db-start-next-title { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-primary); }
+.db-start-sources { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 8px; }
+.db-start-source {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 12px 8px 8px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+.db-start-source-name { flex: 0 1 auto; min-width: 48px; font-size: 14px; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-start-source-state { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; text-align: right; }
+.db-start-source-state svg { width: 14px; height: 14px; flex-shrink: 0; }
+.db-start-source[data-tone="done"] .db-start-source-state svg { color: var(--success); }
+.db-start-source[data-tone="error"] .db-start-source-state { color: var(--error); }
+.db-start-source[data-tone="busy"] .db-start-source-state svg { color: var(--accent-text); }
+.db-spin { animation: db-spin 900ms linear infinite; }
+@keyframes db-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .db-spin { animation: none; } }
+.db-start-questions { display: flex; flex-wrap: wrap; gap: 8px; }
+.db-start-questions .hm-ask-chip { background: var(--surface); }
+.db-start-q-arrow { width: 14px; height: 14px; color: var(--icon-secondary); flex-shrink: 0; }
+@media (max-width: 1023px) {
+  .db-home-phone .db-start-next { margin: 0 16px; }
+  .db-start-sources { grid-template-columns: minmax(0, 1fr); }
+}

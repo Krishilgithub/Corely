@@ -223,29 +223,38 @@ export default function DashboardClient({
   const syncStep = onboarding.find((s) => s.id === "sync");
   const connectStep = onboarding.find((s) => s.id === "connect");
 
+  // On wide screens the questions to try are already in the Ask box, so the guide doesn't repeat them.
+  const guide = { sources: initialData.sources, suggestions: [], fromContent: initialData.suggestionsFromContent };
+
   const askBox = (
     <AskCorelyBox
       suggestions={initialData.suggestedQuestions}
       sourcesConnected={stats.sourcesConnected}
       hasIndexedContent={Boolean(syncStep?.done)}
       canConnectSources={Boolean(connectStep?.allowed)}
+      fromContent={initialData.suggestionsFromContent}
     />
   );
 
   const phone = <MobileHome data={initialData} dateRange={dateRange} greeting={greeting} firstName={firstName} />;
 
-  // First run: nothing is connected, so lead with the checklist and keep the rest out of the way.
-  // Phones get their own layout (MobileHome); CSS shows one or the other at 1024px.
-  if (noSources) {
+  // First run: nothing is connected or indexed yet, so lead with the guided checklist and keep the
+  // rest (all zeros so far) out of the way. Phones get their own layout (MobileHome); CSS shows one
+  // or the other at 1024px.
+  if (noSources || !syncStep?.done) {
     return (
       <main className="db-content">
         <div className="db-home-desk hm-desk">
           <HomeHero
             title="Welcome to Corely,"
             name={firstName}
-            subtitle="Connect the tools your team already uses, sync them, and ask questions across all of them."
+            subtitle={
+              noSources
+                ? "Connect the tools your team already uses, sync them, and ask questions across all of them."
+                : "Corely is reading your first source. Your first questions will be ready in a few minutes."
+            }
           >
-            <GettingStarted steps={onboarding} collapsible={false} />
+            <GettingStarted steps={onboarding} collapsible={false} guide={guide} />
           </HomeHero>
           {askBox}
           {initialData.activity.length > 0 && <ActivityFeedPanel data={initialData.activity} />}
@@ -267,7 +276,7 @@ export default function DashboardClient({
           {askBox}
         </HomeHero>
 
-        <GettingStarted steps={onboarding} />
+        <GettingStarted steps={onboarding} guide={guide} />
 
         {/* Vyapar-style home: a row of five KPI tiles, then pairs of cards on a 12-column grid
             (a chart beside a list, a breakdown beside what needs attention). */}
