@@ -14,8 +14,6 @@ import {
   Copy,
   Share2,
   BookmarkPlus,
-  ThumbsUp,
-  ThumbsDown,
   Loader2,
   FileText,
   Download,
@@ -34,6 +32,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { TextShimmer } from "@/components/ui/text-shimmer";
 import { AuroraBackground, GradientText, trackSpotlight } from "@/components/ui/fx";
 import { ErrorState } from "@/components/ui/feedback";
+import AnswerFeedback from "./AnswerFeedback";
 import { SourceLogo } from "@/components/ui/source-logo";
 import CorelyLogo from "@/components/icons/corely-logo";
 import { apiFetch, ApiError, errorMessage } from "@/lib/client-api";
@@ -69,6 +68,8 @@ interface ChatMessage {
   sourcesReceived?: boolean;
   timestamp: string;
   feedback?: "positive" | "negative" | null;
+  /** The note left with the rating (what to improve, or what was good). */
+  feedbackNote?: string | null;
   turn?: Turn;
   /** The server saved this question (so regenerating must remove it first). */
   serverHasTurn?: boolean;
@@ -87,6 +88,7 @@ interface DbMessage {
   text: string;
   sources: unknown;
   feedback: string | null;
+  feedbackReason?: string | null;
   createdAt: string;
 }
 
@@ -138,6 +140,7 @@ function toChatMessages(dbMessages: DbMessage[]): ChatMessage[] {
         text: msg.text,
         sources: Array.isArray(msg.sources) ? (msg.sources as SourceInfo[]) : [],
         feedback: msg.feedback === "positive" || msg.feedback === "negative" ? msg.feedback : null,
+        feedbackNote: msg.feedbackReason ?? null,
         timestamp,
         turn: asked ? { display: asked, question: asked } : undefined,
         serverHasTurn: true,
@@ -808,29 +811,9 @@ export default function AskMain({
   };
 
   // ─── Feedback ─────────────────────────────────────────────────────────────────
-  const handleFeedback = async (messageId: string, feedbackType: "positive" | "negative") => {
-    if (!activeSessionId || messageId.startsWith(TEMP_ID_PREFIX)) return;
-
-    const targetMsg = messages.find((m) => m.id === messageId);
-    const previousFeedback = targetMsg?.feedback ?? null;
-    const newFeedback = previousFeedback === feedbackType ? null : feedbackType;
-
-    // Optimistic update
-    setMessages((prev) => prev.map((msg) => (msg.id === messageId ? { ...msg, feedback: newFeedback } : msg)));
-
-    try {
-      await apiFetch(`/api/chats/${activeSessionId}/messages/${messageId}/feedback`, {
-        method: "POST",
-        json: { feedback: newFeedback },
-      });
-      if (newFeedback === "positive") toast.success("Marked as helpful. Thanks for the feedback.");
-      else if (newFeedback === "negative") toast.success("Marked as not helpful. Thanks for the feedback.");
-      else toast("Feedback removed.");
-    } catch (err) {
-      // Put the thumbs back the way they were, since nothing was saved.
-      setMessages((prev) => prev.map((msg) => (msg.id === messageId ? { ...msg, feedback: previousFeedback } : msg)));
-      toast.error(`Couldn't save your feedback. ${errorMessage(err)}`);
-    }
+  // AnswerFeedback saves the rating and note; this keeps the thread's copy in step.
+  const handleFeedbackChange = (messageId: string, feedback: "positive" | "negative" | null, note: string | null) => {
+    setMessages((prev) => prev.map((msg) => (msg.id === messageId ? { ...msg, feedback, feedbackNote: note } : msg)));
   };
 
   // ─── Composer ─────────────────────────────────────────────────────────────────
@@ -1115,30 +1098,14 @@ export default function AskMain({
                           )}
                         </div>
 
-                        {canFeedback && (
-                          <div className="ac-feedback" role="group" aria-label="Was this answer helpful?">
-                            <span className="type-caption ac-feedback-label" aria-hidden="true">Was this helpful?</span>
-                            <button
-                              type="button"
-                              className="ui-icon-btn ui-icon-btn--sm ac-feedback-btn"
-                              aria-label="Helpful"
-                              aria-pressed={msg.feedback === "positive"}
-                              title={msg.feedback === "positive" ? "Remove your rating" : "Mark as helpful"}
-                              onClick={() => void handleFeedback(msg.id, "positive")}
-                            >
-                              <ThumbsUp size={16} fill={msg.feedback === "positive" ? "currentColor" : "none"} />
-                            </button>
-                            <button
-                              type="button"
-                              className="ui-icon-btn ui-icon-btn--sm ac-feedback-btn"
-                              aria-label="Not helpful"
-                              aria-pressed={msg.feedback === "negative"}
-                              title={msg.feedback === "negative" ? "Remove your rating" : "Mark as not helpful"}
-                              onClick={() => void handleFeedback(msg.id, "negative")}
-                            >
-                              <ThumbsDown size={16} fill={msg.feedback === "negative" ? "currentColor" : "none"} />
-                            </button>
-                          </div>
+                        {canFeedback && activeSessionId && (
+                          <AnswerFeedback
+                            sessionId={activeSessionId}
+                            messageId={msg.id}
+                            feedback={msg.feedback ?? null}
+                            note={msg.feedbackNote ?? null}
+                            onChange={(feedback, note) => handleFeedbackChange(msg.id, feedback, note)}
+                          />
                         )}
                       </div>
                     )}

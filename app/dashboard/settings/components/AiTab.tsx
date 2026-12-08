@@ -9,8 +9,9 @@ import { ErrorState } from "@/components/ui/feedback";
 import { Select } from "@/components/ui/select";
 import { useAuth } from "@/app/lib/auth-context";
 import { ANSWER_MODELS, normaliseAnswerModel } from "@/lib/llm-models";
-import { MANAGE_MEMBERS, FieldError, ReadOnlyNote, SettingsSectionHead, SettingsSkeleton } from "./shared";
+import { MANAGE_MEMBERS, MANAGE_SETTINGS, FieldError, ReadOnlyNote, SettingsSectionHead, SettingsSkeleton } from "./shared";
 import WorkflowHttpAllowlist from "./WorkflowHttpAllowlist";
+import AnswerFeedbackReview from "./AnswerFeedbackReview";
 
 // The Claude models /api/ask can run. Any other saved value (e.g. an old
 // "gpt-4o") falls back to the default.
@@ -36,6 +37,8 @@ export default function AiTab() {
   const canManage = hasPermission(MANAGE_MEMBERS);
   // The monthly AI budget belongs to whoever manages billing or workspace settings (AI-08).
   const canManageBudget = hasPermission("billing:manage") || hasPermission("settings:manage");
+  // Reviewing what people said about answers (thumbs and notes) is for settings managers.
+  const canReviewFeedback = hasPermission(MANAGE_SETTINGS);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -119,7 +122,7 @@ export default function AiTab() {
 
   return (
     <div className="settings-stack">
-      <SettingsSectionHead title="AI" description="Choose the model Corely answers with and cap what it spends each month." />
+      <SettingsSectionHead title="AI" description="Choose the model Corely answers with, cap what it spends each month, and see what people say about its answers." />
 
       {loadError ? (
         <ErrorState title="Couldn't load AI settings" message={loadError} onRetry={load} />
@@ -201,6 +204,8 @@ export default function AiTab() {
               )}
             </div>
           </form>
+
+          {canReviewFeedback && <AnswerFeedbackReview />}
 
           <WorkflowHttpAllowlist />
         </>
