@@ -41,7 +41,7 @@ export function serializeWorkflow(
     lastRunStatus?: string | null;
     lastRunAt?: Date | null;
     /** Newest first. */
-    recentRuns?: Array<{ status: string; at: string }>;
+    recentRuns?: Array<{ id: string; status: string; at: string; error: string | null }>;
     /** Last 30 days. */
     stats?: { runs: number; succeeded: number; failed: number; minutesSaved: number };
   } = {}

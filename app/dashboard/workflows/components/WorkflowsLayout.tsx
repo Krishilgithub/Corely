@@ -274,7 +274,7 @@ export default function WorkflowsLayout() {
         onDraft={draftFromSentence}
         onEdit={openEdit}
         onRun={run}
-        onHistory={(wf) => setQuery({ workflow: wf.id, run: null })}
+        onHistory={(wf, runId) => setQuery({ workflow: wf.id, run: runId ?? null })}
         onToggle={toggle}
         onDelete={remove}
       />

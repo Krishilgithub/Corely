@@ -6,7 +6,7 @@ import { legacyTriggerColumns } from "@/lib/workflows/definition";
 const email = process.argv[2] ?? "admin@acme-qa.test";
 const plan: Array<{ id: string; enabled: boolean; runs: Array<"succeeded" | "failed" | "waiting_approval"> }> = [
   { id: "leadership-brief", enabled: true, runs: ["succeeded", "succeeded", "succeeded", "succeeded"] },
-  { id: "blocker-alert", enabled: true, runs: [..."sssssssfsssssssssfss"].map((c) => (c === "s" ? "succeeded" : "failed")) },
+  { id: "blocker-alert", enabled: true, runs: [..."ssssssssfssssssssssf"].map((c) => (c === "s" ? "succeeded" : "failed")) },
   { id: "deal-followups", enabled: true, runs: Array(16).fill("succeeded") },
   { id: "support-themes", enabled: true, runs: ["succeeded", "succeeded", "succeeded", "waiting_approval"] },
   { id: "decision-log", enabled: false, runs: [] },

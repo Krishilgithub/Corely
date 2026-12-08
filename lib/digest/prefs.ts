@@ -10,7 +10,7 @@
 export const DIGEST_FREQUENCIES = ["weekly", "daily", "off"] as const;
 export type DigestFrequency = (typeof DIGEST_FREQUENCIES)[number];
 
-export const DIGEST_SECTIONS = ["decisions", "risks", "staleDocs", "questions"] as const;
+export const DIGEST_SECTIONS = ["decisions", "risks", "staleDocs", "questions", "automations"] as const;
 export type DigestSection = (typeof DIGEST_SECTIONS)[number];
 
 export const DIGEST_SECTION_LABELS: Record<DigestSection, { label: string; hint: string }> = {
@@ -18,6 +18,7 @@ export const DIGEST_SECTION_LABELS: Record<DigestSection, { label: string; hint:
   risks: { label: "Open risks and blockers", hint: "Risks in memory and open insights" },
   staleDocs: { label: "Stale documents you own", hint: "Documents in your sources that answers cite but nobody updated" },
   questions: { label: "Unanswered questions", hint: "Open questions, and your questions Corely couldn't answer" },
+  automations: { label: "Your automations", hint: "Time your workflows saved, and any that failed" },
 };
 
 export interface DigestPreferences {
@@ -28,7 +29,7 @@ export interface DigestPreferences {
 
 export const DEFAULT_DIGEST_PREFERENCES: DigestPreferences = {
   frequency: "weekly",
-  sections: { decisions: true, risks: true, staleDocs: true, questions: true },
+  sections: { decisions: true, risks: true, staleDocs: true, questions: true, automations: true },
   lastSent: {},
 };
 

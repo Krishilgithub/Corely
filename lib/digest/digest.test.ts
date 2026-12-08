@@ -49,7 +49,7 @@ describe("digest preferences", () => {
     expect(readDigestPreferences(null)).toEqual(DEFAULT_DIGEST_PREFERENCES);
     const p = readDigestPreferences({ theme: "dark", digest: { frequency: "hourly", sections: { risks: false, bogus: true }, lastSent: { nope: "x" } } });
     expect(p.frequency).toBe("weekly");
-    expect(p.sections).toEqual({ decisions: true, risks: false, staleDocs: true, questions: true });
+    expect(p.sections).toEqual({ decisions: true, risks: false, staleDocs: true, questions: true, automations: true });
     expect(p.lastSent).toEqual({});
   });
   it("is due weekly on Mondays, daily every day, never twice within 20 hours", () => {
@@ -93,7 +93,7 @@ describeDb("digest content respects visibility (DB)", () => {
   });
 
   it("only follows the sections the person chose, and never builds for a non-member", async () => {
-    const prefs = { ...DEFAULT_DIGEST_PREFERENCES, sections: { decisions: false, risks: true, staleDocs: false, questions: false } };
+    const prefs = { ...DEFAULT_DIGEST_PREFERENCES, sections: { decisions: false, risks: true, staleDocs: false, questions: false, automations: false } };
     const d = await buildDigest(fx.users.finance.id, fx.workspace.id, prefs);
     expect(Object.keys(d!.sections)).toEqual(["risks"]);
     const other = await createAccessFixture();
@@ -102,6 +102,25 @@ describeDb("digest content respects visibility (DB)", () => {
     } finally {
       await other.cleanup();
     }
+  });
+
+  it("tells the owner of workflows what they saved and which failed", async () => {
+    const wf = await prisma.workflow.create({
+      data: {
+        workspaceId: fx.workspace.id, title: "Blocker check", desc: "", icon: "Bell", iconBg: "", iconCol: "", triggerType: "Manual", triggerIcon: "Play", triggerDesc: "",
+        owner: "DV", ownerBg: "", ownerName: "Dev", createdById: fx.users.dev.id, trigger: { type: "manual" },
+        definition: { steps: [{ key: "ask", type: "corely.ask", config: { question: "What is stuck?" } }], minutesSaved: 30 },
+      },
+    });
+    for (const status of ["succeeded", "succeeded", "failed"]) await prisma.workflowRun.create({ data: { workspaceId: fx.workspace.id, workflowId: wf.id, status, trigger: "manual" } });
+    const dev = await buildDigest(fx.users.dev.id, fx.workspace.id, DEFAULT_DIGEST_PREFERENCES);
+    expect(dev!.sections.automations).toEqual([
+      expect.objectContaining({ title: "Your automations saved about 1 h", detail: expect.stringContaining("3 runs, 1 failed") }),
+      expect.objectContaining({ title: "Blocker check", meta: "Needs a look", href: `/dashboard/workflows?workflow=${wf.id}` }),
+    ]);
+    const finance = await buildDigest(fx.users.finance.id, fx.workspace.id, DEFAULT_DIGEST_PREFERENCES);
+    expect(finance!.sections.automations).toEqual([]);
+    await prisma.workflow.delete({ where: { id: wf.id } });
   });
 
   it("renders escaped HTML and text with a signed unsubscribe link", async () => {

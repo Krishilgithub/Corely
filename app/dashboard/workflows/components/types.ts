@@ -38,8 +38,8 @@ export interface WorkflowItem {
   /** Minutes one successful run saves (its own figure, else the estimate). */
   minutesPerRun: number;
   estimatedMinutesPerRun: number;
-  /** Last runs, newest first. */
-  recentRuns: Array<{ status: string; at: string }>;
+  /** Last runs, newest first. `error` is set on the newest one when it failed. */
+  recentRuns: Array<{ id: string; status: string; at: string; error: string | null }>;
   /** Last 30 days. */
   stats: { runs: number; succeeded: number; failed: number; minutesSaved: number };
   nextRunAt: string | null;

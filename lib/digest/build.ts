@@ -9,6 +9,7 @@
  *   staleDocs  documents in sources the person connected, cited by answers in the last 30 days,
  *              unchanged for the workspace's stale threshold (default 90 days)
  *   questions  open questions from memory + the person's own questions that found no sources
+ *   automations  workflows the person owns: time saved since the last digest, and any that failed
  */
 import { prisma } from "@/lib/db";
 import { getDocumentAccessContext, type DocumentAccessContext } from "@/lib/document-access";
@@ -16,6 +17,8 @@ import { memoryReadWhere } from "@/lib/memory/access";
 import { citationCounts, staleDaysFor } from "@/lib/insights/generate";
 import { listInsightsFor } from "@/lib/insights/store";
 import type { AccessUser } from "@/lib/source-access";
+import { readDefinition } from "@/lib/workflows/definition";
+import { formatMinutes, minutesPerRun } from "@/lib/workflows/impact";
 import type { DigestPreferences, DigestSection } from "./prefs";
 
 const DAY = 86_400_000;
@@ -141,6 +144,45 @@ async function questions(ctx: DocumentAccessContext, since: Date, now: Date): Pr
   return [...mem.map(memoryLink), ...asked].slice(0, PER_SECTION);
 }
 
+/** The person's own workflows: what they saved since the last digest, failures first. Empty when none ran. */
+async function automations(userId: string, workspaceId: string, since: Date): Promise<DigestLink[]> {
+  const workflows = await prisma.workflow.findMany({ where: { workspaceId, createdById: userId }, select: { id: true, title: true, definition: true } });
+  if (workflows.length === 0) return [];
+  const counts = await prisma.workflowRun.groupBy({
+    by: ["workflowId", "status"],
+    where: { workspaceId, workflowId: { in: workflows.map((w) => w.id) }, createdAt: { gte: since } },
+    _count: { _all: true },
+  });
+  const per = workflows
+    .map((w) => {
+      const rows = counts.filter((c) => c.workflowId === w.id);
+      const runs = rows.reduce((n, c) => n + c._count._all, 0);
+      const succeeded = rows.find((c) => c.status === "succeeded")?._count._all ?? 0;
+      const failed = rows.find((c) => c.status === "failed")?._count._all ?? 0;
+      return { w, runs, failed, minutes: succeeded * minutesPerRun(readDefinition(w.definition)) };
+    })
+    .filter((x) => x.runs > 0);
+  if (per.length === 0) return [];
+  const total = per.reduce((n, x) => n + x.minutes, 0);
+  const runs = per.reduce((n, x) => n + x.runs, 0);
+  const failed = per.reduce((n, x) => n + x.failed, 0);
+  const headline: DigestLink = {
+    title: total > 0 ? `Your automations saved about ${formatMinutes(total)}` : `Your automations ran ${runs} time${runs === 1 ? "" : "s"}`,
+    detail: `${runs} run${runs === 1 ? "" : "s"}${failed ? `, ${failed} failed` : ", none failed"}. Estimated from the time each run saves.`,
+    href: "/dashboard/workflows",
+  };
+  const href = (id: string) => `/dashboard/workflows?workflow=${encodeURIComponent(id)}`;
+  const failing = per
+    .filter((x) => x.failed > 0)
+    .sort((a, b) => b.failed - a.failed)
+    .map((x) => ({ title: x.w.title, detail: `Failed ${x.failed} of ${x.runs} runs. Open its run history to see why.`, href: href(x.w.id), meta: "Needs a look" }));
+  const savers = per
+    .filter((x) => x.failed === 0 && x.minutes > 0)
+    .sort((a, b) => b.minutes - a.minutes)
+    .map((x) => ({ title: x.w.title, detail: `${x.runs} run${x.runs === 1 ? "" : "s"}, saved about ${formatMinutes(x.minutes)}.`, href: href(x.w.id) }));
+  return [headline, ...failing, ...savers].slice(0, PER_SECTION);
+}
+
 /** Builds the digest. `since` defaults to the last digest, or 7 days (weekly) / 1 day (daily). */
 export async function buildDigest(userId: string, workspaceId: string, prefs: DigestPreferences, options: { now?: Date; since?: Date } = {}): Promise<Digest | null> {
   const now = options.now ?? new Date();
@@ -157,6 +199,7 @@ export async function buildDigest(userId: string, workspaceId: string, prefs: Di
   if (prefs.sections.risks) sections.risks = await risks(ctx, now);
   if (prefs.sections.staleDocs) sections.staleDocs = await staleDocs(ctx, now);
   if (prefs.sections.questions) sections.questions = await questions(ctx, since, now);
+  if (prefs.sections.automations) sections.automations = await automations(userId, workspaceId, since);
   const total = Object.values(sections).reduce((n, list) => n + (list?.length ?? 0), 0);
   return {
     userId,

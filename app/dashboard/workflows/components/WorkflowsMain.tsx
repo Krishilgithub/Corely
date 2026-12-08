@@ -16,6 +16,7 @@ import { usePagedList } from "@/components/ui/use-paged-list";
 import { UrlParamSync, initialUrlParam } from "../../components/UrlParamSync";
 import { StepGlyph, WorkflowIcon, stepProvider } from "./icons";
 import { AutomationComposer } from "./AutomationComposer";
+import { FailingBanner } from "./FailingBanner";
 import { formatMinutes, hoursValue, successRate } from "@/lib/workflows/impact";
 import { RUN_STATUS_LABEL, RUN_STATUS_TONE, TRIGGER_ICON, TRIGGER_LABEL, type RunStatus, type TriggerType, type WorkflowImpact, type WorkflowItem, type WorkflowPermissionsInfo } from "./types";
 
@@ -37,7 +38,7 @@ interface WorkflowsMainProps {
   onDraft: (sentence: string) => Promise<boolean>;
   onEdit: (wf: WorkflowItem) => void;
   onRun: (wf: WorkflowItem) => void;
-  onHistory: (wf: WorkflowItem) => void;
+  onHistory: (wf: WorkflowItem, runId?: string) => void;
   onToggle: (wf: WorkflowItem, enabled: boolean) => void;
   onDelete: (wf: WorkflowItem) => void;
 }
@@ -239,6 +240,8 @@ export default function WorkflowsMain({ workflows, impact, pendingApprovals, per
           href="/dashboard/approvals"
         />
       </div>
+      <FailingBanner workflows={workflows} canRun={permissions.run} busyId={busyId} onOpenRun={(wf, runId) => onHistory(wf, runId)} onRun={onRun} />
+
       <UrlParamSync name="state" value={tab} onChange={setTab} values={TABS} defaultValue="all" />
       <UrlParamSync name="trigger" value={selectedTrigger} onChange={setSelectedTrigger} values={TRIGGERS} defaultValue="all" />
       <UrlParamSync name="lastRun" value={lastRun} onChange={setLastRun} values={LAST_RUN} defaultValue="" />

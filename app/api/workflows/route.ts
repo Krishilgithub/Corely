@@ -32,9 +32,9 @@ export async function GET() {
       prisma.user.findMany({ where: { id: { in: ownerIds } }, select: { id: true, name: true, email: true } }),
       // The last RECENT_DOTS runs of each workflow, newest first (the row's reliability dots and "last run").
       workflows.length
-        ? prisma.$queryRaw<Array<{ workflow_id: string; status: string; created_at: Date }>>`
-            SELECT workflow_id, status, created_at FROM (
-              SELECT workflow_id, status, created_at,
+        ? prisma.$queryRaw<Array<{ id: string; workflow_id: string; status: string; created_at: Date; error: string | null }>>`
+            SELECT id, workflow_id, status, created_at, error FROM (
+              SELECT id, workflow_id, status, created_at, error,
                      row_number() OVER (PARTITION BY workflow_id ORDER BY created_at DESC) AS rn
               FROM workflow_runs WHERE workspace_id = ${user.workspaceId}::uuid
             ) t WHERE rn <= ${RECENT_DOTS} ORDER BY created_at DESC`
@@ -49,10 +49,10 @@ export async function GET() {
       prisma.workflowRunStep.groupBy({ by: ["type"], where: { status: "succeeded", run: { workspaceId: user.workspaceId, createdAt: { gte: since } } }, _count: { _all: true } }),
     ]);
     const ownerName = new Map(owners.map((o) => [o.id, o.name || o.email]));
-    const recent = new Map<string, Array<{ status: string; at: string }>>();
+    const recent = new Map<string, Array<{ id: string; status: string; at: string; error: string | null }>>();
     for (const r of lastRuns) {
       const list = recent.get(r.workflow_id) ?? [];
-      list.push({ status: r.status, at: r.created_at.toISOString() });
+      list.push({ id: r.id, status: r.status, at: r.created_at.toISOString(), error: list.length === 0 && r.status === "failed" ? (r.error ?? "").slice(0, 300) || null : null });
       recent.set(r.workflow_id, list);
     }
     const counts = new Map<string, { runs: number; succeeded: number; failed: number }>();
