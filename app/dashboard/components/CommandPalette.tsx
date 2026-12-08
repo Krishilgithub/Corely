@@ -10,6 +10,8 @@ import {
 import { Dialog } from "@/components/ui/dialog";
 import { SourceLogo, normaliseSourceType } from "@/components/ui/source-logo";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { Kbd } from "@/components/ui/kbd";
+import { goKeys } from "@/lib/shortcuts";
 import "./command-palette.css";
 
 /** Fired on window to open the palette from anywhere (e.g. the Topbar search field). */
@@ -246,6 +248,7 @@ export function CommandPalette() {
                 <Command.Item key={p.id} value={p.id} onSelect={() => go(p.href)}>
                   <span className="cmdk-item-icon"><p.icon size={16} aria-hidden={true} /></span>
                   <span className="cmdk-item-label">{p.label}</span>
+                  {goKeys(p.href) && <Kbd keys={goKeys(p.href)!} className="cmdk-item-kbd" />}
                 </Command.Item>
               ))}
             </Command.Group>
