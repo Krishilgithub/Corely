@@ -1,0 +1,115 @@
+/* Automations: the sentence composer, impact strip, run dots, time saved and the template gallery.
+   Kept in its own file (wfx- prefix) so it stays out of the shared stylesheet clean-up. Tokens only. */
+
+/* ── Describe an automation ───────────────────────────────── */
+.wfx-composer { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+.wfx-composer__head { display: flex; align-items: flex-start; gap: 12px; }
+.wfx-composer__icon {
+  width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--brand-soft); color: var(--brand-text); box-shadow: inset 0 0 0 1px var(--brand-border);
+}
+.wfx-composer__title { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--text-primary); }
+.wfx-composer__sub { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
+.wfx-composer__form {
+  display: flex; align-items: flex-end; gap: 8px;
+  padding: 6px 6px 6px 14px; border-radius: 12px;
+  background: var(--surface-secondary); box-shadow: inset 0 0 0 1px var(--border);
+  transition: box-shadow 0.15s ease;
+}
+.wfx-composer__form:focus-within { box-shadow: inset 0 0 0 1px var(--brand-border), 0 0 0 3px var(--brand-soft); }
+.wfx-composer__input {
+  flex: 1; min-width: 0; resize: none; border: 0; outline: none; background: transparent;
+  font: inherit; font-size: 14px; line-height: 20px; color: var(--text-primary);
+  padding: 7px 0; field-sizing: content; max-height: 120px;
+}
+.wfx-composer__input::placeholder { color: var(--text-tertiary); }
+.wfx-composer__go { flex-shrink: 0; }
+.wfx-composer__examples { display: flex; flex-wrap: wrap; gap: 6px; }
+.wfx-composer__trust {
+  display: flex; align-items: flex-start; gap: 8px; margin: 0;
+  padding-top: 12px; border-top: 1px solid var(--border);
+  font-size: 13px; line-height: 18px; color: var(--text-secondary);
+}
+.wfx-composer__trust--solo { padding-top: 0; border-top: 0; }
+.wfx-composer__trust svg { flex-shrink: 0; margin-top: 2px; color: var(--brand-text); }
+.wfx-composer__trust a { color: var(--accent-text); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Chips: composer examples and the gallery's team filter. */
+.wfx-chip {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 4px 10px;
+  border-radius: 999px; border: 0; cursor: pointer; text-align: left;
+  font: inherit; font-size: 12.5px; line-height: 18px; color: var(--text-secondary);
+  background: var(--fill, var(--surface-secondary));
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.wfx-chip:hover:not(:disabled) { color: var(--text-primary); background: var(--surface-hover); }
+.wfx-chip:disabled { opacity: 0.6; cursor: default; }
+.wfx-chip[data-active] { background: var(--text-primary); color: var(--surface); }
+
+/* ── Run dots and time saved in the table ─────────────────── */
+.wfx-dots-cell { display: inline-flex; flex-direction: column; gap: 4px; }
+.wfx-dots { display: inline-flex; align-items: center; gap: 3px; }
+.wfx-dot { width: 8px; height: 14px; border-radius: 3px; background: var(--border-strong); }
+.wfx-dot[data-tone="success"] { background: var(--success); }
+.wfx-dot[data-tone="error"] { background: var(--error); }
+.wfx-dot[data-tone="warning"] { background: var(--warning); }
+.wfx-dot[data-tone="info"] { background: var(--info); }
+.wfx-saved { display: inline-flex; flex-direction: column; gap: 2px; }
+.wfx-saved__value { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.wfx-saved__value[data-zero] { font-weight: 400; color: var(--text-tertiary); }
+
+/* ── Template gallery ─────────────────────────────────────── */
+.wfx-gallery { overflow: hidden; }
+.wfx-gallery__head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 16px 20px; border-bottom: 1px solid var(--border);
+}
+.wfx-teams { display: flex; flex-wrap: wrap; gap: 6px; }
+.wfx-gallery__grid {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+/* Hairline grid: each card draws its right and bottom edge; the card overflow clips the outer ones. */
+.wfx-tpl {
+  display: flex; flex-direction: column; gap: 8px; padding: 16px 20px;
+  box-shadow: 1px 0 0 var(--border), 0 1px 0 var(--border);
+  transition: background 0.15s ease;
+}
+.wfx-tpl:hover { background: var(--surface-hover); }
+.wfx-tpl__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wfx-tpl__team { font-size: 12px; line-height: 16px; color: var(--text-tertiary); }
+.wfx-tpl__title { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-primary); }
+.wfx-tpl__desc { margin: 0; flex: 1; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
+.wfx-tpl__meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.wfx-tpl__tools { display: inline-flex; gap: 4px; }
+.wfx-tpl__saves {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 12px; line-height: 16px; font-weight: 500; color: var(--success);
+}
+.wfx-tpl__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; }
+.wfx-tpl__ready { font-size: 12px; line-height: 16px; color: var(--text-tertiary); }
+.wfx-tpl__ready--todo { color: var(--accent-text); font-weight: 500; text-decoration: none; }
+.wfx-tpl__ready--todo:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+/* The sidebar now holds only Recent runs: below the table it spans the full width. */
+@media (max-width: 1679px) {
+  .wf-sidebar { display: flex; }
+  /* Full width below the table: runs flow into columns instead of one long list. */
+  .wf-sidebar .wf-activity-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+  .wf-sidebar .wf-activity-item { border-top: 0; box-shadow: 1px 0 0 var(--divider), 0 1px 0 var(--divider); }
+  .wf-sidebar #wf-recent-runs { overflow: hidden; }
+}
+.wfx-col-saved { width: 1%; }
+.wfb-minutes { max-width: 160px; }
+
+@media (max-width: 640px) {
+  .wfx-composer { padding: 14px 16px; }
+  .wfx-gallery__head { padding: 14px 16px; }
+  .wfx-tpl { padding: 14px 16px; }
+  .wf-table .wfx-col-saved { display: none; }
+}
+
+/* The builder's "drafted from your sentence" note. */
+.wfb-note--drafted { flex-wrap: nowrap; background: var(--brand-soft); }
+.wfb-note--drafted svg { color: var(--brand-text); }

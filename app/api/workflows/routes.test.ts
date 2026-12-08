@@ -127,6 +127,42 @@ describeDb("workflow + approval routes (DB)", async () => {
     expect(history.data.runs[0].steps[0]).toMatchObject({ key: "post", status: "succeeded" });
   });
 
+  it("reports impact: runs, actions taken, time saved, and each workflow's recent runs", async () => {
+    // Finish the approved run from the previous test.
+    const last = await prisma.workflowRun.findFirstOrThrow({ where: { workflowId }, orderBy: { createdAt: "desc" } });
+    await executeRun(last.id);
+    // A time-saved figure is not a behaviour change: the owner stays.
+    actAs(fx.users.dev);
+    const current = await prisma.workflow.findUniqueOrThrow({ where: { id: workflowId } });
+    const patched = await (await one.PATCH(req(`/api/workflows/${workflowId}`, "PATCH", { definition: { ...(current.definition as object), minutesSaved: 20 } }), p({ id: workflowId }))).json();
+    expect(patched.data.ownerChanged).toBe(false);
+    expect(patched.data.workflow).toMatchObject({ ownerId: fx.users.admin.id, minutesPerRun: 20, estimatedMinutesPerRun: 3 });
+
+    const body = await (await list.GET()).json();
+    const wf = body.data.workflows.find((w: { id: string }) => w.id === workflowId);
+    expect(wf.recentRuns.length).toBeGreaterThanOrEqual(1);
+    expect(wf.recentRuns[0].status).toBe("succeeded");
+    expect(wf.stats).toMatchObject({ succeeded: 1, minutesSaved: 20 });
+    expect(body.data.impact).toMatchObject({ days: 30, succeeded: 1, actions: 1, minutesSaved: 20 });
+  });
+
+  it("drafts a workflow from a sentence (template fallback without Claude), for managers only", async () => {
+    const draft = await import("./draft/route");
+    const key = process.env.ANTHROPIC_API_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+    try {
+      actAs(fx.users.viewer);
+      expect((await draft.POST(req("/api/workflows/draft", "POST", { sentence: "Every Monday post the leadership brief" }))).status).toBe(403);
+      actAs(fx.users.dev);
+      expect((await draft.POST(req("/api/workflows/draft", "POST", { sentence: "hi" }))).status).toBe(400);
+      const res = await (await draft.POST(req("/api/workflows/draft", "POST", { sentence: "Every Monday send a weekly leadership brief of decisions and risks", timezone: "Europe/Paris" }))).json();
+      expect(res.data).toMatchObject({ source: "template", templateId: "leadership-brief", draft: { enabled: false, trigger: { timezone: "Europe/Paris" } } });
+      expect(await prisma.workflow.count({ where: { workspaceId: fx.workspace.id, title: "Monday leadership brief" } })).toBe(0);
+    } finally {
+      if (key !== undefined) process.env.ANTHROPIC_API_KEY = key;
+    }
+  });
+
   it("cancel needs workflows:run and the same workspace", async () => {
     actAs(fx.users.dev);
     const started = await (await run.POST(req(`/api/workflows/${workflowId}/run`, "POST"), p({ id: workflowId }))).json();

@@ -1,9 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
+import { useMemo, useState, type ReactNode } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { ArrowRight, CheckCircle2, FilterX, GitBranch, History, Loader2, MoreHorizontal, Pencil, Play, Plus, Power, ShieldCheck, Trash2, Zap } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock3, FilterX, GitBranch, History, Loader2, MoreHorizontal, Pencil, Play, Plus, Power, Send, ShieldCheck, Trash2, Zap } from "lucide-react";
 import { useIsCompact } from "@/lib/mobile";
 import { ActionSheet, ChipRow } from "@/app/dashboard/components/mobile/ActionSheet";
 import { PageHeader } from "@/components/ui/page-header";
@@ -16,7 +15,9 @@ import { Pagination, Switch } from "@/components/ui/feedback";
 import { usePagedList } from "@/components/ui/use-paged-list";
 import { UrlParamSync, initialUrlParam } from "../../components/UrlParamSync";
 import { StepGlyph, WorkflowIcon, stepProvider } from "./icons";
-import { RUN_STATUS_LABEL, RUN_STATUS_TONE, TRIGGER_ICON, TRIGGER_LABEL, type RunStatus, type TriggerType, type WorkflowItem, type WorkflowPermissionsInfo } from "./types";
+import { AutomationComposer } from "./AutomationComposer";
+import { formatMinutes, hoursValue, successRate } from "@/lib/workflows/impact";
+import { RUN_STATUS_LABEL, RUN_STATUS_TONE, TRIGGER_ICON, TRIGGER_LABEL, type RunStatus, type TriggerType, type WorkflowImpact, type WorkflowItem, type WorkflowPermissionsInfo } from "./types";
 
 type Tab = "all" | "on" | "off";
 // Address values (?state= ?trigger= ?lastRun=): the KPI tiles link to the list filtered by them.
@@ -26,9 +27,14 @@ const LAST_RUN = ["", "failed"];
 
 interface WorkflowsMainProps {
   workflows: WorkflowItem[];
+  impact: WorkflowImpact;
+  pendingApprovals: number;
   permissions: WorkflowPermissionsInfo;
   busyId: string | null;
+  /** Rendered after the table (the template gallery). */
+  footer?: ReactNode;
   onNew: () => void;
+  onDraft: (sentence: string) => Promise<boolean>;
   onEdit: (wf: WorkflowItem) => void;
   onRun: (wf: WorkflowItem) => void;
   onHistory: (wf: WorkflowItem) => void;
@@ -40,13 +46,37 @@ function lastRunText(wf: WorkflowItem) {
   return wf.lastRunAt ? formatDistanceToNow(new Date(wf.lastRunAt), { addSuffix: true }) : "Never";
 }
 
-function LastRun({ wf }: { wf: WorkflowItem }) {
-  if (!wf.lastRunStatus) return <span className="wf-cell-desc">Never run</span>;
-  const status = wf.lastRunStatus as RunStatus;
+/** The last runs as dots, oldest to newest, then when the latest one started. A row's reliability at a glance. */
+function RunDots({ wf }: { wf: WorkflowItem }) {
+  if (wf.recentRuns.length === 0) return <span className="wf-cell-desc">Never run</span>;
+  const runs = [...wf.recentRuns].reverse();
+  const ok = wf.recentRuns.filter((r) => r.status === "succeeded").length;
   return (
-    <span className="wf-lastrun">
-      <StatusBadge tone={RUN_STATUS_TONE[status] ?? "neutral"} dot>{RUN_STATUS_LABEL[status] ?? status}</StatusBadge>
+    <span className="wfx-dots-cell">
+      <span className="wfx-dots" role="img" aria-label={`${ok} of the last ${wf.recentRuns.length} runs succeeded`}>
+        {runs.map((r, i) => {
+          const status = r.status as RunStatus;
+          return (
+            <span
+              key={`${r.at}-${i}`}
+              className="wfx-dot"
+              data-tone={RUN_STATUS_TONE[status] ?? "neutral"}
+              title={`${RUN_STATUS_LABEL[status] ?? r.status} · ${formatDistanceToNow(new Date(r.at), { addSuffix: true })}`}
+            />
+          );
+        })}
+      </span>
       <span className="wf-cell-desc">{lastRunText(wf)}</span>
+    </span>
+  );
+}
+
+/** Time this workflow gave back in the last 30 days, and what one run is worth. */
+function Saved({ wf }: { wf: WorkflowItem }) {
+  return (
+    <span className="wfx-saved">
+      <span className="wfx-saved__value" data-zero={wf.stats.minutesSaved === 0 || undefined}>{wf.stats.minutesSaved > 0 ? formatMinutes(wf.stats.minutesSaved) : "None yet"}</span>
+      <span className="wf-cell-desc">{wf.minutesPerRun > 0 ? `${formatMinutes(wf.minutesPerRun)} a run` : "Not counted"}</span>
     </span>
   );
 }
@@ -78,7 +108,7 @@ function FlowSummary({ wf }: { wf: WorkflowItem }) {
   );
 }
 
-export default function WorkflowsMain({ workflows, permissions, busyId, onNew, onEdit, onRun, onHistory, onToggle, onDelete }: WorkflowsMainProps) {
+export default function WorkflowsMain({ workflows, impact, pendingApprovals, permissions, busyId, footer, onNew, onDraft, onEdit, onRun, onHistory, onToggle, onDelete }: WorkflowsMainProps) {
   // Mounts once the workflows have loaded in the browser, so the first state can come from the address.
   const [tab, setTab] = useState<Tab>(() => initialUrlParam("state", TABS, "all"));
   const [searchQuery, setSearchQuery] = useState("");
@@ -87,17 +117,10 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
   const compact = useIsCompact();
   const [sheetFor, setSheetFor] = useState<WorkflowItem | null>(null);
 
-  const stats = useMemo(
-    () => ({
-      total: workflows.length,
-      on: workflows.filter((w) => w.enabled).length,
-      runs: workflows.reduce((n, w) => n + w.executions, 0),
-      failing: workflows.filter((w) => w.lastRunStatus === "failed").length,
-    }),
-    [workflows]
-  );
+  const onCount = useMemo(() => workflows.filter((w) => w.enabled).length, [workflows]);
+  const rate = successRate(impact);
 
-  const counts = { all: workflows.length, on: stats.on, off: workflows.length - stats.on };
+  const counts = { all: workflows.length, on: onCount, off: workflows.length - onCount };
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -119,10 +142,6 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
     setSelectedTrigger("all");
     setLastRun("");
   };
-
-  // "Finished runs": one workflow's Run history when only one has run, else the Recent runs card.
-  const ran = workflows.filter((w) => w.executions > 0);
-  const runsHref = ran.length === 1 ? `/dashboard/workflows?workflow=${encodeURIComponent(ran[0].id)}` : "#wf-recent-runs";
 
   const rowActions = (wf: WorkflowItem) => (
     <div className="wf-row-actions">
@@ -152,7 +171,7 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
       <EmptyState
         icon={<GitBranch />}
         title="No workflows yet"
-        description="Automate work across your tools: summarise what changed, post updates to Slack, file Linear issues. Start from a template or from scratch."
+        description="Describe one above in a sentence, or start from a template below. Every workflow starts turned off, so you can check it before it runs."
         action={
           permissions.manage && (
             <button type="button" className="ui-btn ui-btn--primary" onClick={onNew}>
@@ -179,7 +198,7 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
     <div className="wf-main">
       <PageHeader
         title="Automations"
-        subtitle="Workflows that run on a schedule or when something happens, and act in Slack, Linear, email and Corely."
+        subtitle="Hand repeat work to Corely: briefs, follow-ups and alerts written from what your company knows, on a schedule or when something happens."
         actions={
           permissions.manage && (
             <button type="button" className="ui-btn ui-btn--primary" onClick={onNew}>
@@ -189,33 +208,35 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
         }
       />
 
-      <div className="wf-notice" role="note">
-        <span className="wf-notice__icon" aria-hidden="true">
-          <ShieldCheck size={16} />
-        </span>
-        <div className="wf-min0">
-          <div className="wf-notice__title">Workflows run as their owner and ask before acting in other tools.</div>
-          {!compact && (
-            <p className="wf-notice__text">
-              A workflow only reads what its owner can read. Posting to Slack, creating Linear issues, sending email and HTTP calls wait in{" "}
-              <Link href="/dashboard/approvals">Approvals</Link> until someone approves them, unless a workspace admin turned approval off for that step.
-            </p>
-          )}
-        </div>
-      </div>
+      <AutomationComposer canManage={permissions.manage} compact={compact} onDraft={onDraft} />
 
-      <div className="wf-kpi-grid">
-        <StatTile icon={<GitBranch />} value={stats.total} label="Workflows" note={compact ? undefined : `${counts.off} turned off`} href="/dashboard/workflows" />
-        <StatTile icon={<Power />} well="neutral" value={stats.on} label="Turned on" note={compact ? undefined : "Run on their trigger"} href="/dashboard/workflows?state=on" />
-        <StatTile icon={<CheckCircle2 />} well="neutral" value={stats.runs} label="Finished runs" note={compact ? undefined : "All time, every workflow"} href={runsHref} />
+      <div className="wf-kpi-grid wfx-impact" aria-label={`Impact in the last ${impact.days} days`}>
         <StatTile
-          icon={<Zap />}
-          well={stats.failing > 0 ? "warning" : "neutral"}
-          value={stats.failing}
-          label={compact ? "Failing" : "Last run failed"}
-          note={compact ? undefined : stats.failing > 0 ? "Open Run history to see why" : "No failing workflows"}
-          noteTone={stats.failing > 0 ? "error" : "neutral"}
-          href="/dashboard/workflows?lastRun=failed"
+          icon={<Clock3 />}
+          value={hoursValue(impact.minutesSaved)}
+          format={{ maximumFractionDigits: 1 }}
+          unit="h"
+          label="Time saved"
+          note={compact ? undefined : `Last ${impact.days} days, estimated from each run`}
+        />
+        <StatTile
+          icon={<CheckCircle2 />}
+          well={impact.failed > 0 ? "warning" : "neutral"}
+          value={impact.runs}
+          label="Runs"
+          note={compact ? undefined : rate === null ? `None in the last ${impact.days} days` : impact.failed > 0 ? `${rate}% succeeded · ${impact.failed} failed` : `${rate}% succeeded`}
+          noteTone={impact.failed > 0 ? "error" : rate === null ? "neutral" : "success"}
+          href={impact.failed > 0 ? "/dashboard/workflows?lastRun=failed" : "#wf-recent-runs"}
+        />
+        <StatTile icon={<Send />} well="neutral" value={impact.actions} label={compact ? "Actions" : "Actions in your tools"} note={compact ? undefined : "Posts, issues and emails sent"} />
+        <StatTile
+          icon={<ShieldCheck />}
+          well={pendingApprovals > 0 ? "warning" : "neutral"}
+          value={pendingApprovals}
+          label={compact ? "To approve" : "Waiting for approval"}
+          note={compact ? undefined : pendingApprovals > 0 ? "Open Approvals to review" : "Nothing waiting"}
+          noteTone={pendingApprovals > 0 ? "warning" : "neutral"}
+          href="/dashboard/approvals"
         />
       </div>
       <UrlParamSync name="state" value={tab} onChange={setTab} values={TABS} defaultValue="all" />
@@ -315,7 +336,8 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
                   <th scope="col" className="wf-col-trigger">Flow</th>
                   <th scope="col" className="wf-col-status">On</th>
                   <th scope="col" className="wf-col-owner">Runs as</th>
-                  <th scope="col" className="wf-col-log">Last run</th>
+                  <th scope="col" className="wf-col-log">Recent runs</th>
+                  <th scope="col" className="wfx-col-saved">Saved, {impact.days} days</th>
                   <th scope="col" className="wf-col-actions"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
@@ -347,7 +369,10 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
                       </span>
                     </td>
                     <td className="wf-col-log wf-nowrap">
-                      <LastRun wf={wf} />
+                      <RunDots wf={wf} />
+                    </td>
+                    <td className="wfx-col-saved wf-nowrap">
+                      <Saved wf={wf} />
                     </td>
                     <td className="wf-col-actions">{rowActions(wf)}</td>
                   </tr>
@@ -358,6 +383,8 @@ export default function WorkflowsMain({ workflows, permissions, busyId, onNew, o
         )}
         {filtered.length > 0 && <Pagination {...paged.pagination} noun="workflows" />}
       </div>
+
+      {footer}
 
       {compact && (
         <ActionSheet
