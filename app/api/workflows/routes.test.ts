@@ -163,6 +163,28 @@ describeDb("workflow + approval routes (DB)", async () => {
     }
   });
 
+  it("previews a draft for managers only, and stores and sends nothing", async () => {
+    const preview = await import("./preview/route");
+    const body = { title: "Try", trigger: { type: "manual" }, definition: { steps: [{ key: "post", type: "slack.post_message", config: { channel: "#x", text: "Hello {{ trigger.startedBy }}" } }] } };
+    actAs(fx.users.viewer);
+    expect((await preview.POST(req("/api/workflows/preview", "POST", body))).status).toBe(403);
+    actAs(fx.users.dev);
+    const [runsBefore, approvalsBefore] = await Promise.all([prisma.workflowRun.count(), prisma.approval.count()]);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const res = await (await preview.POST(req("/api/workflows/preview", "POST", body))).json();
+      expect(res.data.steps[0]).toMatchObject({ status: "would_run", needsApproval: true, input: { channel: "#x" } });
+      expect(res.data.steps[0].input.text).toMatch(/^Hello /);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await prisma.workflowRun.count()).toBe(runsBefore);
+    expect(await prisma.approval.count()).toBe(approvalsBefore);
+    expect((await preview.POST(req("/api/workflows/preview", "POST", { definition: { steps: [] } }))).status).toBe(400);
+  });
+
   it("cancel needs workflows:run and the same workspace", async () => {
     actAs(fx.users.dev);
     const started = await (await run.POST(req(`/api/workflows/${workflowId}/run`, "POST"), p({ id: workflowId }))).json();

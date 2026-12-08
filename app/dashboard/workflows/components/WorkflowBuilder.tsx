@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { apiFetch, errorMessage } from "@/lib/client-api";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Loader2, Plus, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, Loader2, Plus, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/feedback";
@@ -10,6 +11,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { describeCron, isValidCron, isValidTimeZone, nextCronRun } from "@/lib/workflows/cron";
 import { ICON_OPTIONS, StepGlyph, WorkflowIcon } from "./icons";
 import { StepConfigForm } from "./StepConfigForm";
+import { PreviewPanel, type PreviewState, type PreviewStepResult } from "./PreviewPanel";
 import { STEP_OUTPUTS } from "@/lib/workflows/step-outputs";
 import { MAX_MINUTES_SAVED, estimateMinutesPerRun, formatMinutes } from "@/lib/workflows/impact";
 import {
@@ -94,6 +96,8 @@ export function WorkflowBuilder({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState("");
+  const [preview, setPreview] = useState<PreviewState>({ status: "idle" });
+  const previewRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -101,6 +105,7 @@ export function WorkflowBuilder({
     setError(null);
     setSaving(false);
     setAdding("");
+    setPreview({ status: "idle" });
     // Reset only when the dialog opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -162,6 +167,25 @@ export function WorkflowBuilder({
     if (ok) onClose();
   };
 
+  /** Run the read steps for real and show what the rest would send. Nothing is saved or sent. */
+  const runPreview = async () => {
+    if (draft.steps.length === 0) return setError("Add a step to preview.");
+    if (schedulePreview?.error) return setError(schedulePreview.error);
+    setError(null);
+    setPreview({ status: "loading" });
+    requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    try {
+      const res = await apiFetch<{ steps: PreviewStepResult[] }>("/api/workflows/preview", {
+        method: "POST",
+        json: { title: draft.title.trim() || "Preview", trigger: draft.trigger, definition: { steps: draft.steps } },
+      });
+      setPreview({ status: "done", steps: res.steps });
+    } catch (err) {
+      setPreview({ status: "error", message: errorMessage(err, "Couldn't preview the workflow.") });
+    }
+    requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
   const actionOptions = actions.map((a) => ({
     value: a.type,
     label: `${PROVIDER_LABEL[a.provider] ?? a.provider} · ${a.label}`,
@@ -179,6 +203,16 @@ export function WorkflowBuilder({
       description="A workflow runs as its owner: it reads only what they can read and acts with their connected accounts. Steps that act in Slack, Linear, email or the web wait for approval."
       footer={
         <>
+          <button
+            type="button"
+            className="ui-btn ui-btn--secondary wfx-preview-btn"
+            onClick={runPreview}
+            disabled={saving || preview.status === "loading" || draft.steps.length === 0}
+            title="Run the read steps and see what the others would send. Nothing is posted."
+          >
+            {preview.status === "loading" ? <Loader2 className="animate-spin" /> : <Eye />}
+            Preview
+          </button>
           <button type="button" className="ui-btn ui-btn--secondary" onClick={onClose} disabled={saving}>
             Cancel
           </button>
@@ -462,6 +496,8 @@ export function WorkflowBuilder({
             <Select id="wfb-add" value={adding} onChange={addStep} options={actionOptions} placeholder="Choose what happens next…" searchable />
           </div>
         </section>
+
+        <PreviewPanel ref={previewRef} state={preview} />
       </form>
     </Dialog>
   );
