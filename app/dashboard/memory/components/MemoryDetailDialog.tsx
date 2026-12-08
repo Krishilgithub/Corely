@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
-import { ExternalLink, FolderKanban, History, Lock, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { ExternalLink, FolderKanban, History, Lock, MessageSquare, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { askHref, memoryQuestion } from "@/lib/ask-links";
 import { Dialog } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ErrorState } from "@/components/ui/feedback";
@@ -123,6 +124,9 @@ export function MemoryDetailDialog({
             <button type="button" className="ui-btn ui-btn--secondary mem-detail-close" onClick={onClose}>
               Close
             </button>
+            <Link href={askHref(memoryQuestion(memory))} className="ui-btn ui-btn--secondary">
+              <MessageSquare /> Ask about this
+            </Link>
             {canWrite && memory.status !== "active" && (
               <button type="button" className="ui-btn ui-btn--secondary" onClick={() => onRestore(memory)}>
                 <RotateCcw /> Put back in force

@@ -15,6 +15,7 @@ import {
   GitBranch,
   Lightbulb,
   Loader2,
+  MessageSquare,
   RotateCcw,
   Sparkles,
   TrendingUp,
@@ -27,6 +28,7 @@ import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import { StatTile } from "@/components/ui/stat-tile";
 import { apiFetch, errorMessage } from "@/lib/client-api";
+import { askHref, insightQuestion } from "@/lib/ask-links";
 import { useRefreshHandler } from "@/lib/mobile";
 import { formatTimeAgo } from "../../components/time-ago";
 
@@ -331,6 +333,9 @@ export function ContentInsights({ canWrite }: { canWrite: boolean }) {
                   </div>
                 )}
                 <div className="in-card__actions">
+                  <Link href={askHref(insightQuestion(i))} className="ui-btn ui-btn--ghost ui-btn--sm">
+                    <MessageSquare aria-hidden="true" /> Ask Corely
+                  </Link>
                   {i.dismissed ? (
                     <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" disabled={busy === i.id} onClick={() => act(i, "undismiss")}>
                       <RotateCcw aria-hidden="true" /> Show again

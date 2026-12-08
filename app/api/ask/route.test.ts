@@ -242,6 +242,12 @@ describeDb("POST /api/ask (DB, mocked LLM)", async () => {
     expect(usage).toHaveLength(1);
     expect(usage[0]).toMatchObject({ feature: "ask", userId: ownerId, model: "claude-opus-5-5", inputTokens: 1000, outputTokens: 200 });
     expect(usage[0].costUsd).toBeCloseTo(0.004 + 0.004, 6);
+
+    // Answer quality metrics for the saved answer: numbers only.
+    const metric = await prisma.answerMetric.findUnique({ where: { messageId: saved!.id } });
+    expect(metric).toMatchObject({ workspaceId, userId: ownerId, outcome: "answered", documents: 1, cited: 1, invalidCitations: 1, inputTokens: 1000, outputTokens: 200 });
+    expect(metric!.topScore).toBeGreaterThan(0);
+    expect(metric!.totalMs).toBeGreaterThanOrEqual(metric!.firstTokenMs ?? 0);
   });
 
   it("rewrites follow-ups into a standalone query when a Claude key is configured", async () => {
@@ -263,10 +269,13 @@ describeDb("POST /api/ask (DB, mocked LLM)", async () => {
   });
 
   it("returns the no-knowledge answer without calling Claude when nothing relevant is found", async () => {
-    const res = await ask({ question: "holiday party menu" });
+    const mine = await prisma.chatSession.create({ data: { workspaceId, userId: ownerId, visibility: "private", title: "New Conversation" } });
+    const res = await ask({ question: "holiday party menu", sessionId: mine.id });
     const events = await readSse(res);
-    expect(events.map((e) => e.type)).toEqual(["sources", "no_knowledge"]);
+    expect(events.map((e) => e.type)).toEqual(["sources", "no_knowledge", "message_id"]);
     expect(streamCalls).toHaveLength(0);
+    const id = events.find((e) => e.type === "message_id")!.id as string;
+    expect(await prisma.answerMetric.findUnique({ where: { messageId: id } })).toMatchObject({ outcome: "no_knowledge", chunks: 0, topScore: null });
   });
 
   it("adds workspace memories the caller may see (labelled by trust), never private or ACL-hidden ones", async () => {

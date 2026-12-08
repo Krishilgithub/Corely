@@ -1,9 +1,11 @@
 "use client";
 
-import { AlertCircle, Copy, FileText, History, Loader2, PlugZap, RefreshCw, Settings2, Trash2, Upload, Unplug } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, Copy, FileText, History, Loader2, MessageSquare, PlugZap, RefreshCw, Settings2, Trash2, Upload, Unplug } from "lucide-react";
 import { trackSpotlight } from "@/components/ui/fx";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SourceLogo } from "@/components/ui/source-logo";
+import { askHref, sourceQuestion } from "@/lib/ask-links";
 import { connectorFor } from "./catalog";
 import { RowMenu, type RowMenuItem } from "./RowMenu";
 import {
@@ -58,7 +60,16 @@ export function SourceItem({
   const isUploads = status === "uploads";
   const busy = status === "syncing" || syncStarting;
 
+  const router = useRouter();
   const menu: RowMenuItem[] = [];
+  if (source.itemsIndexed > 0) {
+    menu.push({
+      label: "Ask about this source",
+      icon: <MessageSquare aria-hidden="true" />,
+      onSelect: () => router.push(askHref(sourceQuestion(source), { sourceId: source.id })),
+    });
+    menu.push({ kind: "divider" });
+  }
   if (manage || changeAccess) {
     menu.push({
       label: connector?.scope && manage ? "Access and scope" : "Access settings",
