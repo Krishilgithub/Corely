@@ -13,6 +13,8 @@ import CorelyLogo from "@/components/icons/corely-logo";
 import { usePendingApprovals } from "../approvals/use-pending-approvals";
 import { DesktopWorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { NAV_SECTIONS, NAV_FOOTER, activeHref, isActivePath, type NavLink } from "./nav-model";
+import { Kbd } from "@/components/ui/kbd";
+import { goKeys, useModKey, withShortcut } from "@/lib/shortcuts";
 
 /** Up/Down/Home/End move focus between the visible links and buttons in the nav. */
 function handleNavKeys(e: ReactKeyboardEvent<HTMLElement>) {
@@ -98,10 +100,7 @@ function DesktopSidebar() {
   };
 
   // Ctrl/⌘ + \ toggles the sidebar (the shortcut Notion and Linear users already know).
-  const [modKey, setModKey] = useState("Ctrl");
-  useEffect(() => {
-    if (/Mac|iPhone|iPad/.test(navigator.platform)) setModKey("⌘");
-  }, []);
+  const modKey = useModKey();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "\\" && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
@@ -125,13 +124,14 @@ function DesktopSidebar() {
     const active = item.href === current;
     const Icon = item.icon;
     const count = item.badge === "approvals" ? pendingApprovals : 0;
+    const keys = goKeys(item.href);
     return (
       <Link
         key={item.href}
         href={item.href}
         className={`db-nav-item${active ? " active" : ""}`}
         aria-current={active ? "page" : undefined}
-        title={item.label}
+        title={withShortcut(item.label, keys)}
       >
         {active && (
           <motion.span
@@ -148,6 +148,8 @@ function DesktopSidebar() {
             {count > 99 ? "99+" : count}
           </span>
         )}
+        {/* Shown on hover: press G, then the key. */}
+        {keys && count === 0 && <Kbd keys={keys} className="db-nav-kbd" />}
       </Link>
     );
   };

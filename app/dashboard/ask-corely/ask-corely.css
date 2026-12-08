@@ -525,6 +525,70 @@
   border-color: var(--accent-border);
   color: var(--accent-text);
 }
+.ac-feedback-add { color: var(--text-secondary); }
+
+/* Optional note after a rating: a quiet inset box under the answer's actions */
+.ac-feedback-note {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-secondary);
+  border: 1px solid var(--border);
+}
+.ac-feedback-note-label {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.ac-feedback-note-optional {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--text-tertiary);
+}
+.ac-feedback-note-input {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  line-height: 20px;
+  padding: 8px 12px;
+}
+.ac-feedback-note-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.ac-feedback-note-hint { color: var(--text-tertiary); }
+.ac-feedback-note-actions { display: flex; gap: 8px; margin-left: auto; }
+
+/* The note once sent: one line, editable */
+.ac-feedback-saved {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 4px 6px 12px;
+  border-radius: 10px;
+  background: var(--surface-secondary);
+}
+.ac-feedback-saved-text {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ac-feedback-saved-label { font-weight: 600; color: var(--text-primary); margin-right: 4px; }
+.ac-feedback-edit { flex-shrink: 0; }
 
 /* Loading placeholder while an old conversation loads */
 .ac-history-loading {
@@ -1169,10 +1233,16 @@
   .ac-source-title { font-size: 15px; }
 
   /* Answer actions: always visible, icon buttons with 40px targets, in one row. */
-  .ac-response-footer { flex-wrap: nowrap; gap: 8px; margin-top: 10px; }
+  /* Wraps only for the feedback note row (full width) or on very narrow phones. */
+  .ac-response-footer { flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .ac-feedback { margin-left: auto; }
+  .ac-feedback-note-actions { width: 100%; }
+  .ac-feedback-note-actions .ui-btn { flex: 1 1 0; min-height: 44px; }
+  .ac-feedback-note-input { font-size: 16px; } /* no zoom on focus in iOS Safari */
   .ac-footer-actions { flex-wrap: nowrap; gap: 0; margin-left: -10px; }
   .ac-action-btn { width: 40px; height: 40px; min-height: 40px; padding: 0; justify-content: center; }
   .ac-action-label, .ac-feedback-label { display: none; }
+  .ac-feedback-add { width: 40px; height: 40px; min-height: 40px; padding: 0; justify-content: center; }
   .ac-feedback { gap: 0; margin-right: -8px; }
   .ac-feedback-btn { width: 40px; height: 40px; }
   .ac-action-btn:active, .ac-feedback-btn:active { background: var(--surface-hover); }

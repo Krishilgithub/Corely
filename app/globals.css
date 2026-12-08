@@ -409,6 +409,23 @@
   .ui-menu-item--danger { color: var(--error); }
   .ui-menu-item--danger svg { color: var(--error); }
   .ui-menu-item--danger:hover { background: var(--error-soft); }
+  .ui-menu-item:disabled { color: var(--text-disabled); cursor: not-allowed; background: transparent; }
+  .ui-menu-item:disabled svg { color: var(--icon-disabled); }
+
+  /* "…" menu (components/ui/more-menu.tsx) */
+  .ui-more-menu-wrap { position: relative; display: inline-flex; }
+  .ui-more-menu {
+    position: absolute; right: 0; top: 100%; margin-top: 6px; z-index: 50;
+    min-width: 220px; padding: 4px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .ui-more-menu .ui-menu-item { text-decoration: none; color: var(--text-primary); }
+  .ui-more-menu .ui-menu-item--danger { color: var(--error); }
+  .ui-more-menu__divider { height: 1px; background: var(--hairline); margin: 4px 0; }
+
+  /* Shortcut hints (components/ui/kbd.tsx) */
+  .ui-kbd-group { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+  .ui-kbd-group .ui-kbd { min-width: 20px; justify-content: center; }
 
   .ui-kbd {
     display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 6px; border-radius: 4px;

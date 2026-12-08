@@ -15,6 +15,7 @@ import { apiFetch } from "@/lib/client-api";
 import { switchThemeWithTransition } from "@/lib/theme-transition";
 import { useIsCompact } from "@/lib/mobile";
 import HelpModal from "./HelpModal";
+import { KEY_HELP, KEY_NEW, OPEN_HELP_EVENT, OPEN_NEW_EVENT, withShortcut } from "@/lib/shortcuts";
 import { openCommandPalette } from "./CommandPalette";
 import {
   type AppNotification,
@@ -227,6 +228,23 @@ function DesktopTopbar() {
 
   const newItems = NEW_ITEMS.filter(i => !i.permission || hasPermission(i.permission));
 
+  // Keyboard: ? opens Help & shortcuts, C opens the New menu (GlobalShortcuts fires these).
+  useEffect(() => {
+    const openHelp = () => setShowHelp(true);
+    const openNew = () => {
+      if (newItems.length === 0) return;
+      setShowNotifs(false);
+      setShowUserMenu(false);
+      setShowNew(true);
+    };
+    window.addEventListener(OPEN_HELP_EVENT, openHelp);
+    window.addEventListener(OPEN_NEW_EVENT, openNew);
+    return () => {
+      window.removeEventListener(OPEN_HELP_EVENT, openHelp);
+      window.removeEventListener(OPEN_NEW_EVENT, openNew);
+    };
+  }, [newItems.length]);
+
   const markAllAsRead = async () => {
     try {
       await apiFetch("/api/notifications", { method: "PATCH" });
@@ -268,7 +286,7 @@ function DesktopTopbar() {
           className="db-search-bar"
           onClick={openCommandPalette}
           aria-haspopup="dialog"
-          aria-keyshortcuts="Meta+K Control+K"
+          aria-keyshortcuts="Meta+K Control+K /"
         >
           <span className="db-search-inner">
             <Search size={16} aria-hidden="true" />
@@ -294,6 +312,8 @@ function DesktopTopbar() {
             aria-haspopup="menu"
             aria-expanded={showNew}
             aria-controls={showNew ? newMenuId : undefined}
+            aria-keyshortcuts="C"
+            title={withShortcut("New", [KEY_NEW])}
             onClick={() => {
               setShowNotifs(false);
               setShowUserMenu(false);
@@ -328,7 +348,14 @@ function DesktopTopbar() {
 
         <span className="db-topbar-sep" aria-hidden="true" />
 
-        <button type="button" className="ui-icon-btn db-help-btn" onClick={() => setShowHelp(true)} aria-label="Help and shortcuts">
+        <button
+          type="button"
+          className="ui-icon-btn db-help-btn"
+          onClick={() => setShowHelp(true)}
+          aria-label="Help and shortcuts"
+          aria-keyshortcuts="Shift+?"
+          title={withShortcut("Help and shortcuts", [KEY_HELP])}
+        >
           <HelpCircle size={18} aria-hidden="true" />
         </button>
 
