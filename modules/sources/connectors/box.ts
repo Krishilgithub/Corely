@@ -415,7 +415,8 @@ export async function runBoxSync(sourceId: string, ctx: ConnectorSyncContext, de
         access,
         metadata,
       });
-      stored.set(externalId, { id: result.documentId, rawContent: content, indexStatus: result.status === "failed" ? "failed" : "indexed", metadata });
+      if (result.status === "excluded") stored.delete(externalId);
+      else stored.set(externalId, { id: result.documentId, rawContent: content, indexStatus: result.status === "failed" ? "failed" : "indexed", metadata });
       failedIds.delete(file.id);
     } catch (err) {
       if (err instanceof OutOfTime) throw err;

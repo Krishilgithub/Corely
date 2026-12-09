@@ -30,7 +30,9 @@ import { logAudit } from "@/lib/audit";
 import { enqueueSourceSync, isSyncableSourceType, registerBuiltInJobHandlers, runJobById, defaultWorkerId } from "@/lib/jobs";
 import { EXTRACTION_CONFIG_KEY, isSourceExtractionOff } from "@/lib/memory/types";
 import { publicSourceConfig } from "../../public-config";
-import { SYNC_INTERVAL_MINUTES, nextSyncAfterChange } from "@/lib/source-schedule";
+import { SYNC_INTERVAL_MINUTES, intervalLabel, nextSyncAfterChange } from "@/lib/source-schedule";
+import { hasExcludeRules, intervalAllowed, readExclude, visibilityAllowed } from "@/lib/connector-policy";
+import { loadRule, purgeExcludedDocuments } from "@/lib/connector-policy-server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -64,6 +66,15 @@ const configSchema = z.object({
       intervalMinutes: z.number().int().min(5).max(10080),
     })
     .optional(),
+  // This source's own exclusion rules, on top of the admin's for its connector (lib/connector-policy.ts).
+  exclude: z
+    .object({
+      keywords: z.array(z.string().trim().min(1).max(120)).max(50),
+      locations: z.array(z.string().trim().min(1).max(120)).max(50),
+      olderThanMonths: z.number().int().min(1).max(240).nullable(),
+      fileTypes: z.array(z.string().trim().min(1).max(12)).max(30),
+    })
+    .optional(),
 });
 
 export async function POST(
@@ -78,7 +89,7 @@ export async function POST(
     if (!parsed.success) {
       return errorResponse(parsed.error.issues[0]?.message || "Invalid settings", 400);
     }
-    const { folderIds, folderNames, selectedRepos, siteIds, siteNames, calendarIds, calendarNames, memoryExtraction, sharedRoleIds, schedule } = parsed.data;
+    const { folderIds, folderNames, selectedRepos, siteIds, siteNames, calendarIds, calendarNames, memoryExtraction, sharedRoleIds, schedule, exclude } = parsed.data;
     const permissions = parsed.data.permissions === "admins" ? "private" : parsed.data.permissions;
 
     const access = await getSourceForUser(user, sourceId);
@@ -108,6 +119,17 @@ export async function POST(
     const currentConfig = (source.config as Record<string, unknown>) || {};
     const nextVisibility = permissions ?? resolveSourceVisibility(source);
     const nextRoleIds = Array.from(new Set(sharedRoleIds ?? sharedRoleIdsOf(currentConfig)));
+
+    // The admin's connector policy: a locked visibility can't be widened, and the schedule can't be
+    // faster than the admin allows (lib/connector-policy.ts). People who manage sources aren't bound.
+    const rule = await loadRule(user.workspaceId, source.type);
+    const actor = { roleId: user.roleId ?? null, permissions: user.workspaceRole?.permissions };
+    if (visibilityChange && !visibilityAllowed(rule, actor, nextVisibility, nextVisibility === "roles" ? nextRoleIds : [])) {
+      return errorResponse("An admin limits who can see sources of this tool. Choose the same or a smaller group.", 403);
+    }
+    if (schedule?.enabled && !intervalAllowed(rule, schedule.intervalMinutes) && schedule.intervalMinutes !== source.syncIntervalMinutes) {
+      return errorResponse(`An admin allows this tool to sync at most ${intervalLabel(rule.minIntervalMinutes ?? 60).toLowerCase()}.`, 400);
+    }
     if (visibilityChange && nextVisibility === "roles") {
       if (nextRoleIds.length === 0) return errorResponse("Pick at least one role to share this source with", 400);
       // Roles must belong to this workspace.
@@ -147,6 +169,12 @@ export async function POST(
     const learningChanged = memoryExtraction !== undefined && (memoryExtraction === "off") !== isSourceExtractionOff(currentConfig);
     if (memoryExtraction === "off") updatedConfig[EXTRACTION_CONFIG_KEY] = "off";
     else if (memoryExtraction === "on") delete updatedConfig[EXTRACTION_CONFIG_KEY];
+    const nextExclude = exclude ? readExclude(exclude) : null;
+    const excludeChanged = !!nextExclude && JSON.stringify(nextExclude) !== JSON.stringify(readExclude(currentConfig.exclude));
+    if (nextExclude) {
+      if (hasExcludeRules(nextExclude)) updatedConfig.exclude = nextExclude;
+      else delete updatedConfig.exclude;
+    }
     if (visibilityChange) {
       updatedConfig.permissions = nextVisibility;
       if (nextVisibility === "roles") updatedConfig.sharedRoleIds = nextRoleIds;
@@ -201,6 +229,9 @@ export async function POST(
       }
     }
 
+    // New exclusion rules take effect on what's already indexed too.
+    const excludedRemoved = excludeChanged ? await purgeExcludedDocuments(source.id) : 0;
+
     await logAudit({
       workspaceId: user.workspaceId,
       userId: user.id,
@@ -213,6 +244,7 @@ export async function POST(
         ...(scopeChanged ? { scopeChanged: true } : {}),
         ...(learningChanged ? { memoryExtraction } : {}),
         ...(scheduleChanged ? { schedule: schedule.enabled ? schedule.intervalMinutes : "off" } : {}),
+        ...(excludeChanged ? { exclude: nextExclude, removed: excludedRemoved } : {}),
       }),
       request,
     });
@@ -234,6 +266,7 @@ export async function POST(
       visibility: resolveSourceVisibility(updatedSource),
       sharedRoleIds: sharedRoleIdsOf(updatedSource.config),
       syncQueued,
+      excludedRemoved,
     });
   } catch (error) {
     if (error instanceof Error && error.message === "Forbidden: Insufficient permissions") return errorResponse("Forbidden", 403);

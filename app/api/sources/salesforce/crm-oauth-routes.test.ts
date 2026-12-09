@@ -83,7 +83,7 @@ describeDb("CRM OAuth routes (Postgres, providers mocked)", async () => {
     });
     vi.stubGlobal("fetch", fetch);
     const res = await sfCallback(new NextRequest(`http://test/api/sources/salesforce/callback?code=abc&state=${state}`));
-    expect(res.headers.get("location")).toBe("/dashboard/sources?connected=salesforce");
+    expect(res.headers.get("location")).toMatch(/^\/dashboard\/sources\?connected=salesforce&sourceId=[0-9a-f-]{36}$/);
     const body = new URLSearchParams(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body));
     expect(createHash("sha256").update(body.get("code_verifier")!).digest("base64url")).toBe(challenge);
 
@@ -125,7 +125,7 @@ describeDb("CRM OAuth routes (Postgres, providers mocked)", async () => {
       return json({}, 404);
     }));
     const res = await hsCallback(new NextRequest(`http://test/api/sources/hubspot/callback?code=abc&state=${url.searchParams.get("state")}`));
-    expect(res.headers.get("location")).toBe("/dashboard/sources?connected=hubspot");
+    expect(res.headers.get("location")).toMatch(/^\/dashboard\/sources\?connected=hubspot&sourceId=[0-9a-f-]{36}$/);
     const source = await prisma.source.findFirstOrThrow({ where: { workspaceId: fx.workspace.id, type: "hubspot" } });
     expect(source.config).toMatchObject({ hubspotPortalId: "777", scopes: ["oauth", "crm.objects.deals.read", "tickets"] });
     expect(decrypt(source.accessToken!)).toBe("hs-access");

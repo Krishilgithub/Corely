@@ -26,7 +26,7 @@ import { DeepLink } from "./DeepLink";
 import { ManageDocumentsDialog } from "./ManageDocumentsDialog";
 import { SourceItem, type SourceActions } from "./SourceItem";
 import { SourceActionSheet, SourceCompactRow, UploadSheet } from "./SourceMobile";
-import { SourceSettingsDialog } from "./SourceSettingsDialog";
+import { SourceSettingsDialog, type SettingsTab } from "./SourceSettingsDialog";
 import { useSources } from "./SourcesData";
 import SourcesRightSidebar from "./SourcesRightSidebar";
 import SyncHistoryModal from "./SyncHistoryModal";
@@ -55,7 +55,7 @@ export default function SourcesMain() {
   const { sources, loading, loaded, error, refreshing, refresh, watch, patchSource } = useSources();
 
   const [connectOpen, setConnectOpen] = useState(false);
-  const [settings, setSettings] = useState<{ id: string; tab: "access" | "scope" } | null>(null);
+  const [settings, setSettings] = useState<{ id: string; tab: SettingsTab; setup?: boolean } | null>(null);
   const [historyId, setHistoryId] = useState<string | null>(null);
   const [docsSource, setDocsSource] = useState<Source | null>(null);
   const [syncStarting, setSyncStarting] = useState<Set<string>>(() => new Set());
@@ -88,17 +88,14 @@ export default function SourcesMain() {
       // Every OAuth callback queues the first sync; watch so the status updates.
       watch(30000);
       void refresh();
-      if (sourceId && connector?.scope && connector.scopeBeforeFirstSync) {
-        // Drive and GitHub wait a few minutes before their first sync so the scope can be chosen;
-        // saving a choice starts it at once.
-        const what = connector.scope === "repos" ? "repositories" : "folders";
-        setSettings({ id: sourceId, tab: "scope" });
-        toast.success(`${name} connected`, {
-          description: `Choose which ${what} to index and save to start the first sync now. Otherwise it starts in a few minutes with all ${what}.`,
-        });
+      if (sourceId && connector) {
+        // Every new source waits a few minutes before its first sync (lib/jobs/source-sync.ts
+        // SETUP_WINDOW_MS) so it can be set up first: scope, who sees it and what to skip.
+        // Start sync in the sheet starts it at once.
+        setSettings({ id: sourceId, tab: connector.scope ? "scope" : "access", setup: true });
+        toast.success(`${name} connected`, { description: "Set it up, then start the first sync. Otherwise it starts by itself in a few minutes." });
       } else if (connector) {
-        // Every catalog connector's callback queues the first sync (enqueueSourceSync(…, "connect")).
-        toast.success(`${name} connected`, { description: "First sync started. Content appears here as it's indexed." });
+        toast.success(`${name} connected`, { description: "The first sync starts in a few minutes. Content appears here as it's indexed." });
       } else {
         toast.success(`${name} connected`, { description: "Choose Sync now on the source to start indexing." });
       }
@@ -552,6 +549,7 @@ export default function SourcesMain() {
         sourceId={settings?.id ?? null}
         listed={settings ? sources.find((s) => s.id === settings.id) ?? null : null}
         initialTab={settings?.tab ?? "access"}
+        setup={settings?.setup ?? false}
         onClose={() => setSettings(null)}
         onSaved={(syncStarted) => {
           if (syncStarted) watch(15000);

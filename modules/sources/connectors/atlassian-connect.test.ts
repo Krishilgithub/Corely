@@ -67,7 +67,7 @@ describeDb("Atlassian OAuth callback (Postgres, network mocked)", () => {
       { id: "cloud-3", url: "https://wiki.atlassian.net", name: "wiki", scopes: ["read:page:confluence"] },
     ];
     const res = await completeAtlassianConnect(req());
-    expect(location(res)).toBe("/dashboard/sources?connected=jira");
+    expect(location(res)).toBe("/dashboard/sources?connected=jira") // two sites: no single setup sheet to open;
     expect(tokenBodies[0]).toMatchObject({ grant_type: "authorization_code", code: "the-code", client_id: "atl-client", redirect_uri: "https://corely.krishilagrawal.dev/api/sources/atlassian/callback" });
     const rows = await jiraSources();
     expect(rows.map(r => (r.config as { cloudId: string }).cloudId)).toEqual(["cloud-1", "cloud-2"]);

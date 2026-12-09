@@ -37,6 +37,7 @@ import { isIdempotentFor, mayHaveExecuted, needsAttentionMessage, provablyNotExe
 import { renderValue, type TemplateContext } from "./template";
 import { readDefinition, type WorkflowStep } from "./definition";
 import { createStepApproval } from "./approvals";
+import { actionModeFor } from "@/lib/connector-policy-server";
 
 export const WORKFLOW_RUN_JOB = "workflows.run";
 export const RUN_TRIGGERS = ["manual", "schedule", "event", "chat", "workflow"] as const;
@@ -362,7 +363,20 @@ export async function executeRun(runId: string, options: ExecuteOptions = {}): P
       return { status: "failed" };
     }
 
-    const needsApproval = step.requiresApproval ?? action.requiresApproval;
+    // The workspace connector policy can make a tool read only, or make every action in it wait
+    // for approval, whatever the workflow says (lib/connector-policy.ts).
+    const mode = await actionModeFor(run.workspaceId, action.provider);
+    if (mode === "read_only") {
+      const error = `An admin made this tool read only for Corely, so "${action.label}" can't run.`;
+      await failStep(row.id, error);
+      if (step.continueOnError) {
+        outputs[step.key] = { error };
+        continue;
+      }
+      await finishRun(run.id, "failed", { error });
+      return { status: "failed" };
+    }
+    const needsApproval = mode === "approval" || (step.requiresApproval ?? action.requiresApproval);
     if (needsApproval) {
       await prisma.workflowRunStep.update({ where: { id: row.id }, data: { status: "waiting_approval", input: boundJson(valid.value), startedAt: new Date(), error: null } });
       await createStepApproval({ workspaceId: run.workspaceId, runId: run.id, stepId: row.id, workflow, owner: actor, action, input: valid.value });

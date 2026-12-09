@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
   try {
     await recordExternalIdentity(PROVIDER, userId, account.account_id, account.email);
     const label = account.team?.name ? `Dropbox · ${account.team.name}` : `Dropbox · ${account.email ?? account.name?.display_name ?? "account"}`;
-    await saveConnectedSource({
+    const saved = await saveConnectedSource({
       provider: DROPBOX_OAUTH,
       workspaceId,
       userId,
@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
       config: { dropboxEmail: account.email?.toLowerCase() ?? null, dropboxTeam: account.team?.name ?? null, dropboxTeamRoot: teamRootOf(account) },
       request,
     });
-    return sourcesRedirect({ connected: PROVIDER });
+    return sourcesRedirect({ connected: PROVIDER, sourceId: saved.id });
   } catch (err) {
     if (err instanceof LimitExceededError) return sourcesRedirect({ error: "plan_limit", provider: PROVIDER });
     console.error("[Dropbox Callback Error]", err instanceof Error ? err.message : err);

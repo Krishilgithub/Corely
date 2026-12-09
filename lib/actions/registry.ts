@@ -18,6 +18,7 @@ import { zendeskActions } from "./providers/zendesk";
 import { intercomActions } from "./providers/intercom";
 import { asanaActions } from "./providers/asana";
 import type { ActionAvailability, AnyActionDefinition } from "./types";
+import { actionModeFor } from "@/lib/connector-policy-server";
 
 const PROVIDERS: AnyActionDefinition[][] = [
   corelyActions,
@@ -76,6 +77,10 @@ export function actionJsonSchema(action: AnyActionDefinition): Record<string, un
 }
 
 export async function actionAvailability(action: AnyActionDefinition, workspaceId: string, actorId: string): Promise<ActionAvailability> {
+  // An admin can make a connected tool read only for Corely (lib/connector-policy.ts).
+  if ((await actionModeFor(workspaceId, action.provider)) === "read_only") {
+    return { available: false, reason: "An admin made this tool read only for Corely" };
+  }
   if (!action.availability) return { available: true };
   try {
     return await action.availability(workspaceId, actorId);
