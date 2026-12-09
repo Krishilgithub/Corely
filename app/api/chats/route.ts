@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
     const rawLimit = Number.parseInt(params.get("limit") ?? "", 10);
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, MAX_PAGE_SIZE) : DEFAULT_PAGE_SIZE;
     const cursorParam = params.get("cursor");
-    const cursor = cursorParam && z.string().uuid().safeParse(cursorParam).success ? cursorParam : null;
+    const cursor = cursorParam && z.guid().safeParse(cursorParam).success ? cursorParam : null;
     const q = params.get("q")?.trim().slice(0, 200) || "";
     const scope = params.get("scope");
 

@@ -107,7 +107,7 @@ export async function GET(request: NextRequest) {
     const scope = memoryReadWhere(await memoryScopeFor(user));
     const filters: Prisma.OrgMemoryWhereInput[] = [scope];
     if (id) {
-      if (!z.string().uuid().safeParse(id).success) return errorResponse("Memory not found", 404);
+      if (!z.guid().safeParse(id).success) return errorResponse("Memory not found", 404);
       filters.push({ id });
     } else if (status !== "all" && (MEMORY_STATUSES as readonly string[]).includes(status)) {
       filters.push({ status });
@@ -210,7 +210,7 @@ export async function PATCH(request: NextRequest) {
 
     const id = new URL(request.url).searchParams.get("id");
     if (!id) return errorResponse("Missing id", 400);
-    if (!z.string().uuid().safeParse(id).success) return errorResponse("Memory not found", 404);
+    if (!z.guid().safeParse(id).success) return errorResponse("Memory not found", 404);
 
     const body = await request.json().catch(() => null);
     const result = memoryUpdateSchema.safeParse(body);
@@ -272,7 +272,7 @@ export async function DELETE(request: NextRequest) {
     if (!id) {
       return errorResponse("Missing id", 400);
     }
-    if (!z.string().uuid().safeParse(id).success) return errorResponse("Memory not found", 404);
+    if (!z.guid().safeParse(id).success) return errorResponse("Memory not found", 404);
 
     const scope = memoryReadWhere(await memoryScopeFor(user));
     const target = await prisma.orgMemory.findFirst({ where: { AND: [scope, { id }] }, select: { id: true } });

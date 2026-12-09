@@ -3,7 +3,7 @@ import { z } from "zod";
 import { errorResponse } from "@/lib/api-response";
 import { MemoryAdminError } from "@/lib/memory/admin";
 
-export const uuid = z.string().uuid();
+export const uuid = z.guid();
 
 /** Maps thrown errors to responses: auth → 401/403, MemoryAdminError → its status, the rest → 500. */
 export function adminMemoryError(error: unknown, label: string) {

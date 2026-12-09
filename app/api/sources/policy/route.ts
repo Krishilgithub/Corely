@@ -127,9 +127,9 @@ const excludeSchema = z.object({
 const ruleSchema = z
   .object({
     availability: z.enum(AVAILABILITIES as [string, ...string[]]).optional(),
-    connectRoleIds: z.array(z.string().uuid()).max(50).optional(),
+    connectRoleIds: z.array(z.guid()).max(50).optional(),
     defaultVisibility: z.enum(["everyone", "roles", "private"]).nullable().optional(),
-    defaultRoleIds: z.array(z.string().uuid()).max(50).optional(),
+    defaultRoleIds: z.array(z.guid()).max(50).optional(),
     lockVisibility: z.boolean().optional(),
     defaultIntervalMinutes: z.number().int().min(5).max(10080).nullable().optional(),
     minIntervalMinutes: z.number().int().min(5).max(10080).nullable().optional(),

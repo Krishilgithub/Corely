@@ -7,7 +7,7 @@ import { Permissions } from "@/lib/rbac";
 import { activeMemberWhere, writeAuditLog } from "@/app/api/workspace/members/helpers";
 
 const addSchema = z.object({
-  userIds: z.array(z.string().uuid()).min(1, "Pick at least one person").max(100),
+  userIds: z.array(z.guid()).min(1, "Pick at least one person").max(100),
 });
 
 /**

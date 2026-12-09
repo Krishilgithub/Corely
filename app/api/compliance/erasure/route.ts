@@ -10,7 +10,7 @@ import { findWorkspaceMember } from "@/lib/memberships";
 export const dynamic = "force-dynamic";
 
 const schema = z.object({
-  userId: z.string().uuid(),
+  userId: z.guid(),
   /** The member's email, typed to confirm. */
   confirmEmail: z.string().trim().min(3).max(320),
 });

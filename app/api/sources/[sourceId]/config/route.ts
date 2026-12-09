@@ -59,7 +59,7 @@ const configSchema = z.object({
   calendarNames: z.array(z.string().max(500)).max(100).optional(),
   memoryExtraction: z.enum(["on", "off"]).optional(),
   permissions: z.enum(["everyone", "roles", "private", "admins"]).optional(),
-  sharedRoleIds: z.array(z.string().uuid()).max(50).optional(),
+  sharedRoleIds: z.array(z.guid()).max(50).optional(),
   schedule: z
     .object({
       enabled: z.boolean(),

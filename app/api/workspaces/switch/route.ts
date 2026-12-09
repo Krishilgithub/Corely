@@ -12,7 +12,7 @@ import { reissueSessionFor, workspacesError } from "../shared";
 
 export const dynamic = "force-dynamic";
 
-const schema = z.object({ workspaceId: z.string().uuid() });
+const schema = z.object({ workspaceId: z.guid() });
 
 /**
  * POST /api/workspaces/switch { workspaceId }

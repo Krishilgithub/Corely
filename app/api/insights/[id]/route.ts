@@ -24,7 +24,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   try {
     const user = await requirePermission(Permissions.INSIGHTS_READ);
     const { id } = await params;
-    if (!z.string().uuid().safeParse(id).success) return errorResponse("Insight not found", 404);
+    if (!z.guid().safeParse(id).success) return errorResponse("Insight not found", 404);
     const parsed = bodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return errorResponse("action must be dismiss, undismiss, resolve or reopen", 400);
     const { action } = parsed.data;

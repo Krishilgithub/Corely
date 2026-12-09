@@ -15,7 +15,7 @@ export const connectionFields = z.object({
   enabled: z.boolean(),
   enforce: z.boolean(),
   jitProvisioning: z.boolean(),
-  defaultRoleId: z.string().uuid().nullable(),
+  defaultRoleId: z.guid().nullable(),
   issuer: httpsUrl,
   clientId: z.string().trim().min(1, "Enter the client ID").max(512),
   /** Write-only. "" or absent keeps the stored secret. */

@@ -71,18 +71,18 @@ function safeHttpUrl(value: unknown): string | null {
 const askSchema = z.object({
   question: z.string().trim().min(1, "Question cannot be empty").max(4000),
   workspaceId: z.string().optional(),
-  sessionId: z.string().uuid().optional(),
+  sessionId: z.guid().optional(),
   /** Without a sessionId: create a new private conversation for this question. */
   newSession: z.boolean().optional(),
   /** Title for a conversation created with newSession (defaults to the question's start). */
   title: z.string().trim().min(1).max(200).optional(),
   /** When set, only this project's documents and memory are used. */
-  projectId: z.string().uuid().optional(),
+  projectId: z.guid().optional(),
   /**
    * Optional: only search these sources. Intersected with the sources the user
    * may already read, so it can narrow the search but never widen it.
    */
-  sourceIds: z.array(z.string().uuid()).max(100).optional(),
+  sourceIds: z.array(z.guid()).max(100).optional(),
 });
 
 // The Claude model the workspace picked in Settings (or the default).
