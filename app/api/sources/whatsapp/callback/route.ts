@@ -46,6 +46,7 @@ export async function GET(request: NextRequest) {
   try {
     if (metaUserId) await recordExternalIdentity(userId, "meta", metaUserId, null);
     let connected = 0;
+    let lastSourceId: string | null = null;
     for (const wabaId of wabaIds) {
       const numbers = await listWabaPhoneNumbers({ token: token.access_token, appSecret: app.appSecret }, wabaId);
       for (const phone of numbers) {
@@ -73,10 +74,11 @@ export async function GET(request: NextRequest) {
           request,
         });
         await enqueueSourceSync(result.source, "connect");
+        lastSourceId = result.source.id;
       }
     }
     if (connected === 0) return sourcesRedirect({ error: "connect_failed", provider: PROVIDER });
-    return sourcesRedirect({ connected: PROVIDER });
+    return sourcesRedirect(connected === 1 && lastSourceId ? { connected: PROVIDER, sourceId: lastSourceId } : { connected: PROVIDER });
   } catch (err) {
     if (err instanceof LimitExceededError) return sourcesRedirect({ error: "plan_limit", provider: PROVIDER });
     console.error("[WhatsApp Callback Error]", err instanceof WhatsappConnectError ? err.message : err instanceof Error ? err.message : err);

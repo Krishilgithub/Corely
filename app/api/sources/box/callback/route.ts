@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
 
   try {
     await recordExternalIdentity(PROVIDER, userId, me.id, me.login);
-    await saveConnectedSource({
+    const saved = await saveConnectedSource({
       provider: BOX_OAUTH,
       workspaceId,
       userId,
@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
       config: { boxLogin: me.login?.toLowerCase() ?? null, boxEnterprise: me.enterprise?.name ?? null },
       request,
     });
-    return sourcesRedirect({ connected: PROVIDER });
+    return sourcesRedirect({ connected: PROVIDER, sourceId: saved.id });
   } catch (err) {
     if (err instanceof LimitExceededError) return sourcesRedirect({ error: "plan_limit", provider: PROVIDER });
     console.error("[Box Callback Error]", err instanceof Error ? err.message : err);

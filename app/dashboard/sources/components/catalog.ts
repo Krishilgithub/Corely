@@ -72,7 +72,7 @@ const CORE_CONNECTORS: Connector[] = [
     type: "slack",
     name: "Slack",
     category: "communication",
-    description: "Messages in public channels the Corely app is in",
+    description: "Messages and files in the channels the Corely app is added to",
     connectPath: "/api/sources/slack/connect",
     reconnectUpdatesInPlace: true,
   },
@@ -256,6 +256,26 @@ export function oauthErrorMessage(code: string, provider: string | null): OAuthE
         description: `Some permissions were not granted on the consent screen, so Corely can't read ${name}. Connect again and leave every permission ticked.`,
       };
     case "forbidden":
+      return {
+        title: `You can't connect ${name}`,
+        description: "Connecting sources needs the sources permission in this workspace. Ask an admin.",
+      };
+    case "policy_off":
+      return {
+        title: `${name} is turned off`,
+        description: `An admin turned ${name} off for this workspace. Open Add a source and choose Ask an admin to request it.`,
+      };
+    case "policy_admins_only":
+      return {
+        title: `Only admins can connect ${name}`,
+        description: `Your workspace keeps ${name} to admins. Open Add a source and choose Ask an admin to request it.`,
+      };
+    case "policy_role":
+      return {
+        title: `Your role can't connect ${name}`,
+        description: `An admin chose which roles can connect ${name}. Open Add a source and choose Ask an admin to request it.`,
+      };
+    case "policy_no_permission":
       return {
         title: `You can't connect ${name}`,
         description: "Connecting sources needs the sources permission in this workspace. Ask an admin.",

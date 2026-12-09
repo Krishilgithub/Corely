@@ -147,7 +147,7 @@ export async function GET(request: NextRequest) {
       request,
     });
     await enqueueSourceSync(source, "connect");
-    return sourcesRedirect({ connected: PROVIDER });
+    return sourcesRedirect({ connected: PROVIDER, sourceId: source.id });
   } catch (err) {
     if (err instanceof LimitExceededError) return sourcesRedirect({ error: "plan_limit", provider: PROVIDER });
     console.error("[Salesforce Callback Error]", err instanceof Error ? err.message : err);

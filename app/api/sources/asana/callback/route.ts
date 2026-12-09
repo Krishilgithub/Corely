@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
   try {
     await recordAsanaIdentity(userId, me.gid, me.email);
     const workspaces = me.workspaces ?? [];
-    await saveConnectedSource({
+    const saved = await saveConnectedSource({
       provider: ASANA_OAUTH,
       workspaceId,
       userId,
@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
       config: { asanaEmail: me.email?.toLowerCase() ?? null, asanaName: me.name ?? null, asanaWorkspaces: workspaces.map(w => ({ gid: w.gid, name: w.name })) },
       request,
     });
-    return sourcesRedirect({ connected: PROVIDER });
+    return sourcesRedirect({ connected: PROVIDER, sourceId: saved.id });
   } catch (err) {
     if (err instanceof LimitExceededError) return sourcesRedirect({ error: "plan_limit", provider: PROVIDER });
     console.error("[Asana Callback Error]", err instanceof Error ? err.message : err);

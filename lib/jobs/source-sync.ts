@@ -4,6 +4,7 @@ import { startSyncRun, finishSyncRun, truncateError, type SyncTrigger } from "@/
 import { enqueue, PermanentJobError, RescheduleJobError, LOCK_TIMEOUT_MS, type EnqueuedJob } from "./queue";
 import { loadConnectorSync, isSyncableSourceType } from "./connectors";
 import type { JobHandlerContext } from "./registry";
+import { applyConnectDefaults, isConnectorOff } from "@/lib/connector-policy-server";
 
 export const SOURCE_SYNC_JOB = "source.sync";
 export const PROJECTS_REFRESH_JOB = "projects.refresh";
@@ -13,6 +14,9 @@ export interface SourceSyncPayload {
   trigger: SyncTrigger;
   hint?: unknown;
 }
+
+/** How long a just-connected source waits for its setup sheet before the first sync starts. */
+export const SETUP_WINDOW_MS = 3 * 60_000;
 
 export function sourceSyncDedupeKey(sourceId: string): string {
   return `${SOURCE_SYNC_JOB}:${sourceId}`;
@@ -27,12 +31,19 @@ export async function enqueueSourceSync(
   trigger: SyncTrigger,
   options: { runAt?: Date; hint?: unknown } = {}
 ): Promise<EnqueuedJob> {
+  if (trigger === "connect") {
+    // A new source: apply the admin's default visibility and schedule (lib/connector-policy.ts), and
+    // give the person a few minutes in the setup sheet to choose what to index and who sees it.
+    // "Start sync" there (POST /sync) pulls this job forward; otherwise it runs once the window ends.
+    await applyConnectDefaults(source.id);
+  }
+  const runAt = options.runAt ?? (trigger === "connect" ? new Date(Date.now() + SETUP_WINDOW_MS) : undefined);
   const payload: Record<string, unknown> = { sourceId: source.id, trigger };
   if (options.hint !== undefined) payload.hint = options.hint;
   return enqueue(SOURCE_SYNC_JOB, payload, {
     dedupeKey: sourceSyncDedupeKey(source.id),
     workspaceId: source.workspaceId,
-    runAt: options.runAt,
+    runAt,
     maxAttempts: 3,
   });
 }
@@ -53,6 +64,12 @@ export async function handleSourceSync(payload: SourceSyncPayload, ctx: JobHandl
     select: { id: true, type: true, workspaceId: true },
   });
   if (!source) return; // deleted since it was queued: nothing to do
+
+  // An admin turned this connector off: its sources pause (their data stays) until it's back on.
+  if (await isConnectorOff(source.workspaceId, source.type)) {
+    console.info(`[source.sync] ${source.type} is turned off by the workspace policy; skipping ${source.id}`);
+    return;
+  }
 
   // Another live sync of the same source (only possible if one was queued without the dedupe key).
   const other = await prisma.job.findFirst({

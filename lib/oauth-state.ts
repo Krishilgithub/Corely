@@ -10,6 +10,9 @@ import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { loadRule } from "./connector-policy-server";
+import { connectBlock } from "./connector-policy";
+import { CONNECTOR_TYPES } from "@/app/dashboard/sources/components/catalog";
 import { auth, requirePermission } from "@/lib/auth-server";
 import { Permissions } from "@/lib/rbac";
 import { sha256 } from "@/lib/rate-limit";
@@ -105,18 +108,29 @@ async function requireSourcesWrite(provider: string): Promise<GateResult> {
  */
 export async function beginOAuthConnect(
   provider: string,
-  extra: { redirectTo?: string | null; data?: Prisma.InputJsonValue } = {}
+  extra: { redirectTo?: string | null; data?: Prisma.InputJsonValue; sourceType?: string } = {}
 ): Promise<
   | { ok: true; state: string; user: Awaited<ReturnType<typeof auth>>["user"] }
   | { ok: false; response: NextResponse }
 > {
-  const gate = await requireSourcesWrite(provider);
+  const { sourceType = provider, ...stateExtra } = extra;
+  const gate = await requireSourcesWrite(sourceType);
   if (!gate.ok) return gate;
+  // The workspace connector policy: an admin may have turned this tool off, kept it to admins or
+  // to chosen roles (lib/connector-policy.ts). One check here covers every connector.
+  const blocked = CONNECTOR_TYPES.includes(sourceType)
+    ? connectBlock(await loadRule(gate.user.workspaceId, sourceType), {
+        roleId: gate.user.roleId ?? null,
+        // sources:write was checked just above.
+        permissions: [...(Array.isArray(gate.user.workspaceRole?.permissions) ? (gate.user.workspaceRole.permissions as string[]) : []), "sources:write"],
+      })
+    : null;
+  if (blocked) return { ok: false, response: sourcesRedirect({ error: `policy_${blocked}`, provider: sourceType }) };
   const state = await createOAuthState({
     userId: gate.user.id,
     workspaceId: gate.user.workspaceId,
     provider,
-    ...extra,
+    ...stateExtra,
   });
   return { ok: true, state, user: gate.user };
 }

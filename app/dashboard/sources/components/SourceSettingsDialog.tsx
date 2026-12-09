@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BrainCircuit, CalendarDays, Folder, GitBranch, Globe, Info, Lock, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { BrainCircuit, CalendarDays, Folder, GitBranch, Globe, Info, Lock, RefreshCw, Search, ShieldCheck, Sparkles } from "lucide-react";
 import { formatDistanceToNowStrict } from "date-fns";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
@@ -13,6 +13,9 @@ import { apiFetch, errorMessage } from "@/lib/client-api";
 import { SYNC_INTERVAL_OPTIONS, intervalLabel, schedulePickOf, type SchedulePick } from "@/lib/source-schedule";
 import { connectorFor, type ScopeKind } from "./catalog";
 import { GitHubWebhookPanel } from "./GitHubWebhookPanel";
+import { TagInput } from "./ConnectorAdminPanel";
+import type { PolicyData } from "./connect-model";
+import { effectiveRule, hasExcludeRules, readExclude, visibilityAllowed, EMPTY_EXCLUDE, type EffectiveRule, type ExcludeRules } from "@/lib/connector-policy";
 import { VISIBILITY, isLearningPaused, isSyncable, sourceAccount, sourceTypeLabel, visibilityOf, type Source, type Visibility } from "./source-utils";
 
 interface DriveFolder {
@@ -100,7 +103,8 @@ const SCOPE_ICON: Record<ScopeKind, typeof Folder> = { folders: Folder, repos: G
 type Role = { id: string; name: string };
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
-type Tab = "access" | "scope" | "webhook";
+export type SettingsTab = "access" | "scope" | "rules" | "webhook";
+type Tab = SettingsTab;
 
 /**
  * Per-source settings: who can see the source (everyone, chosen roles or only its owner),
@@ -112,6 +116,7 @@ export function SourceSettingsDialog({
   sourceId,
   listed,
   initialTab,
+  setup = false,
   onClose,
   onSaved,
 }: {
@@ -120,6 +125,12 @@ export function SourceSettingsDialog({
   /** The source's row from GET /api/sources (visibility, sharedRoleIds, canManage…). */
   listed?: Source | null;
   initialTab: Tab;
+  /**
+   * Set up a source that was just connected: the first sync waits (lib/jobs/source-sync.ts
+   * SETUP_WINDOW_MS) while the person chooses scope, visibility and what to skip, and the main
+   * button starts it now.
+   */
+  setup?: boolean;
   onClose: () => void;
   /** Called after a save. `syncStarted` is true when a new sync was kicked off. */
   onSaved: (syncStarted: boolean) => void;
@@ -147,6 +158,10 @@ export function SourceSettingsDialog({
   const [itemsLoading, setItemsLoading] = useState(false);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
+  const [exclude, setExclude] = useState<ExcludeRules>(EMPTY_EXCLUDE);
+  const [initialExclude, setInitialExclude] = useState<ExcludeRules>(EMPTY_EXCLUDE);
+  // The admin's connector policy for this source's tool: locked visibility, schedule limit, rules.
+  const [policy, setPolicy] = useState<{ rule: EffectiveRule; admin: boolean } | null>(null);
 
   const canManage = source?.canManage ?? true;
   const canChangeAccess = source?.canChangeVisibility ?? canManage;
@@ -230,6 +245,13 @@ export function SourceSettingsDialog({
         setScopeMode(mode);
         setSelected(ids);
         setInitial({ visibility: vis, roleIds: shared, scopeMode: mode, selected: ids });
+        const ex = readExclude((config as Record<string, unknown>).exclude);
+        setExclude(ex);
+        setInitialExclude(ex);
+        setPolicy(null);
+        apiFetch<PolicyData>("/api/sources/policy")
+          .then((p) => setPolicy({ rule: effectiveRule(p.policy, s.type), admin: p.canManage }))
+          .catch(() => setPolicy(null));
         if (kind) void loadItems(id, kind);
         if (s.canChangeVisibility !== false) void loadRoles();
       } catch (err) {
@@ -263,6 +285,11 @@ export function SourceSettingsDialog({
       (scopeMode === "selected" &&
         (selected.length !== initial.selected.length || selected.some((id) => !initial.selected.includes(id)))));
   const scopeInvalid = !!scopeKind && scopeMode === "selected" && selected.length === 0;
+  const excludeChanged = canManage && JSON.stringify(exclude) !== JSON.stringify(initialExclude);
+  // Visibility the admin's lock allows for this person (admins aren't bound).
+  const visibilityOk = (v: Visibility) =>
+    !policy || visibilityAllowed(policy.rule, { roleId: null, permissions: policy.admin ? ["sources:manage"] : [] }, v, v === "roles" ? roleIds : []);
+  const lockBlocks = canChangeAccess && accessChanged && !visibilityOk(visibility);
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -279,6 +306,7 @@ export function SourceSettingsDialog({
       body.permissions = visibility;
       if (visibility === "roles") body.sharedRoleIds = roleIds;
     }
+    if (excludeChanged) body.exclude = exclude;
     if (scopeChanged && scopeKind) {
       const { ids: idKey, names: nameKey } = SCOPE[scopeKind];
       const ids = scopeMode === "all" ? [] : selected;
@@ -292,27 +320,33 @@ export function SourceSettingsDialog({
     }
 
     setSaving(true);
-    try {
-      await apiFetch(`/api/sources/${source.id}/config`, { method: "POST", json: body });
-    } catch (err) {
-      toast.error("Settings weren't saved", { description: errorMessage(err) });
-      setSaving(false);
-      return;
+    let removed = 0;
+    if (Object.keys(body).length > 0) {
+      try {
+        const res = await apiFetch<{ excludedRemoved?: number }>(`/api/sources/${source.id}/config`, { method: "POST", json: body });
+        removed = res?.excludedRemoved ?? 0;
+      } catch (err) {
+        toast.error("Settings weren't saved", { description: errorMessage(err) });
+        setSaving(false);
+        return;
+      }
     }
 
     let syncStarted = false;
-    if (scopeChanged) {
+    if (scopeChanged || setup) {
       try {
         await apiFetch(`/api/sources/${source.id}/sync`, { method: "POST" });
         syncStarted = true;
-        toast.success("Settings saved. A new sync has started.");
+        toast.success(setup ? `${source.name} is syncing` : "Settings saved. A new sync has started.", setup ? { description: "Content appears on the Sources page as it's indexed." } : undefined);
       } catch (err) {
         toast.error("Settings saved, but the sync didn't start", {
           description: `${errorMessage(err)} Use Sync now to try again.`,
         });
       }
-    } else {
+    } else if (accessChanged) {
       toast.success(`Visibility set to ${VISIBILITY[visibility].title}`, { description: VISIBILITY[visibility].description });
+    } else {
+      toast.success("Settings saved", removed ? { description: `${removed.toLocaleString()} matching ${removed === 1 ? "item was" : "items were"} removed.` } : undefined);
     }
     setSaving(false);
     onSaved(syncStarted);
@@ -355,14 +389,17 @@ export function SourceSettingsDialog({
   const scheduleOptions = useMemo(() => {
     const opts: SelectOption[] = [
       { value: "off", label: "Off", description: "Only Sync now and live updates" },
-      ...SYNC_INTERVAL_OPTIONS.map((o) => ({ value: `${o.minutes}`, label: o.label })),
+      ...SYNC_INTERVAL_OPTIONS.filter((o) => !policy?.rule.minIntervalMinutes || policy.admin || o.minutes >= policy.rule.minIntervalMinutes).map((o) => ({
+        value: `${o.minutes}`,
+        label: o.label,
+      })),
     ];
     // A connector may have set an interval the picker doesn't list (Salesforce, WhatsApp).
     if (schedulePick !== "off" && !opts.some((o) => o.value === schedulePick)) {
       opts.splice(1, 0, { value: schedulePick, label: intervalLabel(Number(schedulePick)) });
     }
     return opts;
-  }, [schedulePick]);
+  }, [schedulePick, policy]);
   const setSchedule = async (pick: string) => {
     if (!source || pick === schedulePick) return;
     const enabled = pick !== "off";
@@ -403,25 +440,27 @@ export function SourceSettingsDialog({
       onClose={onClose}
       dismissible={!saving}
       size="lg"
-      title={source ? `${source.name} settings` : "Source settings"}
+      title={source ? (setup ? `Set up ${source.name}` : `${source.name} settings`) : "Source settings"}
       description={
-        source
+        source && setup
+          ? "Choose what Corely indexes, who sees it and what to skip. The first sync starts when you press Start sync, or by itself in a few minutes."
+          : source
           ? `Choose who can see this ${typeName} source${scopeKind ? `, which ${scopeLabel} Corely indexes` : ""}${canManage && isSyncable(source.type) ? `${scopeKind ? "," : ""} and how often it syncs` : ""}.`
           : undefined
       }
       footer={
         <>
           <button type="button" className="ui-btn ui-btn--secondary" onClick={onClose} disabled={saving}>
-            Cancel
+            {setup ? "Later" : "Cancel"}
           </button>
           <button
             type="button"
             className="ui-btn ui-btn--primary"
             onClick={save}
-            disabled={!source || saving || (!accessChanged && !scopeChanged) || scopeInvalid || accessInvalid}
+            disabled={!source || saving || (!setup && !accessChanged && !scopeChanged && !excludeChanged) || scopeInvalid || accessInvalid || lockBlocks}
             aria-busy={saving}
           >
-            {saving ? "Saving…" : scopeChanged ? "Save and sync" : "Save changes"}
+            {saving ? "Saving…" : setup ? "Start sync" : scopeChanged ? "Save and sync" : "Save changes"}
           </button>
         </>
       }
@@ -446,7 +485,17 @@ export function SourceSettingsDialog({
             )}
           </div>
 
-          {scopeKind && (
+          {setup && (
+            <div className="src-note asx-setup-note">
+              <Sparkles aria-hidden="true" />
+              <p>
+                Connected. Nothing has been read yet: pick what to index and who sees it, then start the first sync.
+                {policy?.rule.configured ? " Your admin's settings for this tool are already applied." : ""}
+              </p>
+            </div>
+          )}
+
+          {(scopeKind || (canManage && isSyncable(source.type))) && (
             <SegmentedControl
               label="Settings section"
               className="src-seg-start"
@@ -454,10 +503,62 @@ export function SourceSettingsDialog({
               onChange={setTab}
               segments={[
                 { value: "access", label: "Who can see it" },
-                { value: "scope", label: SCOPE[scopeKind].tab },
+                ...(scopeKind ? [{ value: "scope" as const, label: SCOPE[scopeKind].tab }] : []),
+                ...(canManage && isSyncable(source.type) ? [{ value: "rules" as const, label: "What to skip" }] : []),
                 ...(source.type === "github" ? [{ value: "webhook" as const, label: "Live updates" }] : []),
               ]}
             />
+          )}
+
+          {tab === "rules" && canManage && (
+            <fieldset className="src-option-list">
+              <legend className="type-heading src-legend-title">What Corely never indexes</legend>
+              <p className="type-caption">
+                Items that match are left out of search and answers. Matching items already indexed are removed when you save.
+              </p>
+              {policy && hasExcludeRules(policy.rule.exclude) && (
+                <div className="asx-admin-rules">
+                  <span className="asx-field__label">
+                    <Lock size={12} aria-hidden="true" /> Set by your admin for every {typeName} source
+                  </span>
+                  <div className="asx-actions">
+                    {policy.rule.exclude.keywords.map((k) => <span key={`k${k}`} className="asx-pill">Title: {k}</span>)}
+                    {policy.rule.exclude.locations.map((k) => <span key={`l${k}`} className="asx-pill">In: {k}</span>)}
+                    {policy.rule.exclude.fileTypes.map((k) => <span key={`f${k}`} className="asx-pill">.{k}</span>)}
+                    {policy.rule.exclude.olderThanMonths ? <span className="asx-pill">Older than {policy.rule.exclude.olderThanMonths} months</span> : null}
+                  </div>
+                </div>
+              )}
+              <div className="asx-rules">
+                <TagInput id="src-ex-kw" label="Titles containing" values={exclude.keywords} onChange={(v) => setExclude({ ...exclude, keywords: v })} placeholder="salary, confidential" />
+                <TagInput id="src-ex-loc" label="Channels, folders or projects named" values={exclude.locations} onChange={(v) => setExclude({ ...exclude, locations: v })} placeholder="#random, Archive" />
+                <TagInput
+                  id="src-ex-ft"
+                  label="File types"
+                  values={exclude.fileTypes}
+                  onChange={(v) => setExclude({ ...exclude, fileTypes: v.map((t) => t.replace(/^\./, "").toLowerCase()) })}
+                  placeholder="xlsx, csv"
+                />
+                <div className="asx-tags">
+                  <span className="asx-field__label">Last changed</span>
+                  <Select
+                    aria-label="Skip items older than"
+                    size="sm"
+                    value={exclude.olderThanMonths ? String(exclude.olderThanMonths) : "none"}
+                    onChange={(v) => setExclude({ ...exclude, olderThanMonths: v === "none" ? null : Number(v) })}
+                    options={[
+                      { value: "none", label: "Any age" },
+                      { value: "3", label: "Older than 3 months" },
+                      { value: "6", label: "Older than 6 months" },
+                      { value: "12", label: "Older than a year" },
+                      { value: "24", label: "Older than 2 years" },
+                    ]}
+                    menuWidth={220}
+                    className="asx-select"
+                  />
+                </div>
+              </div>
+            </fieldset>
           )}
 
           {tab === "access" && (
@@ -472,9 +573,21 @@ export function SourceSettingsDialog({
                   Only the person who connected it, or an admin who can manage sources, can change this.
                 </p>
               )}
+              {policy?.rule.lockVisibility && !policy.admin && (
+                <p className="type-caption">
+                  <Lock size={12} aria-hidden="true" /> Your admin limits who can see {typeName} sources, so wider options are turned off.
+                </p>
+              )}
               {(["everyone", "roles", "private"] as Visibility[]).map((v) => (
-                <label key={v} className={`src-option ${visibility === v ? "is-selected" : ""}`}>
-                  <input type="radio" name="src-visibility" value={v} checked={visibility === v} onChange={() => setVisibility(v)} />
+                <label key={v} className={`src-option ${visibility === v ? "is-selected" : ""}`} data-disabled={(v !== "roles" && !visibilityOk(v)) || undefined}>
+                  <input
+                    type="radio"
+                    name="src-visibility"
+                    value={v}
+                    checked={visibility === v}
+                    disabled={v !== "roles" && !visibilityOk(v)}
+                    onChange={() => setVisibility(v)}
+                  />
                   <span className="src-option__text">
                     <span className="type-body src-strong">{VISIBILITY[v].title}</span>
                     <span className="type-caption">{VISIBILITY[v].description}</span>
@@ -520,6 +633,11 @@ export function SourceSettingsDialog({
                 </div>
               )}
 
+              {lockBlocks && (
+                <p className="type-caption" role="alert">
+                  Your admin limits who can see {typeName} sources. Choose the same roles or fewer.
+                </p>
+              )}
               <div className="src-note">
                 <Info aria-hidden="true" />
                 <p>

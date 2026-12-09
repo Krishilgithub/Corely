@@ -30,6 +30,8 @@ import { prisma } from "@/lib/db";
 import { chunkText } from "@/modules/ai/chunker";
 import { generateEmbeddings, EMBEDDING_MODEL, toVectorLiteral } from "@/lib/embeddings";
 import { emitEvent } from "@/lib/events";
+import { exclusionReason } from "@/lib/connector-policy";
+import { sourceExcludeRules } from "@/lib/connector-policy-server";
 
 export type SyncTrigger = "manual" | "schedule" | "webhook" | "connect" | "upload" | "api";
 
@@ -83,7 +85,8 @@ export interface DocumentAccessInput {
 
 export interface UpsertDocumentResult {
   documentId: string;
-  status: "added" | "updated" | "unchanged" | "failed";
+  /** excluded: an exclusion rule left it out, so nothing was stored (documentId is "" unless an old copy was removed). */
+  status: "added" | "updated" | "unchanged" | "failed" | "excluded";
   error?: string;
 }
 
@@ -299,13 +302,24 @@ function sqlTimestamp(date: Date | null): Prisma.Sql {
 export async function upsertDocument(input: UpsertDocumentInput): Promise<UpsertDocumentResult> {
   const source = await prisma.source.findUnique({
     where: { id: input.sourceId },
-    select: { id: true, workspaceId: true },
+    select: { id: true, workspaceId: true, type: true, config: true, workspace: { select: { settings: true } } },
   });
   if (!source) throw new Error(`Source ${input.sourceId} not found`);
 
+  const where = { sourceId_externalId: { sourceId: source.id, externalId: input.externalId } };
+
+  // Exclusion rules (the admin's for this connector plus the source's own, lib/connector-policy.ts).
+  // An excluded item is never stored; a copy indexed before the rule existed is removed now.
+  const excludedBecause = exclusionReason(input, sourceExcludeRules(source.workspace.settings, source.type, source.config));
+  if (excludedBecause) {
+    const stale = await prisma.document.findUnique({ where, select: { id: true } });
+    if (stale) await prisma.document.deleteMany({ where: { id: stale.id } });
+    await bumpRun(input.runId, { itemsSeen: 1, itemsDeleted: stale ? 1 : 0 });
+    return { documentId: stale?.id ?? "", status: "excluded", error: `Left out: it ${excludedBecause}` };
+  }
+
   const seenAt = input.runId ? await runStart(input.runId) : new Date();
   const hash = contentHashOf(input);
-  const where = { sourceId_externalId: { sourceId: source.id, externalId: input.externalId } };
   const existing = await prisma.document.findUnique({
     where,
     select: { id: true, contentHash: true, indexStatus: true },

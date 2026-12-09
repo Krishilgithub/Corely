@@ -451,7 +451,8 @@ export async function runDropboxSync(sourceId: string, ctx: ConnectorSyncContext
           size: entry.size ?? null,
         },
       });
-      stored.set(externalId, { id: result.documentId, rawContent: content, indexStatus: result.status === "failed" ? "failed" : "indexed", metadata: { ...meta, rev: entry.rev } });
+      if (result.status === "excluded") stored.delete(externalId);
+      else stored.set(externalId, { id: result.documentId, rawContent: content, indexStatus: result.status === "failed" ? "failed" : "indexed", metadata: { ...meta, rev: entry.rev } });
       failedIds.delete(fileId);
     } catch (err) {
       if (err instanceof OutOfTime || err instanceof ProviderReconnectError) throw err;

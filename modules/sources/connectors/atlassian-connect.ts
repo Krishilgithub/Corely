@@ -55,7 +55,7 @@ export async function startAtlassianConnect(product: AtlassianProduct): Promise<
       console.error("[Atlassian Connect] ATLASSIAN_CLIENT_ID / ATLASSIAN_CLIENT_SECRET are not set");
       return sourcesRedirect({ error: "not_configured", provider: product });
     }
-    const begun = await beginOAuthConnect(ATLASSIAN_OAUTH_PROVIDER, { data: { product } });
+    const begun = await beginOAuthConnect(ATLASSIAN_OAUTH_PROVIDER, { data: { product }, sourceType: product });
     if (!begun.ok) return begun.response;
     return NextResponse.redirect(
       atlassianAuthorizeUrl({ clientId, redirectUri: appUrl(ATLASSIAN_CALLBACK_PATH), scopes: scopesFor(product), state: begun.state })
@@ -148,7 +148,8 @@ export async function completeAtlassianConnect(request: NextRequest): Promise<Ne
       });
       await enqueueSourceSync(s, "connect");
     }
-    return sourcesRedirect({ connected: product });
+    // One site is the usual case: its setup sheet opens on the Sources page.
+    return sourcesRedirect(connected.length === 1 ? { connected: product, sourceId: connected[0].id } : { connected: product });
   } catch (err) {
     if (err instanceof LimitExceededError) return sourcesRedirect({ error: "plan_limit", provider: product });
     console.error("[Atlassian Callback Error]", err instanceof Error ? err.message : err);
