@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ documentId: string }> };
 
-const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
+const isUuid = (v: string) => z.guid().safeParse(v).success;
 
 async function loadDocument(workspaceId: string, documentId: string) {
   if (!isUuid(documentId)) return null;

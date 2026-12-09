@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 const schema = z.object({
   query: z.string().trim().min(1).max(500),
   limit: z.number().int().min(1).max(20).optional().default(8),
-  sourceIds: z.array(z.string().uuid()).max(100).optional(),
+  sourceIds: z.array(z.guid()).max(100).optional(),
 });
 
 /**

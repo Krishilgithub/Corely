@@ -40,7 +40,7 @@ export async function POST(
     const reason = feedback === null ? null : parsed.data.reason?.replace(/[\u0000-\u001f]+/g, " ").trim() || null;
 
     // Client-only ids (not saved yet) are not UUIDs, so treat them as not found.
-    if (!z.string().uuid().safeParse(messageId).success || !z.string().uuid().safeParse(sessionId).success) {
+    if (!z.guid().safeParse(messageId).success || !z.guid().safeParse(sessionId).success) {
       return NextResponse.json({ error: "Message not found in this session" }, { status: 404 });
     }
 

@@ -153,6 +153,25 @@ describeDb("memberships and member lifecycle", () => {
     expect(((await json(loginRes)).data!.workspace as { id: string }).id).toBe(ids.b);
   });
 
+  it("switches into a workspace whose id isn't an RFC 9562 UUID (any id Postgres stores)", async () => {
+    // Postgres' uuid type takes any 32 hex digits; ids written outside uuid_generate_v4 can lack the
+    // version/variant bits that z.string().uuid() requires. Such a workspace once answered 400.
+    const id = `5f1d2c3b-4a5e-0c6d-7e8f-${tag}0000`;
+    const ws = await prisma.workspace.create({ data: { id, name: `B5 odd ${tag}`, slug: `b5-mem-odd-${tag}` } });
+    const role = await prisma.workspaceRole.create({ data: { workspaceId: ws.id, name: "Viewer", permissions: [] } });
+    await prisma.membership.create({ data: { userId: users.multi.id, workspaceId: ws.id, roleId: role.id } });
+    try {
+      await signInAs("multi", "a");
+      const res = await switchRoute.POST(req("/api/workspaces/switch", "POST", { workspaceId: id }));
+      expect(res.status).toBe(200);
+      expect((await auth()).workspace.id).toBe(id);
+      expect((await switchRoute.POST(req("/s", "POST", { workspaceId: "not-an-id" }))).status).toBe(400);
+    } finally {
+      await prisma.membership.deleteMany({ where: { workspaceId: id } });
+      await prisma.workspace.delete({ where: { id } });
+    }
+  });
+
   it("won't switch into a workspace you don't belong to", async () => {
     await signInAs("multi", "a");
     const res = await switchRoute.POST(req("/api/workspaces/switch", "POST", { workspaceId: ids.c }));

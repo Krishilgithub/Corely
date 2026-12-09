@@ -20,7 +20,7 @@ export async function DELETE(request: NextRequest, { params }: Ctx) {
   try {
     const { user } = await auth();
     const { identityId } = await params;
-    if (!z.string().uuid().safeParse(identityId).success) return errorResponse("Connected account not found", 404);
+    if (!z.guid().safeParse(identityId).success) return errorResponse("Connected account not found", 404);
 
     const row = await prisma.externalIdentity.findFirst({ where: { id: identityId, userId: user.id }, select: IDENTITY_SELECT });
     // SSO/SCIM links are managed by the identity provider.

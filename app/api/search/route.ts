@@ -12,9 +12,9 @@ const searchSchema = z.object({
   query: z.string().trim().min(1).max(500),
   limit: z.number().int().min(1).max(20).optional().default(5),
   /** Optional: only these sources (intersected with what the user may read). */
-  sourceIds: z.array(z.string().uuid()).max(100).optional(),
+  sourceIds: z.array(z.guid()).max(100).optional(),
   /** Optional: only documents confirmed for this project. */
-  projectId: z.string().uuid().optional(),
+  projectId: z.guid().optional(),
 });
 
 /**

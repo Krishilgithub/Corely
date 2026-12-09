@@ -71,7 +71,7 @@ export async function DELETE(request: NextRequest) {
     const user = await requirePermission(Permissions.MEMORY_WRITE);
     const id = new URL(request.url).searchParams.get('id');
     if (!id) return errorResponse("Missing id", 400);
-    if (!z.string().uuid().safeParse(id).success) return errorResponse("Snapshot not found", 404);
+    if (!z.guid().safeParse(id).success) return errorResponse("Snapshot not found", 404);
 
     const deleted = await prisma.memorySnapshot.deleteMany({ where: { id, workspaceId: user.workspaceId } });
     if (deleted.count === 0) return errorResponse("Snapshot not found", 404);

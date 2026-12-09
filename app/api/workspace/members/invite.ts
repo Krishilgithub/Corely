@@ -23,8 +23,8 @@ import { brandLight } from "@/lib/theme/brand-tokens";
 export const inviteSchema = z.object({
   email: z.string().trim().email().max(254),
   name: z.string().trim().min(1, "Name is required").max(100, "Keep the name under 100 characters"),
-  roleId: z.string().uuid("Invalid Role ID"),
-  teamIds: z.array(z.string().uuid()).max(50).optional(),
+  roleId: z.guid("Invalid Role ID"),
+  teamIds: z.array(z.guid()).max(50).optional(),
 });
 
 export type InviteInput = z.infer<typeof inviteSchema>;

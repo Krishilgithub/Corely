@@ -30,13 +30,13 @@ const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;
 
 const createDocumentSchema = z.object({
-  sourceId: z.string().uuid(),
+  sourceId: z.guid(),
   title: z.string().trim().min(1).max(500),
   fileType: z.string().trim().max(40).optional(),
   rawContent: z.string().min(1).max(2_000_000),
 });
 
-const isUuid = (v: string | null): v is string => !!v && z.string().uuid().safeParse(v).success;
+const isUuid = (v: string | null): v is string => !!v && z.guid().safeParse(v).success;
 
 export async function GET(request: NextRequest) {
   try {

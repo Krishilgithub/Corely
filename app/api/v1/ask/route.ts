@@ -15,7 +15,7 @@ export const maxDuration = 120;
 const schema = z.object({
   question: z.string().trim().min(1, "question cannot be empty").max(4000),
   /** Optional: only these sources (ids the key cannot read are ignored). */
-  sourceIds: z.array(z.string().uuid()).max(100).optional(),
+  sourceIds: z.array(z.guid()).max(100).optional(),
 });
 
 const RETRIEVAL_LIMIT = 8;

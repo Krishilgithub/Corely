@@ -25,7 +25,7 @@ const LAST_MANAGER_MESSAGE =
 
 const patchSchema = z
   .object({
-    roleId: z.string().uuid("Pick a role").optional(),
+    roleId: z.guid("Pick a role").optional(),
     status: z.enum(["active", "deactivated"]).optional(),
   })
   .refine((v) => v.roleId !== undefined || v.status !== undefined, "Nothing to change");
