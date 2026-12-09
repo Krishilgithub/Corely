@@ -8,7 +8,9 @@ import { useConfirm } from "@/components/ui/confirm";
 import { apiFetch, errorMessage } from "@/lib/client-api";
 import { useRefreshHandler } from "@/lib/mobile";
 import WorkflowsMain from "./WorkflowsMain";
-import WorkflowsRightSidebar, { type WorkflowTemplate } from "./WorkflowsRightSidebar";
+import WorkflowsRightSidebar from "./WorkflowsRightSidebar";
+import { TemplateGallery } from "./TemplateGallery";
+import type { WorkflowTemplate } from "@/lib/workflows/templates";
 import { WorkflowBuilder } from "./WorkflowBuilder";
 import { RunHistory } from "./RunHistory";
 import { refreshPendingApprovals, usePendingApprovals } from "../../approvals/use-pending-approvals";
@@ -18,15 +20,38 @@ import {
   type EventInfo,
   type RecentRun,
   type WorkflowDraft,
+  type WorkflowImpact,
   type WorkflowItem,
   type WorkflowPermissionsInfo,
 } from "./types";
 import "../workflows.css";
 import "../builder.css";
+import "../automations-value.css";
 
 const NO_PERMS: WorkflowPermissionsInfo = { manage: false, run: false, approve: false, autoApprove: false };
 
-const toBody = (d: WorkflowDraft) => ({ title: d.title, desc: d.desc, icon: d.icon, enabled: d.enabled, trigger: d.trigger, definition: { steps: d.steps } });
+const NO_IMPACT: WorkflowImpact = { days: 30, runs: 0, succeeded: 0, failed: 0, actions: 0, minutesSaved: 0 };
+
+const toBody = (d: WorkflowDraft) => ({
+  title: d.title,
+  desc: d.desc,
+  icon: d.icon,
+  enabled: d.enabled,
+  trigger: d.trigger,
+  definition: { steps: d.steps, ...(d.minutesSaved !== undefined ? { minutesSaved: d.minutesSaved } : {}) },
+});
+
+function browserTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+type DraftResponse =
+  | { source: "ai" | "template"; draft: WorkflowDraft; explanation: string }
+  | { source: "none"; draft: null; explanation: string };
 
 export default function WorkflowsLayout() {
   const confirm = useConfirm();
@@ -37,6 +62,7 @@ export default function WorkflowsLayout() {
 
   const [workflows, setWorkflows] = useState<WorkflowItem[]>([]);
   const [recentRuns, setRecentRuns] = useState<RecentRun[]>([]);
+  const [impact, setImpact] = useState<WorkflowImpact>(NO_IMPACT);
   const [permissions, setPermissions] = useState<WorkflowPermissionsInfo>(NO_PERMS);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [actions, setActions] = useState<ActionInfo[]>([]);
@@ -44,7 +70,12 @@ export default function WorkflowsLayout() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [builder, setBuilder] = useState<{ open: boolean; mode: "create" | "edit"; initial: WorkflowDraft; id: string | null }>({ open: false, mode: "create", initial: BLANK_DRAFT, id: null });
+  const [builder, setBuilder] = useState<{ open: boolean; mode: "create" | "edit"; initial: WorkflowDraft; id: string | null; notice?: string | null }>({
+    open: false,
+    mode: "create",
+    initial: BLANK_DRAFT,
+    id: null,
+  });
 
   const historyId = params.get("workflow");
   const historyRunId = params.get("run");
@@ -54,11 +85,12 @@ export default function WorkflowsLayout() {
     setLoadError(null);
     try {
       const [data, catalog] = await Promise.all([
-        apiFetch<{ workflows: WorkflowItem[]; recentRuns: RecentRun[]; permissions: WorkflowPermissionsInfo; currentUserId: string }>("/api/workflows"),
+        apiFetch<{ workflows: WorkflowItem[]; recentRuns: RecentRun[]; impact: WorkflowImpact; permissions: WorkflowPermissionsInfo; currentUserId: string }>("/api/workflows"),
         apiFetch<{ actions: ActionInfo[]; events: EventInfo[] }>("/api/workflows/actions"),
       ]);
       setWorkflows(data.workflows ?? []);
       setRecentRuns(data.recentRuns ?? []);
+      setImpact(data.impact ?? NO_IMPACT);
       setPermissions(data.permissions ?? NO_PERMS);
       setCurrentUserId(data.currentUserId ?? null);
       setActions(catalog.actions ?? []);
@@ -85,19 +117,43 @@ export default function WorkflowsLayout() {
     router.replace(s ? `${pathname}?${s}` : pathname, { scroll: false });
   };
 
-  const openCreate = (initial: WorkflowDraft = BLANK_DRAFT) => setBuilder({ open: true, mode: "create", initial, id: null });
+  const openCreate = (initial: WorkflowDraft = BLANK_DRAFT, notice: string | null = null) => setBuilder({ open: true, mode: "create", initial, id: null, notice });
   const openEdit = (wf: WorkflowItem) =>
-    setBuilder({ open: true, mode: "edit", id: wf.id, initial: { title: wf.title, desc: wf.desc, icon: wf.icon, enabled: wf.enabled, trigger: wf.trigger, steps: wf.definition.steps } });
+    setBuilder({
+      open: true,
+      mode: "edit",
+      id: wf.id,
+      initial: { title: wf.title, desc: wf.desc, icon: wf.icon, enabled: wf.enabled, trigger: wf.trigger, steps: wf.definition.steps, minutesSaved: wf.definition.minutesSaved },
+    });
   const applyTemplate = (tpl: WorkflowTemplate) => {
-    const tz = (() => {
-      try {
-        return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-      } catch {
-        return "UTC";
+    const t = tpl.draft.trigger;
+    const trigger: WorkflowDraft["trigger"] =
+      t.type === "schedule" ? { type: "schedule", cron: t.cron ?? "0 9 * * 1", timezone: browserTimeZone() } : t.type === "event" ? { type: "event", event: t.event ?? "", filters: t.filters ?? [] } : { type: "manual" };
+    openCreate({
+      title: tpl.draft.title,
+      desc: tpl.draft.desc,
+      icon: tpl.draft.icon,
+      trigger,
+      enabled: false,
+      steps: tpl.draft.steps.map((s) => ({ ...s, config: { ...s.config } })),
+      minutesSaved: tpl.draft.minutesSaved,
+    });
+  };
+
+  /** "Describe an automation": draft from a sentence, then review it in the builder. */
+  const draftFromSentence = async (sentence: string): Promise<boolean> => {
+    try {
+      const res = await apiFetch<DraftResponse>("/api/workflows/draft", { method: "POST", json: { sentence, timezone: browserTimeZone() } });
+      if (!res.draft) {
+        toast.info("No draft this time", { description: res.explanation });
+        return false;
       }
-    })();
-    const trigger = tpl.draft.trigger.type === "schedule" ? { ...tpl.draft.trigger, timezone: tz } : tpl.draft.trigger;
-    openCreate({ ...tpl.draft, trigger, enabled: false, steps: tpl.draft.steps.map((s) => ({ ...s, config: { ...s.config } })) });
+      openCreate({ ...res.draft, enabled: false }, `${res.explanation} It stays off until you turn it on.`);
+      return true;
+    } catch (err) {
+      toast.error("Couldn't draft that", { description: errorMessage(err) });
+      return false;
+    }
   };
 
   const upsert = (wf: WorkflowItem) => setWorkflows((prev) => (prev.some((w) => w.id === wf.id) ? prev.map((w) => (w.id === wf.id ? wf : w)) : [wf, ...prev]));
@@ -209,20 +265,21 @@ export default function WorkflowsLayout() {
     <div className="wf-page-grid">
       <WorkflowsMain
         workflows={workflows}
+        impact={impact}
+        pendingApprovals={pending}
         permissions={permissions}
         busyId={busyId}
+        footer={permissions.manage ? <TemplateGallery actions={actions} onUse={applyTemplate} /> : null}
         onNew={() => openCreate()}
+        onDraft={draftFromSentence}
         onEdit={openEdit}
         onRun={run}
-        onHistory={(wf) => setQuery({ workflow: wf.id, run: null })}
+        onHistory={(wf, runId) => setQuery({ workflow: wf.id, run: runId ?? null })}
         onToggle={toggle}
         onDelete={remove}
       />
       <WorkflowsRightSidebar
         recentRuns={recentRuns}
-        pendingApprovals={pending}
-        canManage={permissions.manage}
-        onUseTemplate={applyTemplate}
         onOpenRun={(r) => setQuery({ workflow: r.workflowId, run: r.id })}
       />
 
@@ -237,6 +294,7 @@ export default function WorkflowsLayout() {
           workflowOptions={workflowOptions}
           ownerName={editing?.ownerName}
           isOwner={!editing || editing.ownerId === currentUserId}
+          notice={builder.notice}
           onClose={() => setBuilder((b) => ({ ...b, open: false }))}
           onSubmit={submit}
         />

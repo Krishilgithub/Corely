@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { apiFetch, errorMessage } from "@/lib/client-api";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Loader2, Plus, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, Loader2, Plus, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/feedback";
@@ -10,6 +11,9 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { describeCron, isValidCron, isValidTimeZone, nextCronRun } from "@/lib/workflows/cron";
 import { ICON_OPTIONS, StepGlyph, WorkflowIcon } from "./icons";
 import { StepConfigForm } from "./StepConfigForm";
+import { PreviewPanel, type PreviewState, type PreviewStepResult } from "./PreviewPanel";
+import { STEP_OUTPUTS } from "@/lib/workflows/step-outputs";
+import { MAX_MINUTES_SAVED, estimateMinutesPerRun, formatMinutes } from "@/lib/workflows/impact";
 import {
   PROVIDER_LABEL,
   TRIGGER_LABEL,
@@ -32,20 +36,7 @@ const SCHEDULE_PRESETS = [
 
 const SHORT_TRIGGER: Record<TriggerType, string> = { manual: "By hand", schedule: "Schedule", event: "Event" };
 
-/** What each action outputs, for the "use earlier results" hint. */
-const OUTPUTS: Record<string, string[]> = {
-  "corely.ask": ["answer", "sources"],
-  "corely.summarize": ["summary", "documentCount", "documents"],
-  "corely.create_memory": ["memoryId", "title"],
-  "corely.notify": ["notificationId"],
-  "corely.start_workflow": ["runId"],
-  condition: ["result"],
-  "slack.post_message": ["ts", "channel"],
-  "linear.create_issue": ["identifier", "url", "issueId"],
-  "linear.add_comment": ["url", "issue"],
-  "email.send": ["delivered", "recipients"],
-  "http.request": ["status", "json", "body"],
-};
+const OUTPUTS = STEP_OUTPUTS;
 
 const DEFAULT_CONFIG: Record<string, Record<string, unknown>> = {
   "corely.summarize": { sourceId: "{{ trigger.sourceId }}", since: "{{ trigger.startedAt }}" },
@@ -83,6 +74,7 @@ export function WorkflowBuilder({
   workflowOptions,
   ownerName,
   isOwner,
+  notice,
   onClose,
   onSubmit,
 }: {
@@ -95,6 +87,8 @@ export function WorkflowBuilder({
   workflowOptions: Array<{ value: string; label: string }>;
   ownerName?: string | null;
   isOwner: boolean;
+  /** Shown above the form, e.g. how a sentence was turned into this draft. */
+  notice?: string | null;
   onClose: () => void;
   onSubmit: (draft: WorkflowDraft) => Promise<boolean>;
 }) {
@@ -102,6 +96,8 @@ export function WorkflowBuilder({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState("");
+  const [preview, setPreview] = useState<PreviewState>({ status: "idle" });
+  const previewRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -109,10 +105,12 @@ export function WorkflowBuilder({
     setError(null);
     setSaving(false);
     setAdding("");
+    setPreview({ status: "idle" });
     // Reset only when the dialog opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  const estimatedMinutes = estimateMinutesPerRun(draft);
   const actionByType = useMemo(() => new Map(actions.map((a) => [a.type, a])), [actions]);
   const set = <K extends keyof WorkflowDraft>(key: K, value: WorkflowDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const setStep = (index: number, patch: Partial<WorkflowStep>) =>
@@ -169,6 +167,25 @@ export function WorkflowBuilder({
     if (ok) onClose();
   };
 
+  /** Run the read steps for real and show what the rest would send. Nothing is saved or sent. */
+  const runPreview = async () => {
+    if (draft.steps.length === 0) return setError("Add a step to preview.");
+    if (schedulePreview?.error) return setError(schedulePreview.error);
+    setError(null);
+    setPreview({ status: "loading" });
+    requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    try {
+      const res = await apiFetch<{ steps: PreviewStepResult[] }>("/api/workflows/preview", {
+        method: "POST",
+        json: { title: draft.title.trim() || "Preview", trigger: draft.trigger, definition: { steps: draft.steps } },
+      });
+      setPreview({ status: "done", steps: res.steps });
+    } catch (err) {
+      setPreview({ status: "error", message: errorMessage(err, "Couldn't preview the workflow.") });
+    }
+    requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
   const actionOptions = actions.map((a) => ({
     value: a.type,
     label: `${PROVIDER_LABEL[a.provider] ?? a.provider} · ${a.label}`,
@@ -186,6 +203,16 @@ export function WorkflowBuilder({
       description="A workflow runs as its owner: it reads only what they can read and acts with their connected accounts. Steps that act in Slack, Linear, email or the web wait for approval."
       footer={
         <>
+          <button
+            type="button"
+            className="ui-btn ui-btn--secondary wfx-preview-btn"
+            onClick={runPreview}
+            disabled={saving || preview.status === "loading" || draft.steps.length === 0}
+            title="Run the read steps and see what the others would send. Nothing is posted."
+          >
+            {preview.status === "loading" ? <Loader2 className="animate-spin" /> : <Eye />}
+            Preview
+          </button>
           <button type="button" className="ui-btn ui-btn--secondary" onClick={onClose} disabled={saving}>
             Cancel
           </button>
@@ -200,6 +227,12 @@ export function WorkflowBuilder({
         {error && (
           <div className="wfb-alert" role="alert">
             <TriangleAlert size={16} aria-hidden="true" /> {error}
+          </div>
+        )}
+        {notice && (
+          <div className="wfb-note wfb-note--drafted" role="note">
+            <Sparkles size={15} aria-hidden="true" />
+            <span>{notice}</span>
           </div>
         )}
         {behaviourChanged && (
@@ -230,6 +263,29 @@ export function WorkflowBuilder({
               Description <span className="wf-form-optional">(optional)</span>
             </label>
             <textarea id="wfb-desc" className="ui-input" rows={2} maxLength={1000} value={draft.desc} onChange={(e) => set("desc", e.target.value)} />
+          </div>
+          <div className="wf-form-group">
+            <label className="wf-form-label" htmlFor="wfb-minutes">
+              Time saved each run <span className="wf-form-optional">(minutes, optional)</span>
+            </label>
+            <input
+              id="wfb-minutes"
+              className="ui-input wfb-minutes"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={MAX_MINUTES_SAVED}
+              step={5}
+              placeholder={String(estimatedMinutes)}
+              value={draft.minutesSaved ?? ""}
+              onChange={(e) => {
+                const n = e.target.value === "" ? undefined : Math.max(0, Math.min(MAX_MINUTES_SAVED, Math.round(Number(e.target.value))));
+                set("minutesSaved", Number.isFinite(n) ? n : undefined);
+              }}
+            />
+            <div className="wf-form-hint">
+              How long this would take someone by hand. It adds up to Time saved on Automations. Leave it empty to use the estimate from the steps ({formatMinutes(estimatedMinutes)}).
+            </div>
           </div>
           <div className="wfb-toggle-row">
             <div>
@@ -440,6 +496,8 @@ export function WorkflowBuilder({
             <Select id="wfb-add" value={adding} onChange={addStep} options={actionOptions} placeholder="Choose what happens next…" searchable />
           </div>
         </section>
+
+        <PreviewPanel ref={previewRef} state={preview} />
       </form>
     </Dialog>
   );

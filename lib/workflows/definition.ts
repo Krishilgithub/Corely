@@ -14,6 +14,7 @@
 import { z } from "zod";
 import { CONDITION_OPERATORS } from "./template";
 import { isValidCron, isValidTimeZone } from "./cron";
+import { MAX_MINUTES_SAVED } from "./impact";
 
 /** Events a workflow can start on (emitted through lib/events.ts). */
 export const WORKFLOW_EVENTS = [
@@ -71,7 +72,11 @@ export const stepSchema = z.object({
 export type WorkflowStep = z.infer<typeof stepSchema>;
 
 export const definitionSchema = z
-  .object({ steps: z.array(stepSchema).max(MAX_STEPS, `A workflow can have at most ${MAX_STEPS} steps.`).default([]) })
+  .object({
+    steps: z.array(stepSchema).max(MAX_STEPS, `A workflow can have at most ${MAX_STEPS} steps.`).default([]),
+    /** Minutes of someone's time one successful run saves (lib/workflows/impact.ts). Omitted = estimated from the steps. */
+    minutesSaved: z.number().int().min(0).max(MAX_MINUTES_SAVED, `Keep the time saved under ${MAX_MINUTES_SAVED} minutes a run.`).optional(),
+  })
   .superRefine((def, ctx) => {
     const seen = new Set<string>();
     def.steps.forEach((step, i) => {

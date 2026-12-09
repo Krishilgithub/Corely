@@ -34,7 +34,14 @@ export interface WorkflowItem {
   status: string;
   trigger: WorkflowTrigger;
   triggerSummary: string;
-  definition: { steps: WorkflowStep[] };
+  definition: { steps: WorkflowStep[]; minutesSaved?: number };
+  /** Minutes one successful run saves (its own figure, else the estimate). */
+  minutesPerRun: number;
+  estimatedMinutesPerRun: number;
+  /** Last runs, newest first. `error` is set on the newest one when it failed. */
+  recentRuns: Array<{ id: string; status: string; at: string; error: string | null }>;
+  /** Last 30 days. */
+  stats: { runs: number; succeeded: number; failed: number; minutesSaved: number };
   nextRunAt: string | null;
   executions: number;
   ownerId: string | null;
@@ -141,6 +148,18 @@ export interface WorkflowDraft {
   enabled: boolean;
   trigger: WorkflowTrigger;
   steps: WorkflowStep[];
+  /** Minutes one run saves; undefined = estimate from the steps. */
+  minutesSaved?: number;
+}
+
+/** The Automations impact strip (GET /api/workflows → impact). */
+export interface WorkflowImpact {
+  days: number;
+  runs: number;
+  succeeded: number;
+  failed: number;
+  actions: number;
+  minutesSaved: number;
 }
 
 export const RUN_STATUS_LABEL: Record<RunStatus, string> = {

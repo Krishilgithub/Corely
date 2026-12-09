@@ -89,7 +89,8 @@ export function changesBehaviour(
 ): boolean {
   const norm = (v: unknown) => JSON.stringify(v ?? null);
   return (next.trigger !== undefined && norm(next.trigger) !== norm(triggerSchema.safeParse(prev.trigger).data ?? prev.trigger)) ||
-    (next.definition !== undefined && norm(next.definition) !== norm(definitionSchema.safeParse(prev.definition).data ?? prev.definition));
+    // Only the steps: the time-saved figure (minutesSaved) doesn't change what the workflow reads or does.
+    (next.definition !== undefined && norm(next.definition.steps) !== norm((definitionSchema.safeParse(prev.definition).data ?? (prev.definition as { steps?: unknown } | null))?.steps));
 }
 
 export function initialsOf(name: string | null | undefined, email: string): string {

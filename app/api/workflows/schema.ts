@@ -6,6 +6,7 @@ import type { Approval, Workflow, WorkflowRun, WorkflowRunStep } from "@prisma/c
 import { errorResponse } from "@/lib/api-response";
 import { readDefinition, readTrigger } from "@/lib/workflows/definition";
 import { describeCron } from "@/lib/workflows/cron";
+import { estimateMinutesPerRun, minutesPerRun } from "@/lib/workflows/impact";
 import { readRunInput, WorkflowLimitError, WorkflowNotFoundError } from "@/lib/workflows/engine";
 import { WorkflowSaveError } from "@/lib/workflows/save";
 import { ApprovalError } from "@/lib/workflows/approvals";
@@ -35,8 +36,17 @@ export function triggerSummary(trigger: unknown): string {
 
 export function serializeWorkflow(
   wf: Workflow,
-  extra: { ownerName?: string | null; lastRunStatus?: string | null; lastRunAt?: Date | null } = {}
+  extra: {
+    ownerName?: string | null;
+    lastRunStatus?: string | null;
+    lastRunAt?: Date | null;
+    /** Newest first. */
+    recentRuns?: Array<{ id: string; status: string; at: string; error: string | null }>;
+    /** Last 30 days. */
+    stats?: { runs: number; succeeded: number; failed: number; minutesSaved: number };
+  } = {}
 ) {
+  const definition = readDefinition(wf.definition);
   return {
     id: wf.id,
     title: wf.title,
@@ -46,7 +56,11 @@ export function serializeWorkflow(
     status: wf.status,
     trigger: readTrigger(wf.trigger),
     triggerSummary: triggerSummary(wf.trigger),
-    definition: readDefinition(wf.definition),
+    definition,
+    minutesPerRun: minutesPerRun(definition),
+    estimatedMinutesPerRun: estimateMinutesPerRun(definition),
+    recentRuns: extra.recentRuns ?? [],
+    stats: extra.stats ?? { runs: 0, succeeded: 0, failed: 0, minutesSaved: 0 },
     nextRunAt: wf.nextRunAt?.toISOString() ?? null,
     executions: wf.executions,
     ownerId: wf.createdById,

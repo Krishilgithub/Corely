@@ -1,5 +1,10 @@
 import {
+  AlertTriangle,
+  BarChart3,
   Bell,
+  BookOpen,
+  LifeBuoy,
+  TrendingUp,
   Calendar,
   CheckCircle2,
   Clock,
@@ -34,6 +39,12 @@ const ICONS = {
   Bell,
   Users,
   LineChart,
+  Sparkles,
+  BookOpen,
+  AlertTriangle,
+  TrendingUp,
+  BarChart3,
+  LifeBuoy,
   // Older definitions may use these.
   Video,
   Cloud,
@@ -58,6 +69,12 @@ export const ICON_OPTIONS: Array<{ value: keyof typeof ICONS; label: string }> =
   { value: "Bell", label: "Reminder" },
   { value: "Users", label: "Team" },
   { value: "LineChart", label: "Report" },
+  { value: "Sparkles", label: "Brief" },
+  { value: "BookOpen", label: "Log" },
+  { value: "AlertTriangle", label: "Alert" },
+  { value: "TrendingUp", label: "Sales" },
+  { value: "BarChart3", label: "Chart" },
+  { value: "LifeBuoy", label: "Support" },
 ];
 
 /** Icon for a stored icon name. Unknown names fall back to the workflow icon. */
