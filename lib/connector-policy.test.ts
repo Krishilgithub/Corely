@@ -79,6 +79,22 @@ describe("who may connect", () => {
     expect(connectBlock(r, { ...member, roleId: "role-pm" })).toBeNull();
     expect(connectBlock(r, admin)).toBeNull();
   });
+
+  it("chosen teams: members of those teams, alone or alongside chosen roles", () => {
+    const teams = rule({ connectTeamIds: ["team-support"] });
+    expect(connectBlock(teams, member)).toBe("role");
+    expect(connectBlock(teams, { ...member, teamIds: ["team-sales"] })).toBe("role");
+    expect(connectBlock(teams, { ...member, teamIds: ["team-sales", "team-support"] })).toBeNull();
+    const both = rule({ connectRoleIds: ["role-pm"], connectTeamIds: ["team-support"] });
+    expect(connectBlock(both, { ...member, roleId: "role-pm" })).toBeNull();
+    expect(connectBlock(both, { ...member, teamIds: ["team-support"] })).toBeNull();
+    expect(connectBlock(both, member)).toBe("role");
+  });
+
+  it("reads team ids from stored settings and drops junk", () => {
+    const p = readConnectorPolicy({ connectorPolicy: { connectors: { slack: { connectTeamIds: ["t1", 4, "t1", ""] } } } });
+    expect(effectiveRule(p, "slack").connectTeamIds).toEqual(["t1"]);
+  });
 });
 
 describe("visibility lock and schedule limit", () => {

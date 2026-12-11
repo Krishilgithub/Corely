@@ -10,6 +10,7 @@ import { ErrorState } from "@/components/ui/feedback";
 import { ListGroup, ListRow } from "@/components/ui/list-group";
 import { useConfirm } from "@/components/ui/confirm";
 import { FieldError, PermissionChecklist, permissionLabel, sortPermissions } from "./shared";
+import { ROLE_PRESETS, type RolePreset } from "./permission-options";
 
 export interface WorkspaceRole {
   id: string;
@@ -64,6 +65,17 @@ export default function RolesPanel({
         : null;
   const permsError = submitted && permissions.length === 0 ? "Pick at least one permission." : null;
 
+  // Which preset filled the form, so picking another one can replace its name.
+  const [preset, setPreset] = useState<string | null>(null);
+
+  const applyPreset = (p: RolePreset, taken: boolean) => {
+    // A role with that name exists already: keep the permissions and let them name this one.
+    const fromPreset = ROLE_PRESETS.some((x) => name === x.name);
+    if (!name.trim() || fromPreset) setName(taken ? "" : p.name);
+    setPermissions(p.permissions);
+    setPreset(p.name);
+  };
+
   const close = () => {
     if (saving) return;
     setOpen(false);
@@ -71,6 +83,7 @@ export default function RolesPanel({
     setName("");
     setPermissions([]);
     setSubmitted(false);
+    setPreset(null);
   };
 
   const startEdit = (role: WorkspaceRole) => {
@@ -130,6 +143,7 @@ export default function RolesPanel({
       setName("");
       setPermissions([]);
       setSubmitted(false);
+      setPreset(null);
     } catch (err) {
       toast.error(errorMessage(err, "Couldn't create the role. Try again."));
       setSaving(false);
@@ -155,6 +169,29 @@ export default function RolesPanel({
       }
     >
       <form id="create-role-form" className="settings-form" onSubmit={submit} noValidate>
+        {!editing && (
+          <div className="settings-field">
+            <span className="settings-row-label" id="role-presets-label">Start from</span>
+            <div className="role-presets" role="group" aria-labelledby="role-presets-label">
+              {ROLE_PRESETS.map((p) => {
+                const taken = roles.some((r) => r.name.toLowerCase() === p.name.toLowerCase());
+                return (
+                  <button
+                    key={p.name}
+                    type="button"
+                    className="role-preset"
+                    data-active={preset === p.name || undefined}
+                    aria-pressed={preset === p.name}
+                    onClick={() => applyPreset(p, taken)}
+                  >
+                    <span className="role-preset__name">{p.name}</span>
+                    <span className="role-preset__desc">{p.description}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div className="settings-field">
           <label htmlFor="role-name" className="settings-row-label">Role name</label>
           <input

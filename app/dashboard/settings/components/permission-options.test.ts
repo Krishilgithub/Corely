@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { ALL_PERMISSIONS } from "@/lib/rbac";
-import { PERMISSION_GROUPS, PERMISSION_OPTIONS, permissionLabel, sortPermissions } from "./permission-options";
+import { PERMISSION_GROUPS, PERMISSION_OPTIONS, ROLE_PRESETS, permissionLabel, sortPermissions } from "./permission-options";
+
+describe("role presets", () => {
+  it("only use real permissions and never grant admin-only ones", () => {
+    const known = new Set(ALL_PERMISSIONS as readonly string[]);
+    for (const preset of ROLE_PRESETS) {
+      expect(preset.permissions.every((p) => known.has(p))).toBe(true);
+      for (const p of ["members:manage", "settings:manage", "billing:manage", "sources:read_all", "apikeys:manage"]) expect(preset.permissions).not.toContain(p);
+    }
+  });
+
+  it("a Builder can build and run automations but not approve them", () => {
+    const builder = ROLE_PRESETS.find((p) => p.name === "Builder")!;
+    expect(builder.permissions).toEqual(expect.arrayContaining(["workflows:manage", "workflows:run", "sources:write"]));
+    expect(builder.permissions).not.toContain("workflows:approve");
+  });
+});
 
 describe("roles editor permission labels", () => {
   it("lists every permission in lib/rbac.ts exactly once, and nothing else", () => {

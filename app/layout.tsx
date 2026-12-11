@@ -6,6 +6,7 @@ import "lenis/dist/lenis.css";
 import LenisProvider from "./components/LenisProvider";
 import { AuthProvider } from "./lib/auth-context";
 import { ThemeProvider } from "../components/ThemeProvider";
+import { CHUNK_RELOAD_SCRIPT } from "@/lib/chunk-reload";
 
 // Runs before the first paint so the page never flashes the wrong theme or
 // sidebar width. Keys match components/ThemeProvider.tsx and the dashboard Sidebar.
@@ -67,6 +68,8 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
+        {/* After a deploy, reload once instead of showing "Application error" (lib/chunk-reload.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: CHUNK_RELOAD_SCRIPT }} />
       </head>
       <body suppressHydrationWarning className="min-h-full flex flex-col font-sans antialiased bg-background text-foreground">
         <ThemeProvider>

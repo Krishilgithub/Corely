@@ -446,3 +446,32 @@ export const EXAMPLE_SENTENCES: Array<{ team: string; sentence: string }> = [
   { team: "Sales", sentence: "Every Monday, summarise deals that moved or stalled in Salesforce and post it to #sales." },
   { team: "Finance", sentence: "Every morning, find overdue invoices in the finance sheet and draft an email reminder." },
 ];
+
+/**
+ * Agent templates for the Automations gallery, by the same teams as automation templates. "Use"
+ * opens the describe-an-agent wizard with the sentence filled in, so the draft (sources, tools and
+ * what each may do) comes from the same builder as a typed sentence.
+ */
+export interface AgentTemplate {
+  id: string;
+  team: "leadership" | "engineering" | "sales" | "support" | "operations";
+  title: string;
+  sentence: string;
+}
+
+export const AGENT_TEMPLATES: AgentTemplate[] = [
+  { id: "agent-oncall", team: "engineering", title: "On-call triage", sentence: "When a Zendesk ticket is tagged outage, check recent GitHub deploys and open a Linear issue if it's a real bug." },
+  { id: "agent-release", team: "engineering", title: "Release notes drafter", sentence: "When a release is tagged on GitHub, write customer-facing release notes and post them to #product for review." },
+  { id: "agent-refunds", team: "support", title: "Refund requests", sentence: "When a refund request arrives in Intercom, check the order in HubSpot and draft a reply for Support to approve." },
+  { id: "agent-tickets", team: "support", title: "Ticket first answer", sentence: "When a new Zendesk ticket arrives, find the answer in Notion and add it as an internal note with sources." },
+  { id: "agent-pipeline", team: "sales", title: "Monday pipeline brief", sentence: "Every Monday, summarise deals that moved or stalled in Salesforce and post it to #sales." },
+  { id: "agent-leads", team: "sales", title: "New lead research", sentence: "When a new lead is added in HubSpot, research the company from past emails and add a note for the owner." },
+  { id: "agent-invoices", team: "operations", title: "Invoice follow-up", sentence: "Every morning, find invoices more than 14 days overdue in the finance sheet and draft an email reminder." },
+  { id: "agent-hiring", team: "operations", title: "Candidate updates", sentence: "Every Friday, tell hiring managers in Slack which candidates are waiting on them, from the interview calendar." },
+  { id: "agent-weekly", team: "leadership", title: "Weekly decisions digest", sentence: "Every Friday, collect this week's decisions from Slack and Notion and email leadership a summary with sources." },
+];
+
+/** The wizard link for a template: /dashboard/agents/new with the sentence filled in. */
+export function agentTemplateHref(t: AgentTemplate): string {
+  return `/dashboard/agents/new?q=${encodeURIComponent(t.sentence)}`;
+}

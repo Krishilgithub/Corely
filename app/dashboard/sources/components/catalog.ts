@@ -272,8 +272,8 @@ export function oauthErrorMessage(code: string, provider: string | null): OAuthE
       };
     case "policy_role":
       return {
-        title: `Your role can't connect ${name}`,
-        description: `An admin chose which roles can connect ${name}. Open Add a source and choose Ask an admin to request it.`,
+        title: `You can't connect ${name}`,
+        description: `An admin chose which roles and teams can connect ${name}. Open Add a source and choose Ask an admin to request it.`,
       };
     case "policy_no_permission":
       return {

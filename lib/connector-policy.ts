@@ -10,6 +10,7 @@
  *   availability       on | admins (only people with sources:manage connect it) | off (nobody
  *                      connects it, and sources of that type stop syncing; their data stays)
  *   connectRoleIds     roles allowed to connect it (empty = anyone with sources:write)
+ *   connectTeamIds     teams whose members may connect it; with roles, either one is enough
  *   defaultVisibility  who sees a new source of this type: everyone | roles | private
  *   lockVisibility     members can't share it wider than the default (sources:manage can)
  *   default/min interval  default sync schedule and the fastest one allowed
@@ -46,6 +47,7 @@ export const EMPTY_EXCLUDE: ExcludeRules = { keywords: [], locations: [], olderT
 export interface ConnectorRule {
   availability?: ConnectorAvailability;
   connectRoleIds?: string[];
+  connectTeamIds?: string[];
   defaultVisibility?: SourceVisibility;
   defaultRoleIds?: string[];
   lockVisibility?: boolean;
@@ -67,6 +69,7 @@ export const DEFAULT_POLICY: ConnectorPolicy = { defaultAvailability: "on", conn
 export interface EffectiveRule {
   availability: ConnectorAvailability;
   connectRoleIds: string[];
+  connectTeamIds: string[];
   defaultVisibility: SourceVisibility | null;
   defaultRoleIds: string[];
   lockVisibility: boolean;
@@ -140,6 +143,8 @@ function readRule(v: unknown): ConnectorRule {
   if (availability) rule.availability = availability;
   const connectRoleIds = strings(o.connectRoleIds, 50, 64);
   if (connectRoleIds.length) rule.connectRoleIds = connectRoleIds;
+  const connectTeamIds = strings(o.connectTeamIds, 50, 64);
+  if (connectTeamIds.length) rule.connectTeamIds = connectTeamIds;
   const vis = oneOf(o.defaultVisibility, ["everyone", "roles", "private"] as const);
   if (vis) rule.defaultVisibility = vis;
   const defaultRoleIds = strings(o.defaultRoleIds, 50, 64);
@@ -206,6 +211,7 @@ export function effectiveRule(policy: ConnectorPolicy, type: string): EffectiveR
   return {
     availability: rule.availability ?? policy.defaultAvailability,
     connectRoleIds: rule.connectRoleIds ?? [],
+    connectTeamIds: rule.connectTeamIds ?? [],
     defaultVisibility: rule.defaultVisibility ?? null,
     defaultRoleIds: rule.defaultRoleIds ?? [],
     lockVisibility: rule.lockVisibility === true && !!rule.defaultVisibility,
@@ -220,6 +226,8 @@ export function effectiveRule(policy: ConnectorPolicy, type: string): EffectiveR
 export interface PolicyActor {
   roleId: string | null;
   permissions: unknown;
+  /** Teams the person belongs to; only needed where a rule names teams. */
+  teamIds?: string[];
 }
 
 function holds(permissions: unknown, p: string) {
@@ -238,14 +246,19 @@ export function connectBlock(rule: EffectiveRule, actor: PolicyActor): ConnectBl
   if (rule.availability === "off") return "off";
   if (isSourceAdmin(actor)) return null;
   if (rule.availability === "admins") return "admins_only";
-  if (rule.connectRoleIds.length > 0 && !(actor.roleId && rule.connectRoleIds.includes(actor.roleId))) return "role";
+  // Roles and teams narrow who may connect; belonging to either list is enough.
+  if (rule.connectRoleIds.length > 0 || rule.connectTeamIds.length > 0) {
+    const byRole = !!actor.roleId && rule.connectRoleIds.includes(actor.roleId);
+    const byTeam = (actor.teamIds ?? []).some((id) => rule.connectTeamIds.includes(id));
+    if (!byRole && !byTeam) return "role";
+  }
   return null;
 }
 
 export const CONNECT_BLOCK_TEXT: Record<ConnectBlock, string> = {
   off: "An admin turned this connector off for the workspace.",
   admins_only: "Only admins can connect this tool in your workspace.",
-  role: "Your role can't connect this tool. An admin chose which roles can.",
+  role: "Your role and teams can't connect this tool. An admin chose who can.",
   no_permission: "Connecting tools needs the sources permission. Ask an admin.",
 };
 

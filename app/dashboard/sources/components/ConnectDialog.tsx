@@ -567,6 +567,7 @@ function ConnectorPane({
           name={c.name}
           policy={data.policy}
           roles={data.roles}
+          teams={data.teams ?? []}
           health={data.health?.[c.type] ?? null}
           hasActions={actions.length > 0}
           onSaved={onPolicySaved}

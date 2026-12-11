@@ -25,6 +25,7 @@ import type { ConnectorHealth } from "./connect-model";
 type Draft = {
   availability: ConnectorAvailability;
   connectRoleIds: string[];
+  connectTeamIds: string[];
   defaultVisibility: SourceVisibility | "tool";
   defaultRoleIds: string[];
   lockVisibility: boolean;
@@ -39,6 +40,7 @@ function draftOf(policy: ConnectorPolicy, type: string): Draft {
   return {
     availability: r.availability ?? policy.defaultAvailability,
     connectRoleIds: r.connectRoleIds ?? [],
+    connectTeamIds: r.connectTeamIds ?? [],
     defaultVisibility: r.defaultVisibility ?? "tool",
     defaultRoleIds: r.defaultRoleIds ?? [],
     lockVisibility: r.lockVisibility ?? false,
@@ -124,6 +126,13 @@ function RoleChips({ roles, value, onChange, label }: { roles: { id: string; nam
   );
 }
 
+/** The "Who can connect" hint: roles and teams narrow it, and belonging to either is enough. */
+export function whoCanConnectHint(roles: number, teams: number): string {
+  if (!roles && !teams) return "Anyone who can connect sources. Pick roles or teams to narrow it.";
+  if (roles && teams) return "People with these roles or on these teams (and admins).";
+  return roles ? "Only these roles (and admins)." : "Only people on these teams (and admins).";
+}
+
 /**
  * Admin settings for one connector in "Add a source": availability, who can connect, default
  * visibility (and its lock), schedule limits, exclusion rules and what automations may do. Saved
@@ -134,6 +143,7 @@ export function ConnectorAdminPanel({
   name,
   policy,
   roles,
+  teams = [],
   health,
   hasActions,
   onSaved,
@@ -142,6 +152,7 @@ export function ConnectorAdminPanel({
   name: string;
   policy: ConnectorPolicy;
   roles: { id: string; name: string }[];
+  teams?: { id: string; name: string }[];
   health: ConnectorHealth | null;
   hasActions: boolean;
   onSaved: (policy: ConnectorPolicy) => void;
@@ -168,6 +179,7 @@ export function ConnectorAdminPanel({
         : {
             availability: draft.availability,
             connectRoleIds: draft.availability === "on" ? draft.connectRoleIds : [],
+            connectTeamIds: draft.availability === "on" ? draft.connectTeamIds : [],
             defaultVisibility: draft.defaultVisibility === "tool" ? null : draft.defaultVisibility,
             defaultRoleIds: draft.defaultVisibility === "roles" ? draft.defaultRoleIds : [],
             lockVisibility: draft.defaultVisibility !== "tool" && draft.lockVisibility,
@@ -234,15 +246,24 @@ export function ConnectorAdminPanel({
           />
         </div>
 
-        {draft.availability === "on" && roles.length > 0 && (
+        {draft.availability === "on" && (roles.length > 0 || teams.length > 0) && (
           <div className="asx-row asx-row--stack">
             <div className="asx-row__label">
               <span className="asx-row__title"><Users size={14} aria-hidden="true" /> Who can connect</span>
-              <span className="asx-row__hint">
-                {draft.connectRoleIds.length ? "Only these roles (and admins)." : "Anyone who can connect sources. Pick roles to narrow it."}
-              </span>
+              <span className="asx-row__hint">{whoCanConnectHint(draft.connectRoleIds.length, draft.connectTeamIds.length)}</span>
             </div>
-            <RoleChips roles={roles} value={draft.connectRoleIds} onChange={(v) => set("connectRoleIds", v)} label={`Roles that can connect ${name}`} />
+            {roles.length > 0 && (
+              <div className="asx-tags">
+                <span className="asx-field__label">Roles</span>
+                <RoleChips roles={roles} value={draft.connectRoleIds} onChange={(v) => set("connectRoleIds", v)} label={`Roles that can connect ${name}`} />
+              </div>
+            )}
+            {teams.length > 0 && (
+              <div className="asx-tags">
+                <span className="asx-field__label">Teams</span>
+                <RoleChips roles={teams} value={draft.connectTeamIds} onChange={(v) => set("connectTeamIds", v)} label={`Teams that can connect ${name}`} />
+              </div>
+            )}
           </div>
         )}
 

@@ -36,6 +36,8 @@ export interface PolicyData {
   requests: ConnectorRequest[];
   health: Record<string, ConnectorHealth> | null;
   roles: { id: string; name: string }[] | null;
+  /** Teams, for admins choosing which teams may connect a tool. */
+  teams?: { id: string; name: string }[];
 }
 
 export type RowStatusKind =
@@ -72,7 +74,7 @@ export function rowStatus(type: string, sources: Source[], data: PolicyData | nu
     if (myRequests.some((r) => r.type === type && r.kind === "connect")) {
       return { kind: "requested", label: "Requested", tone: "info", count, canConnect: false };
     }
-    const label = block === "off" ? "Off" : block === "admins_only" ? "Admins only" : block === "role" ? "Not for your role" : "Ask an admin";
+    const label = block === "off" ? "Off" : block === "admins_only" ? "Admins only" : block === "role" ? "Not for your role or team" : "Ask an admin";
     const kind: RowStatusKind = block === "off" ? "off" : block === "admins_only" ? "admins_only" : block === "role" ? "role" : "no_permission";
     return { kind, label, tone: "neutral", count, canConnect: false };
   }
