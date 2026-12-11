@@ -10,11 +10,14 @@ import {
   ShieldCheck,
   Settings,
   Activity,
+  Bot,
+  LayoutGrid,
   type LucideIcon,
 } from "lucide-react";
 
 /** One page in the desktop sidebar. */
-export type NavLink = { label: string; href: string; icon: LucideIcon; badge?: "approvals" };
+/** `tag` is a small quiet label after the name, e.g. "Preview" for screens that still show sample data. */
+export type NavLink = { label: string; href: string; icon: LucideIcon; badge?: "approvals"; tag?: string };
 /** A labelled group of pages. A section without a label sits at the top. */
 export type NavSection = { label?: string; items: NavLink[] };
 
@@ -39,7 +42,9 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: "Pipeline", href: "/dashboard/pipeline", icon: Activity },
       { label: "Teams", href: "/dashboard/teams", icon: Users },
+      { label: "Agents", href: "/dashboard/agents", icon: Bot, tag: "Preview" },
       { label: "Automations", href: "/dashboard/workflows", icon: Workflow },
+      { label: "Catalogue", href: "/dashboard/catalogue", icon: LayoutGrid, tag: "Preview" },
       { label: "Approvals", href: "/dashboard/approvals", icon: ShieldCheck, badge: "approvals" },
     ],
   },

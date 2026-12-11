@@ -1,0 +1,17 @@
+/* Catalogue (preview): one table of agents and automations. Builds on agents.css (agx-). */
+.cat-kind {
+  display: inline-flex; align-items: center; gap: 4px; margin-bottom: 4px;
+  font-size: 11.5px; font-weight: 500; color: var(--text-tertiary);
+}
+.cat-kind[data-kind="agent"] { color: var(--accent-text); }
+.cat-row[data-state="paused"] .agx-name, .cat-row[data-state="paused"] .agx-job { opacity: 0.65; }
+.cat-col-audience { max-width: 180px; }
+.cat-muted-text { color: var(--text-secondary) !important; }
+.cat-col-cost, .cat-col-saved { white-space: nowrap; font-size: 13px; color: var(--text-primary); }
+.cat-col-on { width: 1%; text-align: right; padding-right: 16px !important; }
+.cat-note { margin: 0; padding: 10px 16px; font-size: 13px; color: var(--warning); border-bottom: 1px solid var(--divider); }
+.cat-loading { padding: 14px 16px !important; font-size: 13px; color: var(--text-tertiary); }
+.cat-table .agx-cell-sub .ui-badge { font-size: 11.5px; }
+@media (max-width: 1200px) { .cat-col-audience { display: none; } }
+@media (max-width: 1024px) { .cat-col-saved { display: none; } }
+@media (max-width: 720px) { .cat-col-cost { display: none; } }

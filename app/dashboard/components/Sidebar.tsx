@@ -143,13 +143,14 @@ function DesktopSidebar() {
         )}
         <Icon strokeWidth={1.9} aria-hidden="true" />
         <span className="db-nav-item-label">{item.label}</span>
+        {item.tag && <span className="db-nav-tag">{item.tag}</span>}
         {count > 0 && (
           <span className="db-nav-count" aria-label={`${count} waiting`}>
             {count > 99 ? "99+" : count}
           </span>
         )}
         {/* Shown on hover: press G, then the key. */}
-        {keys && count === 0 && <Kbd keys={keys} className="db-nav-kbd" />}
+        {keys && count === 0 && !item.tag && <Kbd keys={keys} className="db-nav-kbd" />}
       </Link>
     );
   };
