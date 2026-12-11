@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  Bot,
+  LayoutGrid,
   Bell,
   Brain,
   CheckCircle2,
@@ -136,7 +138,9 @@ export default function MenuPage() {
       <ListGroup title="Workspace">
         {can("sources:read") && <ListRow href="/dashboard/pipeline" icon={Activity} tone="accent" label="Pipeline" />}
         {can("teams:read") && <ListRow href="/dashboard/teams" icon={Users} tone="blue" label="Teams" />}
+        {can("projects:read") && <ListRow href="/dashboard/agents" icon={Bot} tone="violet" label="Agents" />}
         {can("projects:read") && <ListRow href="/dashboard/workflows" icon={Workflow} tone="teal" label="Automations" />}
+        {can("projects:read") && <ListRow href="/dashboard/catalogue" icon={LayoutGrid} tone="slate" label="Catalogue" />}
         <ListRow
           href="/dashboard/approvals"
           icon={CheckCircle2}

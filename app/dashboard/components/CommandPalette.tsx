@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType }
 import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
 import {
-  Activity, Bell, Brain, CheckCircle2, ExternalLink, FolderKanban, Home, Lightbulb, Link2, Loader2,
+  Activity, Bell, Bot, CircleDollarSign, LayoutGrid, ShieldAlert, Brain, CheckCircle2, ExternalLink, FolderKanban, Home, Lightbulb, Link2, Loader2,
   MessageSquare, Plus, RotateCw, Search, Settings, Sparkles, User, UserPlus, Users, Workflow,
 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
@@ -39,6 +39,10 @@ const PAGES: Entry[] = [
   { id: "page-pipeline", label: "Pipeline", href: "/dashboard/pipeline", icon: Activity, keywords: "demo flow sync index status live presentation" },
   { id: "page-teams", label: "Teams", href: "/dashboard/teams", icon: Users, keywords: "people groups workspace" },
   { id: "page-workflows", label: "Automations", href: "/dashboard/workflows", icon: Workflow, keywords: "workflows automation schedule trigger run" },
+  { id: "page-agents", label: "Agents", href: "/dashboard/agents", icon: Bot, keywords: "agent ai assistant act tools preview" },
+  { id: "page-catalogue", label: "Catalogue", href: "/dashboard/catalogue", icon: LayoutGrid, keywords: "everything running agents automations owner cost pause" },
+  { id: "page-budgets", label: "Budgets", href: "/dashboard/settings/budgets", icon: CircleDollarSign, keywords: "spend cost limits forecast money ai usage" },
+  { id: "page-guardrails", label: "Guardrails", href: "/dashboard/settings/guardrails", icon: ShieldAlert, keywords: "personal data pii mask block email rules safety" },
   { id: "page-approvals", label: "Approvals", href: "/dashboard/approvals", icon: CheckCircle2, keywords: "approve reject actions inbox pending" },
   { id: "page-notifications", label: "Notifications", href: "/dashboard/notifications", icon: Bell, keywords: "alerts inbox updates" },
   { id: "page-settings", label: "Settings", href: "/dashboard/settings", icon: Settings, keywords: "preferences workspace configuration" },

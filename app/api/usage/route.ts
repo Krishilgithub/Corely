@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth-server";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { prisma } from "@/lib/db";
-import { canSeeSpend, checkBudget, getUsageSummary, startOfMonthUtc } from "@/lib/usage";
+import { canSeeSpend, checkBudget, getSpendBreakdown, getUsageSummary, startOfMonthUtc } from "@/lib/usage";
 
 export const dynamic = "force-dynamic";
 
@@ -42,9 +42,10 @@ export async function GET() {
 
     if (!canSeeSpend(user)) return successResponse(base);
 
-    const [summary, budget] = await Promise.all([
+    const [summary, budget, breakdown] = await Promise.all([
       getUsageSummary(workspaceId, monthStart),
       checkBudget(workspaceId, workspace.settings),
+      getSpendBreakdown(workspaceId, monthStart),
     ]);
     return successResponse({
       ...base,
@@ -59,6 +60,10 @@ export async function GET() {
         budgetUsd: budget.budgetUsd,
         remainingUsd: budget.remainingUsd,
         budgetReached: !budget.allowed,
+        /** Spend per UTC day this month (Settings → Budgets chart). */
+        daily: breakdown.daily,
+        /** Top ten spenders this month. */
+        byPerson: breakdown.byPerson,
       },
     });
   } catch (error) {

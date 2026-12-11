@@ -38,24 +38,24 @@
    Phones keep their own grids from each page's CSS. */
 @media (min-width: 1025px) {
   .db-layout :is(.db-stats-grid, .tm-stats-grid, .pj-kpis, .wf-kpi-grid, .apv-stats, .notif-kpis,
-                 .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid):has(> .ui-stat) {
+                 .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid, .agx-kpis):has(> .ui-stat) {
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none;
     gap: 0; background: var(--surface); border-radius: var(--radius-xl); overflow: hidden;
     box-shadow: var(--apple-card-shadow);
   }
   .dark .db-layout :is(.db-stats-grid, .tm-stats-grid, .pj-kpis, .wf-kpi-grid, .apv-stats, .notif-kpis,
-                       .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid):has(> .ui-stat) {
+                       .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid, .agx-kpis):has(> .ui-stat) {
     box-shadow: 0 0 0 1px var(--hairline);
   }
   .db-layout :is(.db-stats-grid, .tm-stats-grid, .pj-kpis, .wf-kpi-grid, .apv-stats, .notif-kpis,
-                 .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid) > .ui-stat {
+                 .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid, .agx-kpis) > .ui-stat {
     border: 0; border-radius: 0; box-shadow: none; transform: none;
     border-left: 1px solid var(--divider);
   }
   .db-layout :is(.db-stats-grid, .tm-stats-grid, .pj-kpis, .wf-kpi-grid, .apv-stats, .notif-kpis,
-                 .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid) > .ui-stat:first-child { border-left: 0; }
+                 .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid, .agx-kpis) > .ui-stat:first-child { border-left: 0; }
   .db-layout :is(.db-stats-grid, .tm-stats-grid, .pj-kpis, .wf-kpi-grid, .apv-stats, .notif-kpis,
-                 .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid) > .ui-stat--link:hover {
+                 .src-kpi-grid, .in-kpis, .in-stats-grid, .mem-stats-grid, .agx-kpis) > .ui-stat--link:hover {
     background: var(--surface-hover); box-shadow: none; transform: none;
   }
 }
@@ -399,3 +399,10 @@
 @media (min-width: 1025px) {
   .db-layout .settings-outer { padding: 0 0 20px; }
 }
+
+/* Sidebar: a quiet tag after a page name, e.g. "Preview" for screens that still show sample data. */
+.db-nav-tag {
+  position: relative; z-index: 1; margin-left: auto; padding: 1px 6px; border-radius: 9999px; font-size: 10.5px; font-weight: 500; line-height: 16px;
+  color: var(--text-tertiary); background: var(--hig-fill, var(--surface-secondary));
+}
+html[data-sidebar="collapsed"] .db-nav-tag { display: none; }

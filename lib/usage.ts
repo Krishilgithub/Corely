@@ -184,3 +184,42 @@ export function canSeeSpend(user: { workspaceRole?: { permissions: unknown } | n
   const perms = Array.isArray(user.workspaceRole?.permissions) ? (user.workspaceRole!.permissions as unknown[]) : [];
   return perms.includes("billing:manage") || perms.includes("settings:manage");
 }
+
+export interface SpendBreakdown {
+  /** Spend per UTC day since `since`, oldest first; days with no calls are left out. */
+  daily: { day: string; costUsd: number }[];
+  /** The ten people who spent most since `since` (answers they asked for); null userId = background work. */
+  byPerson: { userId: string | null; name: string; costUsd: number; calls: number }[];
+}
+
+/** Daily and per-person spend for the Budgets page (Settings → Budgets). Read-only. */
+export async function getSpendBreakdown(workspaceId: string, since: Date): Promise<SpendBreakdown> {
+  const [daily, people] = await Promise.all([
+    prisma.$queryRaw<{ day: string; cost: number }[]>`
+      SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day, COALESCE(SUM(cost_usd), 0)::float8 AS cost
+      FROM llm_usage
+      WHERE workspace_id = ${workspaceId}::uuid AND created_at >= ${since}
+      GROUP BY 1
+      ORDER BY 1`,
+    prisma.llmUsage.groupBy({
+      by: ["userId"],
+      where: { workspaceId, createdAt: { gte: since } },
+      _sum: { costUsd: true },
+      _count: { _all: true },
+      orderBy: { _sum: { costUsd: "desc" } },
+      take: 10,
+    }),
+  ]);
+  const ids = people.map((p) => p.userId).filter((id): id is string => Boolean(id));
+  const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } }) : [];
+  const nameOf = new Map(users.map((u) => [u.id, u.name || u.email]));
+  return {
+    daily: daily.map((d) => ({ day: d.day, costUsd: roundUsd(d.cost) })),
+    byPerson: people.map((p) => ({
+      userId: p.userId,
+      name: p.userId ? (nameOf.get(p.userId) ?? "Former member") : "Background work",
+      costUsd: roundUsd(p._sum.costUsd),
+      calls: p._count._all,
+    })),
+  };
+}

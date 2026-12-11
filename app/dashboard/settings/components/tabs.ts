@@ -1,4 +1,4 @@
-import { Bot, Building2, CreditCard, Database, FileClock, Fingerprint, Gauge, Key, Shield, TrendingUp, Users, type LucideIcon } from "lucide-react";
+import { Bot, Building2, CircleDollarSign, CreditCard, Database, FileClock, Fingerprint, Gauge, Key, Shield, ShieldAlert, TrendingUp, Users, type LucideIcon } from "lucide-react";
 import type { ListTone } from "@/components/ui/list-group";
 
 /** Section titles of the computer mini-nav, in order. */
@@ -31,8 +31,10 @@ export const SETTINGS_TABS: SettingsTab[] = [
   { slug: "quality", label: "Answer quality", icon: Gauge, group: "Workspace", tone: "amber", section: "Workspace" },
   { slug: "adoption", label: "Adoption", icon: TrendingUp, group: "Workspace", tone: "teal", section: "Workspace" },
   { slug: "billing", label: "Billing", icon: CreditCard, group: "Workspace", tone: "green", section: "Billing & usage" },
+  { slug: "budgets", label: "Budgets", icon: CircleDollarSign, group: "Workspace", tone: "amber", section: "Billing & usage" },
   { slug: "data", label: "Data & privacy", icon: Database, group: "Workspace", tone: "teal", section: "Data & compliance" },
   { slug: "security", label: "Security", icon: Shield, group: "Security & access", tone: "slate", section: "Security" },
+  { slug: "guardrails", label: "Guardrails", icon: ShieldAlert, group: "Security & access", tone: "slate", section: "Security" },
   { slug: "sso", label: "Single sign-on", icon: Fingerprint, group: "Security & access", tone: "blue", section: "Security" },
   { slug: "api-keys", label: "API keys", icon: Key, group: "Security & access", tone: "slate", section: "Developers" },
   { slug: "audit-logs", label: "Audit log", icon: FileClock, group: "Security & access", tone: "teal", section: "Data & compliance" },

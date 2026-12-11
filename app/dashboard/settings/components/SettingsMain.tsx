@@ -5,6 +5,8 @@ import MembersTab from "./MembersTab";
 import AiTab from "./AiTab";
 import AnswerQualityTab from "./AnswerQualityTab";
 import AdoptionTab from "./AdoptionTab";
+import BudgetsTab from "./BudgetsTab";
+import GuardrailsTab from "./GuardrailsTab";
 import SecurityTab from "./SecurityTab";
 import ApiKeysTab from "./ApiKeysTab";
 import AuditLogTab from "./AuditLogTab";
@@ -23,6 +25,10 @@ export default function SettingsMain({ currentTabSlug }: { currentTabSlug: strin
       return <AnswerQualityTab />;
     case "adoption":
       return <AdoptionTab />;
+    case "budgets":
+      return <BudgetsTab />;
+    case "guardrails":
+      return <GuardrailsTab />;
     case "security":
       return <SecurityTab />;
     case "api-keys":

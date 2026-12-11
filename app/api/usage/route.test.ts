@@ -42,6 +42,17 @@ describeDb("GET /api/usage", async () => {
     expect(body.data.llm).toBeUndefined(); // spend is for admins / billing only
   });
 
+  it("gives people who can see spend a daily and per-person breakdown", async () => {
+    actAs(fx.users.admin);
+    const body = await (await GET()).json();
+    expect(body.data.llm).toBeDefined();
+    expect(Array.isArray(body.data.llm.daily)).toBe(true);
+    expect(body.data.llm.daily.every((d: { day: string }) => /^\d{4}-\d{2}-\d{2}$/.test(d.day))).toBe(true);
+    const names = body.data.llm.byPerson.map((p: { userId: string }) => p.userId);
+    expect(names).toContain(fx.users.dev.id);
+    expect(names).toContain(fx.users.viewer.id);
+  });
+
   it("is per user", async () => {
     actAs(fx.users.viewer);
     const body = await (await GET()).json();
