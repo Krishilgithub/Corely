@@ -32,6 +32,7 @@ import { generateEmbeddings, EMBEDDING_MODEL, toVectorLiteral } from "@/lib/embe
 import { emitEvent } from "@/lib/events";
 import { exclusionReason } from "@/lib/connector-policy";
 import { sourceExcludeRules } from "@/lib/connector-policy-server";
+import { isDemoSourceConfig } from "@/lib/demo/flags";
 
 export type SyncTrigger = "manual" | "schedule" | "webhook" | "connect" | "upload" | "api";
 
@@ -299,6 +300,10 @@ function sqlTimestamp(date: Date | null): Prisma.Sql {
   return date ? Prisma.sql`${date.toISOString()}::timestamp(3)` : Prisma.sql`NULL`;
 }
 
+function vectorOrNull(vector: number[] | null | undefined): string | null {
+  return vector ? toVectorLiteral(vector) : null;
+}
+
 export async function upsertDocument(input: UpsertDocumentInput): Promise<UpsertDocumentResult> {
   const source = await prisma.source.findUnique({
     where: { id: input.sourceId },
@@ -347,33 +352,39 @@ export async function upsertDocument(input: UpsertDocumentInput): Promise<Upsert
   const rawContent = input.chunks && !input.content ? input.chunks.map(c => c.content).join("\n\n") : input.content;
   const chunks = prepareChunks(input);
 
-  let vectors: number[][];
+  let vectors: Array<number[] | null>;
   try {
     vectors = await generateEmbeddings(
       chunks.map(c => c.content),
       { workspaceId: source.workspaceId }
     );
   } catch (err) {
-    const message = errorText(err);
-    // Keep the old hash and chunks (still searchable, just stale); mark failed so the next run retries.
-    const doc = await prisma.document.upsert({
-      where,
-      create: {
-        workspaceId: source.workspaceId,
-        sourceId: source.id,
-        externalId: input.externalId,
-        rawContent,
-        contentHash: null,
-        indexStatus: "failed",
-        indexError: message,
-        ...descriptive,
-      },
-      update: { ...descriptive, indexStatus: "failed", indexError: message },
-      select: { id: true },
-    });
-    await applyDocumentAccess(prisma, doc.id, input.access);
-    await bumpRun(input.runId, { itemsSeen: 1, itemsFailed: 1 });
-    return { documentId: doc.id, status: "failed", error: message };
+    // Demo sources (lib/demo) must work on a stage without an embeddings key: store the chunks
+    // without vectors. Retrieval still finds them by full-text search.
+    if (isDemoSourceConfig(source.config)) {
+      vectors = chunks.map(() => null);
+    } else {
+      const message = errorText(err);
+      // Keep the old hash and chunks (still searchable, just stale); mark failed so the next run retries.
+      const doc = await prisma.document.upsert({
+        where,
+        create: {
+          workspaceId: source.workspaceId,
+          sourceId: source.id,
+          externalId: input.externalId,
+          rawContent,
+          contentHash: null,
+          indexStatus: "failed",
+          indexError: message,
+          ...descriptive,
+        },
+        update: { ...descriptive, indexStatus: "failed", indexError: message },
+        select: { id: true },
+      });
+      await applyDocumentAccess(prisma, doc.id, input.access);
+      await bumpRun(input.runId, { itemsSeen: 1, itemsFailed: 1 });
+      return { documentId: doc.id, status: "failed", error: message };
+    }
   }
 
   const documentId = await prisma.$transaction(
@@ -409,8 +420,8 @@ export async function upsertDocument(input: UpsertDocumentInput): Promise<Upsert
           const index = start + i;
           return Prisma.sql`(
             ${source.workspaceId}::uuid, ${doc.id}::uuid, ${source.id}::uuid, ${chunk.content}, ${index},
-            ${chunk.tokenCount}, ${JSON.stringify(chunk.metadata)}::jsonb, ${toVectorLiteral(vectors[index])}::vector,
-            ${sqlTimestamp(chunk.sourceUpdatedAt)}, ${EMBEDDING_MODEL}
+            ${chunk.tokenCount}, ${JSON.stringify(chunk.metadata)}::jsonb, ${vectorOrNull(vectors[index])}::vector,
+            ${sqlTimestamp(chunk.sourceUpdatedAt)}, ${vectors[index] ? EMBEDDING_MODEL : null}
           )`;
         });
         await tx.$executeRaw`

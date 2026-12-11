@@ -36,6 +36,7 @@ import {
 import { clampSourceIntervals, purgeExcludedForType } from "@/lib/connector-policy-server";
 import { connectorSetupMap } from "@/lib/connector-setup";
 import { CONNECTOR_TYPES } from "@/app/dashboard/sources/components/catalog";
+import { isDemoSettings } from "@/lib/demo/flags";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -76,8 +77,10 @@ export async function GET() {
     const requests = readConnectorRequests(workspace.settings);
     const resolved = resolvePlan(workspace);
 
+    // A demo workspace connects sample data without OAuth: every connector is ready and open.
+    const demo = isDemoSettings(workspace.settings);
     const blocks: Record<string, string | null> = {};
-    for (const type of CONNECTOR_TYPES) blocks[type] = connectBlock(effectiveRule(policy, type), actor);
+    for (const type of CONNECTOR_TYPES) blocks[type] = demo ? null : connectBlock(effectiveRule(policy, type), actor);
 
     let health: Record<string, { sources: number; errors: number; items: number; lastSyncedAt: string | null; owners: string[] }> | null = null;
     // Role names (any member can list roles) so "Who sees it" can name the admin's default roles.
@@ -104,7 +107,8 @@ export async function GET() {
       userId: user.id,
       canManage,
       policy,
-      setUp: connectorSetupMap(CONNECTOR_TYPES),
+      demo,
+      setUp: demo ? Object.fromEntries(CONNECTOR_TYPES.map((t) => [t, true])) : connectorSetupMap(CONNECTOR_TYPES),
       blocks,
       actions: actionsByType(),
       usage: { sources: sourceCount, limit: resolved.limits.sources, plan: resolved.plan.name },

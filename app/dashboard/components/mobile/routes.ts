@@ -18,6 +18,7 @@ const TITLES: Record<string, string> = {
   "/dashboard/teams": "Teams",
   "/dashboard/workflows": "Automations",
   "/dashboard/approvals": "Approvals",
+  "/dashboard/pipeline": "Pipeline",
   "/dashboard/notifications": "Notifications",
   "/dashboard/profile": "Profile",
   "/dashboard/settings": "Settings",
