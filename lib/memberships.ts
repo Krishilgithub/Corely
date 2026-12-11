@@ -12,6 +12,7 @@
 import type { Prisma, WorkspaceRole } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { hasAllPermissions, hasPermission, Permissions } from "@/lib/rbac";
+import { isDemoSettings } from "@/lib/demo/flags";
 
 export type MembershipStatus = "active" | "invited" | "deactivated";
 
@@ -167,6 +168,7 @@ export async function listUserWorkspaces(userId: string) {
     logoUrl: m.workspace.logoUrl,
     roleName: m.role?.name ?? "Member",
     isHome: user?.workspaceId === m.workspaceId,
+    demo: isDemoSettings(m.workspace.settings),
   }));
   if (user && user._count.memberships === 0 && user.status !== "deactivated") {
     list.push({
@@ -177,6 +179,7 @@ export async function listUserWorkspaces(userId: string) {
       logoUrl: user.workspace.logoUrl,
       roleName: user.workspaceRole?.name ?? (user.role === "admin" ? "Admin" : "Member"),
       isHome: true,
+      demo: isDemoSettings(user.workspace.settings),
     });
   }
   return list;

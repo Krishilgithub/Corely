@@ -38,6 +38,7 @@ import { renderValue, type TemplateContext } from "./template";
 import { readDefinition, type WorkflowStep } from "./definition";
 import { createStepApproval } from "./approvals";
 import { actionModeFor } from "@/lib/connector-policy-server";
+import { isDemoWorkspace, simulateDemoAction } from "@/lib/demo/actions";
 
 export const WORKFLOW_RUN_JOB = "workflows.run";
 export const RUN_TRIGGERS = ["manual", "schedule", "event", "chat", "workflow"] as const;
@@ -203,6 +204,10 @@ async function runAction(
     }, args.timeoutSeconds * 1000);
   });
   try {
+    // A demo workspace (lib/demo) records outside actions instead of sending them.
+    if (action.external && (await isDemoWorkspace(args.workspaceId))) {
+      return await simulateDemoAction(action, { workspaceId: args.workspaceId, actorId: args.actor.id, runId: args.runId }, args.input);
+    }
     return await Promise.race([
       action.run(
         { workspaceId: args.workspaceId, actor: args.actor, runId: args.runId, workflowId: args.workflowId, signal: controller.signal, ...(args.idempotencyKey ? { idempotencyKey: args.idempotencyKey } : {}) },

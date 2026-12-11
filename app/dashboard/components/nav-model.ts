@@ -9,6 +9,7 @@ import {
   Workflow,
   ShieldCheck,
   Settings,
+  Activity,
   type LucideIcon,
 } from "lucide-react";
 
@@ -36,6 +37,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Workspace",
     items: [
+      { label: "Pipeline", href: "/dashboard/pipeline", icon: Activity },
       { label: "Teams", href: "/dashboard/teams", icon: Users },
       { label: "Automations", href: "/dashboard/workflows", icon: Workflow },
       { label: "Approvals", href: "/dashboard/approvals", icon: ShieldCheck, badge: "approvals" },

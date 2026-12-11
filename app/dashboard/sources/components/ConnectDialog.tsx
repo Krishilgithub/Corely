@@ -64,12 +64,15 @@ export function ConnectDialog({
   sources,
   onDuplicateDrive,
   onUpload,
+  onDemoConnected,
 }: {
   open: boolean;
   onClose: () => void;
   sources: Source[];
   onDuplicateDrive: (source: Source) => Promise<void>;
   onUpload: () => void;
+  /** A demo connector was added: refresh the list and watch it sync. */
+  onDemoConnected?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ListFilter>("all");
@@ -302,6 +305,7 @@ export function ConnectDialog({
               requests={myRequests}
               onRequested={load}
               onPolicySaved={setPolicy}
+              onDemoConnected={onDemoConnected}
               duplicating={duplicating}
               onDuplicateDrive={async (s) => {
                 setDuplicating(true);
@@ -330,6 +334,7 @@ function ConnectorPane({
   requests,
   onRequested,
   onPolicySaved,
+  onDemoConnected,
   duplicating,
   onDuplicateDrive,
 }: {
@@ -339,6 +344,7 @@ function ConnectorPane({
   requests: ConnectorRequest[];
   onRequested: () => void;
   onPolicySaved: (p: ConnectorPolicy) => void;
+  onDemoConnected?: () => void;
   duplicating: boolean;
   onDuplicateDrive: (s: Source) => Promise<void>;
 }) {
@@ -353,6 +359,7 @@ function ConnectorPane({
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
+  const [demoConnecting, setDemoConnecting] = useState(false);
 
   useEffect(() => {
     setAsking(false);
@@ -373,6 +380,23 @@ function ConnectorPane({
     }
   };
 
+  // Demo workspace: add the sample data for this connector, no sign-in (POST /api/demo/connect).
+  const connectDemo = async () => {
+    setDemoConnecting(true);
+    try {
+      await apiFetch("/api/demo/connect", { method: "POST", json: { type: c.type } });
+      toast.success(`${c.name} connected`, {
+        description: "Sample data is syncing now.",
+        action: { label: "Watch the pipeline", onClick: () => window.location.assign("/dashboard/pipeline") },
+      });
+      onDemoConnected?.();
+    } catch (err) {
+      toast.error(`Couldn't connect ${c.name}`, { description: errorMessage(err) });
+    } finally {
+      setDemoConnecting(false);
+    }
+  };
+
   const withdraw = async () => {
     if (!myRequest) return;
     try {
@@ -385,7 +409,14 @@ function ConnectorPane({
 
   let cta: React.ReactNode;
   let ctaNote: string | null = null;
-  if (st.kind === "not_set_up") {
+  if (data?.demo) {
+    cta = (
+      <button type="button" className="ui-btn ui-btn--primary" onClick={() => void connectDemo()} disabled={demoConnecting}>
+        {st.count > 0 ? "Sync sample data again" : demoConnecting ? "Connecting…" : `Connect ${c.name}`}
+      </button>
+    );
+    ctaNote = `Demo workspace: this adds sample ${c.name} data from Fieldwise, a fictional company. No sign-in, and nothing is sent to ${c.name}.`;
+  } else if (st.kind === "not_set_up") {
     cta = <button type="button" className="ui-btn ui-btn--secondary" disabled>Not set up</button>;
     ctaNote = data?.canManage
       ? `This server has no OAuth app for ${c.name} yet. Add its client ID and secret to the environment (docs/OWNER_CHECKLIST.md), then redeploy.`

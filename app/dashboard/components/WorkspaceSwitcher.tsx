@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
-import { Building2, Check, ChevronsUpDown, LogOut, Plus } from "lucide-react";
+import { Building2, Check, ChevronsUpDown, FlaskConical, LogOut, Plus } from "lucide-react";
 import { apiFetch, ApiError, errorMessage } from "@/lib/client-api";
 import { Dialog } from "@/components/ui/dialog";
 import { ListGroup, ListRow } from "@/components/ui/list-group";
@@ -16,6 +16,8 @@ export interface WorkspaceOption {
   plan: string;
   roleName: string;
   active: boolean;
+  /** A demo workspace with sample data (lib/demo). */
+  demo?: boolean;
 }
 
 /** The caller's workspaces (GET /api/workspaces). */
@@ -69,6 +71,19 @@ export async function leaveWorkspace(ws: WorkspaceOption, confirm: ReturnType<ty
     window.location.assign("/dashboard");
   } catch (err) {
     toast.error(errorMessage(err, "Couldn't leave the workspace."));
+  }
+}
+
+/**
+ * Opens the caller's demo workspace (sample data, simulated actions), creating it the first time,
+ * and lands on the Pipeline page.
+ */
+async function openDemoWorkspace() {
+  try {
+    await apiFetch("/api/demo", { method: "POST" });
+    window.location.assign("/dashboard/pipeline");
+  } catch (err) {
+    toast.error("Couldn't open the demo workspace", { description: errorMessage(err) });
   }
 }
 
@@ -266,6 +281,7 @@ export function DesktopWorkspaceSwitcher({
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ws.name}</span>
                     <span className="type-caption" style={{ fontWeight: 400 }}>{busyId === ws.id ? "Switching…" : ws.roleName}</span>
                   </span>
+                  {ws.demo && <span className="ui-badge ui-badge--neutral">Demo</span>}
                   {ws.active && <Check aria-label="Current workspace" />}
                 </button>
               ))
@@ -274,6 +290,11 @@ export function DesktopWorkspaceSwitcher({
               <button type="button" role="menuitem" className="ui-menu-item" onClick={() => { setOpen(false); setCreating(true); }}>
                 <Plus aria-hidden="true" /> Create workspace
               </button>
+              {workspaces && !workspaces.some((w) => w.demo) && (
+                <button type="button" role="menuitem" className="ui-menu-item" disabled={busyId !== null} onClick={() => { setBusyId("demo"); void openDemoWorkspace().finally(() => setBusyId(null)); }}>
+                  <FlaskConical aria-hidden="true" /> {busyId === "demo" ? "Opening demo…" : "Open demo workspace"}
+                </button>
+              )}
               {active && (workspaces?.length ?? 0) > 1 && (
                 <button type="button" role="menuitem" className="ui-menu-item ui-menu-item--danger" onClick={() => { setOpen(false); leaveWorkspace(active, confirm); }}>
                   <LogOut aria-hidden="true" /> Leave {active.name}
@@ -316,7 +337,7 @@ export function MobileWorkspaceRows({ planHint }: { planHint: string }) {
             icon={Building2}
             tone={ws.active ? "accent" : "slate"}
             label={ws.name}
-            hint={ws.active ? planHint : busyId === ws.id ? "Switching…" : ws.roleName}
+            hint={ws.active ? planHint : busyId === ws.id ? "Switching…" : ws.demo ? `Demo · ${ws.roleName}` : ws.roleName}
             value={ws.active ? <Check size={18} aria-label="Current workspace" /> : undefined}
             chevron={!ws.active}
             onClick={ws.active ? undefined : () => pick(ws)}
@@ -324,6 +345,9 @@ export function MobileWorkspaceRows({ planHint }: { planHint: string }) {
         ))}
         {workspaces === null && <ListRow icon={Building2} tone="slate" label="Loading workspaces…" />}
         <ListRow icon={Plus} tone="accent" label="Create workspace" chevron={false} onClick={() => setCreating(true)} />
+        {workspaces && !workspaces.some((w) => w.demo) && (
+          <ListRow icon={FlaskConical} tone="violet" label="Open demo workspace" chevron={false} onClick={() => void openDemoWorkspace()} />
+        )}
         {active && (workspaces?.length ?? 0) > 1 && (
           <ListRow icon={LogOut} tone="red" label={`Leave ${active.name}`} destructive chevron={false} onClick={() => leaveWorkspace(active, confirm)} />
         )}

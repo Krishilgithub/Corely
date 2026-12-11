@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType }
 import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
 import {
-  Bell, Brain, CheckCircle2, ExternalLink, FolderKanban, Home, Lightbulb, Link2, Loader2,
+  Activity, Bell, Brain, CheckCircle2, ExternalLink, FolderKanban, Home, Lightbulb, Link2, Loader2,
   MessageSquare, Plus, RotateCw, Search, Settings, Sparkles, User, UserPlus, Users, Workflow,
 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
@@ -36,6 +36,7 @@ const PAGES: Entry[] = [
   { id: "page-memory", label: "Memory", href: "/dashboard/memory", icon: Brain, keywords: "knowledge decisions timeline" },
   { id: "page-insights", label: "Insights", href: "/dashboard/insights", icon: Lightbulb, keywords: "analytics knowledge" },
   { id: "page-sources", label: "Sources", href: "/dashboard/sources", icon: Link2, keywords: "integrations connectors notion drive gmail github slack linear" },
+  { id: "page-pipeline", label: "Pipeline", href: "/dashboard/pipeline", icon: Activity, keywords: "demo flow sync index status live presentation" },
   { id: "page-teams", label: "Teams", href: "/dashboard/teams", icon: Users, keywords: "people groups workspace" },
   { id: "page-workflows", label: "Automations", href: "/dashboard/workflows", icon: Workflow, keywords: "workflows automation schedule trigger run" },
   { id: "page-approvals", label: "Approvals", href: "/dashboard/approvals", icon: CheckCircle2, keywords: "approve reject actions inbox pending" },

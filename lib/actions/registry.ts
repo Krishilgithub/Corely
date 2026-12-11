@@ -19,6 +19,7 @@ import { intercomActions } from "./providers/intercom";
 import { asanaActions } from "./providers/asana";
 import type { ActionAvailability, AnyActionDefinition } from "./types";
 import { actionModeFor } from "@/lib/connector-policy-server";
+import { isDemoWorkspace } from "@/lib/demo/actions";
 
 const PROVIDERS: AnyActionDefinition[][] = [
   corelyActions,
@@ -81,6 +82,8 @@ export async function actionAvailability(action: AnyActionDefinition, workspaceI
   if ((await actionModeFor(workspaceId, action.provider)) === "read_only") {
     return { available: false, reason: "An admin made this tool read only for Corely" };
   }
+  // Demo workspaces (lib/demo) simulate every outside action, so none needs a real connection.
+  if (action.external && (await isDemoWorkspace(workspaceId))) return { available: true };
   if (!action.availability) return { available: true };
   try {
     return await action.availability(workspaceId, actorId);

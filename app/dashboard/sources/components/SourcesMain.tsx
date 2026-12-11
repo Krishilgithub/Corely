@@ -543,6 +543,10 @@ export default function SourcesMain() {
           sources={sources}
           onDuplicateDrive={duplicateDrive}
           onUpload={openUpload}
+          onDemoConnected={() => {
+            watch(15000);
+            void refresh();
+          }}
         />
       )}
       <SourceSettingsDialog

@@ -5,6 +5,7 @@ import { enqueue, PermanentJobError, RescheduleJobError, LOCK_TIMEOUT_MS, type E
 import { loadConnectorSync, isSyncableSourceType } from "./connectors";
 import type { JobHandlerContext } from "./registry";
 import { applyConnectDefaults, isConnectorOff } from "@/lib/connector-policy-server";
+import { isDemoSourceConfig } from "@/lib/demo/flags";
 
 export const SOURCE_SYNC_JOB = "source.sync";
 export const PROJECTS_REFRESH_JOB = "projects.refresh";
@@ -61,7 +62,7 @@ export async function handleSourceSync(payload: SourceSyncPayload, ctx: JobHandl
   if (!payload?.sourceId) throw new PermanentJobError("source.sync payload needs a sourceId");
   const source = await prisma.source.findUnique({
     where: { id: payload.sourceId },
-    select: { id: true, type: true, workspaceId: true },
+    select: { id: true, type: true, workspaceId: true, config: true },
   });
   if (!source) return; // deleted since it was queued: nothing to do
 
@@ -97,7 +98,10 @@ export async function handleSourceSync(payload: SourceSyncPayload, ctx: JobHandl
   const run = await startSyncRun({ sourceId: source.id, trigger });
 
   try {
-    const sync = await loadConnectorSync(source.type);
+    // Demo sources (lib/demo) replay sample data through the same pipeline instead of calling the tool.
+    const sync = isDemoSourceConfig(source.config)
+      ? (await import("@/lib/demo")).syncDemoSource
+      : await loadConnectorSync(source.type);
     if (!sync) throw new PermanentJobError(`Syncing "${source.type}" sources is not supported.`);
 
     const result = (await sync(source.id, { runId: run.id, trigger, hint: payload.hint })) || {};

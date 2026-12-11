@@ -26,6 +26,8 @@ export interface PolicyData {
   /** The caller: their own requests set the "Requested" status (admins receive everyone's). */
   userId?: string;
   canManage: boolean;
+  /** A demo workspace: connectors add sample data at once, with no sign-in (lib/demo). */
+  demo?: boolean;
   policy: ConnectorPolicy;
   setUp: Record<string, boolean>;
   blocks: Record<string, ConnectBlock | null>;

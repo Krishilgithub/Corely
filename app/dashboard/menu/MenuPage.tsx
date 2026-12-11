@@ -15,6 +15,7 @@ import {
   Settings,
   Users,
   Workflow,
+  Activity,
 } from "lucide-react";
 import { ListGroup, ListRow } from "@/components/ui/list-group";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -133,6 +134,7 @@ export default function MenuPage() {
       <MobileWorkspaceRows planHint={planHint} />
 
       <ListGroup title="Workspace">
+        {can("sources:read") && <ListRow href="/dashboard/pipeline" icon={Activity} tone="accent" label="Pipeline" />}
         {can("teams:read") && <ListRow href="/dashboard/teams" icon={Users} tone="blue" label="Teams" />}
         {can("projects:read") && <ListRow href="/dashboard/workflows" icon={Workflow} tone="teal" label="Automations" />}
         <ListRow

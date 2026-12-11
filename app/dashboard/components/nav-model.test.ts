@@ -17,6 +17,7 @@ describe("desktop nav model", () => {
       "/dashboard/workflows",
       "/dashboard/approvals",
       "/dashboard/settings",
+      "/dashboard/pipeline",
     ]) {
       expect(hrefs).toContain(href);
     }
