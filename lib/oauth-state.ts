@@ -10,7 +10,7 @@ import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { loadRule } from "./connector-policy-server";
+import { loadRule, teamIdsOf } from "./connector-policy-server";
 import { connectBlock } from "./connector-policy";
 import { CONNECTOR_TYPES } from "@/app/dashboard/sources/components/catalog";
 import { auth, requirePermission } from "@/lib/auth-server";
@@ -121,6 +121,7 @@ export async function beginOAuthConnect(
   const blocked = CONNECTOR_TYPES.includes(sourceType)
     ? connectBlock(await loadRule(gate.user.workspaceId, sourceType), {
         roleId: gate.user.roleId ?? null,
+        teamIds: await teamIdsOf(gate.user.workspaceId, gate.user.id),
         // sources:write was checked just above.
         permissions: [...(Array.isArray(gate.user.workspaceRole?.permissions) ? (gate.user.workspaceRole.permissions as string[]) : []), "sources:write"],
       })

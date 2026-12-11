@@ -75,3 +75,28 @@ export function sortPermissions(values: string[]): string[] {
   const order = new Map(PERMISSION_OPTIONS.map((p, i) => [p.value, i]));
   return [...values].sort((a, b) => (order.get(a) ?? 999) - (order.get(b) ?? 999));
 }
+
+/** Starting points in "Create role": a name and the permissions it usually needs. */
+export interface RolePreset {
+  name: string;
+  description: string;
+  permissions: string[];
+}
+
+export const ROLE_PRESETS: RolePreset[] = [
+  {
+    name: "Builder",
+    description: "Builds automations and agents for their team, within the connector rules and budgets admins set.",
+    permissions: ["memory:read", "insights:read", "sources:read", "sources:write", "projects:read", "workflows:manage", "workflows:run", "teams:read"],
+  },
+  {
+    name: "Approver",
+    description: "Reviews and approves actions that automations and agents want to take.",
+    permissions: ["memory:read", "insights:read", "sources:read", "projects:read", "workflows:run", "workflows:approve", "teams:read"],
+  },
+  {
+    name: "Viewer",
+    description: "Reads answers, memory and insights. Changes nothing.",
+    permissions: ["memory:read", "insights:read", "sources:read", "projects:read", "teams:read"],
+  },
+];

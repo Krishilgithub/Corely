@@ -46,7 +46,7 @@ describe("row status", () => {
 
   it("policy blocks, and a sent request", () => {
     expect(rowStatus("gmail", [], data({ blocks: { gmail: "off" } }))).toMatchObject({ kind: "off", label: "Off", canConnect: false });
-    expect(rowStatus("hubspot", [], data({ blocks: { hubspot: "role" } })).label).toBe("Not for your role");
+    expect(rowStatus("hubspot", [], data({ blocks: { hubspot: "role" } })).label).toBe("Not for your role or team");
     const req = { id: "q", type: "gmail", kind: "connect" as const, userId: "u", userName: "Sam", roleId: null, note: null, at: "" };
     expect(rowStatus("gmail", [], data({ blocks: { gmail: "off" } }), [req]).kind).toBe("requested");
   });

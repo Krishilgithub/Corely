@@ -18,6 +18,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { useAuth } from "@/app/lib/auth-context";
 import RolesPanel, { type WorkspaceRole } from "./RolesPanel";
 import InviteMemberDialog from "./InviteMemberDialog";
+import { HandoverDialog, ownsAnything, type HandoverAction, type Ownership } from "./HandoverDialog";
+import "./controls.css";
 import { formatDate, initialsOf, MANAGE_MEMBERS, SettingsSectionHead, SettingsSkeleton } from "./shared";
 
 interface Member {
@@ -181,9 +183,64 @@ export default function MembersTab() {
     }
   };
 
-  const remove = async (member: Member) => {
+  // ── Hand over what someone owns before they go ──
+  const [handover, setHandover] = useState<{ member: Member; action: HandoverAction; ownership: Ownership } | null>(null);
+  const [newOwnerId, setNewOwnerId] = useState("");
+  const [handingOver, setHandingOver] = useState(false);
+  const owners = useMemo(
+    () =>
+      members
+        .filter((m) => m.status === "active" && m.id !== handover?.member.id)
+        .map((m) => ({ id: m.id, label: m.isCurrentUser ? `${m.name || m.email} (you)` : m.name || m.email })),
+    [members, handover]
+  );
+
+  /** What the member owns, or null when it couldn't be checked (the plain confirm still runs). */
+  const loadOwnership = async (member: Member): Promise<Ownership | null> => {
+    try {
+      return await apiFetch<Ownership>(`/api/workspace/members/${member.id}/handover`);
+    } catch {
+      return null;
+    }
+  };
+
+  /** Deactivate or remove, going through the handover dialog when they own anything. */
+  const startLeaving = async (member: Member, action: HandoverAction) => {
+    setBusyId(member.id);
+    const ownership = await loadOwnership(member);
+    setBusyId(null);
+    if (ownership && ownsAnything(ownership)) {
+      setNewOwnerId(members.find((m) => m.isCurrentUser && m.status === "active")?.id ?? "");
+      setHandover({ member, action, ownership });
+      return;
+    }
+    if (action === "remove") await remove(member);
+    else await setStatus(member, "deactivated");
+  };
+
+  const finishHandover = async () => {
+    if (!handover) return;
+    const { member, action, ownership } = handover;
+    setHandingOver(true);
+    try {
+      if (ownership.automations.length > 0) {
+        const res = await apiFetch<{ automations: number }>(`/api/workspace/members/${member.id}/handover`, { method: "POST", json: { toUserId: newOwnerId } });
+        const to = owners.find((o) => o.id === newOwnerId)?.label ?? "the new owner";
+        toast.success(`${res.automations} ${res.automations === 1 ? "automation" : "automations"} now owned by ${to}`);
+      }
+      setHandover(null);
+      if (action === "remove") await remove(member, true);
+      else await setStatus(member, "deactivated", true);
+    } catch (err) {
+      toast.error(errorMessage(err, "Couldn't hand over. Nothing was changed."));
+    } finally {
+      setHandingOver(false);
+    }
+  };
+
+  const remove = async (member: Member, confirmed = false) => {
     const who = member.name || member.email;
-    const ok = await confirm({
+    const ok = confirmed || await confirm({
       title: `Remove ${who} from the workspace?`,
       description: `${who} loses access to this workspace and is taken out of its teams. If this was their only workspace, their account is deactivated. You can invite them again later.`,
       confirmLabel: "Remove member",
@@ -203,9 +260,9 @@ export default function MembersTab() {
   };
 
   /** Deactivate (signs them out of this workspace and blocks sign-in) or reactivate a member. */
-  const setStatus = async (member: Member, next: "active" | "deactivated") => {
+  const setStatus = async (member: Member, next: "active" | "deactivated", confirmed = false) => {
     const who = member.name || member.email;
-    if (next === "deactivated") {
+    if (next === "deactivated" && !confirmed) {
       const ok = await confirm({
         title: `Deactivate ${who}?`,
         description: `${who} is signed out of this workspace right away and can't use it until someone reactivates them. Their data, teams and sources stay as they are.`,
@@ -238,6 +295,21 @@ export default function MembersTab() {
       onClose={() => setInviteOpen(false)}
       roles={roles}
       onInvited={() => loadMembers(true)}
+    />
+  );
+
+  const handoverDialog = handover && (
+    <HandoverDialog
+      open
+      action={handover.action}
+      who={handover.member.name || handover.member.email}
+      ownership={handover.ownership}
+      owners={owners}
+      newOwnerId={newOwnerId}
+      onNewOwnerChange={setNewOwnerId}
+      busy={handingOver}
+      onCancel={() => !handingOver && setHandover(null)}
+      onConfirm={() => void finishHandover()}
     />
   );
 
@@ -372,6 +444,7 @@ export default function MembersTab() {
 
         {rolesPanel}
         {invite}
+        {handoverDialog}
 
         <Dialog
           open={sheetMember !== null}
@@ -409,7 +482,7 @@ export default function MembersTab() {
                     onClick={() => {
                       const m = sheetMember;
                       closeSheet();
-                      afterSheetCloses(() => setStatus(m, m.status === "deactivated" ? "active" : "deactivated"));
+                      afterSheetCloses(() => (m.status === "deactivated" ? setStatus(m, "active") : startLeaving(m, "deactivate")));
                     }}
                   />
                 )}
@@ -423,7 +496,7 @@ export default function MembersTab() {
                     onClick={() => {
                       const m = sheetMember;
                       closeSheet();
-                      afterSheetCloses(() => remove(m));
+                      afterSheetCloses(() => startLeaving(m, "remove"));
                     }}
                   />
                 )}
@@ -580,7 +653,7 @@ export default function MembersTab() {
                                 type="button"
                                 className="ui-icon-btn settings-member-action"
                                 title={m.status === "deactivated" ? "Reactivate" : "Deactivate"}
-                                onClick={() => setStatus(m, m.status === "deactivated" ? "active" : "deactivated")}
+                                onClick={() => (m.status === "deactivated" ? setStatus(m, "active") : startLeaving(m, "deactivate"))}
                                 disabled={busyId === m.id}
                               >
                                 {m.status === "deactivated" ? <UserCheck size={16} aria-hidden="true" /> : <UserX size={16} aria-hidden="true" />}
@@ -592,7 +665,7 @@ export default function MembersTab() {
                                 type="button"
                                 className="ui-icon-btn settings-member-action settings-danger-ghost"
                                 title="Remove from workspace"
-                                onClick={() => remove(m)}
+                                onClick={() => startLeaving(m, "remove")}
                                 disabled={busyId === m.id}
                               >
                                 <UserMinus size={16} aria-hidden="true" />
@@ -621,6 +694,7 @@ export default function MembersTab() {
 
       {rolesPanel}
       {invite}
+      {handoverDialog}
     </div>
   );
 }

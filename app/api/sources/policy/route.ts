@@ -33,7 +33,7 @@ import {
   withConnectorPolicy,
   type ConnectorRule,
 } from "@/lib/connector-policy";
-import { clampSourceIntervals, purgeExcludedForType } from "@/lib/connector-policy-server";
+import { clampSourceIntervals, purgeExcludedForType, teamIdsOf } from "@/lib/connector-policy-server";
 import { connectorSetupMap } from "@/lib/connector-setup";
 import { CONNECTOR_TYPES } from "@/app/dashboard/sources/components/catalog";
 import { isDemoSettings } from "@/lib/demo/flags";
@@ -64,15 +64,16 @@ export async function GET() {
     const { user } = await auth();
     const permissions = user.workspaceRole?.permissions;
     const canManage = hasPermission(permissions, Permissions.SOURCES_MANAGE);
-    const actor = { roleId: user.roleId ?? null, permissions };
 
-    const [workspace, sourceCount] = await Promise.all([
+    const [workspace, sourceCount, teamIds] = await Promise.all([
       prisma.workspace.findUniqueOrThrow({
         where: { id: user.workspaceId },
         select: { settings: true, plan: true, planStatus: true, seatLimit: true, createdAt: true, currentPeriodEnd: true },
       }),
       countSources(user.workspaceId),
+      teamIdsOf(user.workspaceId, user.id),
     ]);
+    const actor = { roleId: user.roleId ?? null, permissions, teamIds };
     const policy = readConnectorPolicy(workspace.settings);
     const requests = readConnectorRequests(workspace.settings);
     const resolved = resolvePlan(workspace);
@@ -85,6 +86,10 @@ export async function GET() {
     let health: Record<string, { sources: number; errors: number; items: number; lastSyncedAt: string | null; owners: string[] }> | null = null;
     // Role names (any member can list roles) so "Who sees it" can name the admin's default roles.
     const roles = await prisma.workspaceRole.findMany({ where: { workspaceId: user.workspaceId }, orderBy: { createdAt: "asc" }, select: { id: true, name: true } });
+    // Team names, so admins can let chosen teams connect a tool.
+    const teams = canManage
+      ? await prisma.team.findMany({ where: { workspaceId: user.workspaceId }, orderBy: { name: "asc" }, select: { id: true, name: true } })
+      : [];
     if (canManage) {
       const rows = await prisma.source.findMany({
         where: { workspaceId: user.workspaceId },
@@ -115,6 +120,7 @@ export async function GET() {
       requests: canManage ? requests : requests.filter((r) => r.userId === user.id),
       health,
       roles,
+      teams,
     });
   } catch (err) {
     return routeError(err, "GET /api/sources/policy");
@@ -132,6 +138,7 @@ const ruleSchema = z
   .object({
     availability: z.enum(AVAILABILITIES as [string, ...string[]]).optional(),
     connectRoleIds: z.array(z.guid()).max(50).optional(),
+    connectTeamIds: z.array(z.guid()).max(50).optional(),
     defaultVisibility: z.enum(["everyone", "roles", "private"]).nullable().optional(),
     defaultRoleIds: z.array(z.guid()).max(50).optional(),
     lockVisibility: z.boolean().optional(),
@@ -165,6 +172,11 @@ export async function PUT(request: NextRequest) {
       const found = await prisma.workspaceRole.count({ where: { workspaceId: user.workspaceId, id: { in: [...new Set(roleIds)] } } });
       if (found !== new Set(roleIds).size) return errorResponse("Some of those roles are not in this workspace", 400);
     }
+    const teamIds = [...new Set(body.rule?.connectTeamIds ?? [])];
+    if (teamIds.length) {
+      const found = await prisma.team.count({ where: { workspaceId: user.workspaceId, id: { in: teamIds } } });
+      if (found !== teamIds.length) return errorResponse("Some of those teams are not in this workspace", 400);
+    }
     if (body.rule?.defaultVisibility === "roles" && !(body.rule.defaultRoleIds ?? []).length) {
       return errorResponse("Pick at least one role for the default visibility", 400);
     }
@@ -188,6 +200,7 @@ export async function PUT(request: NextRequest) {
         const rule: ConnectorRule = {};
         if (r.availability) rule.availability = r.availability as ConnectorRule["availability"];
         if (r.connectRoleIds?.length) rule.connectRoleIds = [...new Set(r.connectRoleIds)];
+        if (r.connectTeamIds?.length) rule.connectTeamIds = [...new Set(r.connectTeamIds)];
         if (r.defaultVisibility) rule.defaultVisibility = r.defaultVisibility;
         if (r.defaultVisibility === "roles" && r.defaultRoleIds?.length) rule.defaultRoleIds = [...new Set(r.defaultRoleIds)];
         if (r.lockVisibility && r.defaultVisibility) rule.lockVisibility = true;

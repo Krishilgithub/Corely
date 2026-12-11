@@ -30,6 +30,12 @@ export async function loadConnectorPolicy(workspaceId: string): Promise<Connecto
   return readConnectorPolicy(ws?.settings);
 }
 
+/** Ids of the teams this person belongs to in the workspace (connect rules can name teams). */
+export async function teamIdsOf(workspaceId: string, userId: string): Promise<string[]> {
+  const teams = await prisma.team.findMany({ where: { workspaceId, users: { some: { id: userId } } }, select: { id: true } });
+  return teams.map((t) => t.id);
+}
+
 export async function loadRule(workspaceId: string, type: string): Promise<EffectiveRule> {
   return effectiveRule(await loadConnectorPolicy(workspaceId), type);
 }
