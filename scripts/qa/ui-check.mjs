@@ -29,7 +29,7 @@ if (!PASSWORD) {
 
 const DASHBOARD_PAGES = [
   "/dashboard",
-  "/dashboard/ask-corely",
+  "/dashboard/ask",
   "/dashboard/projects",
   "/dashboard/memory",
   "/dashboard/insights",

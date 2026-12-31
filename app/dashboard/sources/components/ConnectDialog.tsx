@@ -53,7 +53,7 @@ type ListFilter = "all" | "connected" | "available";
 /**
  * "Add a source": a two-pane connector picker. The left pane lists every connector with its status
  * for this person (connected, needs attention, turned off, admins only, not set up on this server).
- * The right pane answers the trust questions before sign-in: what Corely reads and never reads, the
+ * The right pane answers the trust questions before sign-in: what Noviant reads and never reads, the
  * access it asks for, who will see it, how it syncs and what automations can do there. People who
  * manage sources also govern each connector from that pane (ConnectorAdminPanel), review requests
  * and set the default for new connectors. Data: GET /api/sources/policy.
@@ -137,7 +137,7 @@ export function ConnectDialog({
       size="xl"
       className="src-connect-dialog asx-dialog"
       title="Add a source"
-      description="Connect a tool or upload a file. See exactly what Corely reads and who sees it before you sign in."
+      description="Connect a tool or upload a file. See exactly what Noviant reads and who sees it before you sign in."
       footer={
         <div className="asx-foot">
           {meter ? (
@@ -317,7 +317,7 @@ export function ConnectDialog({
               }}
             />
           ) : (
-            <EmptyState compact icon={<Search />} title="Pick a connector" description="Choose a tool on the left to see what Corely reads." />
+            <EmptyState compact icon={<Search />} title="Pick a connector" description="Choose a tool on the left to see what Noviant reads." />
           )}
         </div>
       </div>
@@ -500,7 +500,7 @@ function ConnectorPane({
           </div>
         )}
         <div className="asx-fact">
-          <dt><Users size={14} aria-hidden="true" /> Who sees it in Corely</dt>
+          <dt><Users size={14} aria-hidden="true" /> Who sees it in Noviant</dt>
           <dd>{audienceText(rule, data?.roles ?? null, facts?.defaultAudience ?? "Follows the tool's own sharing")}</dd>
         </div>
         <div className="asx-fact">
@@ -511,7 +511,7 @@ function ConnectorPane({
           <dt><Zap size={14} aria-hidden="true" /> In automations</dt>
           <dd>
             {actions.length === 0 ? (
-              "Corely only reads this tool. No automation can act in it."
+              "Noviant only reads this tool. No automation can act in it."
             ) : rule.actions === "read_only" ? (
               <>Read only: an admin turned off actions in {c.name}.</>
             ) : (
@@ -520,7 +520,7 @@ function ConnectorPane({
                   {actions.map((a) => <span key={a} className="asx-pill">{a}</span>)}
                 </span>
                 <span className="asx-fact__sub">
-                  {rule.actions === "approval" ? "Every action waits for someone to approve it." : "Each workflow's own approval steps apply; Ask Corely always asks first."}
+                  {rule.actions === "approval" ? "Every action waits for someone to approve it." : "Each workflow's own approval steps apply; Ask Noviant always asks first."}
                 </span>
               </>
             )}
@@ -591,10 +591,10 @@ function UploadPane({ onUpload }: { onUpload: () => void }) {
           </button>
         </div>
       </header>
-      <p className="asx-pane__lead">PDF, DOC, DOCX, TXT, MD, CSV or JSON. Corely indexes the text so you can ask about it.</p>
+      <p className="asx-pane__lead">PDF, DOC, DOCX, TXT, MD, CSV or JSON. Noviant indexes the text so you can ask about it.</p>
       <dl className="asx-facts">
         <div className="asx-fact">
-          <dt><Users size={14} aria-hidden="true" /> Who sees it in Corely</dt>
+          <dt><Users size={14} aria-hidden="true" /> Who sees it in Noviant</dt>
           <dd>Everyone in the workspace who can see uploads.</dd>
         </div>
         <div className="asx-fact">
@@ -643,7 +643,7 @@ function RequestsPane({ data, onChange }: { data: PolicyData; onChange: () => vo
       <header className="asx-pane__head asx-pane__head--plain">
         <div className="asx-pane__titles">
           <h3 className="asx-pane__title">Requests</h3>
-          <span className="asx-pane__sub">Members asking for connectors they can&apos;t add, and tools Corely doesn&apos;t have yet</span>
+          <span className="asx-pane__sub">Members asking for connectors they can&apos;t add, and tools Noviant doesn&apos;t have yet</span>
         </div>
       </header>
 
@@ -750,7 +750,7 @@ function DefaultsPane({ data, onSaved }: { data: PolicyData; onSaved: (p: Connec
           <div className="asx-row">
             <div className="asx-row__label">
               <span className="asx-row__title">Connectors you haven&apos;t configured</span>
-              <span className="asx-row__hint">{AVAILABILITY_TEXT[data.policy.defaultAvailability].description} This also covers connectors Corely adds later.</span>
+              <span className="asx-row__hint">{AVAILABILITY_TEXT[data.policy.defaultAvailability].description} This also covers connectors Noviant adds later.</span>
             </div>
             <SegmentedControl
               label="Default availability"
@@ -812,7 +812,7 @@ function AskPane({ initial, requests, onSent }: { initial: string; requests: Con
       <header className="asx-pane__head asx-pane__head--plain">
         <div className="asx-pane__titles">
           <h3 className="asx-pane__title">Ask for a tool</h3>
-          <span className="asx-pane__sub">Tell your admins which tool Corely should connect next</span>
+          <span className="asx-pane__sub">Tell your admins which tool Noviant should connect next</span>
         </div>
       </header>
       <form

@@ -2,9 +2,9 @@
  * POST /api/webhooks/linear — Linear webhook deliveries (CON-05, CON-06).
  *
  * Linear signs each delivery with `Linear-Signature` (hex HMAC-SHA256 of the raw body). The secret is
- * LINEAR_WEBHOOK_SECRET (webhooks of the Corely OAuth app, for every organization that installed it)
+ * LINEAR_WEBHOOK_SECRET (webhooks of the Noviant OAuth app, for every organization that installed it)
  * or the per-source secret in Source.config.webhookSecret (a webhook an admin added by hand). The
- * payload's organizationId selects the Corely sources connected to that Linear workspace
+ * payload's organizationId selects the Noviant sources connected to that Linear workspace
  * (Source.config.linearOrgId); deliveries older than a few minutes are refused (replay).
  * `remove` actions delete documents at once; other changes queue a hinted, debounced `source.sync`.
  */

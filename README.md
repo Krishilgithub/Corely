@@ -1,11 +1,11 @@
-# Corely
+# Noviant
 
-Corely connects a company's tools (Notion, Google Drive, Gmail, GitHub, Slack, Linear and file
+Noviant connects a company's tools (Notion, Google Drive, Gmail, GitHub, Slack, Linear and file
 uploads), indexes them, and answers questions with citations. Around that it keeps an org memory
 (decisions, risks, milestones), groups knowledge by project and team, surfaces insights, and runs
 workflows. Every workspace is isolated and every API route is permission-checked.
 
-Production: https://corely.krishilagrawal.dev (Vercel + Supabase Postgres).
+Production: https://noviant.krishilagrawal.dev (Vercel + Supabase Postgres).
 
 ## Architecture
 

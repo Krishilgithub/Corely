@@ -46,7 +46,7 @@ function openApiSpec() {
   return {
     openapi: "3.1.0",
     info: {
-      title: "Corely API",
+      title: "Noviant API",
       version: "1.0.0",
       description:
         "Ask questions and search your company's connected knowledge. Authenticate with an API key created in Settings → API keys " +

@@ -77,7 +77,7 @@
 
 ## Gotchas
 
-- `jira:issue_deleted` and the dynamic webhook ids are **numbered per site**: two Corely sources on different sites can both own webhook id 7. The webhook route also matches the site in the payload (a cloudId in an `api.atlassian.com/ex/jira/<cloudId>` URL, or the `*.atlassian.net` host). A delivery that names no site is applied only when exactly one source matches (tested).
+- `jira:issue_deleted` and the dynamic webhook ids are **numbered per site**: two Noviant sources on different sites can both own webhook id 7. The webhook route also matches the site in the payload (a cloudId in an `api.atlassian.com/ex/jira/<cloudId>` URL, or the `*.atlassian.net` host). A delivery that names no site is applied only when exactly one source matches (tested).
 - Enhanced JQL search rejects unbounded JQL, so every query carries a restriction (`updated >= …`, `project = …`, `id IN …`).
 - Jira timestamps use `+0000` offsets without a colon. `parseJiraDate` normalises them.
 - Storage format: verbatim blocks (code macros, CDATA) are stashed and restored *after* whitespace clean-up, or their indentation is lost. Table cells must be joined before rows are split, or a whole table collapses onto one line.
@@ -102,18 +102,18 @@ Manual check, once the app is registered:
 
 ## Still open (needs the owner)
 
-1. **Register the app** at developer.atlassian.com → Developer console → Create → **OAuth 2.0 integration** (name it "Corely").
-   - **Authorization** → OAuth 2.0 (3LO) → Callback URL: `https://corely.krishilagrawal.dev/api/sources/atlassian/callback`. Add a localhost or preview callback only on a separate dev app.
+1. **Register the app** at developer.atlassian.com → Developer console → Create → **OAuth 2.0 integration** (name it "Noviant").
+   - **Authorization** → OAuth 2.0 (3LO) → Callback URL: `https://noviant.krishilagrawal.dev/api/sources/atlassian/callback`. Add a localhost or preview callback only on a separate dev app.
    - **Permissions** → add *User identity API*: `read:me`. `offline_access` is requested automatically by the authorize URL.
    - **Permissions** → *Jira API* → classic scopes: `read:jira-work`, `read:jira-user`, `write:jira-work`, `manage:jira-webhook`.
    - **Permissions** → *Confluence API* → granular scopes: `read:content-details:confluence`, `read:page:confluence`, `read:blogpost:confluence`, `read:comment:confluence`, `read:attachment:confluence`, `read:space:confluence`, `read:space.permission:confluence`, `read:user:confluence`, `read:group:confluence`, `write:page:confluence`. Also the classic scope `search:confluence`.
    - **Distribution** → set to *Sharing* (required for customers outside your own Atlassian org), with the privacy policy and vendor fields filled in.
    - Env on Vercel: `ATLASSIAN_CLIENT_ID`, `ATLASSIAN_CLIENT_SECRET`.
 2. **Webhooks.**
-   - Jira: the connector registers dynamic webhooks itself (30-day expiry, refreshed by the hourly sync) to `https://corely.krishilagrawal.dev/api/webhooks/atlassian`. They are signed with a JWT using the client secret.
+   - Jira: the connector registers dynamic webhooks itself (30-day expiry, refreshed by the hourly sync) to `https://noviant.krishilagrawal.dev/api/webhooks/atlassian`. They are signed with a JWT using the client secret.
      - Registration errors are stored in `Source.config.jiraWebhooks.error`. Polling keeps the index current either way.
      - Verify after the first real connect that deliveries arrive. Atlassian documents the JWT for OAuth 2.0 apps, but we have not seen a live one.
-   - Confluence: OAuth 2.0 apps can't register webhooks through the API. Optionally, a Confluence admin adds a webhook (Settings → Webhooks) pointing at `https://corely.krishilagrawal.dev/api/webhooks/atlassian?source=<sourceId>`, using the secret in `ATLASSIAN_WEBHOOK_SECRET`. Jira system webhooks can use the same pattern. Without one, Confluence updates arrive within the hourly sync.
+   - Confluence: OAuth 2.0 apps can't register webhooks through the API. Optionally, a Confluence admin adds a webhook (Settings → Webhooks) pointing at `https://noviant.krishilagrawal.dev/api/webhooks/atlassian?source=<sourceId>`, using the secret in `ATLASSIAN_WEBHOOK_SECRET`. Jira system webhooks can use the same pattern. Without one, Confluence updates arrive within the hourly sync.
 3. Optional: `ATLASSIAN_ACL_MAX_USERS` (default 1000) is the size above which a space or project counts as company-wide.
 4. Disconnecting a Jira source leaves its dynamic webhooks registered until they expire. Deliveries then match no source and are ignored. `deleteJiraWebhooks()` exists for the source-cleanup owner to call.
 5. Not indexed yet: Confluence inline comments and footer-comment replies, Jira worklogs and attachments, and archived Confluence content (removed on reconcile).

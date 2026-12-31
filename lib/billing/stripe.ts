@@ -14,7 +14,7 @@
 import Stripe from "stripe";
 import type { BillingInterval, PlanId } from "./plans";
 
-export const BILLING_NOT_CONFIGURED_MESSAGE = "Billing isn't set up yet. Ask the Corely team to finish the Stripe setup.";
+export const BILLING_NOT_CONFIGURED_MESSAGE = "Billing isn't set up yet. Ask the Noviant team to finish the Stripe setup.";
 
 export class BillingNotConfiguredError extends Error {
   constructor(message = BILLING_NOT_CONFIGURED_MESSAGE) {
@@ -40,7 +40,7 @@ export function getStripe(): Stripe {
   if (globalStripe.corelyStripe?.key !== key) {
     globalStripe.corelyStripe = {
       key,
-      client: new Stripe(key, { maxNetworkRetries: 2, timeout: 20_000, appInfo: { name: "Corely" } }),
+      client: new Stripe(key, { maxNetworkRetries: 2, timeout: 20_000, appInfo: { name: "Noviant" } }),
     };
   }
   return globalStripe.corelyStripe.client;
@@ -57,7 +57,7 @@ export function priceIdFor(plan: PlanId, interval: BillingInterval): string | nu
   return process.env[PRICE_ENV[plan][interval]] || null;
 }
 
-/** Which plan/interval a Stripe price id belongs to (null for prices Corely doesn't know). */
+/** Which plan/interval a Stripe price id belongs to (null for prices Noviant doesn't know). */
 export function planForPriceId(priceId: string | null | undefined): { plan: PlanId; interval: BillingInterval | null } | null {
   if (!priceId) return null;
   for (const plan of ["team", "business"] as const) {

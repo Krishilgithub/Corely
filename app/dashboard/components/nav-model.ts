@@ -25,7 +25,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     items: [
       { label: "Home", href: "/dashboard", icon: Home },
-      { label: "Ask Corely", href: "/dashboard/ask-corely", icon: MessageSquare },
+      { label: "Ask Noviant", href: "/dashboard/ask", icon: MessageSquare },
       { label: "Projects", href: "/dashboard/projects", icon: FolderKanban },
     ],
   },

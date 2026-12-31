@@ -35,7 +35,7 @@ export function TemplateGallery({ actions, onUse }: { actions: ActionInfo[]; onU
       <div className="wfx-gallery__head">
         <div className="wf-min0">
           <h2 id="wfx-gallery-title" className="type-heading wf-side-title">Templates</h2>
-          <p className="type-caption">Proven automations built on what Corely knows. Each opens turned off, so you can check it first.</p>
+          <p className="type-caption">Proven automations built on what Noviant knows. Each opens turned off, so you can check it first.</p>
         </div>
         <div className="wfx-teams" role="group" aria-label="Team">
           {(["all", ...TEAMS] as TeamFilter[]).map((t) => (

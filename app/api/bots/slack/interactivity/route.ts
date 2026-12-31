@@ -3,10 +3,10 @@
  *
  * Slack app setup (owner): Interactivity & Shortcuts → On, Request URL = appUrl("/api/bots/slack/interactivity").
  *
- * Handles the "Helpful" / "Not helpful" buttons on Corely's answers: verified like every Slack
+ * Handles the "Helpful" / "Not helpful" buttons on Noviant's answers: verified like every Slack
  * request, then the rating is saved on the answer through the same path as the web app
  * (ChatMessage.feedback + the `chat.feedback` event). Only the person who asked can rate an answer
- * (bot conversations are private to the asker). "Open in Corely" is a link button; Slack still
+ * (bot conversations are private to the asker). "Open in Noviant" is a link button; Slack still
  * sends it here, and it is simply acknowledged. Slack wants a 200 within 3 seconds; the
  * "thanks" reply goes out after the response.
  */
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
     });
     replyLater(
       payload.response_url,
-      result === "saved" ? "Thanks, your feedback helps Corely improve." : "Only the person who asked can rate this answer."
+      result === "saved" ? "Thanks, your feedback helps Noviant improve." : "Only the person who asked can rate this answer."
     );
     return new NextResponse(null, { status: 200 });
   } catch (error) {

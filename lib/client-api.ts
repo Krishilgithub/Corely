@@ -90,7 +90,7 @@ async function request<T>(url: string, init: ApiFetchInit): Promise<T> {
       body: json !== undefined ? JSON.stringify(json) : rest.body,
     });
   } catch {
-    throw new ApiError("Couldn't reach Corely. Check your connection and try again.", 0);
+    throw new ApiError("Couldn't reach Noviant. Check your connection and try again.", 0);
   }
 
   let payload: unknown = null;

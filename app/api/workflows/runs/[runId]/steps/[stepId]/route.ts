@@ -2,8 +2,8 @@
  * POST /api/workflows/runs/:runId/steps/:stepId — resolve a step that needs attention (workflows:run).
  * Body: { "resolution": "done" | "retry" }.
  *
- * A step needs attention when Corely called an outside tool but can't tell whether the call worked
- * (the worker stopped mid-call, a timeout, a dropped connection). Corely never repeats such a call on
+ * A step needs attention when Noviant called an outside tool but can't tell whether the call worked
+ * (the worker stopped mid-call, a timeout, a dropped connection). Noviant never repeats such a call on
  * its own (at most once, lib/actions/idempotency.ts). After checking the tool, a person either marks
  * the step as done (the run continues with the next step) or retries it (it runs again; a step that
  * needs approval asks for approval again).

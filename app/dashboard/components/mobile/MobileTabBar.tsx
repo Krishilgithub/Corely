@@ -25,7 +25,7 @@ type Tab = { href: string; label: string; icon: LucideIcon };
 
 const TABS: Tab[] = [
   { href: "/dashboard", label: "Home", icon: Home },
-  { href: "/dashboard/ask-corely", label: "Ask", icon: MessageSquare },
+  { href: "/dashboard/ask", label: "Ask", icon: MessageSquare },
   { href: "/dashboard/sources", label: "Sources", icon: Link2 },
   { href: "/dashboard/menu", label: "Menu", icon: Menu },
 ];

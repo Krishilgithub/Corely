@@ -8,7 +8,7 @@
  *    WHATSAPP_WEBHOOK_VERIFY_TOKEN.
  *  - Deliveries (POST): `X-Hub-Signature-256: sha256=<hex HMAC-SHA256(app secret, raw body)>`. The app
  *    secret is the source's own (manual connect: the customer's Meta app) or WHATSAPP_APP_SECRET
- *    (Corely's Meta app, Embedded Signup).
+ *    (Noviant's Meta app, Embedded Signup).
  *
  * Messages are appended to the source's inbox (Source.syncCursor.inbox) in ONE atomic UPDATE, so
  * concurrent deliveries never overwrite each other, then a debounced `source.sync` turns them into
@@ -71,7 +71,7 @@ export function whatsappConfig(config: unknown): WhatsappSourceConfig {
   return (config && typeof config === "object" ? config : {}) as WhatsappSourceConfig;
 }
 
-/** The secret that signs this source's deliveries: its own app secret, else Corely's app secret. */
+/** The secret that signs this source's deliveries: its own app secret, else Noviant's app secret. */
 export function whatsappAppSecretFor(config: unknown): string | null {
   return decryptOrNull(whatsappConfig(config).appSecret) ?? (process.env.WHATSAPP_APP_SECRET?.trim() || null);
 }

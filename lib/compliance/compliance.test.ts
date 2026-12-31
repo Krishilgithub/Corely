@@ -205,7 +205,7 @@ describeDb("compliance (DB)", () => {
     await prisma.chatSession.create({ data: { workspaceId: ws.id, userId: viewer.id, title: "c" } });
     await prisma.orgMemory.create({ data: { workspaceId: ws.id, category: "decision", title: "m", content: "x", sourceName: viewer.email } });
     await prisma.orgMemory.create({ data: { workspaceId: ws.id, category: "decision", title: "keep", content: "x", sourceName: admin.email } });
-    await prisma.orgMemory.create({ data: { workspaceId: ws.id, category: "decision", title: "by id", content: "x", sourceName: "Ask Corely", authorId: viewer.id } });
+    await prisma.orgMemory.create({ data: { workspaceId: ws.id, category: "decision", title: "by id", content: "x", sourceName: "Ask Noviant", authorId: viewer.id } });
     await prisma.orgMemory.create({ data: { workspaceId: ws.id, category: "decision", title: "keep too", content: "x", sourceName: viewer.email, authorId: admin.id } });
     await prisma.externalIdentity.create({ data: { userId: viewer.id, provider: "slack", externalId: `U-${tag()}`, email: viewer.email } });
     await prisma.session.create({ data: { userId: viewer.id, workspaceId: ws.id, expiresAt: new Date(Date.now() + DAY) } });

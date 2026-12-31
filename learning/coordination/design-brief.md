@@ -2,9 +2,9 @@
 
 Goal (owner's words): "take the inspiration and lessons from the Vyapar repo and implement the UI changes in the
 dashboard and make it much more professional and good looking and eye catching"; "you can use uibrik, uiarc, reactbits
-and etc libraries for making more professional". Domain: https://corely.krishilagrawal.dev.
+and etc libraries for making more professional". Domain: https://noviant.krishilagrawal.dev.
 
-Corely is an enterprise knowledge product (connects Slack, Drive, Gmail, Notion, GitHub, Linear, Jira, HubSpot,
+Noviant is an enterprise knowledge product (connects Slack, Drive, Gmail, Notion, GitHub, Linear, Jira, HubSpot,
 Salesforce, Microsoft 365, Zendesk...; answers questions with citations; memory, insights, workflows, approvals).
 Audience: IT admins and team leads at large companies. The look should say "calm, precise, trustworthy, premium"
 (Linear / Vercel / Attio level of polish), with ONE brand colour: deep violet (primary, `--brand`), plus a sparing sky-blue secondary (`--brand-alt`) for gradients and the second chart series. Brand colours live ONLY in `brand.config.ts` → `npm run theme` → `app/theme.css`; never write a brand hex in a component or CSS file, use `var(--brand*)` / `var(--accent-*)`.
@@ -15,7 +15,7 @@ Audience: IT admins and team leads at large companies. The look should say "calm
    Design agents MAY edit `app/globals.css` and `components/ui/*` ONLY if their prompt says so.
 2. No new npm packages. React Bits / UIBrik / UIArc are copy-paste component collections: re-implement the
    pattern in our code (`components/ui/fx/*`, built by the foundation agent) with framer-motion (installed) or CSS,
-   using Corely tokens. Never copy brand assets or another product's look wholesale.
+   using Noviant tokens. Never copy brand assets or another product's look wholesale.
 3. Light AND dark mode must both look right (`.dark` class tokens in app/globals.css). Use tokens
    (`var(--surface)`, `var(--hairline)`, `var(--text-secondary)`, `var(--accent-fill)`...), never raw hex in components
    except inside the token file.
@@ -27,7 +27,7 @@ Audience: IT admins and team leads at large companies. The look should say "calm
    visual pass. Don't delete features; don't show fake numbers.
 7. Accessibility: contrast ≥ 4.5:1 for text (brand text on white = `--accent-text`), visible focus rings
    (`--focus-ring`), hit targets ≥ 32 px desktop / 44 px phone, aria labels on icon buttons.
-8. Screenshots: `node scripts/qa/shot.js <path> <out.png> [width] [light|dark]` from /home/user/Corely (dev server
+8. Screenshots: `node scripts/qa/shot.js <path> <out.png> [width] [light|dark]` from /home/user/Noviant (dev server
    on :3200 with seeded data, login admin@acme-qa.test). Save shots under your scratch dir, not the repo. Look at
    them (Read the PNG) and iterate until it looks genuinely good.
 9. Finish: `npx tsc --noEmit -p .`, `npx eslint <your paths>`, and the vitest files next to anything you touched.
@@ -47,7 +47,7 @@ Audience: IT admins and team leads at large companies. The look should say "calm
 - Top bar: 60 px, translucent with backdrop blur, search field (Ctrl K) left, then a "New" primary menu, help, theme,
   alerts (dot badge), profile on the right.
 - KPI tiles: icon well (gradient, existing `--well-*` tokens), animated count-up number, label, small trend/note line.
-- Eye-catching moments, used sparingly: the Home "Ask Corely" hero (spotlight/glow border card, gradient
+- Eye-catching moments, used sparingly: the Home "Ask Noviant" hero (spotlight/glow border card, gradient
   headline), animated count-up on KPIs, a soft aurora/grid background on auth pages and the Home hero, shimmer
   skeletons, smooth tab indicator (framer-motion layoutId).
 

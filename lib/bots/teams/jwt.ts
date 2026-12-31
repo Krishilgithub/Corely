@@ -1,5 +1,5 @@
 /**
- * Authenticating requests from the Bot Framework (Microsoft Teams → Azure Bot Service → Corely).
+ * Authenticating requests from the Bot Framework (Microsoft Teams → Azure Bot Service → Noviant).
  * https://learn.microsoft.com/azure/bot-service/rest-api/bot-framework-rest-connector-authentication
  *
  * Every activity POSTed to the messaging endpoint carries `Authorization: Bearer <JWT>`:

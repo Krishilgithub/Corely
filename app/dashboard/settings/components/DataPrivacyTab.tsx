@@ -299,7 +299,7 @@ export default function DataPrivacyTab() {
 
   if (loading || authLoading) return <SettingsSkeleton rows={4} />;
 
-  const head = <SettingsSectionHead title="Data & privacy" description="How long Corely keeps your data, exports, and deletion." />;
+  const head = <SettingsSectionHead title="Data & privacy" description="How long Noviant keeps your data, exports, and deletion." />;
   if (loadError) {
     return (
       <div className="settings-stack">
@@ -408,7 +408,7 @@ export default function DataPrivacyTab() {
             {canManageSettings && (
               <>
                 {" "}
-                <strong>Workspace</strong>: members, roles, teams, projects, sources, documents, memory, shared chats and the audit log. Tokens, passwords and other secrets are never exported, nor content you can&apos;t read in Corely yourself (private sources, restricted documents, others&apos; private chats).
+                <strong>Workspace</strong>: members, roles, teams, projects, sources, documents, memory, shared chats and the audit log. Tokens, passwords and other secrets are never exported, nor content you can&apos;t read in Noviant yourself (private sources, restricted documents, others&apos; private chats).
               </>
             )}
             {storage === "database" && " Large workspace exports need Supabase Storage to be configured."}

@@ -107,7 +107,7 @@ export function sourceAccount(s: Source) {
 }
 
 /**
- * True when Corely stopped learning memories from this source (Source.config.memoryExtraction = "off",
+ * True when Noviant stopped learning memories from this source (Source.config.memoryExtraction = "off",
  * the key lib/memory/admin.ts setExtraction writes). Search and answers still use it.
  */
 export function isLearningPaused(s: Pick<Source, "config">): boolean {
@@ -156,7 +156,7 @@ export const VISIBILITY: Record<Visibility, { label: string; title: string; desc
   everyone: {
     label: "Everyone",
     title: "Everyone in the workspace",
-    description: "Every member of this workspace can get answers from this source in Ask Corely and search.",
+    description: "Every member of this workspace can get answers from this source in Ask Noviant and search.",
   },
   roles: {
     label: "Some roles",

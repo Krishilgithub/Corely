@@ -194,8 +194,9 @@ describeDb("SSO sign-in, provisioning and enforcement", () => {
     expect(normalizeDomain("https://Acme.COM/path")).toBe("acme.com");
     expect(normalizeDomain("not a domain")).toBeNull();
     expect(emailDomain("A@Sub.Acme.com")).toBe("sub.acme.com");
-    expect((await checkDomainTxt("acme.com", "tok", async () => [["v=spf1 -all"], ["corely-verification=", "tok"]])).verified).toBe(true);
-    expect((await checkDomainTxt("acme.com", "tok", async () => [["corely-verification=other"]])).verified).toBe(false);
+    expect((await checkDomainTxt("acme.com", "tok", async () => [["v=spf1 -all"], ["noviant-verification=", "tok"]])).verified).toBe(true);
+    expect((await checkDomainTxt("acme.com", "tok", async () => [["corely-verification=tok"]])).verified).toBe(true); // published before the rename
+    expect((await checkDomainTxt("acme.com", "tok", async () => [["noviant-verification=other"]])).verified).toBe(false);
     const nx = await checkDomainTxt("acme.com", "tok", async () => {
       throw Object.assign(new Error("x"), { code: "ENOTFOUND" });
     });

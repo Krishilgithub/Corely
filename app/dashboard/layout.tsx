@@ -2,7 +2,7 @@ import "../globals.css";
 // Order matters: these files were split out of one dashboard.css and must load
 // in the same order so the cascade stays the same.
 import "./dashboard.css";
-import "./ask-corely/ask-corely.css";
+import "./ask/ask.css";
 import "./sources/sources.css";
 import "./settings/settings.css";
 import "./workflows/workflows-page.css";
@@ -25,7 +25,7 @@ import MobileTopBar from "./components/mobile/MobileTopBar";
 import { MobileChrome, PageShell } from "./components/mobile/MobileShell";
 
 export const metadata = {
-  title: "Dashboard — Corely",
+  title: "Dashboard — Noviant",
   description: "Your enterprise intelligence dashboard",
 };
 

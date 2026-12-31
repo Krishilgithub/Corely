@@ -11,7 +11,7 @@ const WINDOWS = [7, 30, 90] as const;
 
 /**
  * GET /api/answer-quality?days=7|30|90 (settings:manage)
- * How Ask Corely's answers did in the caller's workspace (Settings → Answer quality): answers,
+ * How Ask Noviant's answers did in the caller's workspace (Settings → Answer quality): answers,
  * no-answer and citation rates, latency percentiles, prompt cache hit rate, and helpful vs not helpful
  * ratings next to the retrieval scores of those answers. Numbers only: no question or answer text.
  * `available: false` until the answer_metrics table exists in this database.

@@ -4,7 +4,7 @@
  * Verified with X-HubSpot-Signature-v3 (HMAC-SHA256 with the app's client secret over method, URL,
  * raw body and X-HubSpot-Request-Timestamp; deliveries older than five minutes are refused), see
  * verifyHubSpotSignature in modules/sources/connectors/hubspot-webhooks.ts. Each event's portalId
- * selects the Corely sources connected to that portal (Source.config.hubspotPortalId). Deletions remove
+ * selects the Noviant sources connected to that portal (Source.config.hubspotPortalId). Deletions remove
  * documents at once; other changes queue a hinted, debounced `source.sync`. Answers fast: no HubSpot
  * API calls happen here.
  */

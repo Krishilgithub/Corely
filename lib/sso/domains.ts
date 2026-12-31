@@ -1,6 +1,6 @@
 /**
  * Verified email domains (ENT-07). A workspace proves it owns a domain by publishing a DNS TXT
- * record `corely-verification=<token>` on it. Verified domains route "Sign in with SSO" by email,
+ * record `noviant-verification=<token>` on it. Verified domains route "Sign in with SSO" by email,
  * decide which SSO-asserted emails a workspace may sign in, and scope SSO enforcement.
  *
  * verified_domains.domain is globally unique. An unverified claim gives no rights, so another
@@ -9,7 +9,9 @@
 import { randomBytes } from "node:crypto";
 import { resolveTxt } from "node:dns/promises";
 
-export const TXT_PREFIX = "corely-verification=";
+export const TXT_PREFIX = "noviant-verification=";
+/** Records published before the product was renamed (it was Corely) still verify. */
+const LEGACY_TXT_PREFIX = "corely-verification=";
 
 /** Public email providers: nobody may claim these for SSO. */
 const PUBLIC_EMAIL_DOMAINS = new Set([
@@ -51,7 +53,7 @@ export type TxtResolver = (domain: string) => Promise<string[][]>;
 
 /**
  * Looks up the domain's TXT records and says whether one of them is exactly
- * `corely-verification=<token>`. DNS errors (NXDOMAIN, no TXT records, timeouts) count as "not found".
+ * `noviant-verification=<token>`. DNS errors (NXDOMAIN, no TXT records, timeouts) count as "not found".
  */
 export async function checkDomainTxt(
   domain: string,
@@ -62,7 +64,7 @@ export async function checkDomainTxt(
     const records = await resolver(domain);
     // A long TXT value can arrive split into several strings: join each record's chunks.
     const values = records.map((chunks) => chunks.join("").trim());
-    return { verified: values.includes(txtRecordValue(token)) };
+    return { verified: values.includes(txtRecordValue(token)) || values.includes(`${LEGACY_TXT_PREFIX}${token}`) };
   } catch (err) {
     const code = (err as { code?: string })?.code;
     if (code === "ENODATA" || code === "ENOTFOUND") return { verified: false, error: "No TXT record found yet" };

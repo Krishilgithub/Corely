@@ -488,7 +488,7 @@ model Team {
 }
 
 // ── Projects ─────────────────────────────────────────────────────────────
-// A project groups everything Corely knows about one piece of work.
+// A project groups everything Noviant knows about one piece of work.
 model Project {
   id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
   workspaceId String    @map("workspace_id") @db.Uuid
@@ -772,7 +772,7 @@ model ScimToken {
   @@map("scim_tokens")
 }
 
-/// A Corely user's account in a connected tool (email/handle/id), used to match source permissions (CON-02).
+/// A Noviant user's account in a connected tool (email/handle/id), used to match source permissions (CON-02).
 model ExternalIdentity {
   id         String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
   userId     String   @map("user_id") @db.Uuid
@@ -863,7 +863,7 @@ model WorkflowRunStep {
   @@map("workflow_run_steps")
 }
 
-/// A person must approve an action before Corely performs it (workflow steps and Ask actions).
+/// A person must approve an action before Noviant performs it (workflow steps and Ask actions).
 model Approval {
   id            String       @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
   workspaceId   String       @map("workspace_id") @db.Uuid
@@ -913,7 +913,7 @@ model Insight {
 }
 
 /// Members of a group in a connected tool (Google Group, Entra group, Slack user group…), so documents
-/// shared with a group (DocumentAccess principalType external_group) match the right Corely users.
+/// shared with a group (DocumentAccess principalType external_group) match the right Noviant users.
 model ExternalGroupMember {
   provider    String
   groupId     String   @map("group_id")

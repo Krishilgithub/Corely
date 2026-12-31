@@ -1,7 +1,7 @@
-# Corely implementation waves — shared brief for every agent (read fully before starting)
+# Noviant implementation waves — shared brief for every agent (read fully before starting)
 
-Repo: /home/user/Corely — Next.js 15 App Router, React 19, TypeScript, Prisma 7 (Postgres + pgvector), deployed on
-Vercel at https://corely.krishilagrawal.dev with a Supabase Postgres database. Corely connects a company's tools
+Repo: /home/user/Noviant — Next.js 15 App Router, React 19, TypeScript, Prisma 7 (Postgres + pgvector), deployed on
+Vercel at https://noviant.krishilagrawal.dev with a Supabase Postgres database. Noviant connects a company's tools
 (Notion, Google Drive, Gmail, GitHub, Slack, Linear today), indexes them, and answers questions with citations; it
 also has org memory, projects, teams, insights, workflows and settings. The UI was just completed and made
 mobile-friendly. We are now implementing EVERY remaining gap from `docs/gap-analysis/` (read the entries for your
@@ -27,7 +27,7 @@ Several agents work IN PARALLEL in the SAME working tree, each owning different 
 5. **Honest UI.** If you add UI, use the existing design system (`ui-*` classes and tokens in `app/globals.css`,
    `components/ui/*`: Dialog, useConfirm, ErrorState, Switch, ListGroup/ListRow, apiFetch, sonner toasts), keep the
    phone layout working (≤1024px: `useIsCompact`, sheets), and don't show features that don't work.
-6. Public base URL: `appUrl(path)` from `lib/app-url.ts` (defaults to https://corely.krishilagrawal.dev). Never
+6. Public base URL: `appUrl(path)` from `lib/app-url.ts` (defaults to https://noviant.krishilagrawal.dev). Never
    hardcode hosts.
 
 ## Tests (required)
@@ -47,7 +47,7 @@ Several agents work IN PARALLEL in the SAME working tree, each owning different 
   `prisma/sql/<NNN>_<area>.sql` (idempotent: IF NOT EXISTS / CREATE OR REPLACE) and apply it locally to both DBs with
   psql. The coordinator turns these into migrations.
 - A shared dev server may be running at http://localhost:3200 (hot reload, logged-in screenshots via
-  `node /tmp/claude-0/-home-user-Corely/9b559eb7-49c3-5d1a-8cfb-da5857165dc6/scratchpad/shot.js <path> <out.png> [width] [light|dark]`
+  `node /tmp/claude-0/-home-user-Noviant/9b559eb7-49c3-5d1a-8cfb-da5857165dc6/scratchpad/shot.js <path> <out.png> [width] [light|dark]`
   run from that scratchpad dir). Don't start/stop servers and don't run `next build`.
 
 ## Learning note (required)
@@ -83,7 +83,7 @@ ExternalIdentity, DocumentAccess + Document.aclMode, DataExport, ApiKey scopes, 
   `await assertWithinLimit(workspaceId, "sources")` (lib/billing/limits.ts) before creating a source; map
   `LimitExceededError` to a redirect `?error=plan_limit`.
 - **External identities:** when a user connects a tool, upsert an `ExternalIdentity` (provider, provider user id,
-  email) for them — this is how restricted documents are matched to Corely users.
+  email) for them — this is how restricted documents are matched to Noviant users.
 - **Audit:** call `logAudit(...)` from lib/audit.ts for security/data actions in routes you own.
 - **Jobs:** register your job handlers in your own file `lib/jobs/register/<area>.ts` (already created and wired).
 - **Webhooks:** verify signatures with timing-safe comparison, respond within a second, enqueue work.

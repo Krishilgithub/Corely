@@ -16,14 +16,14 @@ export interface MemoryItem {
   visibility: string;
   /** The caller wrote it. */
   mine: boolean;
-  /** Corely extracted it from a document (not written by a person). */
+  /** Noviant extracted it from a document (not written by a person). */
   extracted: boolean;
   confidence: number | null;
   updatedAt: string | null;
   title: string;
   content: string;
   badges: string[];
-  /** Who or what the memory came from: the author's name, "Corely AI", or the source of a project document. */
+  /** Who or what the memory came from: the author's name, "Noviant AI", or the source of a project document. */
   sourceName: string;
   avatarUrl: string | null;
   createdAt: string;
@@ -35,7 +35,7 @@ export interface MemoryItem {
 export interface MemoryStats {
   total: number;
   addedThisMonth: number;
-  /** Items Corely extracted from project documents. */
+  /** Items Noviant extracted from project documents. */
   extracted: number;
   byCategory: Record<string, number>;
   byStatus: Record<string, number>;

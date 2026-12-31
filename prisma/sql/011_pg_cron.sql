@@ -1,11 +1,11 @@
--- 011_pg_cron.sql — run the Corely job runner every 5 minutes from Supabase (pg_cron + pg_net).
+-- 011_pg_cron.sql — run the Noviant job runner every 5 minutes from Supabase (pg_cron + pg_net).
 -- DOCUMENTED, NOT APPLIED AUTOMATICALLY. Vercel Hobby crons run at most once a day, so on Hobby this
 -- is what makes scheduled syncs (CON-04) happen every few minutes. On Vercel Pro you can instead set
 -- the vercel.json schedule to "*/5 * * * *" and skip this file.
 --
 -- 1. Supabase dashboard → Database → Extensions: enable pg_cron and pg_net (or run the CREATE lines).
 -- 2. Store the endpoint and the secret in Vault (run once; values are NOT kept in this file):
---      select vault.create_secret('https://corely.krishilagrawal.dev/api/cron/run', 'corely_cron_url');
+--      select vault.create_secret('https://noviant.krishilagrawal.dev/api/cron/run', 'corely_cron_url');
 --      select vault.create_secret('<same value as the CRON_SECRET env var on Vercel>', 'corely_cron_secret');
 --    To rotate: select vault.update_secret(id, '<new>') with the id from vault.secrets.
 -- 3. Run this file in the SQL editor. Check runs with:

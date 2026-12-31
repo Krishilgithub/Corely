@@ -1,10 +1,10 @@
 /**
- * External identities for Slack and Notion (CON-02). An ExternalIdentity links a Corely user to their
+ * External identities for Slack and Notion (CON-02). An ExternalIdentity links a Noviant user to their
  * account in a tool, which is how a document restricted to "slack user U123" is matched to a person.
  *
  * Two strengths of evidence:
- *  - verified: the Corely user signed in to the tool through OAuth (the connecting user). Always wins.
- *  - email match: a tool user whose email equals the email of a member of the SAME Corely workspace.
+ *  - verified: the Noviant user signed in to the tool through OAuth (the connecting user). Always wins.
+ *  - email match: a tool user whose email equals the email of a member of the SAME Noviant workspace.
  *    Never moves an identity that is already linked to someone else.
  */
 import { prisma } from "@/lib/db";

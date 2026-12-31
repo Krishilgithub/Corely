@@ -13,7 +13,7 @@ export function serviceProviderConfig() {
     sort: { supported: false },
     etag: { supported: false },
     authenticationSchemes: [
-      { type: "oauthbearertoken", name: "Bearer token", description: "A SCIM token from Corely Settings → Single sign-on", primary: true },
+      { type: "oauthbearertoken", name: "Bearer token", description: "A SCIM token from Noviant Settings → Single sign-on", primary: true },
     ],
     meta: { resourceType: "ServiceProviderConfig", location: appUrl("/api/scim/v2/ServiceProviderConfig") },
   };
@@ -58,7 +58,7 @@ export function schemas() {
       schemas: ["urn:ietf:params:scim:schemas:core:2.0:Schema"],
       id: SCIM_USER_SCHEMA,
       name: "User",
-      description: "A member of the Corely workspace",
+      description: "A member of the Noviant workspace",
       attributes: [
         attr("userName", "string", { required: true, uniqueness: "server" }),
         attr("name", "complex", { subAttributes: [attr("formatted", "string"), attr("givenName", "string"), attr("familyName", "string")] }),
@@ -74,7 +74,7 @@ export function schemas() {
       schemas: ["urn:ietf:params:scim:schemas:core:2.0:Schema"],
       id: SCIM_GROUP_SCHEMA,
       name: "Group",
-      description: "A Corely team",
+      description: "A Noviant team",
       attributes: [
         attr("displayName", "string", { required: true }),
         attr("externalId", "string", { caseExact: true }),

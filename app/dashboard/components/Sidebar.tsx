@@ -160,11 +160,11 @@ function DesktopSidebar() {
       <div className="db-sidebar-inner">
         {/* Header: logo, wordmark, collapse */}
         <div className="db-sidebar-header">
-          <Link href="/" className="db-logo-link" aria-label="Corely">
+          <Link href="/" className="db-logo-link" aria-label="Noviant">
             <span className="db-logo-tile">
               <CorelyLogo size={18} />
             </span>
-            <span className="db-logo-text">Corely</span>
+            <span className="db-logo-text">Noviant</span>
           </Link>
           <button
             id="db-collapse-btn"

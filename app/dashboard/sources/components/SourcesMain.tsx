@@ -147,8 +147,8 @@ export default function SourcesMain() {
     const ok = await confirm({
       title: isUploads ? "Delete all uploaded files?" : `Disconnect ${source.name}?`,
       description: isUploads
-        ? `This removes ${items} and their search index from Corely. This can't be undone.`
-        : `This removes ${items}, their search index and the memories learned from them, and deletes the access tokens Corely stored. Past answers stay, but their citations of it no longer open. To revoke access completely, also remove Corely in ${sourceTypeLabel(source.type)}'s settings.`,
+        ? `This removes ${items} and their search index from Noviant. This can't be undone.`
+        : `This removes ${items}, their search index and the memories learned from them, and deletes the access tokens Noviant stored. Past answers stay, but their citations of it no longer open. To revoke access completely, also remove Noviant in ${sourceTypeLabel(source.type)}'s settings.`,
       confirmLabel: isUploads ? "Delete uploads" : "Disconnect source",
       tone: "danger",
     });

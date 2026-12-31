@@ -18,11 +18,11 @@ const ERRORS: Record<string, string> = {
   idp_error: "Your identity provider didn't complete the sign-in. Try again, or ask your IT admin.",
   invalid_response: "The sign-in from your identity provider couldn't be verified. Try again, or ask your IT admin to check the SSO settings.",
   state: "That sign-in link expired or was already used. Start again.",
-  config: "Single sign-on isn't set up correctly for this workspace. Ask your Corely admin to check Settings → Single sign-on.",
-  domain_not_verified: "Your email's domain isn't verified for this workspace yet. Ask your Corely admin to verify it.",
-  not_member: "You're not a member of this workspace yet. Ask your Corely admin to invite you.",
+  config: "Single sign-on isn't set up correctly for this workspace. Ask your Noviant admin to check Settings → Single sign-on.",
+  domain_not_verified: "Your email's domain isn't verified for this workspace yet. Ask your Noviant admin to verify it.",
+  not_member: "You're not a member of this workspace yet. Ask your Noviant admin to invite you.",
   deactivated: "Your account has been deactivated. Ask a workspace admin to restore it.",
-  plan_limit: "This workspace has no free seats. Ask your Corely admin to add seats.",
+  plan_limit: "This workspace has no free seats. Ask your Noviant admin to add seats.",
 };
 
 /** "Sign in with SSO": finds the workspace's identity provider from the work email and goes there. */
@@ -51,7 +51,7 @@ export default function SsoLoginPage() {
     try {
       const data = await apiFetch<{ sso: boolean; startUrl?: string }>("/api/auth/sso/lookup", { method: "POST", json: { email: email.trim() } });
       if (!data.sso || !data.startUrl) {
-        setError("Your company hasn't set up single sign-on with Corely. Sign in with your password instead.");
+        setError("Your company hasn't set up single sign-on with Noviant. Sign in with your password instead.");
         setBusy(false);
         return;
       }
@@ -74,7 +74,7 @@ export default function SsoLoginPage() {
           <span className="auth-logo-tile">
             <CorelyLogo size={32} />
           </span>
-          <span className="auth-wordmark">Corely</span>
+          <span className="auth-wordmark">Noviant</span>
         </Link>
         <div className="auth-heading">
           <h1 className="auth-title">Sign in with SSO</h1>

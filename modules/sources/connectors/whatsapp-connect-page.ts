@@ -131,8 +131,8 @@ export function renderConnectPage(opts: ConnectPageOptions): string {
     ? `<div class="actions"><a class="btn btn--primary" href="${escapeHtml(opts.continueTo.href)}">${escapeHtml(opts.continueTo.label)}</a></div>`
     : "";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">${refresh}<title>${escapeHtml(opts.title)} · Corely</title><style>${STYLES}</style></head>
-<body><main><div class="brand">Corely</div><h1>${escapeHtml(opts.title)}</h1>${opts.intro ? `<p>${escapeHtml(opts.intro)}</p>` : ""}${notices}${cont}${(opts.sections ?? [])
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">${refresh}<title>${escapeHtml(opts.title)} · Noviant</title><style>${STYLES}</style></head>
+<body><main><div class="brand">Noviant</div><h1>${escapeHtml(opts.title)}</h1>${opts.intro ? `<p>${escapeHtml(opts.intro)}</p>` : ""}${notices}${cont}${(opts.sections ?? [])
     .map(section)
     .join("")}<a class="back" href="/dashboard/sources">← Back to Sources</a></main></body></html>`;
 }

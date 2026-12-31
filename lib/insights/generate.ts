@@ -145,7 +145,7 @@ const ModelSchema = z.object({
   ),
 });
 
-const SYSTEM = `You are Corely's analyst. From a company's recent memory items (M#) and recently changed documents (D#), surface what a busy team lead must know and would not see on their own:
+const SYSTEM = `You are Noviant's analyst. From a company's recent memory items (M#) and recently changed documents (D#), surface what a busy team lead must know and would not see on their own:
 - blocker: something is blocked or stuck, or waiting on someone (mentioned anywhere, across tools);
 - risk: a risk or concern that threatens a project, a deadline or a customer;
 - contradiction: a decision or statement that conflicts with an earlier one (cite both);

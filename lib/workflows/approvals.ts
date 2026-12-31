@@ -5,7 +5,7 @@
  *  - Workflow step approvals (runId set): created when a run reaches a step that needs approval. The
  *    workflow owner and anyone with `workflows:approve` may decide. Approving executes the action AS
  *    THE WORKFLOW OWNER and resumes the run; rejecting cancels the run.
- *  - Ask proposals (runId null): Claude proposed an action in Ask Corely. Only the person who asked
+ *  - Ask proposals (runId null): Claude proposed an action in Ask Noviant. Only the person who asked
  *    may confirm it (approverIds = [them]); confirming executes it as them.
  * Pending approvals expire (WORKFLOW_APPROVAL_TTL_HOURS, default 72 h; Ask proposals 24 h).
  * A decision is a compare-and-set on status = 'pending', so an approval runs at most once.
@@ -131,7 +131,7 @@ export async function createStepApproval(args: {
   return approval;
 }
 
-/** An action Claude proposed in Ask Corely, waiting for the asker to confirm. */
+/** An action Claude proposed in Ask Noviant, waiting for the asker to confirm. */
 export async function createProposal(args: {
   workspaceId: string;
   requester: ActionActor;

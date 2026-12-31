@@ -34,16 +34,16 @@ interface Mode {
   sides: [Side, Side, Side, Side];
 }
 
-/* Each mode is something Corely does today (Ask, Memory, Insights, Workflows). */
+/* Each mode is something Noviant does today (Ask, Memory, Insights, Workflows). */
 const MODES: Mode[] = [
   {
     word: "ask",
     color: "var(--lp-violet)",
-    window: "Ask Corely",
+    window: "Ask Noviant",
     caption: "Answers come from Claude, using only what the person asking can open, with numbered citations.",
     main: <AskMock />,
     sides: [
-      { tone: "emerald", title: "In Slack", body: <MiniChat app="slack" prompt="/corely who owns SSO?" note="Private answers only you see" /> },
+      { tone: "emerald", title: "In Slack", body: <MiniChat app="slack" prompt="/noviant who owns SSO?" note="Private answers only you see" /> },
       {
         tone: "amber",
         title: "Freshness on every source",
@@ -57,7 +57,7 @@ const MODES: Mode[] = [
           />
         ),
       },
-      { tone: "indigo", title: "In Microsoft Teams", body: <MiniChat app="microsoft_teams" prompt="@Corely where's the DPA?" note="Answers in the thread" /> },
+      { tone: "indigo", title: "In Microsoft Teams", body: <MiniChat app="microsoft_teams" prompt="@Noviant where's the DPA?" note="Answers in the thread" /> },
       { tone: "slate", title: "Public API", body: <MiniCode /> },
     ],
   },
@@ -236,7 +236,7 @@ export default function ModesSection() {
               {mode.caption}
             </motion.p>
           </AnimatePresence>
-          <div className="flex items-center gap-2" role="tablist" aria-label="What Corely does">
+          <div className="flex items-center gap-2" role="tablist" aria-label="What Noviant does">
             {MODES.map((m, i) => (
               <button
                 key={m.word}
@@ -254,7 +254,7 @@ export default function ModesSection() {
               </button>
             ))}
           </div>
-          <p className="text-[11px] text-text-tertiary">Illustrations of Corely&apos;s screens. Names and content are examples.</p>
+          <p className="text-[11px] text-text-tertiary">Illustrations of Noviant&apos;s screens. Names and content are examples.</p>
         </div>
       </div>
     </section>

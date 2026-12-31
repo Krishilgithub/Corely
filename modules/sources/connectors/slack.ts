@@ -23,13 +23,13 @@
  *    private channel's members, drop a deleted channel or file.
  *  Every run also drops documents of channels the bot is no longer in (or that were deleted).
  *
- * Corely's own messages (bot answers, approved workflow posts) are never indexed: they would come
+ * Noviant's own messages (bot answers, approved workflow posts) are never indexed: they would come
  * back as sources for later answers (isOwnBotMessage: the installed bot's bot_id / bot user, or the
  * app id in SLACK_APP_ID).
  *
  * Access (CON-02): public channels follow the source ("source"); private channels, group DMs and DMs
  * are "restricted" to their members (external_user, provider "slack", plus their email when Slack
- * shares it). Members whose email matches a Corely member of the workspace get an ExternalIdentity.
+ * shares it). Members whose email matches a Noviant member of the workspace get an ExternalIdentity.
  */
 import { prisma } from "@/lib/db";
 import { decrypt } from "@/lib/crypto";
@@ -105,7 +105,7 @@ export interface SlackCursor {
   botId?: string;
 }
 
-/** Corely's own app in this Slack workspace: auth.test's bot user and bot id, plus SLACK_APP_ID. */
+/** Noviant's own app in this Slack workspace: auth.test's bot user and bot id, plus SLACK_APP_ID. */
 export interface OwnBotIdentity {
   botId?: string | null;
   botUserId?: string | null;
@@ -113,7 +113,7 @@ export interface OwnBotIdentity {
 }
 
 /**
- * A message Corely itself posted (an answer from the Slack bot, an approved workflow post). These are
+ * A message Noviant itself posted (an answer from the Slack bot, an approved workflow post). These are
  * skipped so answers are never indexed back as sources. Other apps' bot messages are still indexed.
  */
 export function isOwnBotMessage(m: SlackMessage, own: OwnBotIdentity): boolean {
@@ -202,15 +202,15 @@ class SlackSync {
     return isOwnBotMessage(m, { botId: this.botId, botUserId: this.botUserId, appId: process.env.SLACK_APP_ID || null });
   }
 
-  /** A thread whose only replies are Corely's (someone asked the bot about this message). */
+  /** A thread whose only replies are Noviant's (someone asked the bot about this message). */
   private botOnlyThread(m: SlackMessage): boolean {
     const users = m.reply_users;
     return isThreadRoot(m) && Array.isArray(users) && users.length > 0 && Boolean(this.botUserId) && users.every(u => u === this.botUserId);
   }
 
   /**
-   * The messages Corely should index: its own posts removed, and a root whose only replies were
-   * Corely's treated as a plain message (it stays in its day document; the bot answers do not).
+   * The messages Noviant should index: its own posts removed, and a root whose only replies were
+   * Noviant's treated as a plain message (it stays in its day document; the bot answers do not).
    */
   private others(messages: SlackMessage[]): SlackMessage[] {
     return messages.filter(m => !this.isOwn(m)).map(m => (this.botOnlyThread(m) ? { ...m, reply_count: 0 } : m));
@@ -429,7 +429,7 @@ class SlackSync {
     }
   }
 
-  /** Link a Slack user to the Corely member with the same email (never re-links someone else's identity). */
+  /** Link a Slack user to the Noviant member with the same email (never re-links someone else's identity). */
   private async linkIdentity(user: SlackUser) {
     const email = user.profile?.email;
     if (!email || user.is_bot || user.deleted || this.linked.has(user.id)) return;
@@ -479,7 +479,7 @@ class SlackSync {
       if (err instanceof SlackApiError && (err.code === "thread_not_found" || err.code === "message_not_found")) messages = [];
       else throw err;
     }
-    // Corely's own replies (bot answers) are dropped; a thread with only those left is not indexed.
+    // Noviant's own replies (bot answers) are dropped; a thread with only those left is not indexed.
     messages = this.others(messages);
     const replies = messages.filter(m => isReply(m));
     await this.ensureUsers(referencedUserIds(messages));

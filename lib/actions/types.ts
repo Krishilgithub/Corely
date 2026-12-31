@@ -1,9 +1,9 @@
 /**
  * The action layer shared by Workflows (AI-03) and agentic Ask (AI-18).
  *
- * An action is a typed operation Corely can perform: answer a question, post to Slack, create a
+ * An action is a typed operation Noviant can perform: answer a question, post to Slack, create a
  * Linear issue, send an email… Each one declares a zod input schema (validated before every run and
- * used to build the builder's config form and Ask's tool schema), whether it acts outside Corely, and
+ * used to build the builder's config form and Ask's tool schema), whether it acts outside Noviant, and
  * whether it needs a human approval by default. Providers live in lib/actions/providers/<provider>.ts;
  * adding a provider is one file plus one line in lib/actions/registry.ts.
  */
@@ -52,7 +52,7 @@ export interface ActionDefinition<I = Record<string, unknown>> {
   label: string;
   description: string;
   input: z.ZodType<I>;
-  /** Acts in a tool outside Corely (needs write scopes; approval by default). */
+  /** Acts in a tool outside Noviant (needs write scopes; approval by default). */
   external: boolean;
   /** Default for a workflow step. External actions default to true. */
   requiresApproval: boolean;
@@ -63,7 +63,7 @@ export interface ActionDefinition<I = Record<string, unknown>> {
    * waits for a person (needs_attention). A function decides per input (e.g. HTTP PUT vs POST).
    */
   idempotent?: boolean | ((input: I) => boolean);
-  /** Offered to Ask Corely as a proposal tool. */
+  /** Offered to Ask Noviant as a proposal tool. */
   askable?: boolean;
   /** Plain-language sentence shown on approval cards: what will happen. */
   summarize(input: I): string;

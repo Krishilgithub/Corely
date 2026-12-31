@@ -109,14 +109,14 @@ validation and exact payloads. Manually: Sources → Add a source → WhatsApp B
 The manual WhatsApp form works with none of the WhatsApp vars set (Embedded Signup is hidden until all three are set).
 
 **Meta app (WhatsApp)** at developers.facebook.com:
-1. Create app → type *Business* → add the *WhatsApp* product. App settings → Basic: App domain `corely.krishilagrawal.dev`,
+1. Create app → type *Business* → add the *WhatsApp* product. App settings → Basic: App domain `noviant.krishilagrawal.dev`,
    privacy policy URL; copy App ID / App secret into `WHATSAPP_APP_ID` / `WHATSAPP_APP_SECRET`.
 2. Add *Facebook Login for Business* → Settings → Valid OAuth Redirect URIs:
-   `https://corely.krishilagrawal.dev/api/sources/whatsapp/callback`. Configurations → Create → login variation
+   `https://noviant.krishilagrawal.dev/api/sources/whatsapp/callback`. Configurations → Create → login variation
    *WhatsApp Embedded Signup*, access token *System-user token* (never expires), assets *WhatsApp accounts*, permissions
    `whatsapp_business_management`, `whatsapp_business_messaging` → copy the configuration ID into
    `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID`.
-3. WhatsApp → Configuration → Webhook: Callback URL `https://corely.krishilagrawal.dev/api/webhooks/whatsapp`, Verify token =
+3. WhatsApp → Configuration → Webhook: Callback URL `https://noviant.krishilagrawal.dev/api/webhooks/whatsapp`, Verify token =
    `WHATSAPP_WEBHOOK_VERIFY_TOKEN`; subscribe to the fields `messages` and `smb_message_echoes`. (Each connected account also
    gets its own override URL `…/api/webhooks/whatsapp/<sourceId>` automatically.)
 4. Business verification, Tech Provider onboarding and App Review (advanced access) for both permissions before other
@@ -125,20 +125,20 @@ The manual WhatsApp form works with none of the WhatsApp vars set (Embedded Sign
    WhatsApp account (full control) → Generate token (expiry *Never*, permissions `whatsapp_business_messaging`,
    `whatsapp_business_management`); IDs from WhatsApp Manager → API Setup; app secret from their app's Basic settings.
 6. Embedded Signup numbers that are not yet registered for the Cloud API (`platform_type` ≠ `CLOUD_API`) must finish
-   registration (two-step PIN) in WhatsApp Manager; Corely does not invent a PIN.
+   registration (two-step PIN) in WhatsApp Manager; Noviant does not invent a PIN.
 
 **Zendesk**: in a Zendesk account, Admin Center → Apps and integrations → APIs → OAuth Clients → Add: identifier →
-`ZENDESK_CLIENT_ID`, kind *Confidential*, redirect URL `https://corely.krishilagrawal.dev/api/sources/zendesk/callback`, secret →
+`ZENDESK_CLIENT_ID`, kind *Confidential*, redirect URL `https://noviant.krishilagrawal.dev/api/sources/zendesk/callback`, secret →
 `ZENDESK_CLIENT_SECRET`. Request **global OAuth client** approval from Zendesk so other accounts can connect (until then it
 works only for that account). Scopes requested: `read write` (write = actions + creating the webhooks/trigger). Webhooks need
-no manual setup: Corely creates `https://corely.krishilagrawal.dev/api/webhooks/zendesk?source=<id>` (×2) and the trigger
-"Corely: keep tickets in sync" when an admin connects; non-admins get scheduled sync only.
+no manual setup: Noviant creates `https://noviant.krishilagrawal.dev/api/webhooks/zendesk?source=<id>` (×2) and the trigger
+"Noviant: keep tickets in sync" when an admin connects; non-admins get scheduled sync only.
 
 **Intercom**: developers.intercom.com → Your apps → New app → Authentication: *Use OAuth* on, redirect URL
-`https://corely.krishilagrawal.dev/api/sources/intercom/callback`; permissions: read admins, read and list users and
+`https://noviant.krishilagrawal.dev/api/sources/intercom/callback`; permissions: read admins, read and list users and
 companies, read conversations, read articles, **write conversations** and **write users and companies** (actions) → Basic
 information: Client ID/secret → `INTERCOM_CLIENT_ID` / `INTERCOM_CLIENT_SECRET`. Webhooks → Endpoint
-`https://corely.krishilagrawal.dev/api/webhooks/intercom`, topics `conversation.user.created`, `conversation.user.replied`,
+`https://noviant.krishilagrawal.dev/api/webhooks/intercom`, topics `conversation.user.created`, `conversation.user.replied`,
 `conversation.admin.replied`, `conversation.admin.noted`, `conversation.admin.closed`, `conversation.admin.assigned`,
 `conversation.admin.snoozed`, `conversation.admin.unsnoozed`, `conversation_part.redacted`, `conversation.deleted`. Other
 workspaces can install it once the app is made public / reviewed by Intercom.

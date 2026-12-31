@@ -28,8 +28,8 @@ export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token");
   if (!verifyUnsubscribeToken(token)) return invalid();
   return page(
-    "Stop Corely digests?",
-    `<p>You'll stop getting digest emails from Corely. You can turn them back on at any time in your profile.</p>
+    "Stop Noviant digests?",
+    `<p>You'll stop getting digest emails from Noviant. You can turn them back on at any time in your profile.</p>
      <form method="post" action="/api/digest/unsubscribe?token=${escapeHtml(encodeURIComponent(token!))}"><button type="submit">Unsubscribe</button></form>`
   );
 }
@@ -41,6 +41,6 @@ export async function POST(request: NextRequest) {
   if (exists) await saveDigestPreferences(userId, { frequency: "off" });
   return page(
     "You're unsubscribed",
-    `<p>Corely won't send you digest emails any more. To get them again, choose a frequency in your profile.</p><p><a class="btn" href="${escapeHtml(appUrl("/dashboard/profile?tab=general#digest"))}">Digest settings</a></p>`
+    `<p>Noviant won't send you digest emails any more. To get them again, choose a frequency in your profile.</p><p><a class="btn" href="${escapeHtml(appUrl("/dashboard/profile?tab=general#digest"))}">Digest settings</a></p>`
   );
 }

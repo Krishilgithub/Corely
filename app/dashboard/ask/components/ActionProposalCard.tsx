@@ -28,7 +28,7 @@ function loadSchemas(): Promise<Map<string, JsonSchema>> {
 }
 
 /**
- * An action Ask Corely proposed (AI-18). Nothing has happened yet: the asker reads exactly what will
+ * An action Ask Noviant proposed (AI-18). Nothing has happened yet: the asker reads exactly what will
  * be sent, then confirms (the action runs as them) or dismisses it.
  */
 export function ActionProposalCard({ proposal, onChange }: { proposal: ApprovalItem; onChange: (next: ApprovalItem) => void }) {

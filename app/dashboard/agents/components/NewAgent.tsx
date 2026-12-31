@@ -78,7 +78,7 @@ export default function NewAgent() {
       <PageHeader
         breadcrumbs={[{ label: "Agents", href: "/dashboard/agents" }, { label: "New agent" }]}
         title="New agent"
-        description="Say what it should do in one sentence. Corely drafts the agent, asks about the cases it can't guess, and tests it before anything goes live."
+        description="Say what it should do in one sentence. Noviant drafts the agent, asks about the cases it can't guess, and tests it before anything goes live."
       />
 
       <PreviewNote>The draft is built in your browser from keywords. Testing uses sample data and publishing isn&apos;t saved yet.</PreviewNote>
@@ -109,7 +109,7 @@ export default function NewAgent() {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) makeDraft();
               }}
             />
-            <p className="agx-hint">Name the tools it should use and when it should run. Corely asks about anything it can&apos;t guess.</p>
+            <p className="agx-hint">Name the tools it should use and when it should run. Noviant asks about anything it can&apos;t guess.</p>
             <div className="agx-examples" aria-label="Examples">
               {EXAMPLE_SENTENCES.map((ex) => (
                 <button key={ex.team} type="button" className="agx-example" onClick={() => setSentence(ex.sentence)}>
@@ -221,7 +221,7 @@ export default function NewAgent() {
                 <dt>Can do</dt>
                 <dd>
                   {draft.tools.length === 0 ? (
-                    <span className="agx-muted">Nothing outside Corely. It can only read and answer.</span>
+                    <span className="agx-muted">Nothing outside Noviant. It can only read and answer.</span>
                   ) : (
                     <ul className="agx-tools">
                       {draft.tools.map((t, i) => (

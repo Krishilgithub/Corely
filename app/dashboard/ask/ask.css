@@ -1,4 +1,4 @@
-/* Ask Corely page styles (ac-*).
+/* Ask Noviant page styles (ac-*).
    Split out of app/dashboard/dashboard.css. Imported from app/dashboard/layout.tsx.
    Colours, sizes and radii come from the tokens and roles in app/globals.css. */
 
@@ -82,7 +82,7 @@
   padding: 0 4px;
 }
 
-/* Corely answer: avatar tile on the left, answer on the page surface */
+/* Noviant answer: avatar tile on the left, answer on the page surface */
 .ac-response-card {
   display: flex;
   align-items: flex-start;

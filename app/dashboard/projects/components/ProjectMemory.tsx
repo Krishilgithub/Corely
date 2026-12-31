@@ -135,7 +135,7 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
   const remove = async (m: Memory) => {
     const ok = await confirm({
       title: "Delete this memory?",
-      description: `"${m.title}" is removed from the project's memory, and Corely stops using it in answers.${m.manual ? "" : " It isn't added back unless its document changes."} This can't be undone.`,
+      description: `"${m.title}" is removed from the project's memory, and Noviant stops using it in answers.${m.manual ? "" : " It isn't added back unless its document changes."} This can't be undone.`,
       confirmLabel: "Delete memory",
       tone: "danger",
     });
@@ -174,7 +174,7 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
               <span className="ui-icon-well ui-icon-well--sm ui-icon-well--accent"><Sparkles /></span>
               <div>
                 <span className="pj-name">{pending} document{pending === 1 ? "" : "s"} not read yet</span>
-                <span className="pj-sub">Corely reads new and changed documents for decisions, risks and milestones after each sync. You can also do it now.</span>
+                <span className="pj-sub">Noviant reads new and changed documents for decisions, risks and milestones after each sync. You can also do it now.</span>
               </div>
             </div>
             <button type="button" className="ui-btn ui-btn--primary ui-btn--sm" onClick={runExtraction} disabled={!!running}>
@@ -267,7 +267,7 @@ export default function ProjectMemory({ projectId, canManage, onChanged }: Props
             title={total === 0 ? "No project memory yet" : "Nothing matches"}
             description={
               total === 0
-                ? "Link sources on the Sources tab. Corely then reads the project's documents and records its decisions, risks, milestones and open questions here."
+                ? "Link sources on the Sources tab. Noviant then reads the project's documents and records its decisions, risks, milestones and open questions here."
                 : "Try another type or search term."
             }
           />

@@ -1,6 +1,6 @@
 -- 001_hardening.sql: database defence in depth (ENT-17, DB part).
 --
--- Corely reads and writes only through Prisma's direct connection (table owner) and
+-- Noviant reads and writes only through Prisma's direct connection (table owner) and
 -- the Supabase service role, both of which bypass RLS. The anon/authenticated roles
 -- behind Supabase's public REST/GraphQL API must not reach any table. This file:
 --   1. enables Row Level Security on EVERY table in `public` (no policies = deny all

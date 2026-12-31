@@ -38,7 +38,7 @@ async function registerWithCaptcha(input: { name: string; company: string; email
   try {
     res = await fetch("/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
   } catch {
-    throw new Error("Couldn't reach Corely. Check your connection and try again.");
+    throw new Error("Couldn't reach Noviant. Check your connection and try again.");
   }
   if (res.ok) {
     window.location.assign("/dashboard");
@@ -134,7 +134,7 @@ export default function SignupPage() {
           <span className="auth-logo-tile">
             <CorelyLogo size={32} />
           </span>
-          <span className="auth-wordmark">Corely</span>
+          <span className="auth-wordmark">Noviant</span>
         </Link>
 
         <div className="auth-heading">
@@ -217,7 +217,7 @@ export default function SignupPage() {
                 className="auth-checkbox"
               />
               <span>
-                I agree to Corely&apos;s{" "}
+                I agree to Noviant&apos;s{" "}
                 <Link href="/terms" className="auth-inline-link">Terms of Service</Link>
                 {" "}and{" "}
                 <Link href="/privacy" className="auth-inline-link">Privacy Policy</Link>

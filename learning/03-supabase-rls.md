@@ -4,7 +4,7 @@
 Migration `enable_rls_on_all_public_tables` on the Supabase project `gokycdqcfvczsdjsnwqr` (2026-11-29).
 
 ## Decisions
-- RLS on, **no policies**. Corely reads and writes only through the service role and Prisma's direct connection, which bypass RLS, so the app is unaffected while the public REST API (anon/authenticated keys) can no longer read or write any table.
+- RLS on, **no policies**. Noviant reads and writes only through the service role and Prisma's direct connection, which bypass RLS, so the app is unaffected while the public REST API (anon/authenticated keys) can no longer read or write any table.
 - Every new table must get `ENABLE ROW LEVEL SECURITY` in its migration (see `prisma/sql/`).
 
 ## Gotchas

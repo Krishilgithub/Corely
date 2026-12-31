@@ -1,7 +1,7 @@
 /**
  * GET /api/sources/[sourceId]/calendars
  * The calendars on a Google Calendar source's account (own, shared, subscribed), for choosing which
- * ones Corely indexes (Source.config.calendarIds; saved through POST /config). Only real calendars:
+ * ones Noviant indexes (Source.config.calendarIds; saved through POST /config). Only real calendars:
  * when Google can't be reached it answers with an error, never sample data.
  * Response: { calendars: [{ id, name, primary, accessRole }] } (the primary calendar's id is "primary").
  */

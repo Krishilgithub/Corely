@@ -42,7 +42,7 @@ export default function Hero() {
         className="lp-on-dark flex items-center gap-3"
       >
         <CorelyLogo size={34} />
-        <span className="text-[34px] font-semibold tracking-[-0.03em]">Corely</span>
+        <span className="text-[34px] font-semibold tracking-[-0.03em]">Noviant</span>
       </motion.div>
 
       <h1 className="mt-8 max-w-[15ch] text-[44px] leading-[1.02] font-medium tracking-[-0.035em] sm:max-w-none sm:text-[64px] lg:text-[84px] [text-wrap:balance]">

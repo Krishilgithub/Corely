@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { askHref, insightQuestion, memoryQuestion, sourceQuestion } from "./ask-links";
 
 describe("ask links", () => {
-  it("builds the Ask Corely link with an optional source scope", () => {
-    expect(askHref("What's new?")).toBe("/dashboard/ask-corely?q=What%27s+new%3F");
+  it("builds the Ask Noviant link with an optional source scope", () => {
+    expect(askHref("What's new?")).toBe("/dashboard/ask?q=What%27s+new%3F");
     const href = askHref("Hi & bye", { sourceId: "11111111-1111-4111-8111-111111111111" });
     const params = new URL(href, "http://x").searchParams;
     expect(params.get("q")).toBe("Hi & bye");

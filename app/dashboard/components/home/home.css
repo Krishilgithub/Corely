@@ -1,4 +1,4 @@
-/* Home (desktop, ≥1025px): hero, Ask Corely box, panel grid and panel polish.
+/* Home (desktop, ≥1025px): hero, Ask Noviant box, panel grid and panel polish.
    Scoped to .hm-desk (the desktop wrapper; phones use MobileHome + mobile-home.css).
    Tokens only: brand colours come from app/theme.css via --brand* / --accent-*. */
 
@@ -31,7 +31,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── ASK CORELY BOX ────────────────────────────────────────────────────────── */
+/* ── ASK NOVIANT BOX ────────────────────────────────────────────────────────── */
 .hm-ask-glow { width: 100%; }
 .hm-ask {
   display: flex;

@@ -1,4 +1,4 @@
-# 35 · Memory governance: admins see, correct and delete what Corely remembers (M1)
+# 35 · Memory governance: admins see, correct and delete what Noviant remembers (M1)
 
 Owner request: "If we are ingesting data or taking memory from the different connectors, the admin should
 see what is remembered in the workspace, and edit, modify or delete it."
@@ -83,7 +83,7 @@ forget-by-source/document counts, stop/resume extraction, filters. In the app: M
 
 - **Owner / coordinator**: restart the dev server (stale Prisma client). Apply `090_memory_admin.sql` in prod.
 - Settings → Roles permission picker (`app/dashboard/settings/components/shared.tsx`, not mine) needs
-  `{ value: "memory:manage", label: "Manage everything Corely remembers" }` (it doesn't list `workflows:*` either).
+  `{ value: "memory:manage", label: "Manage everything Noviant remembers" }` (it doesn't list `workflows:*` either).
 - Sources pages could show "Learning paused" from `Source.config.memoryExtraction` (not my files).
 - Per-document opt-outs are keyed by document id; if a connector deletes and re-creates a document, the
   opt-out is lost (the source-level switch is not).

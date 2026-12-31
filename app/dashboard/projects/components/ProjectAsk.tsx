@@ -16,7 +16,7 @@ type Turn = { role: "user" | "corely"; text: string; sources?: Source[]; pending
 
 const FRESH_TONE = { Fresh: "success", Aged: "warning", Stale: "error" } as const;
 
-/** Ask Corely, limited to one project's documents and memory. */
+/** Ask Noviant, limited to one project's documents and memory. */
 export default function ProjectAsk({ projectId, projectName }: { projectId: string; projectName: string }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
@@ -46,7 +46,7 @@ export default function ProjectAsk({ projectId, projectName }: { projectId: stri
       });
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Corely could not answer right now");
+        throw new Error(data.error || "Noviant could not answer right now");
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -66,7 +66,7 @@ export default function ProjectAsk({ projectId, projectName }: { projectId: stri
             if (ev.type === "sources") update({ sources: ev.sources });
             else if (ev.type === "text") { text += ev.text ?? ""; update({ text, pending: false }); }
             else if (ev.type === "no_knowledge") update({ text: ev.text, pending: false, notice: true });
-            else if (ev.type === "error") throw new Error(ev.error || ev.message || "Corely could not answer");
+            else if (ev.type === "error") throw new Error(ev.error || ev.message || "Noviant could not answer");
           } catch (err) {
             if (err instanceof SyntaxError) continue;
             throw err;
@@ -75,7 +75,7 @@ export default function ProjectAsk({ projectId, projectName }: { projectId: stri
       }
       update({ pending: false });
     } catch (err) {
-      update({ text: err instanceof Error ? err.message : "Corely could not answer right now", pending: false, notice: true });
+      update({ text: err instanceof Error ? err.message : "Noviant could not answer right now", pending: false, notice: true });
     } finally {
       setBusy(false);
       setTimeout(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 50);

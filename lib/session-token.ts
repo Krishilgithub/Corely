@@ -28,7 +28,7 @@ const isBuildStep = process.env.NEXT_PHASE === "phase-production-build";
 
 if (!process.env.JWT_SECRET) {
   if (isProduction && !isBuildStep) {
-    throw new Error("JWT_SECRET is not set. Corely will not start in production without it.");
+    throw new Error("JWT_SECRET is not set. Noviant will not start in production without it.");
   }
   if (!isProduction) {
     console.warn("[auth] JWT_SECRET is not set. Using an insecure development-only secret.");

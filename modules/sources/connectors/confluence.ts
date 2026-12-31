@@ -300,7 +300,7 @@ export class ConfluenceAccess {
         return { readers: isWide(readers, this.max) ? null : readers };
       })().catch(err => {
         if (!(err instanceof HttpError) || err.status >= 500 || err.status === 429) throw err;
-        const error = `Corely couldn't read the permissions of Confluence space ${spaceKey ?? spaceId}; its pages are visible only to you in Corely until it can (reconnect Confluence to grant read:space.permission:confluence).`;
+        const error = `Noviant couldn't read the permissions of Confluence space ${spaceKey ?? spaceId}; its pages are visible only to you in Noviant until it can (reconnect Confluence to grant read:space.permission:confluence).`;
         this.warnings.add(error);
         return { readers: null, error };
       });

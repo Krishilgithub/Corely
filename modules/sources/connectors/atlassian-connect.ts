@@ -2,7 +2,7 @@
  * OAuth 2.0 (3LO) connect + callback for Jira and Confluence (CON-19).
  *
  * GET /api/sources/jira/connect and /api/sources/confluence/connect start the flow with that
- * product's scopes (read + the write scopes Corely's actions need + offline_access + read:me); both
+ * product's scopes (read + the write scopes Noviant's actions need + offline_access + read:me); both
  * come back to the ONE callback registered on the Atlassian app, /api/sources/atlassian/callback,
  * with the product kept in the single-use OAuth state (lib/oauth-state.ts).
  *

@@ -2,13 +2,13 @@ import SimplePageLayout from "../../components/landing/SimplePageLayout";
 import { CONTACT_EMAIL } from "../../components/landing/site";
 
 export const metadata = {
-  title: "Careers | Corely",
-  description: "Working on Corely.",
+  title: "Careers | Noviant",
+  description: "Working on Noviant.",
 };
 
 export default function CareersPage() {
   return (
-    <SimplePageLayout title="Careers" description="Working on Corely.">
+    <SimplePageLayout title="Careers" description="Working on Noviant.">
       <h2>Open Roles</h2>
       <p>There are no open roles right now.</p>
       <h2>Get in Touch</h2>

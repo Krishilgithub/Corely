@@ -283,7 +283,7 @@ describeDb("workflow engine (DB)", async () => {
     });
     expect(out.approval.status).toBe("executed");
     expect(out.approval.summary).toContain("ship Monday");
-    expect(await prisma.orgMemory.count({ where: { workspaceId: ws, title: "Decision: ship Monday", authorId: owner.id, sourceName: "Ask Corely" } })).toBe(1);
+    expect(await prisma.orgMemory.count({ where: { workspaceId: ws, title: "Decision: ship Monday", authorId: owner.id, sourceName: "Ask Noviant" } })).toBe(1);
   });
 
   it("caps active runs per workspace", async () => {

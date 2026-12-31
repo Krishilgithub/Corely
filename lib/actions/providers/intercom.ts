@@ -3,7 +3,7 @@
  * names the teammate it is made as (`admin_id`): the ACTING person's own Intercom connection and its
  * admin id (Source.config.intercomAdminId), so a reply always comes from the person who approved it.
  * Needs the app permissions "Write conversations" and "Write users and companies" (notes), ticked on
- * the Corely app in the Intercom Developer Hub. https://developers.intercom.com/docs/references/rest-api/
+ * the Noviant app in the Intercom Developer Hub. https://developers.intercom.com/docs/references/rest-api/
  */
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -31,7 +31,7 @@ async function connectionFor(ctx: ActionContext): Promise<{ client: IntercomClie
   if (!source) throw new PermanentActionError("Connect your Intercom account from Sources first: replies are sent as you.");
   const config = (source.config ?? {}) as { intercomAdminId?: unknown; intercomAppId?: unknown };
   const adminId = typeof config.intercomAdminId === "string" ? config.intercomAdminId : "";
-  if (!adminId) throw new PermanentActionError("Reconnect Intercom from Sources: Corely doesn't know which teammate you are yet.");
+  if (!adminId) throw new PermanentActionError("Reconnect Intercom from Sources: Noviant doesn't know which teammate you are yet.");
   try {
     const client = await intercomClientForSource(source.id, ctx.fetch ? { fetch: ctx.fetch } : {});
     return { client, adminId, appId: typeof config.intercomAppId === "string" ? config.intercomAppId : null };
@@ -47,7 +47,7 @@ async function guarded<T>(fn: () => Promise<T>): Promise<T> {
   } catch (err) {
     if (err instanceof IntercomAuthError) throw new PermanentActionError(err.message);
     if (err instanceof HttpError) {
-      if (err.status === 403) throw new PermanentActionError("The Corely Intercom app isn't allowed to do this: ask an admin to grant write permissions, then reconnect Intercom.");
+      if (err.status === 403) throw new PermanentActionError("The Noviant Intercom app isn't allowed to do this: ask an admin to grant write permissions, then reconnect Intercom.");
       if (err.status === 404) throw new PermanentActionError("Intercom couldn't find that conversation or contact.");
       if (err.status === 400 || err.status === 422) throw new PermanentActionError(err.message.replace(/^Intercom API HTTP \d+:?\s*/, "Intercom: ") || "Intercom rejected the request.");
     }

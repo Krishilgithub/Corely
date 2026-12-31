@@ -105,7 +105,7 @@ export default function DigestPreferences() {
           <h2 id="digest-title" className="type-heading">Digest</h2>
           <p className="type-caption">
             An email and an in-app notification with what changed: new decisions, open risks, stale documents you own and
-            unanswered questions. Only what you can see in Corely is included.
+            unanswered questions. Only what you can see in Noviant is included.
           </p>
         </div>
       </div>

@@ -108,7 +108,7 @@ export default function ProjectFormModal({ open, project, onClose, onSaved }: Pr
       dismissible={!saving}
       size="lg"
       title={editing ? "Edit project" : "New project"}
-      description={editing ? "Update the details Corely uses to group this project's knowledge." : "Corely gathers memory for this project from the sources you link to it."}
+      description={editing ? "Update the details Noviant uses to group this project's knowledge." : "Noviant gathers memory for this project from the sources you link to it."}
       footer={
         <>
           <button type="button" className="ui-btn ui-btn--secondary" onClick={onClose} disabled={saving}>Cancel</button>
@@ -150,13 +150,13 @@ export default function ProjectFormModal({ open, project, onClose, onSaved }: Pr
           <div className="pj-field">
             <label htmlFor="pj-desc">Description</label>
             <textarea id="pj-desc" className="ui-input" rows={3} value={form.description} onChange={set("description")} maxLength={2000}
-              placeholder="What the project is about. Corely uses this to find related content." />
+              placeholder="What the project is about. Noviant uses this to find related content." />
           </div>
 
           <div className="pj-field">
             <label htmlFor="pj-aliases">Other names</label>
             <TagInput id="pj-aliases" value={form.aliases} onChange={aliases => setForm(f => ({ ...f, aliases }))} placeholder="Type a name, then press Enter" />
-            <span className="pj-hint">Code names or old names. Corely uses them to find the project&apos;s documents.</span>
+            <span className="pj-hint">Code names or old names. Noviant uses them to find the project&apos;s documents.</span>
           </div>
 
           <div className="pj-row">

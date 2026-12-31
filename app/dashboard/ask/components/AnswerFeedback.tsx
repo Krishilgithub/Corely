@@ -78,7 +78,7 @@ export default function AnswerFeedback({
       await post(feedback, text);
       onChange(feedback, text);
       setOpen(false);
-      toast.success("Thanks. Your note helps Corely improve.");
+      toast.success("Thanks. Your note helps Noviant improve.");
     } catch (err) {
       toast.error(`Couldn't send your note. ${errorMessage(err)}`);
     } finally {

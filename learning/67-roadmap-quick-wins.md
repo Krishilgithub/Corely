@@ -9,7 +9,7 @@ Date: 2026-12-04. From the "Now" phase of the product roadmap.
   `POST /api/sources/:id/config` takes `schedule: { enabled, intervalMinutes }`; the choices and the next-sync rule
   live in [lib/source-schedule.ts](../lib/source-schedule.ts), shared by the API and the dialog.
 - **Live updates** tab on GitHub sources ([GitHubWebhookPanel.tsx](../app/dashboard/sources/components/GitHubWebhookPanel.tsx)):
-  payload URL, content type, secret (hidden until shown), events, which repositories have a webhook Corely added
+  payload URL, content type, secret (hidden until shown), events, which repositories have a webhook Noviant added
   and their errors, and rotate secret with a confirm step. A source without a secret offers "Create a webhook secret".
 - **UI check** ([scripts/qa/ui-check.mjs](../scripts/qa/ui-check.mjs)) and the `ui` CI job: 18 pages × light, dark and
   phone. Screenshots and `report.md` are uploaded as the `ui-check` artifact and the report goes in the job summary.

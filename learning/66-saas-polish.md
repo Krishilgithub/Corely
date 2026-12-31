@@ -3,10 +3,10 @@
 Date: 2026-12-02. Code: [polish.css](../app/dashboard/components/polish.css) (loaded last in the dashboard
 layout), [stat-tile.tsx](../components/ui/stat-tile.tsx), [HomeCharts.tsx](../app/dashboard/components/home/HomeCharts.tsx).
 
-The previous waves gave Corely a full-width layout, KPI tiles plus paired cards, filter chips and an Apple-style
-material layer. Next to mature SaaS dashboards, Corely still read as a template: every page opened with a row of
+The previous waves gave Noviant a full-width layout, KPI tiles plus paired cards, filter chips and an Apple-style
+material layer. Next to mature SaaS dashboards, Noviant still read as a template: every page opened with a row of
 tall, colourful tiles, every table looked like a spreadsheet, and every card shouted its actions. This note records
-what those products do, the gap in Corely, and what changed. Principles only; no product's look is copied.
+what those products do, the gap in Noviant, and what changed. Principles only; no product's look is copied.
 
 ## What the best products do
 
@@ -20,7 +20,7 @@ what those products do, the gap in Corely, and what changed. Principles only; no
 | **Glean** | Answers lead with sources; suggestions are short and scoped to connected apps. | Search home, answer view |
 | **Raycast** | Keyboard first: every surface shows its shortcut, and a command bar reaches everything. | Root search, action panel |
 
-## Gaps in Corely and what changed
+## Gaps in Noviant and what changed
 
 1. **KPI tiles were a wall of cards** (about 185 px tall each, a 44 px gradient icon square, the label under the number).
    Now each page's tiles share **one panel with hairline dividers** on desktop (Stripe/Vercel), about 115 px tall. The
@@ -58,7 +58,7 @@ what those products do, the gap in Corely, and what changed. Principles only; no
     and "Mark read" appears on hover or focus.
 16. **Tables:** Projects' edit and Memory's edit/delete buttons are borderless and appear with the row; Memory's
     title column takes the free width so titles stop truncating at about 150 px.
-17. **Ask Corely:** the "Sources & temporal confidence" heading is now "Sources" in sentence case; answer actions
+17. **Ask Noviant:** the "Sources & temporal confidence" heading is now "Sources" in sentence case; answer actions
     (Copy, Share, Save to memory, Export, Regenerate) are quieter; inline citation chips are more compact.
 18. **Automations templates** are a divided list with the Use button on the right, not cards nested in a card.
 19. **Settings sections** drop the eyebrow and icon tile on desktop (the nav already says where you are), with a
@@ -66,10 +66,10 @@ what those products do, the gap in Corely, and what changed. Principles only; no
 20. **Disabled primary buttons** are neutral grey instead of faded violet, so they read as unavailable.
 21. **Page canvas:** the shell's 32 px gutter plus each page's own 24 px padding left about 56 px empty on both sides and
     a 36 px band under the top bar. Desktop pages now use one 20 px gutter and start 20 px under the top bar (Krishil,
-    2026-12-02). Vertical padding still totals 30 px for Ask Corely's full-height layout.
+    2026-12-02). Vertical padding still totals 30 px for Ask Noviant's full-height layout.
 22. QA seed notifications now carry real icon types (UserPlus, Sparkles, CheckCircle2, AlertTriangle).
 
-## Third pass (Ask Corely answers and the sidebar)
+## Third pass (Ask Noviant answers and the sidebar)
 
 23. **Answer format.** Answers read at 15 px with a 25 px line height, section headings are 15.5 px semibold with
     clear space above, and list items breathe (Claude, ChatGPT, Perplexity). Inline citations are small numbered

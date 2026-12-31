@@ -115,7 +115,7 @@ export function accessFingerprint(a: DocumentAccessInput): string {
   return createHash("sha256").update(`${a.mode}\u0000${ids.join("\u0001")}`).digest("hex").slice(0, 32);
 }
 
-/** Record who connected a tool, so restricted documents can be matched to their Corely account. */
+/** Record who connected a tool, so restricted documents can be matched to their Noviant account. */
 export async function recordExternalIdentity(userId: string, provider: string, externalId: string | number | null | undefined, email?: string | null): Promise<void> {
   if (externalId === null || externalId === undefined || externalId === "") return;
   const id = String(externalId);

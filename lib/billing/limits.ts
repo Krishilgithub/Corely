@@ -12,7 +12,7 @@
  * - seats: people who can sign in: users of the workspace who aren't deactivated, plus active or
  *   invited memberships (multi-workspace members), each person once.
  * - sources: connected sources. documents: indexed documents.
- * - questions: messages people sent in Ask Corely this calendar month (UTC). The plan's monthly AI
+ * - questions: messages people sent in Ask Noviant this calendar month (UTC). The plan's monthly AI
  *   allowance is checked here too, since every question spends it.
  * - storage: bytes of document text stored (raw content).
  *
@@ -192,7 +192,7 @@ const LIMIT_KEY: Record<LimitedResource, keyof PlanLimits> = {
 
 function nextStep(resolved: ResolvedPlan, resource: LimitedResource): string {
   const id = resolved.plan.id;
-  if (id === "enterprise") return "Contact your Corely account team to raise it.";
+  if (id === "enterprise") return "Contact your Noviant account team to raise it.";
   if (id === "free" || resolved.trial) return "Upgrade in Settings → Billing to get more.";
   if (resource === "seats") return "Add seats in Settings → Billing.";
   if (id === "team") return "Add seats or move to Business in Settings → Billing.";
@@ -230,7 +230,7 @@ export async function assertWithinLimit(workspaceId: string, resource: LimitedRe
     throw new LimitExceededError(
       resource,
       0,
-      "A payment for this workspace failed and the grace period has ended, so Corely is read-only. Update the payment method in Settings → Billing to continue.",
+      "A payment for this workspace failed and the grace period has ended, so Noviant is read-only. Update the payment method in Settings → Billing to continue.",
     );
   }
 

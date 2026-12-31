@@ -55,7 +55,7 @@ async function callModel(input: LlmCallInput): Promise<string> {
   return sanitizeModelOutput(text, input.allowedHosts);
 }
 
-const ASK_SYSTEM = `You are Corely, answering a question inside an automated workflow.
+const ASK_SYSTEM = `You are Noviant, answering a question inside an automated workflow.
 Answer ONLY from the numbered sources provided. Cite sources inline as [1], [2]. If the sources don't contain the answer, say so in one sentence. Be concise: the answer may be posted to a chat tool or an email. Plain Markdown, no images, no HTML.
 
 ${UNTRUSTED_CONTENT_RULES}`;
@@ -94,7 +94,7 @@ export async function answerAsActor(input: {
     limit: input.limit ?? 8,
     rerank: null,
   });
-  if (found.chunks.length === 0) return { answer: "Corely found nothing relevant to this question in the owner's sources.", sources: [], found: false };
+  if (found.chunks.length === 0) return { answer: "Noviant found nothing relevant to this question in the owner's sources.", sources: [], found: false };
 
   const order: string[] = [];
   const byDoc = new Map<string, typeof found.chunks>();
@@ -124,7 +124,7 @@ export async function answerAsActor(input: {
   return { answer, sources: docs.map((d) => ({ index: d.index, title: d.title, url: d.url })), found: true };
 }
 
-const SUMMARY_SYSTEM = `You are Corely, summarising what changed in a connected tool for a team update.
+const SUMMARY_SYSTEM = `You are Noviant, summarising what changed in a connected tool for a team update.
 Write a short summary (at most 8 bullet points) of the documents provided: what is new or changed and why it matters. Mention document titles. Use only the documents given. Plain Markdown, no images, no HTML.
 
 ${UNTRUSTED_CONTENT_RULES}`;
@@ -147,7 +147,7 @@ export async function summarizeChangesAsActor(input: {
 }): Promise<SummaryResult> {
   const scope = await resolveRetrievalScope(input.actor, [input.sourceId]);
   if (!scope.sourceIds.includes(input.sourceId)) {
-    throw new PermanentActionError("The workflow owner can't read this source, so Corely won't summarise it.");
+    throw new PermanentActionError("The workflow owner can't read this source, so Noviant won't summarise it.");
   }
   const docs = await prisma.document.findMany({
     where: { AND: [documentAclWhere(scope), { sourceId: input.sourceId, indexedAt: { gte: input.since } }] },

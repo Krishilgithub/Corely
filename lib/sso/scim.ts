@@ -2,12 +2,12 @@
  * SCIM 2.0 provisioning (RFC 7643/7644) for Okta, Entra ID, OneLogin, JumpCloud… (ENT-07).
  *
  * - Auth: `Authorization: Bearer scim_…`, a ScimToken of the workspace (only its sha256 is stored).
- * - Users are the workspace's members (memberships); `id` is the Corely user id, `userName` the email.
+ * - Users are the workspace's members (memberships); `id` is the Noviant user id, `userName` the email.
  *   `active: false` deactivates the member (sessions revoked, sign-in blocked); DELETE removes them.
  * - Groups are Teams; `id` is the team id, `externalId` the IdP's group id.
  * - The IdP's externalId for a user is kept per workspace in external_identities (provider
- *   "scim:<workspaceId>"), because one Corely account can be provisioned by several workspaces.
- * - Responses are raw SCIM JSON (application/scim+json), not Corely's { success, data } envelope,
+ *   "scim:<workspaceId>"), because one Noviant account can be provisioned by several workspaces.
+ * - Responses are raw SCIM JSON (application/scim+json), not Noviant's { success, data } envelope,
  *   because IdP clients expect the protocol's own format.
  */
 import type { Team } from "@prisma/client";

@@ -60,7 +60,7 @@
   `STRIPE_PRICE_BUSINESS_MONTHLY`, `STRIPE_PRICE_BUSINESS_ANNUAL`; optional `STRIPE_PRICE_ENTERPRISE`,
   `STRIPE_PORTAL_CONFIGURATION_ID`, `BILLING_ENFORCEMENT=off` (self-hosted).
 - Stripe dashboard: products Team ($20/seat/mo, $192/seat/yr) and Business ($40/seat/mo, $384/seat/yr) as per-unit
-  recurring prices; webhook `https://corely.krishilagrawal.dev/api/billing/webhook` with the six events in
+  recurring prices; webhook `https://noviant.krishilagrawal.dev/api/billing/webhook` with the six events in
   `HANDLED_EVENT_TYPES`; Customer Portal with invoice history, payment method update, cancel, and subscription update
   (quantity + switch between the four prices); Smart Retries/dunning ≥ 7 days.
 - Prices and limits are a product decision: change them in plans.ts only.

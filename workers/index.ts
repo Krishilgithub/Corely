@@ -1,5 +1,5 @@
 /**
- * Corely background worker (Docker / self-hosting). `npm run worker`
+ * Noviant background worker (Docker / self-hosting). `npm run worker`
  *
  * A long-running loop over the same Postgres job queue the cron route uses (lib/jobs): every
  * WORKER_TICK_MS it runs the scheduler tick, then claims and runs due jobs. Several workers can run

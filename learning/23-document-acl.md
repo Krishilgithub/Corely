@@ -22,7 +22,7 @@
 - **Audit**: `document.create`, `document.delete`, `project.document_link/unlink`, `identity.add_email`, `identity.delete`.
 - **Ask UI**: `newSession: true` (+ `title`) instead of `POST /api/chats` first; `session` and `citations` SSE events
   (the checked answer text replaces the streamed one); HTTP 402 shows the budget message; answers render with
-  `urlTransform` ([`markdown-safety.ts`](../app/dashboard/ask-corely/components/markdown-safety.ts)) + `skipHtml`.
+  `urlTransform` ([`markdown-safety.ts`](../app/dashboard/ask/components/markdown-safety.ts)) + `skipHtml`.
 - **Sources UI**: per-source `visibility/sharedRoleIds/canManage/canChangeVisibility` drive cards, the phone sheet and
   the settings dialog (now Everyone / chosen roles / only owner, with a role picker); the documents dialog pages with
   the API cursor ("Show more"), searches server-side and shows each document's access; `?error=forbidden|plan_limit`
@@ -37,7 +37,7 @@
   set. `document_access` is probed by its primary key.
 - **Filter in SQL, never after LIMIT.** For pgvector 0.6 (no iterative scan) the vector query runs in a transaction
   with `SET LOCAL hnsw.ef_search = 200`, so filters inside the HNSW scan don't starve the top-k.
-- **`anyone_in_workspace` matches any reader of the source** (the Corely workspace is the company).
+- **`anyone_in_workspace` matches any reader of the source** (the Noviant workspace is the company).
 - **GitHub logins compare case-insensitively**: B3 stores `external_user`/`github` principals and
   `ExternalIdentity(github)` ids as lower-cased logins; principals are lower-cased again and the SQL/Prisma
   match lower-cases the stored principal for `github`. Linear uses its user ids as-is.
@@ -60,7 +60,7 @@
 ```
 TEST_DATABASE_URL=postgresql://postgres@localhost:5433/corely_test DATABASE_URL=postgresql://postgres@localhost:5433/corely_test \
   npx vitest run lib/document-access.test.ts app/api/identities lib/retrieval app/api/ask app/api/documents \
-  app/dashboard/ask-corely app/dashboard/sources
+  app/dashboard/ask app/dashboard/sources
 ```
 `lib/document-access.test.ts` covers principal derivation, the Prisma and SQL filters for four users against
 source/public/restricted documents (email, domain, external user, wrong provider, group, anyone, none, private source),

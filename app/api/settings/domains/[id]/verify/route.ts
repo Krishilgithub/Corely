@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/settings/domains/:id/verify — looks up the domain's DNS TXT records for
- * `corely-verification=<token>` and marks the domain verified when it is there.
+ * `noviant-verification=<token>` and marks the domain verified when it is there.
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {

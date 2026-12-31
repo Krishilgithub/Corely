@@ -11,7 +11,7 @@ interface WebhookSettings {
   secret: string;
   contentType: string;
   events: string[];
-  /** Corely adds the webhooks itself (the connection has admin:repo_hook). */
+  /** Noviant adds the webhooks itself (the connection has admin:repo_hook). */
   automatic: boolean;
   repos: { fullName: string; hookId: number | null; hookError: string | null }[];
 }
@@ -63,7 +63,7 @@ export function GitHubWebhookPanel({ sourceId }: { sourceId: string }) {
       setConfirmRotate(false);
       setShowSecret(true);
       toast.success(noSecret ? "Webhook secret created" : "Webhook secret rotated", {
-        description: "Webhooks Corely added are updated on the next sync, which has started. Update any webhook you added by hand.",
+        description: "Webhooks Noviant added are updated on the next sync, which has started. Update any webhook you added by hand.",
       });
       await load();
     } catch (err) {
@@ -79,7 +79,7 @@ export function GitHubWebhookPanel({ sourceId }: { sourceId: string }) {
     return (
       <div className="src-webhook">
         <p className="type-caption">
-          This source has no webhook secret yet, so GitHub can&apos;t send live updates. Corely still picks up changes on its sync
+          This source has no webhook secret yet, so GitHub can&apos;t send live updates. Noviant still picks up changes on its sync
           schedule.
         </p>
         <div>
@@ -133,7 +133,7 @@ export function GitHubWebhookPanel({ sourceId }: { sourceId: string }) {
       <div>
         <h3 className="type-heading src-legend-title">Live updates from GitHub</h3>
         <p className="type-caption">
-          With a webhook, GitHub tells Corely about new issues, pull requests, pushes and releases as they happen, so answers don&apos;t
+          With a webhook, GitHub tells Noviant about new issues, pull requests, pushes and releases as they happen, so answers don&apos;t
           wait for the next scheduled sync.
         </p>
       </div>
@@ -144,8 +144,8 @@ export function GitHubWebhookPanel({ sourceId }: { sourceId: string }) {
           <div>
             <p className="type-body src-strong">
               {data.repos.length === 0
-                ? "Corely adds webhooks itself after the first sync"
-                : `Corely added webhooks to ${added} of ${data.repos.length} ${data.repos.length === 1 ? "repository" : "repositories"}`}
+                ? "Noviant adds webhooks itself after the first sync"
+                : `Noviant added webhooks to ${added} of ${data.repos.length} ${data.repos.length === 1 ? "repository" : "repositories"}`}
             </p>
             {failed.length > 0 && (
               <ul className="src-webhook__errors type-caption">
@@ -189,7 +189,7 @@ export function GitHubWebhookPanel({ sourceId }: { sourceId: string }) {
         {confirmRotate ? (
           <>
             <p className="type-caption">
-              The old secret stops working at once. Webhooks Corely added are updated on the next sync; any you added by hand must be
+              The old secret stops working at once. Webhooks Noviant added are updated on the next sync; any you added by hand must be
               edited in GitHub.
             </p>
             <div className="src-webhook__actions">

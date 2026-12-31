@@ -1,5 +1,5 @@
 /**
- * Linking a Slack or Teams account to the signed-in Corely user (C8).
+ * Linking a Slack or Teams account to the signed-in Noviant user (C8).
  *
  * The bot sends an unknown person a private link to /dashboard/settings/workspace?botLink=<token>.
  * The dashboard (BotsSection) shows what would be linked (POST /api/bots/link/preview) and asks
@@ -7,7 +7,7 @@
  *
  * POST /api/bots/link  { token }
  *   - the caller must be signed in (any role: everyone may link their own account);
- *   - for Slack, the caller must be an active member of the Corely workspace the Slack team is
+ *   - for Slack, the caller must be an active member of the Noviant workspace the Slack team is
  *     connected to (the token says which);
  *   - the token is consumed atomically (single use, 15-minute expiry);
  *   - an account already linked to someone else is refused (409), never moved.
@@ -39,29 +39,29 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) return errorResponse("This link is invalid", 400);
 
     const pending = await peekLinkToken(parsed.data.token);
-    if (!pending) return errorResponse("This link has expired or was already used. Ask Corely again in Slack or Teams for a new one.", 410);
+    if (!pending) return errorResponse("This link has expired or was already used. Ask Noviant again in Slack or Teams for a new one.", 410);
 
     let workspaceId = user.workspaceId;
     if (pending.workspaceId) {
       const fresh = await prisma.user.findUnique({ where: { id: user.id }, include: { workspace: true, workspaceRole: true } });
       const member = fresh ? await userInWorkspace(fresh, pending.workspaceId) : null;
-      if (!member) return errorResponse("You're not a member of the Corely workspace this Slack workspace is connected to.", 403);
+      if (!member) return errorResponse("You're not a member of the Noviant workspace this Slack workspace is connected to.", 403);
       workspaceId = pending.workspaceId;
     }
 
     const data = await consumeLinkToken(parsed.data.token);
-    if (!data) return errorResponse("This link has expired or was already used. Ask Corely again in Slack or Teams for a new one.", 410);
+    if (!data) return errorResponse("This link has expired or was already used. Ask Noviant again in Slack or Teams for a new one.", 410);
 
     const result = await linkBotIdentity({ userId: user.id, provider: data.provider, externalId: data.externalId, email: data.email });
     if (result === "conflict") {
-      return errorResponse(`This ${PROVIDER_LABEL[data.provider]} account is already linked to another Corely user. They need to remove it from their profile first.`, 409);
+      return errorResponse(`This ${PROVIDER_LABEL[data.provider]} account is already linked to another Noviant user. They need to remove it from their profile first.`, 409);
     }
 
     await logAudit({
       workspaceId,
       userId: user.id,
       action: "bots.identity_link",
-      details: `Linked a ${PROVIDER_LABEL[data.provider]} account for Corely in ${PROVIDER_LABEL[data.provider]}`,
+      details: `Linked a ${PROVIDER_LABEL[data.provider]} account for Noviant in ${PROVIDER_LABEL[data.provider]}`,
       targetType: "external_identity",
       targetId: null,
       metadata: { provider: data.provider, externalId: data.externalId, tenantId: data.tenantId, result },

@@ -17,7 +17,7 @@ export const PERMISSION_GROUPS: { title: string; permissions: PermissionOption[]
     permissions: [
       { value: "memory:read", label: "View memory" },
       { value: "memory:write", label: "Add and edit memories" },
-      { value: "memory:manage", label: "Manage everything Corely remembers", hint: "See, correct and delete every memory in the workspace, except other people's private ones." },
+      { value: "memory:manage", label: "Manage everything Noviant remembers", hint: "See, correct and delete every memory in the workspace, except other people's private ones." },
       { value: "insights:read", label: "View insights" },
       { value: "insights:write", label: "Edit insights" },
     ],
@@ -41,7 +41,7 @@ export const PERMISSION_GROUPS: { title: string; permissions: PermissionOption[]
       { value: "projects:read", label: "View projects, workflows and run history" },
       { value: "projects:manage", label: "Manage projects" },
       { value: "workflows:manage", label: "Create, edit and delete workflows" },
-      { value: "workflows:run", label: "Run workflows and let Ask Corely propose actions" },
+      { value: "workflows:run", label: "Run workflows and let Ask Noviant propose actions" },
       { value: "workflows:approve", label: "Approve or reject actions for any workflow" },
     ],
   },

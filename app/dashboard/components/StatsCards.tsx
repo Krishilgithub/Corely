@@ -51,7 +51,7 @@ export default function StatsCards({ data, windowShort }: { data: StatsData; win
       value: data.questionsInRange,
       label: `Questions ${windowShort}`,
       note: plural(data.chatsInRange, "chat"),
-      href: "/dashboard/ask-corely",
+      href: "/dashboard/ask",
     },
     {
       icon: <Plug strokeWidth={1.9} />,

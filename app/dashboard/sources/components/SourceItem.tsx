@@ -126,14 +126,14 @@ export function SourceItem({
                 <button
                   type="button"
                   className="ui-badge ui-badge--warning src-access-btn"
-                  title="Corely doesn't learn memories from this source. Search and answers still use it. Select to change."
+                  title="Noviant doesn't learn memories from this source. Search and answers still use it. Select to change."
                   aria-label={`Learning paused for ${source.name}. Change in settings`}
                   onClick={() => actions.onSettings(source, "access")}
                 >
                   Learning paused
                 </button>
               ) : (
-                <span className="ui-badge ui-badge--warning" title="Corely doesn't learn memories from this source. Search and answers still use it.">
+                <span className="ui-badge ui-badge--warning" title="Noviant doesn't learn memories from this source. Search and answers still use it.">
                   Learning paused
                 </span>
               )}

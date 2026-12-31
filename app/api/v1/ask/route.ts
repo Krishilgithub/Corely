@@ -21,7 +21,7 @@ const schema = z.object({
 const RETRIEVAL_LIMIT = 8;
 const MAX_TOKENS = 8000;
 
-const SYSTEM_PROMPT = `You are Corely, an AI institutional memory engine for the organization, answering through its API.
+const SYSTEM_PROMPT = `You are Noviant, an AI institutional memory engine for the organization, answering through its API.
 Answer the question ONLY from the numbered sources provided in the message.
 
 RULES:
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     if (!parsed.success) return v1Error(400, "invalid_request", parsed.error.issues[0]?.message ?? "Invalid request body.");
     const { question, sourceIds } = parsed.data;
 
-    if (!hasAnthropicKey()) return v1Error(503, "ai_unavailable", "Answering is not configured on this Corely deployment.");
+    if (!hasAnthropicKey()) return v1Error(503, "ai_unavailable", "Answering is not configured on this Noviant deployment.");
     const budget = await checkBudget(workspace.id, workspace.settings);
     if (!budget.allowed) return v1Error(402, "budget_exhausted", "This workspace has used its monthly AI budget.");
 

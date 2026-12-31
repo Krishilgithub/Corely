@@ -1,11 +1,11 @@
 /**
  * Microsoft Teams messages connector (CON-19, with CON-02/05/06/13 built in). This is ingestion; the
- * Corely bot that answers inside Teams lives in lib/bots/teams.
+ * Noviant bot that answers inside Teams lives in lib/bots/teams.
  *
  * Channels (teams the person joined, standard/private/shared channels they can read): one document per
  * thread (root message + replies), pre-chunked per message with each message's own timestamp, like
  * Slack threads. Reading channel messages needs ChannelMessage.Read.All, which only a tenant admin can
- * grant: without it the run says "Ask your Microsoft 365 admin to approve Corely" (chats still sync;
+ * grant: without it the run says "Ask your Microsoft 365 admin to approve Noviant" (chats still sync;
  * when chats fail too the run fails with that message).
  *  - Full listing (first run, weekly): /teams/{id}/channels/{id}/messages/delta filtered to the lookback.
  *  - Incremental: the stored deltaLink (new/edited/deleted roots). Replies do not touch the root in delta,
@@ -731,7 +731,7 @@ export const syncMicrosoftTeams: ConnectorSync = async (sourceId: string, ctx: C
 function teamsSummary(run: TeamsRun): ConnectorSyncResult {
   const parts: string[] = [];
   if (run.channelConsentMissing) parts.push(`${ADMIN_CONSENT_MESSAGE} Chats were synced.`);
-  else if (run.membershipConsentMissing) parts.push("Team and channel members could not be read (TeamMember.Read.All / ChannelMember.Read.All need admin consent), so channel messages are visible only to you in Corely");
+  else if (run.membershipConsentMissing) parts.push("Team and channel members could not be read (TeamMember.Read.All / ChannelMember.Read.All need admin consent), so channel messages are visible only to you in Noviant");
   if (run.failures) parts.push(`${run.failures} thread${run.failures === 1 ? "" : "s"} or chat${run.failures === 1 ? "" : "s"} could not be read and will be retried`);
   if (!parts.length) return {};
   return { status: run.channelConsentMissing || run.failures ? "partial" : undefined, error: parts.join(" ").slice(0, 480) };

@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 /* ═══════════════════════════════════════════════════════════
-   CORELY DESIGN TOKENS
+   NOVIANT DESIGN TOKENS
    Zinc-first, near-black primary, colour only for status.
-   Source: the HRMS design system (DESIGN.md), adapted to Corely.
+   Source: the HRMS design system (DESIGN.md), adapted to Noviant.
    ═══════════════════════════════════════════════════════════ */
 @layer base {
   :root {

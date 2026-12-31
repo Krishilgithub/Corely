@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════
-   CORELY DASHBOARD — chrome, page shell and shared panels
+   NOVIANT DASHBOARD — chrome, page shell and shared panels
    Design system: zinc-first, hairline borders, near-black primary.
    Tokens live in app/globals.css.
    ═══════════════════════════════════════════════════════════ */
@@ -982,7 +982,7 @@ html[data-sidebar="collapsed"] .db-sidebar .db-user-menu { right: auto; width: 2
 .db-date-option[data-active="true"] { background: var(--accent-soft); color: var(--accent-text); }
 .db-date-option .db-date-check { margin-left: auto; color: var(--accent-text); }
 
-/* ── HOME: Ask Corely box ─────────────────────────────────── */
+/* ── HOME: Ask Noviant box ─────────────────────────────────── */
 .db-inline-link {
   color: var(--accent-text);
   font-weight: 600;

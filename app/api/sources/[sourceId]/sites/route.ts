@@ -1,7 +1,7 @@
 /**
  * GET /api/sources/[sourceId]/sites[?q=]
  * SharePoint sites a OneDrive & SharePoint source's account can read (the ones it follows first),
- * for choosing which sites Corely indexes (Source.config.siteIds; saved through POST /config).
+ * for choosing which sites Noviant indexes (Source.config.siteIds; saved through POST /config).
  * `q` searches site names on Microsoft's side. Only real sites: when Microsoft can't be reached it
  * answers with an error, never sample data.
  * Response: { sites: [{ id, name, webUrl, followed }], truncated }

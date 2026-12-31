@@ -73,8 +73,8 @@ async function clientFor(ctx: ActionContext, req: Requirement): Promise<GraphCli
   if (!source) {
     throw new PermanentActionError(
       anyConnected
-        ? `Corely can't do this in ${req.product} yet: reconnect ${req.product} from Sources to grant ${req.scope}.`
-        : `Connect your ${req.product} account from Sources first: Corely acts as you.`
+        ? `Noviant can't do this in ${req.product} yet: reconnect ${req.product} from Sources to grant ${req.scope}.`
+        : `Connect your ${req.product} account from Sources first: Noviant acts as you.`
     );
   }
   try {

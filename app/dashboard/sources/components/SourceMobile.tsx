@@ -243,7 +243,7 @@ export function UploadSheet({ open, onClose, onChoose }: { open: boolean; onClos
       onClose={onClose}
       size="sm"
       title="Upload a file"
-      description="Corely reads the file, indexes its text and adds it to the Manual Uploads source, so you can ask questions about it."
+      description="Noviant reads the file, indexes its text and adds it to the Manual Uploads source, so you can ask questions about it."
       footer={
         <>
           <button type="button" className="ui-btn ui-btn--secondary" onClick={onClose}>

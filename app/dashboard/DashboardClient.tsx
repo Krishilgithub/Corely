@@ -58,7 +58,7 @@ function useToday() {
 }
 
 // Desktop hero: date, greeting with the name in the brand gradient, one line, the date range
-// menu, then the Ask Corely box, over a soft aurora.
+// menu, then the Ask Noviant box, over a soft aurora.
 function HomeHero({
   title,
   name,
@@ -246,12 +246,12 @@ export default function DashboardClient({
       <main className="db-content">
         <div className="db-home-desk hm-desk">
           <HomeHero
-            title="Welcome to Corely,"
+            title="Welcome to Noviant,"
             name={firstName}
             subtitle={
               noSources
                 ? "Connect the tools your team already uses, sync them, and ask questions across all of them."
-                : "Corely is reading your first source. Your first questions will be ready in a few minutes."
+                : "Noviant is reading your first source. Your first questions will be ready in a few minutes."
             }
           >
             <GettingStarted steps={onboarding} collapsible={false} guide={guide} />

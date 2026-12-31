@@ -3,7 +3,7 @@
  * filled in and turned off; nothing runs until someone saves it and switches it on. Steps that act in
  * another tool keep their default approval, so the first posts wait in Approvals.
  *
- * Templates lean on what Corely already knows (decisions, blockers, deals, tickets across every
+ * Templates lean on what Noviant already knows (decisions, blockers, deals, tickets across every
  * connected source), which is what a plain app-to-app automation tool can't do.
  * Pure data + helpers: shared by the Automations page and POST /api/workflows/draft (fallback match).
  */
@@ -89,7 +89,7 @@ export const TEMPLATES: WorkflowTemplate[] = [
     id: "decision-log",
     team: "leadership",
     title: "Friday decision log",
-    desc: "Every Friday, record the week's decisions in Memory so new joiners and Ask Corely can find why things were decided.",
+    desc: "Every Friday, record the week's decisions in Memory so new joiners and Ask Noviant can find why things were decided.",
     icon: "BookOpen",
     tools: ["slack", "notion", "google_drive"],
     keywords: ["decision", "decisions", "log", "memory", "record", "remember", "friday", "why"],
@@ -164,7 +164,7 @@ export const TEMPLATES: WorkflowTemplate[] = [
     id: "insight-issue",
     team: "engineering",
     title: "Turn high-severity insights into issues",
-    desc: "When Corely spots a high-severity risk, draft a Linear issue so it gets an owner (after approval).",
+    desc: "When Noviant spots a high-severity risk, draft a Linear issue so it gets an owner (after approval).",
     icon: "Bell",
     tools: ["linear"],
     keywords: ["insight", "risk", "issue", "ticket", "alert", "severity", "linear"],
@@ -177,7 +177,7 @@ export const TEMPLATES: WorkflowTemplate[] = [
         {
           key: "create_issue",
           type: "linear.create_issue",
-          config: { team: "ENG", title: "Insight needs attention ({{ trigger.kind }})", description: "Corely raised a high-severity insight. Open /dashboard/insights for details." },
+          config: { team: "ENG", title: "Insight needs attention ({{ trigger.kind }})", description: "Noviant raised a high-severity insight. Open /dashboard/insights for details." },
         },
       ],
     },
@@ -186,7 +186,7 @@ export const TEMPLATES: WorkflowTemplate[] = [
     id: "deal-followups",
     team: "sales",
     title: "Stalled deal follow-ups",
-    desc: "Each weekday, list deals with no activity for a week, the last conversation and a suggested next step, sent to you in Corely.",
+    desc: "Each weekday, list deals with no activity for a week, the last conversation and a suggested next step, sent to you in Noviant.",
     icon: "TrendingUp",
     tools: ["hubspot", "salesforce", "gmail"],
     keywords: ["deal", "deals", "pipeline", "follow", "follow-up", "followup", "crm", "hubspot", "salesforce", "sales", "customer"],
@@ -264,7 +264,7 @@ export const TEMPLATES: WorkflowTemplate[] = [
     id: "new-docs",
     team: "operations",
     title: "Summarise new documents after a sync",
-    desc: "When a source syncs new or changed documents, get a short summary of what changed in Corely.",
+    desc: "When a source syncs new or changed documents, get a short summary of what changed in Noviant.",
     icon: "FileText",
     tools: ["notion", "google_drive"],
     keywords: ["documents", "docs", "changed", "new", "sync", "summary", "notion", "drive"],

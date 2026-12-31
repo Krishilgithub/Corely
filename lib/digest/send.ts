@@ -79,7 +79,7 @@ export async function sendDigest(userId: string, workspaceId: string, options: {
     await createNotification({
       workspaceId,
       userId,
-      title: "Your Corely digest",
+      title: "Your Noviant digest",
       message: `${digest.total} update${digest.total === 1 ? "" : "s"}: decisions, risks and questions since ${digest.since.toISOString().slice(0, 10)}.`,
       iconType: "Sparkles",
       link: "/dashboard/insights",

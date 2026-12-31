@@ -1,7 +1,7 @@
 /**
  * GET /api/sources/whatsapp/callback — end of Meta Embedded Signup.
  *
- * Exchanges the code for the business token (Corely's Meta app), reads which WhatsApp Business
+ * Exchanges the code for the business token (Noviant's Meta app), reads which WhatsApp Business
  * Accounts were granted (debug_token granular scopes) and their phone numbers, and connects each
  * number (up to 5) as a source through the same path as the manual form: validated against the Graph
  * API, token stored encrypted, app subscribed to the account's webhooks with the source's own callback.

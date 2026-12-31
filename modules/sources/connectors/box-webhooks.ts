@@ -151,7 +151,7 @@ async function deleteBoxWebhook(client: ProviderClient, webhookId: string): Prom
   return res.ok || res.status === 404;
 }
 
-/** Disconnect clean-up: delete the webhooks Corely created for this source. Best effort, never throws. */
+/** Disconnect clean-up: delete the webhooks Noviant created for this source. Best effort, never throws. */
 export async function removeBoxWebhooks(source: { id: string; config: unknown }): Promise<"removed" | "none" | "failed"> {
   const hooks = Object.values(readBoxHooks(source.config)).filter(h => h.webhookId);
   if (hooks.length === 0) return "none";

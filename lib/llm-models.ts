@@ -1,4 +1,4 @@
-// Claude models a workspace can choose for Ask Corely answers (Settings → AI).
+// Claude models a workspace can choose for Ask Noviant answers (Settings → AI).
 // Kept free of the SDK import so client components can use the list too.
 export const ANSWER_MODELS = [
   { value: "claude-opus-5-5", label: "Claude Opus 5.5" },

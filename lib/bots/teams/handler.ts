@@ -1,5 +1,5 @@
 /**
- * Corely in Microsoft Teams (C8): turning Bot Framework activities into answers.
+ * Noviant in Microsoft Teams (C8): turning Bot Framework activities into answers.
  *
  * The messaging endpoint (app/api/bots/teams/messages) verifies the JWT and queues
  * `bots.teams.answer`; this job resolves the asker and replies with an Adaptive Card.
@@ -8,7 +8,7 @@
  *   channel / group chat         → Teams has no "only you can see this" messages, so these answers
  *                                  search ONLY workspace-public content (sources shared with
  *                                  everyone, no per-document restrictions) and say so on the card.
- * A Teams organisation (Entra tenant) is connected to a Corely workspace in Settings (stored as
+ * A Teams organisation (Entra tenant) is connected to a Noviant workspace in Settings (stored as
  * workspace.settings.bots.teams.tenantId). Unknown people get a link only in a 1:1 chat; a link
  * posted in a channel could be used by someone else.
  */
@@ -29,11 +29,11 @@ export const TEAMS_ANSWER_JOB = "bots.teams.answer";
 const CHAT_IDLE_MS = 8 * 3600_000;
 
 export const TEAMS_PUBLIC_SCOPE_NOTE =
-  "Answers in channels and group chats only use sources everyone in the Corely workspace can see. Message me directly for answers from everything you can access.";
-export const TEAMS_HELP_TEXT = "Ask me anything about your company's connected tools, e.g. \"what did we decide about the pricing page?\". Answers use your own Corely access.";
-export const TEAMS_ERROR_TEXT = "Corely couldn't answer right now. Try again in a moment.";
+  "Answers in channels and group chats only use sources everyone in the Noviant workspace can see. Message me directly for answers from everything you can access.";
+export const TEAMS_HELP_TEXT = "Ask me anything about your company's connected tools, e.g. \"what did we decide about the pricing page?\". Answers use your own Noviant access.";
+export const TEAMS_ERROR_TEXT = "Noviant couldn't answer right now. Try again in a moment.";
 
-/** The parts of a Bot Framework activity Corely reads. */
+/** The parts of a Bot Framework activity Noviant reads. */
 export interface TeamsActivity {
   type?: string;
   id?: string;
@@ -143,7 +143,7 @@ export async function handleTeamsAsk(payload: TeamsAskPayload, deps: TeamsHandle
         env,
         payload,
         renderTeamsNoticeCard(
-          `This Microsoft Teams organization isn't connected to a Corely workspace (or Corely in Teams is turned off). A Corely admin can connect it in Corely → Settings → Workspace → Corely in Slack and Teams, using tenant ID ${payload.tenantId}.`
+          `This Microsoft Teams organization isn't connected to a Noviant workspace (or Noviant in Teams is turned off). A Noviant admin can connect it in Noviant → Settings → Workspace → Noviant in Slack and Teams, using tenant ID ${payload.tenantId}.`
         )
       );
       return { delivery: "not_connected" };
@@ -165,7 +165,7 @@ export async function handleTeamsAsk(payload: TeamsAskPayload, deps: TeamsHandle
 
     if (!asker) {
       if (payload.conversationType !== "personal") {
-        await sendCard(env, payload, renderTeamsNoticeCard("I don't know who you are in Corely yet. Send me a direct message (1:1 chat with Corely) to connect your Corely account."));
+        await sendCard(env, payload, renderTeamsNoticeCard("I don't know who you are in Noviant yet. Send me a direct message (1:1 chat with Noviant) to connect your Noviant account."));
         return { delivery: "link_prompt_redirect" };
       }
       const m = member as TeamsMember | null;
@@ -182,8 +182,8 @@ export async function handleTeamsAsk(payload: TeamsAskPayload, deps: TeamsHandle
         env,
         payload,
         renderTeamsNoticeCard(
-          "Connect your Corely account to ask Corely in Teams. Answers use your own Corely access, so Corely needs to know who you are. The link works once and expires in 15 minutes; don't share it.",
-          { title: "Connect your Corely account", url: appUrl(linkPath(token)) }
+          "Connect your Noviant account to ask Noviant in Teams. Answers use your own Noviant access, so Noviant needs to know who you are. The link works once and expires in 15 minutes; don't share it.",
+          { title: "Connect your Noviant account", url: appUrl(linkPath(token)) }
         )
       );
       return { delivery: "link_prompt" };

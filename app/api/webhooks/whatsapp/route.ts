@@ -1,5 +1,5 @@
 /**
- * /api/webhooks/whatsapp — the app-level callback URL of Corely's Meta app (App Dashboard →
+ * /api/webhooks/whatsapp — the app-level callback URL of Noviant's Meta app (App Dashboard →
  * WhatsApp → Configuration). Sources normally get their own URL (/api/webhooks/whatsapp/<id>); this
  * one receives deliveries for accounts subscribed without an override, routed by phone number id.
  *
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
       : [];
     const verified = candidates.filter(s => verifyWhatsappSignature(raw, signature, whatsappAppSecretFor(s.config)));
     if (verified.length === 0) {
-      // Status updates and other events carry no messages: accept them only when Corely's app signed them.
+      // Status updates and other events carry no messages: accept them only when Noviant's app signed them.
       if (verifyWhatsappSignature(raw, signature, process.env.WHATSAPP_APP_SECRET?.trim() || null)) return successResponse({ status: "ignored" });
       return errorResponse("Invalid signature", 401);
     }

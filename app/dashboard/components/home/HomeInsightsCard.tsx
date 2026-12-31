@@ -51,7 +51,7 @@ export default function HomeInsightsCard({ variant }: { variant: "panel" | "list
         ) : items === null ? (
           <div className="ui-list-row"><div className="ui-skeleton db-hic-skel" /></div>
         ) : top.length === 0 ? (
-          <ListRow icon={Lightbulb} tone="green" label="No open blockers or risks" hint="Corely checks after each sync and every night." />
+          <ListRow icon={Lightbulb} tone="green" label="No open blockers or risks" hint="Noviant checks after each sync and every night." />
         ) : (
           top.map((i) => {
             const meta = KIND_META[i.kind] ?? { label: i.kind, icon: Lightbulb };
@@ -104,7 +104,7 @@ export default function HomeInsightsCard({ variant }: { variant: "panel" | "list
             icon={CheckCircle2}
             tone="success"
             title="No open blockers or risks"
-            hint="No stale knowledge either. Corely checks after each sync and every night."
+            hint="No stale knowledge either. Noviant checks after each sync and every night."
           />
         ) : (
           <ul className="db-feed-list">

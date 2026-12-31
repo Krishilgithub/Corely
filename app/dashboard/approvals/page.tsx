@@ -4,8 +4,8 @@ import "./approvals.css";
 import "../workflows/builder.css";
 
 export const metadata = {
-  title: "Approvals — Corely",
-  description: "Approve or reject the actions Corely will take in your tools.",
+  title: "Approvals — Noviant",
+  description: "Approve or reject the actions Noviant will take in your tools.",
 };
 
 export default function ApprovalsPage() {

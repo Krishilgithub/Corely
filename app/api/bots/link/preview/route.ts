@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
     const parsed = bodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return errorResponse("This link is invalid", 400);
     const pending = await peekLinkToken(parsed.data.token);
-    if (!pending) return errorResponse("This link has expired or was already used. Ask Corely again in Slack or Teams for a new one.", 410);
+    if (!pending) return errorResponse("This link has expired or was already used. Ask Noviant again in Slack or Teams for a new one.", 410);
     const workspace = pending.workspaceId
       ? await prisma.workspace.findUnique({ where: { id: pending.workspaceId }, select: { name: true } })
       : null;

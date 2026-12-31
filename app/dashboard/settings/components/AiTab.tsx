@@ -82,7 +82,7 @@ export default function AiTab() {
     try {
       await apiFetch("/api/settings", { method: "PATCH", json: { workspaceSettings: { defaultLlm: next } } });
       const label = LLM_OPTIONS.find((o) => o.value === next)?.label ?? next;
-      toast.success(`Corely now answers with ${label}`);
+      toast.success(`Noviant now answers with ${label}`);
     } catch (err) {
       setModel(previous);
       toast.error(errorMessage(err, "Couldn't change the model. Try again."));
@@ -122,7 +122,7 @@ export default function AiTab() {
 
   return (
     <div className="settings-stack">
-      <SettingsSectionHead title="AI" description="Choose the model Corely answers with, cap what it spends each month, and see what people say about its answers." />
+      <SettingsSectionHead title="AI" description="Choose the model Noviant answers with, cap what it spends each month, and see what people say about its answers." />
 
       {loadError ? (
         <ErrorState title="Couldn't load AI settings" message={loadError} onRetry={load} />
@@ -134,7 +134,7 @@ export default function AiTab() {
                 <div className="settings-row-icon" aria-hidden="true"><Sparkles size={16} /></div>
                 <div>
                   <p className="settings-row-label" id="ai-model-label">Answer model</p>
-                  <p className="settings-row-desc">Used for every question asked in Ask Corely. Changes apply to the next question.</p>
+                  <p className="settings-row-desc">Used for every question asked in Ask Noviant. Changes apply to the next question.</p>
                 </div>
               </div>
               <div className="settings-row-control">
@@ -162,7 +162,7 @@ export default function AiTab() {
                 <div>
                   <label htmlFor="ai-budget" className="settings-row-label">Monthly AI budget</label>
                   <p className="settings-row-desc">
-                    Corely stops answering once this month&apos;s AI spend reaches it and starts again on the 1st (UTC). Leave it
+                    Noviant stops answering once this month&apos;s AI spend reaches it and starts again on the 1st (UTC). Leave it
                     empty for no budget of your own.
                     {spend && (
                       <>

@@ -1,5 +1,5 @@
 /**
- * Who an SSO sign-in is, in Corely (ENT-07): finds the user (by the IdP's subject, then by email),
+ * Who an SSO sign-in is, in Noviant (ENT-07): finds the user (by the IdP's subject, then by email),
  * makes sure they are an active member of the connection's workspace, and creates the account or
  * membership on first sign-in when just-in-time provisioning is on (with the connection's default
  * role). Only emails on the workspace's verified domains are accepted.
@@ -44,7 +44,7 @@ export async function defaultRoleFor(connection: Pick<SsoConnection, "workspaceI
 }
 
 /**
- * Resolves (and if allowed, provisions) the Corely user for an SSO identity. Throws
+ * Resolves (and if allowed, provisions) the Noviant user for an SSO identity. Throws
  * SsoProvisionError for people who may not sign in, and LimitExceededError when a new seat
  * would go over the plan.
  */

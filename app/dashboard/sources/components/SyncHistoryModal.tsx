@@ -100,7 +100,7 @@ export default function SyncHistoryModal({ sourceId, onClose }: { sourceId: stri
                 ))}
               </ul>
             )}
-            <p className="type-caption">Corely keeps only the latest sync result, not a log of every run.</p>
+            <p className="type-caption">Noviant keeps only the latest sync result, not a log of every run.</p>
           </section>
 
           <section className="src-history-section" aria-labelledby="src-history-docs">

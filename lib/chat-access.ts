@@ -3,7 +3,7 @@ import { prisma } from "./db";
 import { hasAnyPermission, Permissions } from "./rbac";
 
 /**
- * Who may see and change an Ask Corely conversation (ENT-05).
+ * Who may see and change an Ask Noviant conversation (ENT-05).
  *
  * - A conversation belongs to the person who started it (ChatSession.userId).
  * - visibility "workspace": everyone in the workspace may read it, export it and rate answers.

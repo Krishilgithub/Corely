@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  * DELETE /api/sources/:sourceId — disconnect a source and delete everything indexed from it.
  * Needs sources:write and the source must be the caller's own (or the caller holds sources:manage).
  * First, best effort (8 s at most), stops provider push to us: Drive channel, Gmail watch, GitHub,
- * Jira, Zendesk, Asana and Box webhooks Corely created, Microsoft Graph subscriptions (./cleanup.ts).
+ * Jira, Zendesk, Asana and Box webhooks Noviant created, Microsoft Graph subscriptions (./cleanup.ts).
  */
 export async function DELETE(
   _request: NextRequest,

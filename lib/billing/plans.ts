@@ -21,7 +21,7 @@ export interface PlanLimits {
   sources: number | null;
   /** Indexed documents. */
   documents: number | null;
-  /** Questions asked in Ask Corely per calendar month (UTC). */
+  /** Questions asked in Ask Noviant per calendar month (UTC). */
   questionsPerMonth: number | null;
   /** Text stored from indexed documents, in MB. */
   storageMb: number | null;
@@ -63,7 +63,7 @@ export const PLANS: Record<PlanId, Plan> = {
   free: {
     id: "free",
     name: "Free",
-    tagline: "For small teams trying Corely on their own tools.",
+    tagline: "For small teams trying Noviant on their own tools.",
     priceMonthlyUsd: 0,
     priceAnnualMonthlyUsd: 0,
     selfServe: false,
@@ -74,7 +74,7 @@ export const PLANS: Record<PlanId, Plan> = {
   team: {
     id: "team",
     name: "Team",
-    tagline: "For teams that want Corely across projects and people.",
+    tagline: "For teams that want Noviant across projects and people.",
     priceMonthlyUsd: 20,
     priceAnnualMonthlyUsd: 16,
     selfServe: true,

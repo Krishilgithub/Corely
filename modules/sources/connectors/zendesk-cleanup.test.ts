@@ -1,5 +1,5 @@
 /**
- * Disconnecting a Zendesk source removes the ticket trigger and the webhooks Corely created
+ * Disconnecting a Zendesk source removes the ticket trigger and the webhooks Noviant created
  * (removeZendeskWebhooks), trigger first; already-deleted ones (404) count as removed.
  */
 import { describe, expect, it, vi } from "vitest";

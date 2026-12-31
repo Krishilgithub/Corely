@@ -48,10 +48,10 @@ console.log(`app/theme.css written (button text ${contrast(t.fill, t.fg).toFixed
 
 // 3. Icons.
 const MARK = [
-  ["M13.55 3.34 A7.25 7.25 0 0 0 8.51 0.77 L8.29 3.91 A4.1 4.1 0 0 1 11.14 5.36 Z", "a"],
-  ["M7.49 0.77 A7.25 7.25 0 0 0 0.77 7.49 L3.91 7.71 A4.1 4.1 0 0 1 7.71 3.91 Z", "a"],
-  ["M0.77 8.51 A7.25 7.25 0 0 0 7.49 15.23 L7.71 12.09 A4.1 4.1 0 0 1 3.91 8.29 Z", "b"],
-  ["M8.51 15.23 A7.25 7.25 0 0 0 13.55 12.66 L11.14 10.64 A4.1 4.1 0 0 1 8.29 12.09 Z", "b"],
+  ["M1 1 H4.4 V15 H1 Z", "a"],
+  ["M5.1 1 L7.65 5.25 V10.55 L5.1 6.3 Z", "a"],
+  ["M8.35 5.45 L10.9 9.7 V15 L8.35 10.75 Z", "b"],
+  ["M11.6 1 H15 V15 H11.6 Z", "b"],
 ] as const;
 
 function iconSvg(opts: { size: number; bg?: string; radius?: number; markScale: number; a: string; b: string }): string {

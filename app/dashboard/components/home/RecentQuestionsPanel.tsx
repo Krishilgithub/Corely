@@ -6,7 +6,7 @@ import type { RecentQuestion } from "../../dashboard-data";
 import { formatTimeAgo } from "../time-ago";
 import PanelEmpty from "./PanelEmpty";
 
-// The latest questions people asked Corely. Each row reopens that chat.
+// The latest questions people asked Noviant. Each row reopens that chat.
 export default function RecentQuestionsPanel({ data }: { data: RecentQuestion[] }) {
   return (
     <section className="db-panel" aria-labelledby="db-recent-questions-title">
@@ -15,8 +15,8 @@ export default function RecentQuestionsPanel({ data }: { data: RecentQuestion[] 
           <MessagesSquare aria-hidden="true" />
           Recent questions
         </h2>
-        <Link href="/dashboard/ask-corely" className="db-panel-link">
-          Open Ask Corely
+        <Link href="/dashboard/ask" className="db-panel-link">
+          Open Ask Noviant
           <ChevronRight aria-hidden="true" />
         </Link>
       </div>
@@ -29,7 +29,7 @@ export default function RecentQuestionsPanel({ data }: { data: RecentQuestion[] 
             {data.map((q) => (
               <li key={q.id}>
                 <Link
-                  href={`/dashboard/ask-corely?session=${encodeURIComponent(q.sessionId)}`}
+                  href={`/dashboard/ask?session=${encodeURIComponent(q.sessionId)}`}
                   className="db-feed-row db-row-link"
                 >
                   <span className="db-row-icon" aria-hidden="true">

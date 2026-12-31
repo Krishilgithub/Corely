@@ -21,7 +21,7 @@ export default function HelpModal({ isOpen, onClose }: { isOpen: boolean; onClos
     {
       title: "General",
       rows: [
-        { label: "Search, ask Corely or jump to a page", keys: [mod, "K"] },
+        { label: "Search, ask Noviant or jump to a page", keys: [mod, "K"] },
         { label: "Search (quick key)", keys: [KEY_SEARCH] },
         { label: "Create something new", keys: [KEY_NEW] },
         { label: "Show these shortcuts", keys: [KEY_HELP] },
@@ -32,7 +32,7 @@ export default function HelpModal({ isOpen, onClose }: { isOpen: boolean; onClos
     },
     { title: "Go to a page: press G, then the key", rows: GO_ROWS, grid: true },
     {
-      title: "Ask Corely",
+      title: "Ask Noviant",
       rows: [
         { label: "Send a question", keys: ["Enter"] },
         { label: "Add a new line", keys: ["Shift", "Enter"] },
@@ -46,7 +46,7 @@ export default function HelpModal({ isOpen, onClose }: { isOpen: boolean; onClos
       title="Help & shortcuts"
       description="Keyboard shortcuts and how to reach us."
       size="sm"
-      footer={<span className="type-caption db-help-version">Corely v0.1.0</span>}
+      footer={<span className="type-caption db-help-version">Noviant v0.1.0</span>}
     >
       <div className="db-help-sections hm-help">
         <section className="db-help-section" aria-labelledby="help-shortcuts">

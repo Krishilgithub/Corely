@@ -1,4 +1,4 @@
-/* motion-tokens.ts from Arc (https://uiarc.dev, MIT). Copied in; Arc tokens mapped to Corely tokens. */
+/* motion-tokens.ts from Arc (https://uiarc.dev, MIT). Copied in; Arc tokens mapped to Noviant tokens. */
 /** Motion presets are shared by the gallery and future registry consumers. */
 export const motionTokens = {
   /** Interface motion stays under 300ms; exits are quicker than entries. `considered` is for the rare larger reveal. */

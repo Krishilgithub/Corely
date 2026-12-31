@@ -33,7 +33,7 @@ const POPOVER_LIMIT = 8;
 /** The "New" menu. Same actions (and permissions) as the phone's Create sheet. */
 type NewItem = { href: string; label: string; icon: LucideIcon; permission?: string };
 const NEW_ITEMS: NewItem[] = [
-  { href: "/dashboard/ask-corely?new=1", label: "Ask a question", icon: MessageSquarePlus },
+  { href: "/dashboard/ask?new=1", label: "Ask a question", icon: MessageSquarePlus },
   { href: "/dashboard/sources?add=1", label: "Connect a source", icon: Plug, permission: "sources:write" },
   { href: "/dashboard/sources?upload=1", label: "Upload a file", icon: Upload, permission: "sources:write" },
   { href: "/dashboard/memory?new=1", label: "Add to memory", icon: Brain, permission: "memory:write" },
@@ -290,7 +290,7 @@ function DesktopTopbar() {
         >
           <span className="db-search-inner">
             <Search size={16} aria-hidden="true" />
-            <span className="db-search-text">Search or ask Corely…</span>
+            <span className="db-search-text">Search or ask Noviant…</span>
           </span>
           <kbd className="db-search-kbd" aria-hidden="true">{shortcut}</kbd>
         </button>

@@ -1,12 +1,12 @@
-# Corely design
+# Noviant design
 
-The one document to read first. It explains what Corely is, how it is built and how the UI is meant to look.
+The one document to read first. It explains what Noviant is, how it is built and how the UI is meant to look.
 Each section links to the code and to the learning note (`learning/NN-*.md`) that holds the detail and the history.
-Production: https://corely.krishilagrawal.dev (Vercel, Supabase Postgres). Owner to-dos: [docs/OWNER_CHECKLIST.md](docs/OWNER_CHECKLIST.md).
+Production: https://noviant.krishilagrawal.dev (Vercel, Supabase Postgres). Owner to-dos: [docs/OWNER_CHECKLIST.md](docs/OWNER_CHECKLIST.md).
 
-## 1. What Corely is
+## 1. What Noviant is
 
-Corely is an enterprise knowledge product. It connects a company's tools, indexes their content with the
+Noviant is an enterprise knowledge product. It connects a company's tools, indexes their content with the
 permissions each tool already enforces, and answers questions with numbered, verified citations. It is for IT admins
 and team leads at large companies.
 
@@ -14,13 +14,13 @@ and team leads at large companies.
   Confluence, HubSpot, Salesforce, Microsoft 365 (Outlook mail, OneDrive/SharePoint, Teams, Outlook Calendar),
   WhatsApp Business, Zendesk, Intercom, Asana, Dropbox, Box, plus file upload. The list lives in
   [catalog.ts](app/dashboard/sources/components/catalog.ts) and the sync registry in [lib/jobs/connectors.ts](lib/jobs/connectors.ts).
-- **Ask Corely:** hybrid search plus Claude, with every answer scoped to what the asker may open.
+- **Ask Noviant:** hybrid search plus Claude, with every answer scoped to what the asker may open.
 - **Memory:** decisions, facts, risks and commitments extracted from content, with history and supersede chains.
   Admins can review, correct and forget any of it.
 - **Insights and digests:** stale knowledge, blockers, contradictions and a weekly or daily email.
 - **Workflows:** triggers and steps that act in other tools (post to Slack, create a Jira issue, send mail…).
   External steps wait for human approval.
-- **Bots:** `/corely` and `@Corely` in Slack, and a Microsoft Teams bot.
+- **Bots:** `/noviant` and `@Noviant` in Slack, and a Microsoft Teams bot.
 - **Enterprise:** SSO (OIDC and SAML), SCIM, TOTP MFA, several workspaces per person, a hash-chained audit log,
   retention, export and erasure, scoped API keys, and Stripe billing.
 
@@ -34,7 +34,7 @@ The desktop sidebar comes from [nav-model.ts](app/dashboard/components/nav-model
 | Area | Route | What it does |
 |---|---|---|
 | Home | `/dashboard` | Ask hero, KPI tiles, recent questions, "Found in your content" insights, workspace signals |
-| Ask Corely | `/dashboard/ask-corely` | Streaming answers with citations; chat history (private, or shared with the workspace); action proposal cards with Confirm and Edit |
+| Ask Noviant | `/dashboard/ask` | Streaming answers with citations; chat history (private, or shared with the workspace); action proposal cards with Confirm and Edit |
 | Projects | `/dashboard/projects`, `/[id]` | Groups documents by linked scopes (folders, repos, channels, Jira projects, Confluence spaces…); AI summary; project memory |
 | Memory | `/dashboard/memory` | Workspace memory with status filters, decision history and snapshots. `?view=manage` is admin governance ([35](learning/35-memory-governance.md)) |
 | Insights | `/dashboard/insights` | Insights found in content, plus rule-based workspace health (`?view=health`) |
@@ -100,7 +100,7 @@ Rule from [01](learning/01-ui-build.md): **the UI is honest.** Anything the back
   10 minutes, is single use, and is bound to the provider, user and workspace.
 - **MFA** ([lib/mfa.ts](lib/mfa.ts)): TOTP with an encrypted secret, 10 hashed recovery codes and replay protection.
   A workspace can require it.
-- **SSO** ([lib/sso/](lib/sso)): OIDC (PKCE, nonce, JWKS validation) and SAML 2.0, SP-initiated only. Corely trusts an IdP
+- **SSO** ([lib/sso/](lib/sso)): OIDC (PKCE, nonce, JWKS validation) and SAML 2.0, SP-initiated only. Noviant trusts an IdP
   only for the workspace's DNS-verified domains. Users can be created on first sign-in (JIT), and enforcement
   allows break-glass admins.
 - **SCIM 2.0** ([app/api/scim/v2](app/api/scim/v2)): Users and Groups (Groups become Teams), hashed bearer tokens.
@@ -197,7 +197,7 @@ memory is searched with the same query embedding ([lib/memory/search.ts](lib/mem
   - Runs are capped per workspace (25 active, 500 a day).
   - Loop protection stops chains at depth 3.
 - **Action registry** ([lib/actions/registry.ts](lib/actions/registry.ts)): one file per provider in
-  [lib/actions/providers/](lib/actions/providers). Providers include Corely, email, Slack, Linear, Jira, Confluence,
+  [lib/actions/providers/](lib/actions/providers). Providers include Noviant, email, Slack, Linear, Jira, Confluence,
   HubSpot, Salesforce, Outlook, Teams, Zendesk, Intercom, WhatsApp, Asana and HTTP. The HTTP action goes through an SSRF
   guard ([ssrf.ts](lib/actions/ssrf.ts)) with a host allow-list.
 - **Who a workflow acts as:** it runs as its owner. Whoever changes its trigger or steps becomes the owner.

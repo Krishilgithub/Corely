@@ -18,7 +18,7 @@ import {
 import { asanaUrl } from "@/modules/sources/connectors/asana";
 import { defineAction, PermanentActionError, type ActionAvailability, type ActionContext, type AnyActionDefinition } from "../types";
 
-const SCOPE_MESSAGE = "Corely can't write to Asana yet: reconnect Asana from Sources to grant write access.";
+const SCOPE_MESSAGE = "Noviant can't write to Asana yet: reconnect Asana from Sources to grant write access.";
 const GID = /^\d{1,32}$/;
 
 async function findAsanaSource(workspaceId: string, userId: string) {

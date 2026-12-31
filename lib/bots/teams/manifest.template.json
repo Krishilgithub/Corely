@@ -4,18 +4,18 @@
   "version": "1.0.0",
   "id": "{{TEAMS_APP_ID}}",
   "developer": {
-    "name": "Corely",
+    "name": "Noviant",
     "websiteUrl": "{{APP_URL}}",
     "privacyUrl": "{{APP_URL}}/privacy",
     "termsOfUseUrl": "{{APP_URL}}/terms"
   },
   "name": {
-    "short": "Corely",
-    "full": "Corely - your company's memory"
+    "short": "Noviant",
+    "full": "Noviant - your company's memory"
   },
   "description": {
-    "short": "Ask Corely about your company's tools, with citations.",
-    "full": "Ask Corely questions in a 1:1 chat or @mention it in a channel. Answers come from the tools your company connected to Corely (Slack, Notion, Google Drive, GitHub, Linear...), use your own Corely access, and cite their sources. Channel answers only use content everyone in the Corely workspace can see."
+    "short": "Ask Noviant about your company's tools, with citations.",
+    "full": "Ask Noviant questions in a 1:1 chat or @mention it in a channel. Answers come from the tools your company connected to Noviant (Slack, Notion, Google Drive, GitHub, Linear...), use your own Noviant access, and cite their sources. Channel answers only use content everyone in the Noviant workspace can see."
   },
   "icons": {
     "color": "color.png",
@@ -42,7 +42,7 @@
           "commands": [
             {
               "title": "help",
-              "description": "How to ask Corely a question"
+              "description": "How to ask Noviant a question"
             }
           ]
         }

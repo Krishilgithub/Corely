@@ -107,7 +107,7 @@ export function MemoryFormDialog({
       description={
         editing
           ? "Changes are visible to everyone in your workspace."
-          : "Save a decision, fact or note your team should be able to find later. Corely can use it when answering questions."
+          : "Save a decision, fact or note your team should be able to find later. Noviant can use it when answering questions."
       }
       footer={
         <>
@@ -195,7 +195,7 @@ export function MemoryFormDialog({
           <div className="mem-form-switch-row">
             <div>
               <label className="mem-form-label" htmlFor="mem-private">Only me</label>
-              <span className="mem-form-hint">Hidden from everyone else. Corely uses it only in your own answers.</span>
+              <span className="mem-form-hint">Hidden from everyone else. Noviant uses it only in your own answers.</span>
             </div>
             <Switch id="mem-private" checked={isPrivate} onCheckedChange={setIsPrivate} />
           </div>

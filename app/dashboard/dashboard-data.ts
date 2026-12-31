@@ -69,7 +69,7 @@ export interface HomeSource {
   status: string;
   lastSyncedAt: string | null;
   itemsIndexed: number;
-  /** Documents from this source in Corely's index (what the plan's document limit counts). */
+  /** Documents from this source in Noviant's index (what the plan's document limit counts). */
   documents: number;
 }
 
@@ -324,7 +324,7 @@ export async function getDashboardData(opts: {
     {
       id: "sync",
       title: "Finish a first sync",
-      desc: "Corely starts indexing as soon as a source is connected. Watch it here.",
+      desc: "Noviant starts indexing as soon as a source is connected. Watch it here.",
       done: hasFinishedSync,
       href: "/dashboard/sources",
       allowed: can.manageSources,
@@ -332,9 +332,9 @@ export async function getDashboardData(opts: {
     {
       id: "ask",
       title: "Ask your first question",
-      desc: "Corely answers from your synced documents and cites them.",
+      desc: "Noviant answers from your synced documents and cites them.",
       done: totalQuestions > 0,
-      href: "/dashboard/ask-corely",
+      href: "/dashboard/ask",
       allowed: true,
     },
     {
@@ -388,7 +388,7 @@ export async function getDashboardData(opts: {
       documentsInRange: docsInRange,
       sourcesConnected: shownSources.length,
       sourcesWithErrors: errorSources,
-      // Questions = messages people sent to Corely. Chats = chat sessions started.
+      // Questions = messages people sent to Noviant. Chats = chat sessions started.
       questionsInRange,
       chatsInRange,
       memories: memoriesCount,

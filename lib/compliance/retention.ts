@@ -1,5 +1,5 @@
 /**
- * Data retention (ENT-18). Admins set, per workspace, how long Corely keeps:
+ * Data retention (ENT-18). Admins set, per workspace, how long Noviant keeps:
  *   chatHistoryDays                   conversations (by last activity); null = keep forever
  *   auditLogDays                      audit entries; null = keep forever, otherwise at least 90 days
  *   disconnectedSourceDocumentsDays   indexed documents of sources that stopped syncing (status "error")

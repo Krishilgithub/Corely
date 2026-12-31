@@ -21,7 +21,7 @@
 
 ### Access mapping (CON-02), and why it is an approximation
 
-| Tool | Record | Corely access |
+| Tool | Record | Noviant access |
 |---|---|---|
 | HubSpot | has `hubspot_owner_id` and/or `hubspot_team_id` | `restricted` to the owner + every member of the owner's teams + the record's team (email + `external_user` hubspot user id) |
 | HubSpot | no owner, no team | `source` |
@@ -33,7 +33,7 @@
 | Salesforce | Note / ContentNote | private → owner; else the parent's (or every linked record's) OWD; restricted adds users the ContentNote is shared with |
 | Salesforce | Knowledge | `source` |
 
-HubSpot user permission sets ("Everything / Team only / Owned only") are not in the API, and Salesforce's role hierarchy, sharing rules, account/opportunity teams and territories can't be evaluated per user through REST. Both mappings err narrow: a manager or an "Everything" user sees **less** in Corely than in the tool, never more. The person who connected always sees everything (source owner). When owners' teams (HubSpot) or the OWDs (Salesforce) change, access is re-applied to existing documents from stored metadata.
+HubSpot user permission sets ("Everything / Team only / Owned only") are not in the API, and Salesforce's role hierarchy, sharing rules, account/opportunity teams and territories can't be evaluated per user through REST. Both mappings err narrow: a manager or an "Everything" user sees **less** in Noviant than in the tool, never more. The person who connected always sees everything (source owner). When owners' teams (HubSpot) or the OWDs (Salesforce) change, access is re-applied to existing documents from stored metadata.
 
 ## Gotchas
 
@@ -58,13 +58,13 @@ Manual: set the env vars below, connect from Sources → Add a source → CRM, a
 ## Still open (owner)
 
 **HubSpot public app** (developers.hubspot.com → Apps → Create app):
-- Auth → Redirect URL `https://corely.krishilagrawal.dev/api/sources/hubspot/callback`.
+- Auth → Redirect URL `https://noviant.krishilagrawal.dev/api/sources/hubspot/callback`.
 - Required scopes: `oauth crm.objects.companies.read crm.objects.contacts.read crm.objects.deals.read crm.objects.owners.read crm.objects.contacts.write crm.objects.deals.write`; optional: `tickets sales-email-read`.
-- Webhooks → Target URL `https://corely.krishilagrawal.dev/api/webhooks/hubspot`; subscriptions for contact, company, deal and ticket: `creation`, `deletion`, `merge`, `restore`, `associationChange`, plus `contact.privacyDeletion`, and `propertyChange` for the fields people ask about (deal: `dealname dealstage amount closedate hubspot_owner_id`; company: `name domain hubspot_owner_id`; contact: `firstname lastname email hubspot_owner_id`; ticket: `subject hs_pipeline_stage hubspot_owner_id`). Anything not subscribed still arrives with the next scheduled sync. Max concurrency default is fine.
+- Webhooks → Target URL `https://noviant.krishilagrawal.dev/api/webhooks/hubspot`; subscriptions for contact, company, deal and ticket: `creation`, `deletion`, `merge`, `restore`, `associationChange`, plus `contact.privacyDeletion`, and `propertyChange` for the fields people ask about (deal: `dealname dealstage amount closedate hubspot_owner_id`; company: `name domain hubspot_owner_id`; contact: `firstname lastname email hubspot_owner_id`; ticket: `subject hs_pipeline_stage hubspot_owner_id`). Anything not subscribed still arrives with the next scheduled sync. Max concurrency default is fine.
 - Env: `HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET` (the secret also verifies webhooks).
 
 **Salesforce External Client App / Connected App** (Setup → App Manager → New Connected App):
-- Enable OAuth; callback `https://corely.krishilagrawal.dev/api/sources/salesforce/callback`; scopes **Manage user data via APIs (api)** and **Perform requests at any time (refresh_token, offline_access)**; **Require PKCE** on; **Require secret for Web Server Flow** on; refresh token policy "valid until revoked" (or the org's policy — expiry means reconnect).
+- Enable OAuth; callback `https://noviant.krishilagrawal.dev/api/sources/salesforce/callback`; scopes **Manage user data via APIs (api)** and **Perform requests at any time (refresh_token, offline_access)**; **Require PKCE** on; **Require secret for Web Server Flow** on; refresh token policy "valid until revoked" (or the org's policy — expiry means reconnect).
 - Env: `SALESFORCE_CLIENT_ID` (consumer key), `SALESFORCE_CLIENT_SECRET`; optional `SALESFORCE_LOGIN_URL` (a My Domain login host for orgs that block login.salesforce.com) and `SALESFORCE_API_VERSION` (default `v62.0`). Sandboxes: `/api/sources/salesforce/connect?environment=sandbox` (no UI toggle yet).
 - Salesforce change push (Outbound Messages / Platform Events / CDC) is not wired; polling every 30 minutes is the contract.
 

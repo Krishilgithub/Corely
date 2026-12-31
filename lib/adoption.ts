@@ -4,7 +4,7 @@ import type { AccessUser } from "@/lib/source-access";
 import { activeMemberWhere } from "@/app/api/workspace/members/helpers";
 
 /**
- * Adoption for admins (Settings → Adoption): who asks Corely questions, by team; which questions it
+ * Adoption for admins (Settings → Adoption): who asks Noviant questions, by team; which questions it
  * couldn't answer; which words keep coming up in those; and which sources answers draw on.
  *
  * Privacy: question text is only shown from conversations shared with the workspace. Questions in
@@ -12,10 +12,10 @@ import { activeMemberWhere } from "@/app/api/workspace/members/helpers";
  * to the ones the viewing admin can read themselves.
  */
 
-/** Start of the answer Ask Corely saves when it finds nothing (app/api/ask NO_KNOWLEDGE_RESPONSE). */
+/** Start of the answer Ask Noviant saves when it finds nothing (app/api/ask NO_KNOWLEDGE_RESPONSE). */
 const ASK_NO_KNOWLEDGE = "I don't have enough information about that in the connected knowledge base.";
 /** Start of the bots' equivalent (lib/bots/answer.ts BOT_NO_KNOWLEDGE). */
-const BOT_NO_KNOWLEDGE = "I couldn't find anything about that in the knowledge you can access in Corely.";
+const BOT_NO_KNOWLEDGE = "I couldn't find anything about that in the knowledge you can access in Noviant.";
 
 const STOPWORDS = new Set(
   (

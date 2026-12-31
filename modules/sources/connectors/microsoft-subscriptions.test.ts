@@ -95,8 +95,8 @@ describe("ensureGraphSubscriptions", () => {
       resource: "drives/d1/root",
       changeType: "updated",
       clientState: "client-state",
-      notificationUrl: "https://corely.krishilagrawal.dev/api/webhooks/microsoft",
-      lifecycleNotificationUrl: "https://corely.krishilagrawal.dev/api/webhooks/microsoft",
+      notificationUrl: "https://noviant.krishilagrawal.dev/api/webhooks/microsoft",
+      lifecycleNotificationUrl: "https://noviant.krishilagrawal.dev/api/webhooks/microsoft",
     });
     expect((fakeDb.state.source!.syncCursor as Record<string, unknown>).graphSubscriptionIds).toEqual(expect.arrayContaining(["keep", "renew", "new-1"]));
     expect(enqueue).toHaveBeenCalledWith("microsoft.subscriptions_renew", { sourceId: "src-ms" }, expect.objectContaining({ dedupeKey: "microsoft.subscriptions_renew:src-ms" }));

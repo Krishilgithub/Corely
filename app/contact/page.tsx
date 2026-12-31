@@ -23,7 +23,7 @@ export default function ContactPage() {
     const email = String(data.get("email") ?? "").trim();
     const message = String(data.get("message") ?? "").trim();
 
-    const subject = company ? `Corely enquiry from ${company}` : "Corely enquiry";
+    const subject = company ? `Noviant enquiry from ${company}` : "Noviant enquiry";
     const body = `${message}\n\n${name}${company ? `, ${company}` : ""}\n${email}`;
     window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     setOpened(true);
@@ -44,7 +44,7 @@ export default function ContactPage() {
   return (
     <SimplePageLayout
       title="Contact Us"
-      description="Questions about Corely, pricing, security or the roadmap? Email us and a person will read it."
+      description="Questions about Noviant, pricing, security or the roadmap? Email us and a person will read it."
     >
       <div className="not-prose flex flex-col gap-8">
         <div className="rounded-2xl border border-hairline bg-surface p-6 sm:p-8 shadow-2xs flex flex-col gap-3">

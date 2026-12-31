@@ -161,7 +161,7 @@ function AskField({
     const q = text.trim();
     if (!q || disabled) return;
     haptic();
-    router.push(`/dashboard/ask-corely?q=${encodeURIComponent(q)}`);
+    router.push(`/dashboard/ask?q=${encodeURIComponent(q)}`);
   };
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -169,10 +169,10 @@ function AskField({
   };
 
   return (
-    <section className="mh-ask" aria-label="Ask Corely">
+    <section className="mh-ask" aria-label="Ask Noviant">
       <form className="mh-ask-field" data-disabled={disabled ? "true" : "false"} onSubmit={onSubmit} role="search">
         <Sparkles className="mh-ask-icon" aria-hidden="true" />
-        <label htmlFor={inputId} className="sr-only">Ask Corely a question</label>
+        <label htmlFor={inputId} className="sr-only">Ask Noviant a question</label>
         <input
           id={inputId}
           className="mh-ask-input"
@@ -180,7 +180,7 @@ function AskField({
           enterKeyHint="send"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder={disabled ? "Connect a source to start asking" : "Ask Corely anything…"}
+          placeholder={disabled ? "Connect a source to start asking" : "Ask Noviant anything…"}
           disabled={disabled}
           maxLength={2000}
           autoComplete="off"
@@ -199,7 +199,7 @@ function AskField({
         <p className="mh-hint">
           <Info aria-hidden="true" />
           <span>
-            Corely answers only from tools you connect.{" "}
+            Noviant answers only from tools you connect.{" "}
             {canConnectSources ? (
               <Link href="/dashboard/sources?add=1" className="db-inline-link">Connect your first source</Link>
             ) : (
@@ -213,7 +213,7 @@ function AskField({
             <p className="mh-hint">
               <Info aria-hidden="true" />
               <span>
-                Corely is still indexing your first source, so answers may be empty for a few minutes.{" "}
+                Noviant is still indexing your first source, so answers may be empty for a few minutes.{" "}
                 <Link href="/dashboard/sources" className="db-inline-link">See progress</Link>
               </span>
             </p>
@@ -251,7 +251,7 @@ function Overview({ data, dateRange }: { data: DashboardData; dateRange: string 
       value: stats.questionsInRange,
       label: "Questions",
       caption: `${stats.chatsInRange} chat${stats.chatsInRange === 1 ? "" : "s"} · ${dateWindow.toLowerCase()}`,
-      href: "/dashboard/ask-corely",
+      href: "/dashboard/ask",
     },
     {
       icon: Plug,
@@ -407,7 +407,7 @@ function Questions({ data }: { data: DashboardData["recentQuestions"] }) {
         data.map((q) => (
           <MultiRow
             key={q.id}
-            href={`/dashboard/ask-corely?session=${encodeURIComponent(q.sessionId)}`}
+            href={`/dashboard/ask?session=${encodeURIComponent(q.sessionId)}`}
             leading={<ListIcon icon={MessageSquare} tone="violet" />}
             title={q.text}
             clampTitle
@@ -415,7 +415,7 @@ function Questions({ data }: { data: DashboardData["recentQuestions"] }) {
           />
         ))
       )}
-      <SeeAll href="/dashboard/ask-corely">Open Ask Corely</SeeAll>
+      <SeeAll href="/dashboard/ask">Open Ask Noviant</SeeAll>
     </ListGroup>
   );
 }

@@ -18,7 +18,7 @@ describe("roles editor permission labels", () => {
       expect(p.label).not.toContain(":");
       expect(permissionLabel(p.value)).toBe(p.label);
     }
-    expect(permissionLabel("memory:manage")).toBe("Manage everything Corely remembers");
+    expect(permissionLabel("memory:manage")).toBe("Manage everything Noviant remembers");
     expect(PERMISSION_OPTIONS.find((p) => p.value === "sources:read_all")?.hint).toMatch(/Not part of any default role/);
   });
 

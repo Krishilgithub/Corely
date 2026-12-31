@@ -10,7 +10,7 @@
   and has no card chrome. Phones keep the centred column on a soft aurora. Forms, CAPTCHA (Turnstile) and every API
   call are unchanged. Styles are in [app/login/login.css](../app/login/login.css) (split section at the end).
 - **Landing** ([app/page.tsx](../app/page.tsx)): new hero (aurora, gradient headline, trial facts from `lib/billing/plans`,
-  [ProductPreview](../components/landing/ProductPreview.tsx), an Ask Corely screen built from app pieces in a
+  [ProductPreview](../components/landing/ProductPreview.tsx), an Ask Noviant screen built from app pieces in a
   `GlowBorder`), [IntegrationSection](../components/landing/IntegrationSection.tsx) (every connector, grouped by
   category, in SpotlightCards), a bento [FeaturesSection](../components/landing/FeaturesSection.tsx),
   [HowItWorksSection](../components/landing/HowItWorksSection.tsx), new

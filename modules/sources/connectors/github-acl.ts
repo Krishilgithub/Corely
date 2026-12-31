@@ -1,7 +1,7 @@
 /**
  * Who may see documents from a GitHub repository (CON-02).
  *
- * - Public repositories: `source` (anyone who can see the Corely source; the repo is public anyway).
+ * - Public repositories: `source` (anyone who can see the Noviant source; the repo is public anyway).
  * - Private and internal repositories: `restricted` to the repository's collaborators, as
  *   `external_user` principals with provider "github" and the lower-cased login, plus their public
  *   email when GitHub shows one. Collaborators come from `GET /repos/{owner}/{repo}/collaborators`
@@ -9,7 +9,7 @@
  * - If we may not list collaborators (needs push access), only the connecting user is listed. The
  *   source owner is always allowed by the pipeline, so this fails closed instead of widening access.
  *
- * Corely users are matched to logins through ExternalIdentity(provider "github", externalId = lower-cased
+ * Noviant users are matched to logins through ExternalIdentity(provider "github", externalId = lower-cased
  * login), written when someone connects GitHub.
  */
 import { createHash } from "node:crypto";

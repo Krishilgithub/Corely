@@ -8,7 +8,7 @@
  * unset the logging flag. Every event after that is signed:
  * `X-Notion-Signature: sha256=HMAC_SHA256(verification_token, raw body)`.
  *
- * Events carry the Notion `workspace_id`. For every Corely source connected to that Notion workspace
+ * Events carry the Notion `workspace_id`. For every Noviant source connected to that Notion workspace
  * (Source.config.notionWorkspaceId) the event is mapped to targeted work (notion-webhooks.ts: re-read
  * a page or a data source's recent rows, delete a page and what is below it), stored in
  * Source.syncCursor.pending, and a deduped, slightly delayed `source.sync` (trigger "webhook") is

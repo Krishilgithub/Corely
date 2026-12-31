@@ -1,5 +1,5 @@
 /**
- * HubSpot records → readable Corely documents, and HubSpot ownership → document access (CON-19).
+ * HubSpot records → readable Noviant documents, and HubSpot ownership → document access (CON-19).
  *
  * Pure functions (no I/O) so they can be tested on their own; hubspot.ts fetches and writes.
  *
@@ -10,8 +10,8 @@
  *     owner and every member of the owner's teams and of the record's team, as email principals plus
  *     `external_user` (provider "hubspot", HubSpot user id). The person who connected HubSpot (the
  *     source owner) always sees everything.
- *   - a record with neither → `source` (anyone who can see the HubSpot source in Corely).
- * People with "Everything" access in HubSpot therefore see less in Corely than in HubSpot, never more.
+ *   - a record with neither → `source` (anyone who can see the HubSpot source in Noviant).
+ * People with "Everything" access in HubSpot therefore see less in Noviant than in HubSpot, never more.
  * An admin can widen a source to `source` mode for every record with Source.config.accessMode = "source".
  */
 import { htmlToText } from "@/lib/email";
@@ -496,7 +496,7 @@ export function renderEngagement(kind: HubSpotEngagementKind, r: HubSpotRecord, 
           owner ? `Logged by: ${owner}` : null,
           relatedTo(related),
           "",
-          body || "No email body (Corely may not have the sales-email-read permission).",
+          body || "No email body (Noviant may not have the sales-email-read permission).",
         ]),
       };
     }

@@ -9,7 +9,7 @@ Wave 2, agent B2. Closes CON-05, CON-06, CON-09, CON-13, CON-16, CON-18 and AI-1
   - All conversations the bot is a member of: public, private, group DMs, DMs with the bot, archived ones too. Full cursor pagination of `conversations.list/history/replies/members` and `users.list/info` ([`slack-api.ts`](../modules/sources/connectors/slack-api.ts)): 429 → `Retry-After`, per-method tier limiter (Tier 2 = 20/min, 3 = 50, 4 = 100).
   - Incremental by per-channel latest ts in `Source.syncCursor.channels`, with a 7-day lookback so new replies to recent threads are seen. Weekly full pass per channel that sweeps deleted messages/threads/files. Every run drops channels the bot left or that were deleted.
   - Files (CON-16): text files, snippets, Markdown/CSV/JSON/code, PDF and DOCX shared in messages become `slack:<channel>:file:<id>` documents ([`slack-notion-files.ts`](../modules/sources/connectors/slack-notion-files.ts): 10 MB cap, host allowlist, PDF/DOCX/text extractors).
-  - Access (CON-02): public channels → `source`; private channels, MPIMs, DMs → `restricted` to their members (`external_user`/`slack` + their email when Slack shares it). Slack users whose email matches a member of the same Corely workspace get an `ExternalIdentity` ([`slack-notion-identity.ts`](../modules/sources/connectors/slack-notion-identity.ts)).
+  - Access (CON-02): public channels → `source`; private channels, MPIMs, DMs → `restricted` to their members (`external_user`/`slack` + their email when Slack shares it). Slack users whose email matches a member of the same Noviant workspace get an `ExternalIdentity` ([`slack-notion-identity.ts`](../modules/sources/connectors/slack-notion-identity.ts)).
 - **Slack Events API** [`app/api/webhooks/slack`](../app/api/webhooks/slack/route.ts): v0 HMAC signature + 5-minute window, `url_verification`, then the **dispatcher** in [`slack-events.ts`](../modules/sources/connectors/slack-events.ts). `onSlackEvent(type, name, handler)` lets other features (the Wave 3 bot) hook in. The built-in indexing handler turns `message` (new/edited/deleted/replies), `channel_deleted/left`, `member_joined/left_channel`, `*_unarchive`, `file_deleted` into targeted work.
 - **Notion connector** ([`notion.ts`](../modules/sources/connectors/notion.ts), pure parts in [`notion-blocks.ts`](../modules/sources/connectors/notion-blocks.ts)): Notion-Version pinned to `2025-09-03`; database rows through `dataSources.query` (CON-18). Full block tree (tables with header row, toggles, callouts, to-dos, code, equations, columns, synced blocks via their original, bookmarks/captions; child pages and child databases are their own documents), row properties as `Name: value` lines, text of small Notion-hosted file/PDF blocks. `sourceUpdatedAt = last_edited_time`. Incremental by `last_edited_time` cursor (search newest-first + `on_or_after` row filter); full listing daily with `purgeUnseen`. Metadata: parent type/id (rows hang under the page their database sits on, so project page scopes include them), data source/database ids, Notion workspace.
 - **Notion webhooks** ([`app/api/webhooks/notion`](../app/api/webhooks/notion/route.ts), mapping in [`notion-webhooks.ts`](../modules/sources/connectors/notion-webhooks.ts)): page events → re-read the page; `page.deleted` → document removed at once and the subtree (sub-pages, rows of databases on it) in the queued run; database/data source events → rows edited since the event; deletes → its rows.
@@ -26,7 +26,7 @@ Wave 2, agent B2. Closes CON-05, CON-06, CON-09, CON-13, CON-16, CON-18 and AI-1
 - **Notion `last_edited_time` has minute precision.** Incremental windows overlap by 5 minutes, and an indexed copy is reused only if it was read at least a minute after its edit time (`canReuseIndexed`). Full runs still re-read pages older than `NOTION_REREAD_DAYS` (7) so synced blocks and files catch up.
 - **Never fetch external URLs.** Only Notion-hosted files (`type: "file"`, S3/notion hosts) and `files.slack.com` (with the bot token) are downloaded; external links stay text.
 - **Email-matched identities never move.** An `ExternalIdentity` created by email match is never re-linked to someone else; only a verified OAuth connect may take it over.
-- **Bot never joins channels.** People invite it; that is the consent model for what Corely reads.
+- **Bot never joins channels.** People invite it; that is the consent model for what Noviant reads.
 
 ## Gotchas
 
@@ -56,20 +56,20 @@ By hand: connect Slack/Notion from Sources, watch `select type,status,payload fr
 
 ```yaml
 display_information:
-  name: Corely
+  name: Noviant
 features:
   bot_user:
-    display_name: Corely
+    display_name: Noviant
     always_online: false
 oauth_config:
   redirect_urls:
-    - https://corely.krishilagrawal.dev/api/sources/slack/callback
+    - https://noviant.krishilagrawal.dev/api/sources/slack/callback
   scopes:
     bot: [channels:read, channels:history, groups:read, groups:history, mpim:read, mpim:history,
           im:read, im:history, users:read, users:read.email, files:read]
 settings:
   event_subscriptions:
-    request_url: https://corely.krishilagrawal.dev/api/webhooks/slack
+    request_url: https://noviant.krishilagrawal.dev/api/webhooks/slack
     bot_events: [message.channels, message.groups, message.im, message.mpim, channel_deleted, channel_left,
                  group_deleted, group_left, channel_unarchive, group_unarchive, member_joined_channel,
                  member_left_channel, file_deleted]
@@ -80,7 +80,7 @@ settings:
 
 Wave 3 (Slack bot) adds `app_mentions:read`, `chat:write` (and `app_mention`/`message.im` handling) and registers its handler with `onSlackEvent`. Distributing the app to other workspaces needs "Manage distribution" enabled (and Marketplace review to avoid the history rate limit).
 
-**Owner — Notion integration** (notion.so/profile/integrations → New integration → Public): redirect URI `https://corely.krishilagrawal.dev/api/sources/notion/callback`; capabilities *Read content* and *Read user information including email addresses* (no insert/update); set `NOTION_CLIENT_ID`, `NOTION_CLIENT_SECRET`. Webhooks tab: URL `https://corely.krishilagrawal.dev/api/webhooks/notion`, API version 2025-09-03, events `page.created, page.content_updated, page.properties_updated, page.moved, page.deleted, page.undeleted, data_source.*` and `database.*` (created, content_updated, moved, deleted, undeleted, schema_updated); verify with `NOTION_WEBHOOK_LOG_VERIFICATION=1` once, then set `NOTION_WEBHOOK_VERIFICATION_TOKEN` (see 12-jobs-pipeline.md).
+**Owner — Notion integration** (notion.so/profile/integrations → New integration → Public): redirect URI `https://noviant.krishilagrawal.dev/api/sources/notion/callback`; capabilities *Read content* and *Read user information including email addresses* (no insert/update); set `NOTION_CLIENT_ID`, `NOTION_CLIENT_SECRET`. Webhooks tab: URL `https://noviant.krishilagrawal.dev/api/webhooks/notion`, API version 2025-09-03, events `page.created, page.content_updated, page.properties_updated, page.moved, page.deleted, page.undeleted, data_source.*` and `database.*` (created, content_updated, moved, deleted, undeleted, schema_updated); verify with `NOTION_WEBHOOK_LOG_VERIFICATION=1` once, then set `NOTION_WEBHOOK_VERIFICATION_TOKEN` (see 12-jobs-pipeline.md).
 
 Optional tuning env vars: `SLACK_EVENTS_DEBOUNCE_MS` (20 000), `SLACK_HISTORY_REQUESTS_PER_MINUTE`, `SLACK_THREAD_LOOKBACK_DAYS` (7), `SLACK_FULL_RESYNC_HOURS` (168), `NOTION_FULL_RESYNC_HOURS` (24), `NOTION_REREAD_DAYS` (7), `CONNECTOR_SYNC_BUDGET_MS` (200 000), `CONNECTOR_MAX_FILE_BYTES` (10 MB).
 

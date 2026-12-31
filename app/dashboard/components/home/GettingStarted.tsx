@@ -60,7 +60,7 @@ export default function GettingStarted({
     <section className="db-start" aria-labelledby={`${listId}-title`}>
       <div className="db-start-head">
         <div className="db-start-heading">
-          <h2 id={`${listId}-title`} className="type-heading">Get started with Corely</h2>
+          <h2 id={`${listId}-title`} className="type-heading">Get started with Noviant</h2>
           <span className="type-caption">
             {doneCount} of {steps.length} steps done
           </span>

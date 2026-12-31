@@ -35,7 +35,7 @@ ingestion pipeline:
   `config.tenantId` and every refresh goes to that tenant. Microsoft rotates refresh tokens: each refresh saves both.
 - **Reconnect updates in place** (same user + same Entra object id): new scopes and tokens without a second source.
 - **ExternalIdentity** = provider `microsoft`, externalId = Entra object id (what the Teams bot uses). Its email is stored
-  only when it equals the Corely login email or the ID token carries `xms_edov` (domain owner verified). A
+  only when it equals the Noviant login email or the ID token carries `xms_edov` (domain owner verified). A
   multi-tenant app must not trust `mail`: any tenant admin can put `ceo@yourcompany.com` on a user and would
   otherwise gain that email principal ("nOAuth"). Restricted documents always also list the Entra object id, so the
   connecting person still matches.
@@ -74,7 +74,7 @@ ingestion pipeline:
 - Guest UPNs (`…#EXT#@tenant.onmicrosoft.com`) are not email addresses; `accountEmail` ignores them.
 - ChannelMessage.Read.All / ChannelMember.Read.All / TeamMember.Read.All are admin-consent scopes: a non-admin sees
   AADSTS90094 and the callback redirects with `error=admin_consent_required`; syncs without them report "Ask your
-  Microsoft 365 admin to approve Corely" (chats still sync; if chats fail too the run fails with that message).
+  Microsoft 365 admin to approve Noviant" (chats still sync; if chats fail too the run fails with that message).
 
 ## How to test it
 
@@ -89,18 +89,18 @@ ingestion pipeline:
 
 1. **Register the Entra app** (Microsoft Entra admin center → App registrations → New):
    - Supported account types: *Accounts in any organizational directory (multitenant)*.
-   - Redirect URI (Web): `https://corely.krishilagrawal.dev/api/sources/microsoft/callback` (add
+   - Redirect URI (Web): `https://noviant.krishilagrawal.dev/api/sources/microsoft/callback` (add
      `http://localhost:3000/api/sources/microsoft/callback` for dev if wanted).
    - Certificates & secrets → client secret → `MICROSOFT_CLIENT_SECRET`; Application (client) ID → `MICROSOFT_CLIENT_ID`.
    - API permissions → Microsoft Graph → **Delegated**: `openid`, `profile`, `email`, `offline_access`, `User.Read`,
      `Mail.Read`, `Mail.Send`, `Calendars.ReadWrite`, `Files.Read.All`, `Sites.Read.All`, `Team.ReadBasic.All`,
      `Channel.ReadBasic.All`, `Chat.Read`, `ChannelMessage.Send`, and the admin-consent ones `ChannelMessage.Read.All`,
      `ChannelMember.Read.All`, `TeamMember.Read.All` (+ `GroupMember.Read.All` only with `MICROSOFT_EXPAND_GROUPS=true`).
-   - Token configuration → optional claim `xms_edov` on the ID token (lets Corely trust verified emails).
+   - Token configuration → optional claim `xms_edov` on the ID token (lets Noviant trust verified emails).
    - Publisher verification is recommended (unverified multi-tenant apps get blocked by many tenants' consent policies).
 2. **Admin consent per customer tenant** for Teams channels: their admin grants it in Entra (Enterprise applications →
-   Corely → Permissions → Grant admin consent) or via `/api/sources/microsoft/admin-consent?product=teams`.
-3. **Notification URL**: `https://corely.krishilagrawal.dev/api/webhooks/microsoft` (notification + lifecycle; nothing to
+   Noviant → Permissions → Grant admin consent) or via `/api/sources/microsoft/admin-consent?product=teams`.
+3. **Notification URL**: `https://noviant.krishilagrawal.dev/api/webhooks/microsoft` (notification + lifecycle; nothing to
    register: subscriptions are created per source by API).
 4. Env vars: `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` (required); optional `MICROSOFT_AUTH_TENANT`,
    `MICROSOFT_GRAPH_NOTIFICATIONS`, `MICROSOFT_EXPAND_GROUPS`, `MICROSOFT_MAIL_LOOKBACK_DAYS`,

@@ -1,7 +1,7 @@
 /**
  * Intercom webhooks (https://developers.intercom.com/docs/webhooks/).
  *
- * Topics are chosen on the Corely app in the Intercom Developer Hub and delivered for every workspace
+ * Topics are chosen on the Noviant app in the Intercom Developer Hub and delivered for every workspace
  * that installed it, to one URL (/api/webhooks/intercom). Each delivery is signed with the app's
  * client secret: `X-Hub-Signature: sha1=<hex HMAC-SHA1(client secret, raw body)>`. The body's
  * `app_id` is the workspace, matched to Source.config.intercomAppId.

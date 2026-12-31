@@ -9,7 +9,7 @@ import { LANDING_CONNECTORS } from "./connectors";
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /*
- * Three orbits around Corely. Radii are a percentage of the stage on each axis, so the orbits are
+ * Three orbits around Noviant. Radii are a percentage of the stage on each axis, so the orbits are
  * ellipses on the wide stage and circles on the square phone stage. `start` turns each ring so
  * tiles on neighbouring rings don't line up. On phones the whole picture is drawn at PHONE_SCALE so
  * the outer tiles keep clear of the screen edge.
@@ -54,7 +54,7 @@ const PLACES = ORBITS.flatMap((o, ring) => {
   });
 });
 
-/* "Connected to what your team already uses": every connector, orbiting Corely. */
+/* "Connected to what your team already uses": every connector, orbiting Noviant. */
 export default function ConnectorBurst() {
   return (
     <section id="integrations" className="lp-burst relative isolate overflow-hidden py-24 lg:py-32 scroll-mt-16">
@@ -104,7 +104,7 @@ export default function ConnectorBurst() {
           ))}
         </svg>
 
-        {/* Corely in the middle */}
+        {/* Noviant in the middle */}
         <div className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2">
           <span aria-hidden="true" className="lp-burst__pulse" />
           <span aria-hidden="true" className="lp-burst__pulse" style={{ animationDelay: "-2s" }} />

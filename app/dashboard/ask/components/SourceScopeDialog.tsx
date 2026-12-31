@@ -94,7 +94,7 @@ export function SourceScopeDialog({
       open={open}
       onClose={onClose}
       title="Choose sources to search"
-      description="Corely will answer only from the sources you pick. Leave all unticked to search everything you can access."
+      description="Noviant will answer only from the sources you pick. Leave all unticked to search everything you can access."
       size="md"
       footer={
         <>

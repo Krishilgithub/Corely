@@ -1,5 +1,5 @@
 /**
- * Routes for Corely in Slack and Teams (C8): Slack signature + timestamp window, the slash-command
+ * Routes for Noviant in Slack and Teams (C8): Slack signature + timestamp window, the slash-command
  * ack → queued job flow, interactivity feedback, the Teams endpoint's JWT check, account linking
  * and the settings API.
  */
@@ -47,7 +47,7 @@ function slackRequest(path: string, raw: string, options: { secret?: string; tim
 }
 
 const commandBody = (fields: Record<string, string>) =>
-  new URLSearchParams({ command: "/corely", user_id: "U1", channel_id: "C1", response_url: "https://hooks.slack.com/commands/T/1/x", ...fields }).toString();
+  new URLSearchParams({ command: "/noviant", user_id: "U1", channel_id: "C1", response_url: "https://hooks.slack.com/commands/T/1/x", ...fields }).toString();
 
 describe("Slack request verification (no database)", () => {
   it("rejects bad signatures, other secrets and timestamps outside the 5-minute window", async () => {
@@ -68,7 +68,7 @@ describe("Slack request verification (no database)", () => {
     }
     expect((await commands.POST(slackRequest("/api/bots/slack/commands", "ssl_check=1&token=x"))).status).toBe(200);
     const help = await commands.POST(slackRequest("/api/bots/slack/commands", commandBody({ team_id: "T1", text: "help" })));
-    expect(await help.json()).toMatchObject({ response_type: "ephemeral", text: expect.stringContaining("/corely") });
+    expect(await help.json()).toMatchObject({ response_type: "ephemeral", text: expect.stringContaining("/noviant") });
   });
 
   it("rejects a response_url that is not Slack's", async () => {
@@ -129,7 +129,7 @@ describe("Teams messaging endpoint (no database)", () => {
     expect((await teams.POST(teamsRequest(act, "Bearer nope"))).status).toBe(401);
     expect((await teams.POST(teamsRequest(act, `Bearer ${await teamsToken({ aud: "other-bot" })}`))).status).toBe(401);
     expect((await teams.POST(teamsRequest(act, `Bearer ${await teamsToken({ serviceurl: "https://smba.trafficmanager.net/emea/" })}`))).status).toBe(401);
-    // Valid token, but an activity Corely ignores (conversationUpdate): 200, nothing queued.
+    // Valid token, but an activity Noviant ignores (conversationUpdate): 200, nothing queued.
     expect((await teams.POST(teamsRequest({ ...act, type: "conversationUpdate" }, `Bearer ${await teamsToken()}`))).status).toBe(200);
   });
 });
@@ -171,10 +171,10 @@ describeDb("bot routes (Postgres)", () => {
     await prisma.workspace.deleteMany({ where: { id: { in: [wsId, otherWsId] } } });
   });
 
-  it("acks /corely within the request and queues the answer with the question encrypted", async () => {
+  it("acks /noviant within the request and queues the answer with the question encrypted", async () => {
     const res = await commands.POST(slackRequest("/api/bots/slack/commands", commandBody({ team_id: TEAM, text: "What is our launch date?" })));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ response_type: "ephemeral", text: "Looking that up in Corely…" });
+    expect(await res.json()).toEqual({ response_type: "ephemeral", text: "Looking that up in Noviant…" });
     const job = await prisma.job.findFirstOrThrow({ where: { workspaceId: wsId, type: "bots.slack.answer" } });
     const payload = job.payload as Record<string, unknown>;
     expect(payload).toMatchObject({ kind: "command", teamId: TEAM, slackUserId: "U1", channelId: "C1", responseUrl: "https://hooks.slack.com/commands/T/1/x" });
@@ -252,7 +252,7 @@ describeDb("bot routes (Postgres)", () => {
   it("shows bot status to members and lets only settings managers change it", async () => {
     actAs(viewer);
     const status = await (await settings.GET()).json();
-    expect(status.data).toMatchObject({ canManage: false, slack: { configured: true, enabled: true, slashCommand: "/corely" } });
+    expect(status.data).toMatchObject({ canManage: false, slack: { configured: true, enabled: true, slashCommand: "/noviant" } });
     expect(status.data.slack.workspaces[0].missingScopes).toContain("commands");
     const patch = (json: unknown) => new NextRequest("http://test/api/bots", { method: "PATCH", body: JSON.stringify(json), headers: { "content-type": "application/json" } });
     expect((await settings.PATCH(patch({ slack: { enabled: false } }))).status).toBe(403);

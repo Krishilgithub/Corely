@@ -1,4 +1,4 @@
-/** The Slack connector never indexes Corely's own posts (bot answers, workflow posts) back as sources. */
+/** The Slack connector never indexes Noviant's own posts (bot answers, workflow posts) back as sources. */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const embed = vi.fn();
@@ -33,7 +33,7 @@ describe("isOwnBotMessage", () => {
 
 const ts = (iso: string) => `${Math.floor(Date.parse(iso) / 1000)}.000100`;
 
-describeDb("Slack connector skips Corely's own messages (Postgres, Slack API mocked)", () => {
+describeDb("Slack connector skips Noviant's own messages (Postgres, Slack API mocked)", () => {
   let fx: Awaited<ReturnType<typeof createWorkspaceFixture>>;
   const day = "2026-11-20";
   const history = new Map<string, SlackMessage[]>();
@@ -42,7 +42,7 @@ describeDb("Slack connector skips Corely's own messages (Postgres, Slack API moc
   const users: Record<string, { id: string; is_bot?: boolean; real_name?: string }> = {
     U1: { id: "U1", real_name: "Alice" },
     U2: { id: "U2", real_name: "Bob" },
-    UBOT: { id: "UBOT", is_bot: true, real_name: "Corely" },
+    UBOT: { id: "UBOT", is_bot: true, real_name: "Noviant" },
   };
 
   const handle = async (input: string | URL): Promise<Response> => {
@@ -84,11 +84,11 @@ describeDb("Slack connector skips Corely's own messages (Postgres, Slack API moc
     });
     const at = (hh: string) => ts(`${day}T${hh}:00Z`);
 
-    // A thread: a person asks, Corely answers, a person adds the real answer.
+    // A thread: a person asks, Noviant answers, a person adds the real answer.
     const askRoot: SlackMessage = { ts: at("09:00"), thread_ts: at("09:00"), reply_count: 2, reply_users: ["UBOT", "U2"], latest_reply: at("09:10"), user: "U1", text: "How do we rotate the API keys?" };
-    // A thread whose only reply is Corely's: the root is knowledge, the bot answer is not.
+    // A thread whose only reply is Noviant's: the root is knowledge, the bot answer is not.
     const planRoot: SlackMessage = { ts: at("10:00"), thread_ts: at("10:00"), reply_count: 1, reply_users: ["UBOT"], latest_reply: at("10:01"), user: "U1", text: "Launch plan: beta on Monday, GA in two weeks" };
-    // A workflow post by Corely that people replied to.
+    // A workflow post by Noviant that people replied to.
     const digestRoot: SlackMessage = { ts: at("11:00"), thread_ts: at("11:00"), reply_count: 1, reply_users: ["U2"], latest_reply: at("11:05"), user: "UBOT", bot_id: "BBOT", text: "CORELY-DIGEST weekly summary" };
 
     history.set("C1", [
@@ -116,7 +116,7 @@ describeDb("Slack connector skips Corely's own messages (Postgres, Slack API moc
     await deleteWorkspaceFixture(fx.workspace.id);
   });
 
-  it("indexes people and other bots, never Corely's answers or posts", async () => {
+  it("indexes people and other bots, never Noviant's answers or posts", async () => {
     const run = await startSyncRun({ sourceId: fx.source.id, trigger: "manual" });
     const client = new SlackClient({ token: "xoxb-test", sleep: async () => {} });
     await runSlackSync(fx.source.id, { runId: run.id, trigger: "manual" }, { client, token: "xoxb-test", budget: new SyncBudget(10 * 60_000) });

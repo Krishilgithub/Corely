@@ -45,7 +45,7 @@ export class GoogleReconnectError extends Error {
   readonly product: GoogleProduct;
   constructor(product: GoogleProduct, detail?: string) {
     super(
-      `Reconnect Google: Corely's access to ${product} was revoked or has expired${detail ? ` (${detail})` : ""}. ` +
+      `Reconnect Google: Noviant's access to ${product} was revoked or has expired${detail ? ` (${detail})` : ""}. ` +
         `Open Sources and reconnect ${product} to resume syncing.`
     );
     this.name = "GoogleReconnectError";
@@ -161,8 +161,8 @@ export async function fetchGoogleAccount(auth: OAuth2Client): Promise<{ id: stri
 }
 
 /**
- * Record that this Corely user is this Google account (how restricted documents are matched to
- * Corely users). An identity already claimed by another Corely user is left alone, never reassigned.
+ * Record that this Noviant user is this Google account (how restricted documents are matched to
+ * Noviant users). An identity already claimed by another Noviant user is left alone, never reassigned.
  */
 export async function upsertGoogleIdentity(userId: string, account: { id: string | null; email: string | null }): Promise<void> {
   if (!account.id) return;
@@ -175,7 +175,7 @@ export async function upsertGoogleIdentity(userId: string, account: { id: string
     return;
   }
   if (existing.userId !== userId) {
-    console.warn("[Google] This Google account is already linked to another Corely user; identity not changed.");
+    console.warn("[Google] This Google account is already linked to another Noviant user; identity not changed.");
     return;
   }
   if (account.email && existing.email !== account.email) {

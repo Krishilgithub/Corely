@@ -313,7 +313,7 @@ export default function NotificationsCenter() {
             <Mail size={16} aria-hidden="true" />
             <span>
               <strong>Email digest</strong>
-              <span className="type-caption">Choose how often Corely emails you a summary.</span>
+              <span className="type-caption">Choose how often Noviant emails you a summary.</span>
             </span>
             <ArrowRight size={16} aria-hidden="true" />
           </Link>

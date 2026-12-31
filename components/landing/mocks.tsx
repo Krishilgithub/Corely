@@ -19,7 +19,7 @@ import { SourceLogo } from "@/components/ui/source-logo";
 import { cn } from "@/lib/utils";
 
 /*
- * Small drawings of Corely's screens for the landing page. Plain HTML, so they follow the theme.
+ * Small drawings of Noviant's screens for the landing page. Plain HTML, so they follow the theme.
  * Every name, date and number in them is an example; the section captions say so.
  */
 
@@ -250,7 +250,7 @@ export function ActMock() {
       <ol className="flex flex-col gap-1.5 sm:hidden">
         {[
           { logo: "jira", t: "Issue marked Blocker", s: "Trigger" },
-          { logo: "", t: "Ask Corely", s: "Summarise the context" },
+          { logo: "", t: "Ask Noviant", s: "Summarise the context" },
           { logo: "slack", t: "Post to #eng-leads", s: "Slack" },
           { logo: "linear", t: "Create an issue", s: "Waits for approval" },
         ].map((n) => (
@@ -280,7 +280,7 @@ export function ActMock() {
               <CorelyLogo size={12} />
             </span>
           }
-          title="Ask Corely"
+          title="Ask Noviant"
           sub="Summarise the context"
           accent
           className="left-[38%] top-1/2 w-[25%] -translate-y-1/2"

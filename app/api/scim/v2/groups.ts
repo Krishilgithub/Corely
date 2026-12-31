@@ -1,4 +1,4 @@
-/** SCIM Group (= Corely Team) logic shared by /Groups and /Groups/:id. */
+/** SCIM Group (= Noviant Team) logic shared by /Groups and /Groups/:id. */
 import { prisma } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
 import { listWorkspaceMembers } from "@/lib/memberships";

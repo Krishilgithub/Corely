@@ -110,7 +110,7 @@ function MemoryTitle({ m }: { m: AdminMemory }) {
 }
 
 /**
- * "Manage memory" (memory:manage): everything Corely remembers in the workspace, where it came from, and
+ * "Manage memory" (memory:manage): everything Noviant remembers in the workspace, where it came from, and
  * tools to correct, archive, delete or forget it. Desktop: table with selection checkboxes. Phones: rows
  * that open an action sheet, and a select mode for bulk actions.
  */
@@ -243,7 +243,7 @@ export function ManageMemory() {
     try {
       await apiFetch(`/api/admin/memory/${encodeURIComponent(m.id)}`, { method: "PATCH", json: { status: next } });
       toast.success(next === "archived" ? "Archived" : "Back in force", {
-        description: next === "archived" ? "Corely no longer uses this memory in answers." : "Corely uses this memory in answers again.",
+        description: next === "archived" ? "Noviant no longer uses this memory in answers." : "Noviant uses this memory in answers again.",
       });
       afterChange();
     } catch (err) {
@@ -257,8 +257,8 @@ export function ManageMemory() {
     const ok = await confirm({
       title: "Delete this memory?",
       description: m.redacted
-        ? "This memory comes from a document you can't open. It is removed for everyone and Corely stops using it. This can't be undone."
-        : `"${m.title}" is removed for everyone in your workspace and Corely stops using it. This can't be undone.`,
+        ? "This memory comes from a document you can't open. It is removed for everyone and Noviant stops using it. This can't be undone."
+        : `"${m.title}" is removed for everyone in your workspace and Noviant stops using it. This can't be undone.`,
       confirmLabel: "Delete memory",
       tone: "danger",
     });
@@ -266,7 +266,7 @@ export function ManageMemory() {
     try {
       await apiFetch(`/api/admin/memory/${encodeURIComponent(m.id)}`, { method: "DELETE" });
       toast.success("Memory deleted", {
-        description: m.origin === "extracted" ? "If the document changes, Corely may learn it again. Archive it, or stop learning from the document, to prevent that." : undefined,
+        description: m.origin === "extracted" ? "If the document changes, Noviant may learn it again. Archive it, or stop learning from the document, to prevent that." : undefined,
       });
       toggle(m.id, false);
       afterChange([m.id]);
@@ -281,7 +281,7 @@ export function ManageMemory() {
     if (action === "delete") {
       const ok = await confirm({
         title: `Delete ${plural(ids.length, "memory", "memories")}?`,
-        description: "They are removed for everyone in your workspace and Corely stops using them. This can't be undone.",
+        description: "They are removed for everyone in your workspace and Noviant stops using them. This can't be undone.",
         confirmLabel: "Delete",
         tone: "danger",
       });
@@ -308,7 +308,7 @@ export function ManageMemory() {
     try {
       await apiFetch("/api/admin/memory/extraction", { method: "PUT", json: { sourceId: s.id, enabled } });
       toast.success(enabled ? `Learning from ${sourceTitle(s)} again` : `Stopped learning from ${sourceTitle(s)}`, {
-        description: enabled ? "New and changed documents are read from now on." : "What Corely already remembers stays until you forget it.",
+        description: enabled ? "New and changed documents are read from now on." : "What Noviant already remembers stays until you forget it.",
       });
       load();
     } catch (err) {
@@ -350,7 +350,7 @@ export function ManageMemory() {
       id: "origin",
       label: "Origin",
       options: [
-        { value: "extracted", label: `Extracted by Corely (${facets?.extracted ?? 0})` },
+        { value: "extracted", label: `Extracted by Noviant (${facets?.extracted ?? 0})` },
         { value: "manual", label: `Added by people (${facets?.manual ?? 0})` },
       ],
       value: origin,
@@ -359,7 +359,7 @@ export function ManageMemory() {
     {
       id: "author",
       label: "Author",
-      options: [{ value: "corely", label: "Corely" }, ...(facets?.authors ?? []).map((a) => ({ value: a.id, label: `${a.name} (${a.count})` }))],
+      options: [{ value: "corely", label: "Noviant" }, ...(facets?.authors ?? []).map((a) => ({ value: a.id, label: `${a.name} (${a.count})` }))],
       value: author,
       onChange: setAuthor,
     },
@@ -387,9 +387,9 @@ export function ManageMemory() {
       <section className="mm-explainer" aria-labelledby="mm-explainer-title">
         <span className="ui-icon-well ui-icon-well--accent" aria-hidden="true"><Brain /></span>
         <div className="mm-explainer__text">
-          <h2 id="mm-explainer-title" className="type-heading">What Corely remembers</h2>
+          <h2 id="mm-explainer-title" className="type-heading">What Noviant remembers</h2>
           <p className="type-body">
-            Corely extracts decisions, facts, risks and commitments from connected tools. Corrections you make here are never overwritten.
+            Noviant extracts decisions, facts, risks and commitments from connected tools. Corrections you make here are never overwritten.
           </p>
           {facets && (
             <ul className="mm-explainer__notes">
@@ -450,7 +450,7 @@ export function ManageMemory() {
 
       <div className="mm-toolbar">
         <FilterToolbar
-          search={{ value: searchInput, onChange: setSearchInput, placeholder: "Search what Corely remembers" }}
+          search={{ value: searchInput, onChange: setSearchInput, placeholder: "Search what Noviant remembers" }}
           filters={filters}
           onClearAll={clearFilters}
           actions={
@@ -509,8 +509,8 @@ export function ManageMemory() {
         ) : nothingAtAll ? (
           <EmptyState
             icon={<Brain />}
-            title="Corely doesn't remember anything yet"
-            description="When you connect tools, Corely reads new and changed documents and keeps the decisions, facts, risks and commitments it finds. They appear here for you to review, correct or delete. People can also add memories by hand."
+            title="Noviant doesn't remember anything yet"
+            description="When you connect tools, Noviant reads new and changed documents and keeps the decisions, facts, risks and commitments it finds. They appear here for you to review, correct or delete. People can also add memories by hand."
             action={
               <Link href="/dashboard/sources" className="ui-btn ui-btn--secondary">
                 Connect a tool
@@ -665,7 +665,7 @@ export function ManageMemory() {
               }}
             />
             {sheet.status === "archived" ? (
-              <ListRow icon={ArchiveRestore} tone="green" label="Restore" hint="Corely uses it again" onClick={() => setStatusOf(sheet, "active")} />
+              <ListRow icon={ArchiveRestore} tone="green" label="Restore" hint="Noviant uses it again" onClick={() => setStatusOf(sheet, "active")} />
             ) : (
               <ListRow icon={Archive} tone="slate" label="Archive" hint="Keep it, but stop using it" onClick={() => setStatusOf(sheet, "archived")} />
             )}
@@ -674,7 +674,7 @@ export function ManageMemory() {
                 icon={Eraser}
                 tone="amber"
                 label="Forget this document"
-                hint="Everything Corely learned from it"
+                hint="Everything Noviant learned from it"
                 onClick={() => {
                   const m = sheet;
                   setSheet(null);

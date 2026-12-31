@@ -60,7 +60,7 @@ export const withWeekday = (days: Day[]) =>
 
 /**
  * "Documents indexed · last 7 days": one bar per day (UTC), from GET /api/sources/ingestion.
- * The Vyapar home leads with a sales chart; Corely's equivalent is how much content came in.
+ * The Vyapar home leads with a sales chart; Noviant's equivalent is how much content came in.
  */
 export function IngestionChartPanel() {
   const [days, setDays] = useState<Day[] | null>(null);

@@ -81,7 +81,7 @@ describe("resend", () => {
   it("posts to the Resend API with the right payload", async () => {
     vi.stubEnv("EMAIL_PROVIDER", "resend");
     vi.stubEnv("RESEND_API_KEY", "re_test_key");
-    vi.stubEnv("EMAIL_FROM", "Corely <no-reply@corely.example.test>");
+    vi.stubEnv("EMAIL_FROM", "Noviant <no-reply@corely.example.test>");
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: "email_123" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -93,7 +93,7 @@ describe("resend", () => {
     expect(init.headers.Authorization).toBe("Bearer re_test_key");
     const body = JSON.parse(init.body);
     expect(body).toMatchObject({
-      from: "Corely <no-reply@corely.example.test>",
+      from: "Noviant <no-reply@corely.example.test>",
       to: ["user@example.test"],
       subject: "Hello",
       html: "<p>Hi <b>there</b></p>",
@@ -106,7 +106,7 @@ describe("resend", () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: "1" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     await sendEmail({ to: "user@example.test", subject: "x", html: "x" });
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).from).toBe("Corely <no-reply@corely.example.test>");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).from).toBe("Noviant <no-reply@corely.example.test>");
   });
 
   it("returns the provider error without the API key", async () => {
@@ -143,7 +143,7 @@ describe("resend", () => {
 describe("smtp", () => {
   it("sends through nodemailer and supports the legacy positional signature", async () => {
     vi.stubEnv("SMTP_HOST", "smtp.example.test");
-    vi.stubEnv("EMAIL_FROM", "Corely <no-reply@corely.example.test>");
+    vi.stubEnv("EMAIL_FROM", "Noviant <no-reply@corely.example.test>");
     const sendMail = vi.fn().mockResolvedValue({ messageId: "<abc@smtp>" });
     __setSmtpTransportForTests({ sendMail } as never);
 

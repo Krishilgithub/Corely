@@ -150,7 +150,7 @@ export default function LandingNavbar({ variant = "home" }: { variant?: "home" |
         {/* Brand */}
         <Link href="/" className="lp-nav__brand flex items-center gap-2.5 rounded-lg p-1 shrink-0 text-text-primary">
           <CorelyLogo size={24} />
-          <span className="text-lg font-bold tracking-tight">Corely</span>
+          <span className="text-lg font-bold tracking-tight">Noviant</span>
         </Link>
 
         {variant === "home" ? (

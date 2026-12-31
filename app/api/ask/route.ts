@@ -90,7 +90,7 @@ function pickModel(settings: unknown) {
   return normaliseAnswerModel((settings as { defaultLlm?: unknown } | null)?.defaultLlm);
 }
 
-const SYSTEM_PROMPT = `You are Corely, an AI institutional memory engine for the organization.
+const SYSTEM_PROMPT = `You are Noviant, an AI institutional memory engine for the organization.
 Answer the user's question ONLY from the numbered sources and project memory provided in their message.
 
 CRITICAL INSTRUCTIONS:
@@ -364,7 +364,7 @@ export async function POST(request: NextRequest) {
       return { number, best, docChunks, sourceType, confidence, title, url, referenceDate };
     });
 
-    // Links in the answer may only point at the cited sources (or Corely itself).
+    // Links in the answer may only point at the cited sources (or Noviant itself).
     const allowedHosts = hostsFromUrls([...documents.map((d) => d.url), appUrl()]);
 
     let flaggedPhrases = 0;
@@ -666,6 +666,6 @@ export async function POST(request: NextRequest) {
       failSpan(turnSpan, err);
       turnSpan.end();
     }
-    return errorResponse("Corely couldn't answer right now. Try again in a moment.", 500);
+    return errorResponse("Noviant couldn't answer right now. Try again in a moment.", 500);
   }
 }

@@ -67,7 +67,7 @@ export interface CalendarOption {
 
 /**
  * The calendars on the connected account's calendar list (its own, shared and subscribed ones), for
- * the picker. Free/busy-only calendars are left out: Corely could read no titles or attendees there.
+ * the picker. Free/busy-only calendars are left out: Noviant could read no titles or attendees there.
  */
 export async function listCalendars(source: Parameters<typeof authorizedGoogleClient>[0]): Promise<CalendarOption[]> {
   const auth = await authorizedGoogleClient(source, PRODUCT);

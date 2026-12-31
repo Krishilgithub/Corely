@@ -287,7 +287,7 @@ export default function ProjectsPage() {
       <UrlParamSync name="status" value={filter} onChange={setFilter} values={FILTER_VALUES} defaultValue="all" />
       <PageHeader
         title="Projects"
-        subtitle="Every project in development, with the memory Corely has gathered for each one."
+        subtitle="Every project in development, with the memory Noviant has gathered for each one."
         actions={canManage && (
           <button type="button" className="ui-btn ui-btn--primary" onClick={openNew}>
             <Plus /> New project
@@ -382,7 +382,7 @@ export default function ProjectsPage() {
           <EmptyState
             icon={<FolderKanban />}
             title="No projects yet"
-            description="Create a project, then link its Slack channels, docs and repos. Corely builds the project's memory from them."
+            description="Create a project, then link its Slack channels, docs and repos. Noviant builds the project's memory from them."
             action={canManage && <button type="button" className="ui-btn ui-btn--primary" onClick={openNew}><Plus /> New project</button>}
           />
         </div>

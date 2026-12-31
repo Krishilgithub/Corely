@@ -1,5 +1,5 @@
 /**
- * Job handlers owned by C8 (Corely in Slack and Microsoft Teams). Called once from lib/jobs/handlers.ts.
+ * Job handlers owned by C8 (Noviant in Slack and Microsoft Teams). Called once from lib/jobs/handlers.ts.
  *
  *   bots.slack.answer  answer one Slack question (slash command, @mention, DM)   lib/bots/slack/handler.ts
  *   bots.teams.answer  answer one Teams message (1:1, channel @mention, group)   lib/bots/teams/handler.ts

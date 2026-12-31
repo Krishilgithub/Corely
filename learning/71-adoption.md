@@ -1,6 +1,6 @@
 # 71 · Settings → Adoption
 
-Date: 2026-12-05. From the roadmap's "Later" list: show the buyer that people use Corely, and tell admins which
+Date: 2026-12-05. From the roadmap's "Later" list: show the buyer that people use Noviant, and tell admins which
 sources to add.
 
 ## What we built
@@ -11,7 +11,7 @@ sources to add.
     that appear in answers.
   - **Use by team**: members asking, questions and last question per team; people in two teams count in both,
     people in none are under "No team".
-  - **Questions Corely couldn't answer**: the question before each "nothing found" answer (Ask and bots), grouped
+  - **Questions Noviant couldn't answer**: the question before each "nothing found" answer (Ask and bots), grouped
     by wording, most repeated first.
   - **Knowledge gaps**: words that recur in two or more of those questions, without filler words.
   - **Sources in answers**: how many answers drew on each source (from `chat_messages.sources[].sourceId`), with

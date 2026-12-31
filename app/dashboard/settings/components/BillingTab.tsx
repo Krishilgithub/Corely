@@ -82,7 +82,7 @@ function formatValue(value: number, unit: Meter["unit"]): string {
 
 /**
  * Where each meter's number is listed, for people who may open that page: members (seats), the
- * source list (sources, documents and the text indexed from them), Ask Corely (questions, as on
+ * source list (sources, documents and the text indexed from them), Ask Noviant (questions, as on
  * Home) and Settings → AI (this month's AI spend and budget).
  */
 function meterHref(resource: string, can: (permission: string) => boolean): string | undefined {
@@ -96,7 +96,7 @@ function meterHref(resource: string, can: (permission: string) => boolean): stri
       // The list view has an "Indexed" column per source.
       return can("sources:read") ? "/dashboard/sources?view=list" : undefined;
     case "questions":
-      return "/dashboard/ask-corely";
+      return "/dashboard/ask";
     case "aiSpend":
       // Only sent to people who manage billing or settings, who also see the spend in Settings → AI.
       return "/dashboard/settings/ai";
@@ -246,7 +246,7 @@ export default function BillingTab() {
             <div className="settings-unavailable__text">
               <p className="settings-row-label">Billing isn&apos;t set up yet</p>
               <p className="settings-row-desc">
-                Payments aren&apos;t connected on this Corely deployment, so plans can&apos;t be bought here yet.
+                Payments aren&apos;t connected on this Noviant deployment, so plans can&apos;t be bought here yet.
                 {data.enforced ? " The limits of your current plan still apply." : ""}
               </p>
             </div>
@@ -258,7 +258,7 @@ export default function BillingTab() {
         <div role="alert" className="ui-error-state">
           <span className="ui-error-state__icon" aria-hidden="true"><AlertTriangle size={20} /></span>
           <div className="ui-error-state__text">
-            <p className="type-heading">{plan.readOnly ? "Corely is read-only until payment goes through" : "A payment failed"}</p>
+            <p className="type-heading">{plan.readOnly ? "Noviant is read-only until payment goes through" : "A payment failed"}</p>
             <p className="type-subtitle">
               {plan.readOnly
                 ? "Nothing new can be connected, uploaded, invited or asked. Update the payment method to continue."

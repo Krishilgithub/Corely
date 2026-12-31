@@ -137,8 +137,8 @@ async function questions(ctx: DocumentAccessContext, since: Date, now: Date): Pr
   ]);
   const asked = unanswered.map((m) => ({
     title: m.session.title,
-    detail: "Corely found nothing in your sources for this. Connect or sync the tool that has the answer, or save it to memory.",
-    href: `/dashboard/ask-corely?session=${m.sessionId}`,
+    detail: "Noviant found nothing in your sources for this. Connect or sync the tool that has the answer, or save it to memory.",
+    href: `/dashboard/ask?session=${m.sessionId}`,
     meta: m.createdAt.toISOString().slice(0, 10),
   }));
   return [...mem.map(memoryLink), ...asked].slice(0, PER_SECTION);

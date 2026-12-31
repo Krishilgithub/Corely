@@ -1,5 +1,5 @@
 /**
- * Configuration for Corely inside Slack and Microsoft Teams (C8).
+ * Configuration for Noviant inside Slack and Microsoft Teams (C8).
  *
  * Two layers:
  *  - Deployment (env): the Slack app's signing secret, the Azure Bot's app id/password/tenant.
@@ -64,7 +64,7 @@ export function withBotSettings(workspaceSettings: unknown, next: WorkspaceBotSe
 // ── Slack ────────────────────────────────────────────────────────────────────
 
 /** The slash command the Slack app registers. */
-export const SLACK_SLASH_COMMAND = "/corely";
+export const SLACK_SLASH_COMMAND = "/noviant";
 
 /**
  * Bot scopes the Slack bot needs on top of the connector's read scopes
@@ -107,7 +107,7 @@ export function teamsBotEnv(): TeamsBotEnv | null {
 
 // ── Limits ───────────────────────────────────────────────────────────────────
 
-/** Questions per Corely user per minute through the bots (same as /api/ask). */
+/** Questions per Noviant user per minute through the bots (same as /api/ask). */
 export const BOT_USER_RATE_LIMIT = { limit: 20, windowSec: 60 };
 /** Messages per chat-platform user per minute before identity checks (link spam, floods). */
 export const BOT_EXTERNAL_RATE_LIMIT = { limit: 30, windowSec: 60 };

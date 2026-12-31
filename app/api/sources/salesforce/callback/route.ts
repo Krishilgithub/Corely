@@ -5,7 +5,7 @@
  * identity URLs are checked in requestSalesforceToken), reads who connected and which org, records the
  * ExternalIdentity (org id + user id, email), stores the tokens encrypted with the instance URL, and
  * queues the first sync. Reconnecting updates this user's own source for the same org. Salesforce does
- * not push changes to Corely, so the source polls every 30 minutes.
+ * not push changes to Noviant, so the source polls every 30 minutes.
  */
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";

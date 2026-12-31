@@ -1,8 +1,8 @@
 /**
  * /api/sources/whatsapp/connect — connect a WhatsApp Business (Cloud API) number.
  *
- * GET              → a page explaining what Corely can index (messages from now on: the Cloud API has
- *                    no history) with two ways in: Meta Embedded Signup (when Corely's Meta app is
+ * GET              → a page explaining what Noviant can index (messages from now on: the Cloud API has
+ *                    no history) with two ways in: Meta Embedded Signup (when Noviant's Meta app is
  *                    configured) and a manual form for a System User token.
  * GET ?mode=embedded → starts Embedded Signup (Facebook Login for Business with the WhatsApp
  *                    configuration); app/api/sources/whatsapp/callback finishes it.
@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 
 const PROVIDER = "whatsapp";
 const NO_HISTORY =
-  "WhatsApp's Cloud API has no message history: Corely indexes messages from the moment you connect, as they arrive, plus the template messages Corely sends. Chats are visible only to you until you share the source.";
+  "WhatsApp's Cloud API has no message history: Noviant indexes messages from the moment you connect, as they arrive, plus the template messages Noviant sends. Chats are visible only to you until you share the source.";
 
 function embeddedConfigured(): boolean {
   const app = whatsappMetaApp();
@@ -40,7 +40,7 @@ async function formPage(opts: { error?: string; values?: { phoneNumberId?: strin
     sections.push({
       kind: "links",
       heading: "Connect with Meta",
-      description: "Sign in with Facebook, pick (or create) your WhatsApp Business Account and number. Corely receives a token for that account only.",
+      description: "Sign in with Facebook, pick (or create) your WhatsApp Business Account and number. Noviant receives a token for that account only.",
       links: [{ href: "/api/sources/whatsapp/connect?mode=embedded", label: "Continue with Meta", primary: true }],
     });
   }
@@ -155,8 +155,8 @@ export async function POST(request: NextRequest) {
       intro: NO_HISTORY,
       notices: [
         live
-          ? { tone: "success", text: "Live: Meta will send new messages to Corely as they arrive." }
-          : { tone: "info", text: "One more step: point your Meta app's webhook at Corely so new messages reach it." },
+          ? { tone: "success", text: "Live: Meta will send new messages to Noviant as they arrive." }
+          : { tone: "info", text: "One more step: point your Meta app's webhook at Noviant so new messages reach it." },
       ],
       sections: [
         {
@@ -173,7 +173,7 @@ export async function POST(request: NextRequest) {
               {
                 kind: "details" as const,
                 heading: "Webhook setup",
-                description: `Corely couldn't register its callback automatically${result.webhook.error ? ` (${result.webhook.error})` : ""}. Copy the verify token now: it is shown only here (connect again to see a new one).`,
+                description: `Noviant couldn't register its callback automatically${result.webhook.error ? ` (${result.webhook.error})` : ""}. Copy the verify token now: it is shown only here (connect again to see a new one).`,
                 rows: [
                   { label: "Callback URL", value: result.webhook.callbackUrl, code: true },
                   { label: "Verify token", value: result.webhook.verifyToken, code: true },

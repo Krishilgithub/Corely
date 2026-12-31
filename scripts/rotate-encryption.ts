@@ -10,7 +10,7 @@
  *   - token columns: sources.access_token, sources.refresh_token
  *   - JSON columns that may hold encrypted strings anywhere inside them:
  *     workspaces.settings, users.preferences, sources.config, oauth_states.data
- *     (any string that looks like a Corely ciphertext is re-encrypted in place)
+ *     (any string that looks like a Noviant ciphertext is re-encrypted in place)
  *
  * Dry run by default: it decrypts everything (proving the keys work) and reports
  * what would change. Pass --apply to write. It never prints a secret.

@@ -1,6 +1,6 @@
 /**
  * Demo mode: a workspace filled with Fieldwise, a fictional company (./dataset.ts), for showing
- * Corely end to end on a stage. Nothing in a demo workspace reaches a real tool:
+ * Noviant end to end on a stage. Nothing in a demo workspace reaches a real tool:
  *
  *  - Demo sources hold DEMO_TOKEN instead of OAuth tokens. Their sync (syncDemoSource) feeds the
  *    sample documents through the real ingestion pipeline: a SyncRun, parsing, chunking, access

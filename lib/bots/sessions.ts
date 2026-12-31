@@ -1,5 +1,5 @@
 /**
- * Ask Corely conversations that live in Slack or Teams (ChatSession.channel "slack" | "teams").
+ * Ask Noviant conversations that live in Slack or Teams (ChatSession.channel "slack" | "teams").
  *
  * A thread in the chat tool maps to one conversation PER ASKER: ChatSession.externalThreadId is
  * "<channel id>:<thread ts>" in Slack and the conversation id in Teams. Two people asking in the same

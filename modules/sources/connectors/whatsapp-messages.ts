@@ -1,7 +1,7 @@
 /**
  * WhatsApp message normalisation and grouping (pure functions, no I/O).
  *
- * The Cloud API has no history endpoint: Corely only sees messages from webhooks (incoming messages,
+ * The Cloud API has no history endpoint: Noviant only sees messages from webhooks (incoming messages,
  * and echoes of messages sent from the WhatsApp Business app when coexistence is on) and the ones it
  * sends itself. Each message is stored once in the source's inbox (Source.syncCursor.inbox) and then
  * written into a document per contact per day, one chunk per message with the message's own time.
@@ -24,7 +24,7 @@ export interface WaInboxMessage {
   text: string;
   /** A document attachment to download and read during the sync. */
   media?: { id: string; mimeType?: string | null; filename?: string | null } | null;
-  /** Who sent an outgoing message ("Ana via Corely"). */
+  /** Who sent an outgoing message ("Ana via Noviant"). */
   authorName?: string | null;
 }
 

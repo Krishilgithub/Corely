@@ -143,7 +143,7 @@ export function PickerSheet({
 
 /**
  * The one "Not available yet" note per tab for features people expect but
- * Corely does not have. Non-interactive on purpose: no buttons, no toggles.
+ * Noviant does not have. Non-interactive on purpose: no buttons, no toggles.
  */
 export function NotAvailableCard({ items, note }: { items: string[]; note?: ReactNode }) {
   return (

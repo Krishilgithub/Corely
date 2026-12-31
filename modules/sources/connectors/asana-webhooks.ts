@@ -158,7 +158,7 @@ async function deleteAsanaWebhook(client: ProviderClient, webhookGid: string): P
   return res.ok || res.status === 404;
 }
 
-/** Disconnect clean-up: delete every webhook Corely created for this source. Best effort, never throws. */
+/** Disconnect clean-up: delete every webhook Noviant created for this source. Best effort, never throws. */
 export async function removeAsanaWebhooks(source: { id: string; config: unknown }): Promise<"removed" | "none" | "failed"> {
   const hooks = Object.values(readAsanaHooks(source.config)).filter(h => h.webhookGid);
   if (hooks.length === 0) return "none";

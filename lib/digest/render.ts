@@ -20,7 +20,7 @@ function fmt(d: Date) {
 
 export function digestSubject(d: Digest): string {
   const name = d.workspaceName.replace(/[\r\n]+/g, " ").slice(0, 80);
-  return d.total === 0 ? `Your Corely digest for ${name}: nothing new` : `Your Corely digest for ${name}: ${d.total} item${d.total === 1 ? "" : "s"}`;
+  return d.total === 0 ? `Your Noviant digest for ${name}: nothing new` : `Your Noviant digest for ${name}: ${d.total} item${d.total === 1 ? "" : "s"}`;
 }
 
 export function renderDigestEmail(d: Digest, unsubscribeUrl: string, options: { preview?: boolean } = {}): { subject: string; html: string; text: string } {
@@ -59,13 +59,13 @@ export function renderDigestEmail(d: Digest, unsubscribeUrl: string, options: { 
   }
 
   const settings = appUrl("/dashboard/profile?tab=general#digest");
-  const body = `<p style="color:#3f3f46;margin:0 0 8px;">Here is what changed in <strong>${escapeHtml(d.workspaceName)}</strong> (${escapeHtml(period)}), from what you can see in Corely.</p>
+  const body = `<p style="color:#3f3f46;margin:0 0 8px;">Here is what changed in <strong>${escapeHtml(d.workspaceName)}</strong> (${escapeHtml(period)}), from what you can see in Noviant.</p>
     ${d.total === 0 ? `<p style="color:#71717a;">Nothing new in the sections you follow.</p>` : ""}
     ${htmlSections.join("\n")}
     <p style="color:#a1a1aa;font-size:12px;margin:24px 0 0;">You get this ${options.preview ? "preview because you asked for one" : "digest because it is turned on in your profile"}.
     <a href="${escapeHtml(safeUrl(settings))}" style="color:#71717a;">Change digest settings</a> ·
     <a href="${escapeHtml(safeUrl(unsubscribeUrl))}" style="color:#71717a;">Unsubscribe</a></p>`;
-  const html = renderLayout("Your Corely digest", body);
-  const text = `Your Corely digest: ${d.workspaceName} (${period})\n\n${d.total === 0 ? "Nothing new in the sections you follow.\n\n" : ""}${textSections.join("\n\n")}\n\nChange digest settings: ${safeUrl(settings)}\nUnsubscribe: ${safeUrl(unsubscribeUrl)}\n`;
+  const html = renderLayout("Your Noviant digest", body);
+  const text = `Your Noviant digest: ${d.workspaceName} (${period})\n\n${d.total === 0 ? "Nothing new in the sections you follow.\n\n" : ""}${textSections.join("\n\n")}\n\nChange digest settings: ${safeUrl(settings)}\nUnsubscribe: ${safeUrl(unsubscribeUrl)}\n`;
   return { subject, html, text };
 }

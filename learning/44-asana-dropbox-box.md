@@ -28,7 +28,7 @@ Wave 3b, agent D5. Closes CON-19 for Asana, Dropbox and Box (with their CON-02 A
 | Box | otherwise | `restricted`: connecting person + owner + accepted collaborators of the file and every ancestor (users by login email + Box id, groups `external_group`) |
 | Box | `company` link | adds a `domain` principal for the enterprise's email domain (never for free-mail domains) |
 
-Groups are emitted as `external_group` (they only match once Corely stores group membership, see 23-document-acl.md); a member list we may not read falls back to the owner only (never wider).
+Groups are emitted as `external_group` (they only match once Noviant stores group membership, see 23-document-acl.md); a member list we may not read falls back to the owner only (never wider).
 
 ## Decisions
 
@@ -65,18 +65,18 @@ Manually: set the env vars below, connect from Sources → Add a source, watch t
 ## Still open (needs the owner)
 
 **Asana** — https://app.asana.com/0/my-apps → Create new app.
-- OAuth → Redirect URL: `https://corely.krishilagrawal.dev/api/sources/asana/callback`.
+- OAuth → Redirect URL: `https://noviant.krishilagrawal.dev/api/sources/asana/callback`.
 - Permission scopes: **Full permissions** (connect asks for `default`; override with `ASANA_OAUTH_SCOPES`). Distribution: any workspace.
 - Env: `ASANA_CLIENT_ID`, `ASANA_CLIENT_SECRET`. Webhooks need no console setup (created per project by the sync; `ASANA_WEBHOOKS=false` turns them off).
 
 **Dropbox** — https://www.dropbox.com/developers/apps → Create app → Scoped access → Full Dropbox.
 - Permissions tab: `account_info.read`, `files.metadata.read`, `files.content.read`, `sharing.read` (then Submit).
-- Settings → OAuth 2 Redirect URI: `https://corely.krishilagrawal.dev/api/sources/dropbox/callback`. Webhook URI: `https://corely.krishilagrawal.dev/api/webhooks/dropbox` (add after deploying; Dropbox checks it with a GET challenge).
+- Settings → OAuth 2 Redirect URI: `https://noviant.krishilagrawal.dev/api/sources/dropbox/callback`. Webhook URI: `https://noviant.krishilagrawal.dev/api/webhooks/dropbox` (add after deploying; Dropbox checks it with a GET challenge).
 - Env: `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET` (also the webhook signing secret). Apply for production before 500 linked users. Business teams may need an admin to allow the app.
 
 **Box** — https://app.box.com/developers/console → Create Platform App → Custom App → User Authentication (OAuth 2.0).
-- Configuration → Redirect URI: `https://corely.krishilagrawal.dev/api/sources/box/callback`; Application scopes: **Read all files and folders stored in Box** and **Manage webhooks**.
+- Configuration → Redirect URI: `https://noviant.krishilagrawal.dev/api/sources/box/callback`; Application scopes: **Read all files and folders stored in Box** and **Manage webhooks**.
 - Webhooks → Manage signature keys → generate both → `BOX_WEBHOOK_PRIMARY_KEY`, `BOX_WEBHOOK_SECONDARY_KEY` (`BOX_WEBHOOKS=false` turns them off).
 - Env: `BOX_CLIENT_ID`, `BOX_CLIENT_SECRET`. Enterprises that block unpublished apps must enable it in Admin Console → Apps → Custom Apps Manager.
 
-**Other areas**: the Dropbox GET challenge route needs a `PUBLIC_ROUTES` entry in `app/api/route-auth.test.ts`; `app/api/sources/[sourceId]/route.ts` should call `removeAsanaWebhooks` / `removeBoxWebhooks` on disconnect; the Sources UI (`source-utils.ts` `SYNCABLE_TYPES`/labels, `SourcesMain.tsx` `FIRST_SYNC_ON_CONNECT`, `ConnectedAccounts.tsx`) and `lib/freshness.ts` (`asana_task`, `asana_project`, `asana_status_update`) don't know the new types yet; `lib/document-scope.ts` has no `asana_project` scope type, so Asana documents can't be linked to Corely projects by scope yet. Sharing changes on unchanged Dropbox/Box files apply at the next weekly full re-list (or a Box folder event).
+**Other areas**: the Dropbox GET challenge route needs a `PUBLIC_ROUTES` entry in `app/api/route-auth.test.ts`; `app/api/sources/[sourceId]/route.ts` should call `removeAsanaWebhooks` / `removeBoxWebhooks` on disconnect; the Sources UI (`source-utils.ts` `SYNCABLE_TYPES`/labels, `SourcesMain.tsx` `FIRST_SYNC_ON_CONNECT`, `ConnectedAccounts.tsx`) and `lib/freshness.ts` (`asana_task`, `asana_project`, `asana_status_update`) don't know the new types yet; `lib/document-scope.ts` has no `asana_project` scope type, so Asana documents can't be linked to Noviant projects by scope yet. Sharing changes on unchanged Dropbox/Box files apply at the next weekly full re-list (or a Box folder event).

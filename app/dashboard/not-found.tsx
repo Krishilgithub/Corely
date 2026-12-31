@@ -3,7 +3,7 @@ import { Compass, Home, Search } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export const metadata = {
-  title: "Page not found — Corely",
+  title: "Page not found — Noviant",
 };
 
 export default function DashboardNotFound() {
@@ -19,9 +19,9 @@ export default function DashboardNotFound() {
               <Home aria-hidden="true" />
               Go to dashboard
             </Link>
-            <Link href="/dashboard/ask-corely" className="ui-btn ui-btn--secondary">
+            <Link href="/dashboard/ask" className="ui-btn ui-btn--secondary">
               <Search aria-hidden="true" />
-              Ask Corely
+              Ask Noviant
             </Link>
           </div>
         }

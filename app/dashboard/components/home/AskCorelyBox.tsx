@@ -9,8 +9,8 @@ import { SourceLogo } from "@/components/ui/source-logo";
 import { suggestionSource } from "./ask-suggestions";
 import type { HomeSuggestion } from "../../dashboard-data";
 
-// Home's quick question box (the hero). Submitting opens Ask Corely with the question,
-// which starts a new chat and sends it (see the /dashboard/ask-corely?q= contract).
+// Home's quick question box (the hero). Submitting opens Ask Noviant with the question,
+// which starts a new chat and sends it (see the /dashboard/ask?q= contract).
 export default function AskCorelyBox({
   suggestions,
   sourcesConnected,
@@ -35,7 +35,7 @@ export default function AskCorelyBox({
   const ask = (text: string) => {
     const q = text.trim();
     if (!q || disabled) return;
-    router.push(`/dashboard/ask-corely?q=${encodeURIComponent(q)}`);
+    router.push(`/dashboard/ask?q=${encodeURIComponent(q)}`);
   };
 
   const onSubmit = (e: FormEvent) => {
@@ -51,7 +51,7 @@ export default function AskCorelyBox({
             <span className="ui-icon-well ui-icon-well--sm ui-icon-well--accent" aria-hidden="true">
               <Sparkles />
             </span>
-            Ask Corely
+            Ask Noviant
           </h2>
           <p className="hm-ask-caption">Answers come from your connected sources, with links to where each fact came from.</p>
         </div>
@@ -80,7 +80,7 @@ export default function AskCorelyBox({
           <p id={hintId} className="hm-ask-hint">
             <Info aria-hidden="true" />
             <span>
-              Corely answers only from tools you connect.{" "}
+              Noviant answers only from tools you connect.{" "}
               {canConnectSources ? (
                 <Link href="/dashboard/sources" className="db-inline-link">Connect your first source</Link>
               ) : (
@@ -94,7 +94,7 @@ export default function AskCorelyBox({
               <p id={hintId} className="hm-ask-hint">
                 <Info aria-hidden="true" />
                 <span>
-                  Corely is still indexing your first source, so answers may be empty for a few minutes.{" "}
+                  Noviant is still indexing your first source, so answers may be empty for a few minutes.{" "}
                   <Link href="/dashboard/sources" className="db-inline-link">See progress in Sources</Link>
                 </span>
               </p>

@@ -14,8 +14,8 @@ function targetLabel(t: ForgetTarget) {
 }
 
 /**
- * "Forget everything learned from …" a source or one document: deletes what Corely extracted from it
- * (memories people wrote are kept) and can also stop Corely learning from it again.
+ * "Forget everything learned from …" a source or one document: deletes what Noviant extracted from it
+ * (memories people wrote are kept) and can also stop Noviant learning from it again.
  */
 export function ForgetDialog({ target, onClose, onDone }: { target: ForgetTarget | null; onClose: () => void; onDone: () => void }) {
   const [stopFuture, setStopFuture] = useState(true);
@@ -40,7 +40,7 @@ export function ForgetDialog({ target, onClose, onDone }: { target: ForgetTarget
         json: { ...(isSource ? { sourceId: target.id } : { documentId: target.id }), stopFuture },
       });
       toast.success(`Forgot ${res.deleted.toLocaleString()} ${res.deleted === 1 ? "memory" : "memories"}`, {
-        description: res.stopped ? `Corely won't learn from ${label} again until you resume it.` : undefined,
+        description: res.stopped ? `Noviant won't learn from ${label} again until you resume it.` : undefined,
       });
       onDone();
     } catch (err) {
@@ -58,8 +58,8 @@ export function ForgetDialog({ target, onClose, onDone }: { target: ForgetTarget
       title={`Forget everything learned from ${label}?`}
       description={
         isSource
-          ? `Deletes the ${target.count.toLocaleString()} ${target.count === 1 ? "memory" : "memories"} Corely extracted from ${label}, including corrected ones. Memories people wrote are kept. This can't be undone.`
-          : "Deletes every memory Corely extracted from this document, including corrected ones. Memories people wrote are kept. This can't be undone."
+          ? `Deletes the ${target.count.toLocaleString()} ${target.count === 1 ? "memory" : "memories"} Noviant extracted from ${label}, including corrected ones. Memories people wrote are kept. This can't be undone.`
+          : "Deletes every memory Noviant extracted from this document, including corrected ones. Memories people wrote are kept. This can't be undone."
       }
       footer={
         <>
@@ -79,7 +79,7 @@ export function ForgetDialog({ target, onClose, onDone }: { target: ForgetTarget
             Stop learning from {isSource ? "this source" : "this document"}
           </label>
           <span className="mem-form-hint">
-            Without this, Corely learns from it again the next time it changes. Search and Ask still use its content.
+            Without this, Noviant learns from it again the next time it changes. Search and Ask still use its content.
           </span>
         </div>
         <Switch id="mm-stop-future" checked={stopFuture} onCheckedChange={setStopFuture} disabled={busy} />

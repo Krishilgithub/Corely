@@ -264,7 +264,7 @@ function SignedInDevices() {
       title: s.current ? "Sign out of this device?" : `Sign out ${s.label}?`,
       description: s.current
         ? "You'll go back to the sign-in page."
-        : "That device is signed out right away and has to sign in again to use Corely.",
+        : "That device is signed out right away and has to sign in again to use Noviant.",
       confirmLabel: "Sign out",
       tone: "danger",
     });

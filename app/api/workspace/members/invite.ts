@@ -3,7 +3,7 @@
  * POST /api/teams/members (the Invite dialogs).
  *
  * - A new email creates the account (with a temporary password, emailed) and its membership.
- * - An email that already has a Corely account gets a membership of this workspace instead of a
+ * - An email that already has a Noviant account gets a membership of this workspace instead of a
  *   409: the person keeps their password and sees the workspace in their switcher.
  * - The plan's seat limit is checked first (lib/billing/limits.ts).
  */
@@ -52,8 +52,8 @@ function addedToWorkspaceHtml(input: { name: string; workspaceName: string; logi
       <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto; border: 1px solid #e4e4e7; border-radius: 8px;">
         <h2 style="color: ${brandLight.text};">You've been added to ${ws}</h2>
         <p>Hi ${name},</p>
-        <p>You now have access to the <strong>${ws}</strong> workspace on Corely. Sign in with your usual email and password, then pick the workspace from the switcher at the top of the page.</p>
-        <a href="${loginUrl}" style="display: inline-block; background-color: ${brandLight.fill}; color: ${brandLight.fg}; padding: 10px 20px; text-decoration: none; border-radius: 6px; margin-top: 10px;">Open Corely</a>
+        <p>You now have access to the <strong>${ws}</strong> workspace on Noviant. Sign in with your usual email and password, then pick the workspace from the switcher at the top of the page.</p>
+        <a href="${loginUrl}" style="display: inline-block; background-color: ${brandLight.fill}; color: ${brandLight.fg}; padding: 10px 20px; text-decoration: none; border-radius: 6px; margin-top: 10px;">Open Noviant</a>
       </div>
     `;
 }
@@ -144,7 +144,7 @@ export async function inviteToWorkspace(
     : addedToWorkspaceHtml({ name: userName || input.name, workspaceName: workspace?.name || "a workspace", loginUrl: appUrl("/login") });
   let emailSent = false;
   try {
-    const subject = generatedPassword ? "You've been invited to Corely" : `You've been added to ${workspace?.name || "a Corely workspace"}`;
+    const subject = generatedPassword ? "You've been invited to Noviant" : `You've been added to ${workspace?.name || "a Noviant workspace"}`;
     const res = await sendEmail(userEmail, subject, html);
     emailSent = res.success;
   } catch (err) {

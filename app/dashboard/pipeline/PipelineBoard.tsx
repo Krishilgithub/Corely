@@ -97,7 +97,7 @@ function stagesOf(d: PipelineData): Stage[] {
       value: ask.answers30d,
       label: ask.answers30d === 1 ? "answer, 30 days" : "answers, 30 days",
       note: "Cited, permission-aware",
-      href: "/dashboard/ask-corely",
+      href: "/dashboard/ask",
       live: false,
     },
     {
@@ -240,7 +240,7 @@ export default function PipelineBoard() {
     <div className="pl">
       <PageHeader
         title="Pipeline"
-        description="How knowledge moves through Corely: tools connect and sync, documents are indexed, people ask, Corely remembers and notices, and automations act with approval."
+        description="How knowledge moves through Noviant: tools connect and sync, documents are indexed, people ask, Noviant remembers and notices, and automations act with approval."
         actions={
           <>
             {!demo && data && (
@@ -338,7 +338,7 @@ export default function PipelineBoard() {
               <ul className="pl-questions">
                 {data.questions.map((q) => (
                   <li key={q}>
-                    <Link href={`/dashboard/ask-corely?q=${encodeURIComponent(q)}`} className="pl-question">
+                    <Link href={`/dashboard/ask?q=${encodeURIComponent(q)}`} className="pl-question">
                       <MessageSquare size={14} aria-hidden="true" />
                       <span>{q}</span>
                       <ArrowRight size={14} aria-hidden="true" className="pl-question__go" />
@@ -347,7 +347,7 @@ export default function PipelineBoard() {
                 ))}
               </ul>
             ) : (
-              <Link href="/dashboard/ask-corely" className="pl-question">
+              <Link href="/dashboard/ask" className="pl-question">
                 <MessageSquare size={14} aria-hidden="true" />
                 <span>Ask a question about your connected tools</span>
                 <ArrowRight size={14} aria-hidden="true" className="pl-question__go" />
@@ -362,7 +362,7 @@ export default function PipelineBoard() {
                 {data?.stages.act.pendingApprovals ? <span className="pl-count">{data.stages.act.pendingApprovals}</span> : null}
               </Link>
               <Link href="/dashboard/insights" className="pl-link">
-                <CheckCircle2 size={14} aria-hidden="true" /> Insights Corely noticed
+                <CheckCircle2 size={14} aria-hidden="true" /> Insights Noviant noticed
               </Link>
             </div>
           </section>

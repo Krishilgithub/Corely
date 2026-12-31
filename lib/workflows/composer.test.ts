@@ -12,7 +12,7 @@ const { composeWorkflow, validateCandidate, ComposeError } = await import("./com
 
 const proposal = (over: Record<string, unknown> = {}) => ({
   understood: true,
-  explanation: "Every Friday at 16:00 Corely posts this week's decisions to #leadership.",
+  explanation: "Every Friday at 16:00 Noviant posts this week's decisions to #leadership.",
   title: "Friday decisions",
   desc: "This week's decisions in Slack.",
   icon: "BookOpen",

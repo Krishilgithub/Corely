@@ -1,6 +1,6 @@
 "use client";
 
-/* text-shimmer.tsx from Arc (https://uiarc.dev, MIT). Copied in; Arc tokens mapped to Corely tokens. */
+/* text-shimmer.tsx from Arc (https://uiarc.dev, MIT). Copied in; Arc tokens mapped to Noviant tokens. */
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { AnimatePresence, animate, motion, useInView, useMotionValue, usePageInView, useReducedMotion, useTransform } from "framer-motion";
 import type { AnimationPlaybackControls } from "framer-motion";

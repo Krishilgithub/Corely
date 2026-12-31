@@ -118,7 +118,7 @@ export function checkFileSize(bytes: number | string | null | undefined, limit =
 export function cleanText(text: string): string {
   let out = text.replace(/\u0000/g, "").replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{4,}/g, "\n\n\n").trim();
   if (out.length > MAX_EXTRACTED_CHARS) {
-    out = `${out.slice(0, MAX_EXTRACTED_CHARS)}\n\n[Text truncated: the file is longer than Corely indexes.]`;
+    out = `${out.slice(0, MAX_EXTRACTED_CHARS)}\n\n[Text truncated: the file is longer than Noviant indexes.]`;
   }
   return out;
 }

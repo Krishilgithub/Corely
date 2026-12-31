@@ -11,7 +11,7 @@
  * When EMAIL_PROVIDER is unset it is inferred: RESEND_API_KEY → resend, SMTP settings → smtp,
  * otherwise `log` in development and "not configured" in production.
  *
- * EMAIL_FROM sets the sender (e.g. `Corely <no-reply@corely.krishilagrawal.dev>`).
+ * EMAIL_FROM sets the sender (e.g. `Noviant <no-reply@noviant.krishilagrawal.dev>`).
  * Every template escapes the values it interpolates.
  */
 import nodemailer from "nodemailer";
@@ -68,7 +68,7 @@ function appHost(): string {
   }
 }
 
-/** Wraps body HTML in the shared Corely email layout. `bodyHtml` must already be escaped. */
+/** Wraps body HTML in the shared Noviant email layout. `bodyHtml` must already be escaped. */
 export function renderLayout(title: string, bodyHtml: string): string {
   return `<!doctype html>
 <html><body style="margin:0;padding:24px;background:#fafafa;">
@@ -76,7 +76,7 @@ export function renderLayout(title: string, bodyHtml: string): string {
     <h2 style="margin:0 0 16px;font-size:20px;">${escapeHtml(title)}</h2>
     ${bodyHtml}
     <hr style="border:0;border-top:1px solid #e4e4e7;margin:24px 0;" />
-    <p style="color:#a1a1aa;font-size:12px;margin:0;">Corely · ${escapeHtml(appHost())}</p>
+    <p style="color:#a1a1aa;font-size:12px;margin:0;">Noviant · ${escapeHtml(appHost())}</p>
   </div>
 </body></html>`;
 }
@@ -86,15 +86,15 @@ function button(label: string, href: string): string {
 }
 
 export function passwordResetTemplate(resetLink: string): { subject: string; html: string; text: string } {
-  const subject = "Reset your Corely password";
+  const subject = "Reset your Noviant password";
   const html = renderLayout(
     "Reset your password",
-    `<p>We received a request to reset the password for your Corely account.</p>
+    `<p>We received a request to reset the password for your Noviant account.</p>
     <p>Click the button below to choose a new password. The link expires in 1 hour.</p>
     ${button("Reset password", resetLink)}
     <p style="color:#71717a;font-size:14px;">If you didn't request this, you can safely ignore this email.</p>`,
   );
-  const text = `Reset your Corely password\n\nOpen this link to choose a new password (expires in 1 hour):\n${safeUrl(resetLink)}\n\nIf you didn't request this, you can ignore this email.`;
+  const text = `Reset your Noviant password\n\nOpen this link to choose a new password (expires in 1 hour):\n${safeUrl(resetLink)}\n\nIf you didn't request this, you can ignore this email.`;
   return { subject, html, text };
 }
 
@@ -104,16 +104,16 @@ export function inviteTemplate(opts: {
   link: string;
 }): { subject: string; html: string; text: string } {
   const who = opts.inviterName?.trim() || "A teammate";
-  const where = opts.workspaceName?.trim() || "their Corely workspace";
-  const subject = `You've been invited to ${opts.workspaceName?.trim() || "Corely"}`;
+  const where = opts.workspaceName?.trim() || "their Noviant workspace";
+  const subject = `You've been invited to ${opts.workspaceName?.trim() || "Noviant"}`;
   const html = renderLayout(
-    "You're invited to Corely",
-    `<p>${escapeHtml(who)} invited you to join <strong>${escapeHtml(where)}</strong> on Corely.</p>
+    "You're invited to Noviant",
+    `<p>${escapeHtml(who)} invited you to join <strong>${escapeHtml(where)}</strong> on Noviant.</p>
     <p>Set your password to get started:</p>
     ${button("Accept invite", opts.link)}
     <p style="color:#71717a;font-size:14px;">If you weren't expecting this, you can ignore this email.</p>`,
   );
-  const text = `${who} invited you to join ${where} on Corely.\n\nAccept the invite:\n${safeUrl(opts.link)}`;
+  const text = `${who} invited you to join ${where} on Noviant.\n\nAccept the invite:\n${safeUrl(opts.link)}`;
   return { subject, html, text };
 }
 
@@ -153,8 +153,8 @@ export function resolveProvider(env: Env = process.env): EmailProviderName | nul
 function defaultFrom(env: Env): string {
   if (env.EMAIL_FROM) return env.EMAIL_FROM;
   // Legacy Gmail SMTP must send as the authenticated account.
-  if (!env.SMTP_HOST && env.EMAIL_USER) return `"Corely" <${env.EMAIL_USER}>`;
-  return `Corely <no-reply@${appHost()}>`;
+  if (!env.SMTP_HOST && env.EMAIL_USER) return `"Noviant" <${env.EMAIL_USER}>`;
+  return `Noviant <no-reply@${appHost()}>`;
 }
 
 function maskRecipient(to: string): string {

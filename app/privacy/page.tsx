@@ -2,8 +2,8 @@ import Link from "next/link";
 import SimplePageLayout from "../../components/landing/SimplePageLayout";
 
 export const metadata = {
-  title: "Privacy Policy | Corely",
-  description: "Corely's Privacy Policy.",
+  title: "Privacy Policy | Noviant",
+  description: "Noviant's Privacy Policy.",
 };
 
 export default function PrivacyPage() {
@@ -13,11 +13,11 @@ export default function PrivacyPage() {
       <p>
         We collect information you provide directly to us, such as when you create an account, connect integrations
         (like Slack, GitHub, or Google Drive), upload files, or otherwise communicate with us. When you connect a tool,
-        Corely stores the text of the content it indexes from that tool, along with search embeddings of that text.
+        Noviant stores the text of the content it indexes from that tool, along with search embeddings of that text.
       </p>
       <h2>2. How We Use Your Information</h2>
       <p>
-        We use the information we collect to provide, maintain, and improve our services and to protect Corely and our
+        We use the information we collect to provide, maintain, and improve our services and to protect Noviant and our
         users. Data indexed from your integrations is kept separate per workspace by the application and is not used
         to train AI models.
       </p>

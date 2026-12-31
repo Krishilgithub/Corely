@@ -199,7 +199,7 @@ export default function WorkflowsMain({ workflows, impact, pendingApprovals, per
     <div className="wf-main">
       <PageHeader
         title="Automations"
-        subtitle="Hand repeat work to Corely: briefs, follow-ups and alerts written from what your company knows, on a schedule or when something happens."
+        subtitle="Hand repeat work to Noviant: briefs, follow-ups and alerts written from what your company knows, on a schedule or when something happens."
         actions={
           permissions.manage && (
             <button type="button" className="ui-btn ui-btn--primary" onClick={onNew}>

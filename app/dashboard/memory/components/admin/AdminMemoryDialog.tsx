@@ -14,9 +14,9 @@ const TITLE_MAX = 200;
 const CONTENT_MAX = 5000;
 
 const STATUS_OPTIONS = [
-  { value: "active", label: "In force", description: "Ask Corely uses it" },
+  { value: "active", label: "In force", description: "Ask Noviant uses it" },
   { value: "superseded", label: "Superseded", description: "Replaced by a newer decision; kept as history" },
-  { value: "archived", label: "Archived", description: "Kept, but Corely no longer uses it" },
+  { value: "archived", label: "Archived", description: "Kept, but Noviant no longer uses it" },
 ];
 
 type Errors = { title?: string; content?: string };
@@ -98,7 +98,7 @@ export function AdminMemoryDialog({
     setSaving(true);
     try {
       await apiFetch(`/api/admin/memory/${encodeURIComponent(memory.id)}`, { method: "PATCH", json: payload });
-      toast.success("Memory corrected", { description: "Corely uses your version from now on and won't overwrite it." });
+      toast.success("Memory corrected", { description: "Noviant uses your version from now on and won't overwrite it." });
       onSaved();
     } catch (err) {
       toast.error("Couldn't save this memory", { description: errorMessage(err) });
@@ -148,7 +148,7 @@ export function AdminMemoryDialog({
           <p className="mm-redacted-note">
             <EyeOff size={16} aria-hidden="true" />
             <span>
-              From a document you can&apos;t open. Corely never shows its text to people without access to the document, admins included.
+              From a document you can&apos;t open. Noviant never shows its text to people without access to the document, admins included.
             </span>
           </p>
         ) : (
@@ -205,8 +205,8 @@ export function AdminMemoryDialog({
           <div className="mm-forget-row">
             <span className="mem-form-hint">
               {doc!.extractionOff
-                ? "Corely no longer learns from this document."
-                : "Wrong more than once? Forget what Corely learned from this document."}
+                ? "Noviant no longer learns from this document."
+                : "Wrong more than once? Forget what Noviant learned from this document."}
             </span>
             <button
               type="button"

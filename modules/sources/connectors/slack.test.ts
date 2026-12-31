@@ -104,7 +104,7 @@ describeDb("Slack connector (Postgres, Slack API and embeddings mocked)", () => 
     slack.users = {
       U1: { id: "U1", real_name: "Alice", profile: { display_name: "alice", email: `alice-${fx.tag}@corp.test` } },
       U2: { id: "U2", real_name: "Bob", profile: { display_name: "bob" } },
-      UBOT: { id: "UBOT", is_bot: true, real_name: "Corely" },
+      UBOT: { id: "UBOT", is_bot: true, real_name: "Noviant" },
     };
     const root: SlackMessage = { ts: rootTs, thread_ts: rootTs, reply_count: 1, latest_reply: replyTs, user: "U1", text: "Ship v2 Friday?" };
     slack.history.set("C1", [
@@ -169,7 +169,7 @@ describeDb("Slack connector (Postgres, Slack API and embeddings mocked)", () => 
       "external_user:U2:slack",
     ]);
 
-    // Alice's Slack account is linked to her Corely user by email.
+    // Alice's Slack account is linked to her Noviant user by email.
     const identity = await prisma.externalIdentity.findUnique({ where: { provider_externalId: { provider: "slack", externalId: "U1" } } });
     expect(identity?.userId).toBe(aliceId);
 

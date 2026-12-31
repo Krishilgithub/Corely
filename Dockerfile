@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# Corely (Next.js App Router + Prisma + pgvector). One image, two roles:
+# Noviant (Next.js App Router + Prisma + pgvector). One image, two roles:
 #   web:    docker run --rm -p 3000:3000 --env-file .env corely
 #   worker: docker run --rm --env-file .env corely npm run worker
 # docker-compose.yml runs both. The app needs Postgres with pgvector (DATABASE_URL).

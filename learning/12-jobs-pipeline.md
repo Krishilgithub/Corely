@@ -16,7 +16,7 @@ Wave 1, agent A3. Closes CON-04, CON-07, CON-12, CON-15, AI-11, ENT-25 and the i
 
 ## Decisions
 
-- **Postgres, not Redis/BullMQ.** The data is already in Postgres, Vercel has no long-lived processes, and one less service to secure (ENT-25 flagged unauthenticated Redis). `SKIP LOCKED` gives safe concurrent claiming; at Corely's volume (a few jobs per source per hour) the table is tiny.
+- **Postgres, not Redis/BullMQ.** The data is already in Postgres, Vercel has no long-lived processes, and one less service to secure (ENT-25 flagged unauthenticated Redis). `SKIP LOCKED` gives safe concurrent claiming; at Noviant's volume (a few jobs per source per hour) the table is tiny.
 - **dedupeKey is held only while a job is active**, then cleared. That makes "one sync per source at a time" a unique constraint, and the same key can be queued again later. Enqueueing an active key returns the existing job and pulls it forward if the new request is sooner (manual sync beats a later scheduled one).
 - **The handler owns the SyncRun**, not the connector. That is what closes CON-12: whatever the connector throws (missing token, revoked grant, before its own try), the run is finished as failed and the source shows `error` + message. Transient errors (429/5xx/network) are rethrown for a queue retry; everything else fails the job at once (no point retrying a revoked token 5 times).
 - **Three ways jobs run.** Manual syncs start immediately via `after()` (inline kick); the cron/worker picks up everything else. If the inline run dies, the lock expires and the cron recovers it.
