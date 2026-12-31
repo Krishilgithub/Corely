@@ -1,4 +1,4 @@
-/* ── Corely Insights page ─────────────────────────────────────────
+/* ── Noviant Insights page ─────────────────────────────────────────
    Zinc-first. Colour appears only for priority badges.
    Shared pieces (.ui-btn, .ui-input, .ui-card, .ui-badge, .type-*)
    come from app/globals.css. The page sits inside .db-content.
@@ -509,7 +509,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Ask Corely card */
+/* Ask Noviant card */
 .in-cta-card {
   padding: 20px;
   display: flex;

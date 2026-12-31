@@ -209,7 +209,7 @@
 }
 .db-layout .mem-row-icon { width: 28px; height: 28px; border-radius: 8px; border: 0; }
 
-/* ── Ask Corely ──────────────────────────────────────────────────────── */
+/* ── Ask Noviant ──────────────────────────────────────────────────────── */
 /* "Sources" heading in sentence case; answer actions are quiet until pointed at (ChatGPT, Glean). */
 .db-layout .ac-r-source-label { text-transform: none; letter-spacing: -0.005em; font-size: 13px; color: var(--text-secondary); }
 .db-layout .ac-action-btn.ui-btn { color: var(--text-tertiary); font-weight: 500; font-size: 13px; height: 30px; padding: 0 8px; gap: 6px; }
@@ -249,7 +249,7 @@
 /* ── Page canvas: no double gutters (desktop) ────────────────────────── */
 /* The shell's gutter plus each page's own 24px padding left about 56px empty on each side and a
    36px band under the top bar. One 20px gutter now, and the page starts 20px under the top bar.
-   Vertical padding still totals 30px, which Ask Corely's full-height layout relies on. */
+   Vertical padding still totals 30px, which Ask Noviant's full-height layout relies on. */
 @media (min-width: 1025px) {
   .db-layout { --db-page-gutter: 20px; }
   .db-layout .db-page-wrapper { padding: calc(var(--db-topbar-h) + 20px) var(--db-page-gutter) 10px; }
@@ -257,7 +257,7 @@
   .db-layout .db-content.ac-page { padding: 0; }
 }
 
-/* ── Ask Corely: answer format ───────────────────────────────────────── */
+/* ── Ask Noviant: answer format ───────────────────────────────────────── */
 /* Reading rhythm closer to Claude, ChatGPT and Perplexity: 15px body with 1.65 line height,
    section headings that separate clearly, and lists that breathe. */
 @media (min-width: 1025px) {
@@ -282,7 +282,7 @@
 .db-layout .ac-cite-num { font-size: 11px; color: var(--text-secondary); }
 .db-layout .ac-cite-wrap + .ac-cite-wrap .ac-cite { margin-left: 2px; }
 
-/* ── Ask Corely: sources ─────────────────────────────────────────────── */
+/* ── Ask Noviant: sources ─────────────────────────────────────────────── */
 /* Cards that tell you whether to trust and open them: origin and date, the title, the passage
    that was used, and freshness. White cards with a hairline, not grey wells. */
 .db-layout .ac-r-source-label { font-size: 13px; letter-spacing: -0.005em; text-transform: none; color: var(--text-secondary); font-weight: 600; }

@@ -20,7 +20,7 @@ import { prisma } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { checkRateLimit, rateLimit } from "@/lib/rate-limit";
 
-export const MFA_ISSUER = "Corely";
+export const MFA_ISSUER = "Noviant";
 export const RECOVERY_CODE_COUNT = 10;
 /** Wrong codes allowed per user (and per IP) in VERIFY_WINDOW_SEC before verification is refused. */
 export const MAX_VERIFY_FAILS = 8;

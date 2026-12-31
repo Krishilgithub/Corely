@@ -1,7 +1,7 @@
 # Build status and how to resume
 
 Last updated: 2026-11-30 (after the design pass). Branch: `claude/lucid-brown-fe5vnq` (pushed to GitHub). `master` is production
-(https://corely.krishilagrawal.dev, Vercel); it was last updated by PR #2.
+(https://noviant.krishilagrawal.dev, Vercel); it was last updated by PR #2.
 
 ## Done and committed (each wave reviewed, tests passing)
 
@@ -21,13 +21,13 @@ drops), then `corely_sql_<file>` for every prisma/sql file except 011_pg_cron. R
 production schema with sample data (1,302 tests passed against it). Advisor: only "RLS enabled, no policy" (deny-all
 by design) and `vector` in `public` (pre-existing).
 
-| W5b | Page pass on every screen (Home, Ask Corely, Sources, Memory, Insights, Projects, Teams, Automations, Approvals, Notifications, Settings, Profile, sign-in, public site); deep violet brand from `brand.config.ts` (`npm run theme`) | 61–65, DESIGN.md |
+| W5b | Page pass on every screen (Home, Ask Noviant, Sources, Memory, Insights, Projects, Teams, Automations, Approvals, Notifications, Settings, Profile, sign-in, public site); deep violet brand from `brand.config.ts` (`npm run theme`) | 61–65, DESIGN.md |
 
 All waves are merged on `claude/lucid-brown-fe5vnq`: 1,350 tests pass, `tsc` and `eslint` are clean, `next build` succeeds.
 
 ## Next
 
-1. Deploy: PR to `master` (Vercel builds production from `master`), then check https://corely.krishilagrawal.dev.
+1. Deploy: PR to `master` (Vercel builds production from `master`), then check https://noviant.krishilagrawal.dev.
 2. Owner checklist: `docs/OWNER_CHECKLIST.md` (scheduler choice first: production runs background jobs once a day until pg_cron or Vercel Pro is set up).
 
 ## Local environment

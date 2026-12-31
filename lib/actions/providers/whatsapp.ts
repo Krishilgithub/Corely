@@ -4,7 +4,7 @@
  * Only approved message templates: WhatsApp lets a business start or resume a conversation at any
  * time with an approved template, but free-form messages only within 24 hours of the customer's last
  * message (the "customer service window"). A workflow can't know whether that window is open, so
- * Corely sends templates only; templates are created and approved in WhatsApp Manager. Templates
+ * Noviant sends templates only; templates are created and approved in WhatsApp Manager. Templates
  * with a media header or dynamic button URLs need extra parameters and are refused with a clear
  * message. Needs whatsapp_business_messaging (send) and whatsapp_business_management (read templates).
  * The sent message is added to the contact's chat document. https://developers.facebook.com/docs/whatsapp/cloud-api/guides/send-message-templates
@@ -42,7 +42,7 @@ export function parseTemplateParams(value: unknown): unknown {
     .filter(Boolean);
 }
 
-/** What the body/header of a template needs, or why Corely can't send it. */
+/** What the body/header of a template needs, or why Noviant can't send it. */
 export function templateRequirements(t: WhatsappTemplate): { bodyText: string; headerText: string | null; positional: number; named: string[]; unsupported: string | null } {
   const body = t.components?.find((c) => c.type?.toUpperCase() === "BODY");
   const header = t.components?.find((c) => c.type?.toUpperCase() === "HEADER");
@@ -122,7 +122,7 @@ const sendTemplate = defineAction({
         throw new PermanentActionError(`The template “${i.template}” is ${template.status?.toLowerCase() ?? "not approved"}: only approved templates can be sent.`);
       }
       const req = templateRequirements(template);
-      if (req.unsupported) throw new PermanentActionError(`Corely can't send ${req.unsupported} yet. Use a template with a text-only header and body variables.`);
+      if (req.unsupported) throw new PermanentActionError(`Noviant can't send ${req.unsupported} yet. Use a template with a text-only header and body variables.`);
 
       let parameters: Array<{ type: "text"; text: string; parameter_name?: string }>;
       let rendered: Array<{ name?: string; value: string }>;
@@ -166,7 +166,7 @@ const sendTemplate = defineAction({
         timestamp: Math.floor(Date.now() / 1000),
         type: "template",
         text: text || `[Template ${template.name}]`,
-        authorName: `${ctx.actor.name || ctx.actor.email} via Corely`,
+        authorName: `${ctx.actor.name || ctx.actor.email} via Noviant`,
       };
       await ingestWhatsappMessages(source, [message]).catch((err) =>
         console.error("[WhatsApp action] Could not record the sent message:", err instanceof Error ? err.message : err)

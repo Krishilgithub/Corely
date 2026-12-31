@@ -1,9 +1,9 @@
 /**
  * POST /api/webhooks/intercom — Intercom webhook deliveries for every workspace that installed the
- * Corely app (topics are picked on the app in the Developer Hub).
+ * Noviant app (topics are picked on the app in the Developer Hub).
  *
  * Verified with `X-Hub-Signature` (sha1 HMAC of the raw body with INTERCOM_CLIENT_SECRET) before
- * anything else; the body's app_id selects the Corely sources for that Intercom workspace.
+ * anything else; the body's app_id selects the Noviant sources for that Intercom workspace.
  * `conversation.deleted` removes the documents at once; other conversation topics queue a hinted,
  * debounced sync. Intercom's "ping" (sent when the URL is saved) and unknown topics are acknowledged.
  */

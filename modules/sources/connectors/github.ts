@@ -153,7 +153,7 @@ class OutOfTime extends Error {}
 
 // ── Identity ─────────────────────────────────────────────────────────────────
 
-/** Map the connecting Corely user to their GitHub login (how restricted documents find them). */
+/** Map the connecting Noviant user to their GitHub login (how restricted documents find them). */
 export async function recordGitHubIdentity(userId: string, login: string, email?: string | null): Promise<void> {
   const externalId = githubLoginId(login);
   if (!externalId) return;

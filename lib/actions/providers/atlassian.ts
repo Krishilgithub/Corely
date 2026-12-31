@@ -72,16 +72,16 @@ function availabilityFor(product: AtlassianProduct) {
     const { source, anyConnected } = await findAtlassianSource(workspaceId, actorId, product);
     if (source) return { available: true };
     if (!anyConnected) return { available: false, reason: `Connect ${NAME[product]} first (your own account)`, href: "/dashboard/sources" };
-    return { available: false, reason: `Reconnect ${NAME[product]} to allow Corely to write (${WRITE_SCOPE[product]})`, href: "/dashboard/sources" };
+    return { available: false, reason: `Reconnect ${NAME[product]} to allow Noviant to write (${WRITE_SCOPE[product]})`, href: "/dashboard/sources" };
   };
 }
 
 async function clientFor(ctx: ActionContext, product: AtlassianProduct, site?: string): Promise<AtlassianClient> {
   const { source, anyConnected, siteMatched } = await findAtlassianSource(ctx.workspaceId, ctx.actor.id, product, site);
   if (!source) {
-    if (!anyConnected) throw new PermanentActionError(`Connect your ${NAME[product]} account from Sources first: Corely acts as you.`);
+    if (!anyConnected) throw new PermanentActionError(`Connect your ${NAME[product]} account from Sources first: Noviant acts as you.`);
     if (site && !siteMatched) throw new PermanentActionError(`You have no ${NAME[product]} connection for the site "${site}".`);
-    throw new PermanentActionError(`Corely can't write to ${NAME[product]} yet: reconnect it from Sources to grant ${WRITE_SCOPE[product]}.`);
+    throw new PermanentActionError(`Noviant can't write to ${NAME[product]} yet: reconnect it from Sources to grant ${WRITE_SCOPE[product]}.`);
   }
   try {
     return await atlassianClientForSource(source.id, ctx.fetch ? { fetch: ctx.fetch } : {});

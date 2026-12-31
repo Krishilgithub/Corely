@@ -1,5 +1,5 @@
 /**
- * GET   /api/bots  Corely in Slack and Teams for this workspace: is each bot configured on this
+ * GET   /api/bots  Noviant in Slack and Teams for this workspace: is each bot configured on this
  *                  deployment, is it on here, the URLs/command to register, and whether the caller's
  *                  own Slack/Teams account is linked. Any member (they need it to know how to link).
  * PATCH /api/bots  Turn each bot on/off, choose how Slack channel answers are delivered, connect a
@@ -130,7 +130,7 @@ export async function PATCH(request: NextRequest) {
       workspaceId: user.workspaceId,
       userId: user.id,
       action: "bots.settings_update",
-      details: "Changed Corely in Slack and Teams settings",
+      details: "Changed Noviant in Slack and Teams settings",
       targetType: "workspace",
       targetId: user.workspaceId,
       metadata: {

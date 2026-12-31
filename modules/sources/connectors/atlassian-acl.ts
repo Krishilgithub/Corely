@@ -3,14 +3,14 @@
  *
  * Atlassian permissions are layered: Jira = project "Browse projects" permission, narrowed by an
  * issue security level; Confluence = space "view" permission, narrowed by the view restrictions on
- * the page and every ancestor page. Corely mirrors each layer as a reader set and intersects them:
+ * the page and every ancestor page. Noviant mirrors each layer as a reader set and intersects them:
  *
  *   - A reader set lists Atlassian accounts (accountId, email when the profile shows it) and groups.
- *     Groups are expanded into their members (Corely has no group-membership store, so an
+ *     Groups are expanded into their members (Noviant has no group-membership store, so an
  *     `external_group` principal alone matches nobody yet); a group larger than the cap
  *     (ATLASSIAN_ACL_MAX_USERS, default 1000) is not expanded.
  *   - A space/project whose readers exceed the cap, or include a group that is too big to expand, is
- *     treated as company-wide → `source` (who sees the Corely source decides). This is the
+ *     treated as company-wide → `source` (who sees the Noviant source decides). This is the
  *     documented approximation for "everyone with product access"; smaller audiences are mirrored.
  *   - Page/issue-level restrictions are always mirrored narrowly: unexpanded groups stay as
  *     `external_group` principals (they match once a group store exists) and never widen access.
@@ -140,7 +140,7 @@ export function readerSetKey(set: ReaderSet | null): string {
   return createHash("sha256").update(`${ids}|${[...set.groups].sort().join(",")}|${[...set.unexpandedGroups].sort().join(",")}`).digest("hex").slice(0, 32);
 }
 
-/** Link the connecting person's Atlassian account to their Corely user (document matching). */
+/** Link the connecting person's Atlassian account to their Noviant user (document matching). */
 export async function recordAtlassianIdentity(userId: string, accountId: string, email?: string | null): Promise<void> {
   if (!accountId) return;
   const normalized = email && email.includes("@") ? email.trim().toLowerCase() : null;

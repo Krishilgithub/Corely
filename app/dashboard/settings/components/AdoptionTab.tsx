@@ -19,7 +19,7 @@ const pct = (v: number | null) => (v === null ? "–" : `${Math.round(v * 100)}%
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /**
- * Settings → Adoption (GET /api/adoption): who uses Ask Corely by team, the questions it couldn't
+ * Settings → Adoption (GET /api/adoption): who uses Ask Noviant by team, the questions it couldn't
  * answer, the words that keep coming up in them, and which sources answers draw on.
  */
 export default function AdoptionTab() {
@@ -45,7 +45,7 @@ export default function AdoptionTab() {
   const head = (
     <SettingsSectionHead
       title="Adoption"
-      description="Who asks Corely questions, what it couldn't answer, and which sources the answers come from."
+      description="Who asks Noviant questions, what it couldn't answer, and which sources the answers come from."
     />
   );
 
@@ -159,7 +159,7 @@ export default function AdoptionTab() {
       <div className="ad-grid">
         <div className="ui-card settings-card">
           <div className="settings-card-heading aq-card-head">
-            <p className="settings-row-label">Questions Corely couldn&apos;t answer</p>
+            <p className="settings-row-label">Questions Noviant couldn&apos;t answer</p>
             <p className="settings-row-desc">From conversations shared with the workspace. Private chats are counted, never shown.</p>
           </div>
           {data.unanswered.top.length === 0 ? (

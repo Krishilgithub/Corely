@@ -69,7 +69,7 @@ const SCOPE: Record<
     allDesc: "READMEs, docs, issues, pull requests and releases from every repository the account owns, collaborates on or reaches through its organizations.",
     someTitle: "Only the repositories I choose",
     someDesc: "Index just the repositories you pick below. The list shows up to 1,000 of your most recently updated repositories; search to find one.",
-    empty: "This GitHub account has no repositories Corely can see.",
+    empty: "This GitHub account has no repositories Noviant can see.",
     loadError: "Couldn't load your repositories.",
     ids: "selectedRepos",
   },
@@ -370,7 +370,7 @@ export function SourceSettingsDialog({
       if (on) delete config.memoryExtraction;
       else config.memoryExtraction = "off";
       setSource({ ...source, config });
-      toast.success(on ? `Corely learns from ${source.name} again` : `Learning paused for ${source.name}`, {
+      toast.success(on ? `Noviant learns from ${source.name} again` : `Learning paused for ${source.name}`, {
         description: on
           ? "New and changed content can add memories again. Nothing from the pause is learned after the fact unless it changes."
           : "Search and answers still use this source. Memories already learned stay until you forget them in Memory.",
@@ -427,7 +427,7 @@ export function SourceSettingsDialog({
   const nextSync = source?.nextSyncAt ? new Date(source.nextSyncAt) : null;
   const scheduleCaption =
     schedulePick === "off"
-      ? "Off: Corely syncs this source only when you press Sync now or the tool sends a change."
+      ? "Off: Noviant syncs this source only when you press Sync now or the tool sends a change."
       : source?.status === "syncing"
         ? "Syncing now."
         : !nextSync || nextSync.getTime() <= Date.now()
@@ -443,9 +443,9 @@ export function SourceSettingsDialog({
       title={source ? (setup ? `Set up ${source.name}` : `${source.name} settings`) : "Source settings"}
       description={
         source && setup
-          ? "Choose what Corely indexes, who sees it and what to skip. The first sync starts when you press Start sync, or by itself in a few minutes."
+          ? "Choose what Noviant indexes, who sees it and what to skip. The first sync starts when you press Start sync, or by itself in a few minutes."
           : source
-          ? `Choose who can see this ${typeName} source${scopeKind ? `, which ${scopeLabel} Corely indexes` : ""}${canManage && isSyncable(source.type) ? `${scopeKind ? "," : ""} and how often it syncs` : ""}.`
+          ? `Choose who can see this ${typeName} source${scopeKind ? `, which ${scopeLabel} Noviant indexes` : ""}${canManage && isSyncable(source.type) ? `${scopeKind ? "," : ""} and how often it syncs` : ""}.`
           : undefined
       }
       footer={
@@ -479,7 +479,7 @@ export function SourceSettingsDialog({
             <SourceLogo type={source.type} size={18} tileSize={32} />
             <span className="type-body">{sourceAccount(source)}</span>
             {paused && (
-              <span className="ui-badge ui-badge--warning" title="Corely doesn't learn memories from this source. Search and answers still use it.">
+              <span className="ui-badge ui-badge--warning" title="Noviant doesn't learn memories from this source. Search and answers still use it.">
                 Learning paused
               </span>
             )}
@@ -512,7 +512,7 @@ export function SourceSettingsDialog({
 
           {tab === "rules" && canManage && (
             <fieldset className="src-option-list">
-              <legend className="type-heading src-legend-title">What Corely never indexes</legend>
+              <legend className="type-heading src-legend-title">What Noviant never indexes</legend>
               <p className="type-caption">
                 Items that match are left out of search and answers. Matching items already indexed are removed when you save.
               </p>
@@ -565,7 +565,7 @@ export function SourceSettingsDialog({
             <fieldset className="src-option-list" disabled={!canChangeAccess}>
               <legend className="type-heading src-legend-title">Who can see this source</legend>
               <p className="type-caption">
-                Controls who gets answers from this source in Ask Corely and search.
+                Controls who gets answers from this source in Ask Noviant and search.
                 {source.ownerName && !source.isOwner ? ` Connected by ${source.ownerName}.` : ""}
               </p>
               {!canChangeAccess && (
@@ -644,7 +644,7 @@ export function SourceSettingsDialog({
                   This applies to the whole source. Inside it, items that {typeName} reports as shared with specific people are only
                   shown to those people, matched by their email or a connected account (Profile → Connected accounts). Manage
                   documents shows each item&apos;s access.
-                  {scopeKind ? ` Use the ${SCOPE[scopeKind].tab} tab to choose what Corely indexes.` : ""}
+                  {scopeKind ? ` Use the ${SCOPE[scopeKind].tab} tab to choose what Noviant indexes.` : ""}
                 </p>
               </div>
             </fieldset>
@@ -662,8 +662,8 @@ export function SourceSettingsDialog({
                   </label>
                   <span className="type-caption">
                     {paused
-                      ? "Paused: Corely doesn't add memories from new or changed content here. Search and answers still use it."
-                      : "Corely adds decisions, facts and owners it finds here to the workspace memory, following this source's access."}
+                      ? "Paused: Noviant doesn't add memories from new or changed content here. Search and answers still use it."
+                      : "Noviant adds decisions, facts and owners it finds here to the workspace memory, following this source's access."}
                   </span>
                 </span>
                 <Switch id="src-learning-switch" checked={!paused} disabled={learningSaving} onCheckedChange={(on) => void setLearning(on)} />
@@ -704,7 +704,7 @@ export function SourceSettingsDialog({
 
           {tab === "scope" && scopeKind && scopeText && (
             <fieldset className="src-option-list">
-              <legend className="type-heading src-legend-title">What Corely indexes</legend>
+              <legend className="type-heading src-legend-title">What Noviant indexes</legend>
               {firstSync && (
                 <p className="type-caption">This source hasn&apos;t synced yet. Choose what to index, then save to start the first sync.</p>
               )}
@@ -789,8 +789,8 @@ export function SourceSettingsDialog({
                 <Info aria-hidden="true" />
                 <p>
                   {scopeKind === "sites" || scopeKind === "calendars"
-                    ? `Saving a new choice starts a full sync. Documents from ${scopeLabel} you leave out are removed from Corely.`
-                    : `Saving a new scope starts a sync. Documents already indexed from ${scopeLabel} you leave out stay in Corely until you delete them in Manage documents.`}
+                    ? `Saving a new choice starts a full sync. Documents from ${scopeLabel} you leave out are removed from Noviant.`
+                    : `Saving a new scope starts a sync. Documents already indexed from ${scopeLabel} you leave out stay in Noviant until you delete them in Manage documents.`}
                 </p>
               </div>
             </fieldset>

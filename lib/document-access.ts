@@ -7,7 +7,7 @@
  *   document_access      (document_id, principal_type, principal_id, provider)
  *                        principal_type: email | domain | external_user | external_group | anyone_in_workspace
  *
- * A Corely user holds these principals (getUserPrincipals):
+ * A Noviant user holds these principals (getUserPrincipals):
  *   - email:          their login email, plus every email on their ExternalIdentity rows (OAuth accounts
  *                     they connected, and alternate work emails they verified with a code: provider "email")
  *   - domain:         the domain of each of those emails
@@ -124,7 +124,7 @@ export function derivePrincipals(
   return { userId, emails: [...emails], domains: [...domains], externalUsers: [...externalUsers.values()] };
 }
 
-/** The principals a Corely user holds: their email, its domain and their connected accounts. */
+/** The principals a Noviant user holds: their email, its domain and their connected accounts. */
 export async function getUserPrincipals(userId: string): Promise<UserPrincipals> {
   const user = await prisma.user.findUnique({
     where: { id: userId },

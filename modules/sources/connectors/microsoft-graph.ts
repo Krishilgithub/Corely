@@ -10,7 +10,7 @@
  *    (lib/retry withRetry: 429/5xx, Retry-After honoured), one token refresh on 401, @odata.nextLink
  *    paging, delta paging (@odata.deltaLink) and JSON $batch (20 requests per call).
  *  - Errors: MicrosoftReconnectError (grant gone), MicrosoftConfigError (no app on this server),
- *    MicrosoftAdminConsentError (a tenant admin must approve Corely), GraphError (anything else).
+ *    MicrosoftAdminConsentError (a tenant admin must approve Noviant), GraphError (anything else).
  */
 import { createHash, randomBytes } from "node:crypto";
 import type { Prisma, Source } from "@prisma/client";
@@ -137,7 +137,7 @@ export class MicrosoftConfigError extends Error {
 export class MicrosoftReconnectError extends Error {
   constructor(label: string, detail?: string) {
     super(
-      `Reconnect Microsoft 365: Corely's access to ${label} was revoked or has expired${detail ? ` (${detail})` : ""}. ` +
+      `Reconnect Microsoft 365: Noviant's access to ${label} was revoked or has expired${detail ? ` (${detail})` : ""}. ` +
         `Open Sources and reconnect ${label} to resume syncing.`
     );
     this.name = "MicrosoftReconnectError";
@@ -145,9 +145,9 @@ export class MicrosoftReconnectError extends Error {
 }
 
 export const ADMIN_CONSENT_MESSAGE =
-  "Ask your Microsoft 365 admin to approve Corely: reading Teams channel messages needs permissions " +
+  "Ask your Microsoft 365 admin to approve Noviant: reading Teams channel messages needs permissions " +
   "(ChannelMessage.Read.All, ChannelMember.Read.All, TeamMember.Read.All) that only a tenant admin can grant. " +
-  "After they approve it (Microsoft Entra admin center → Enterprise applications → Corely → Permissions → Grant admin consent), reconnect Teams.";
+  "After they approve it (Microsoft Entra admin center → Enterprise applications → Noviant → Permissions → Grant admin consent), reconnect Teams.";
 
 /** The tenant has not granted the admin-only permissions this needs. */
 export class MicrosoftAdminConsentError extends Error {
@@ -245,7 +245,7 @@ export function buildAuthorizeUrl(input: {
   return url.toString();
 }
 
-/** Admin-consent URL (v2 endpoint) a tenant admin opens to approve Corely for the whole organization. */
+/** Admin-consent URL (v2 endpoint) a tenant admin opens to approve Noviant for the whole organization. */
 export function buildAdminConsentUrl(input: { clientId: string; redirectUri: string; state: string; tenant?: string | null }): string {
   const tenant = input.tenant && /^[\w.-]{1,100}$/.test(input.tenant) ? input.tenant : "organizations";
   const url = new URL(`${LOGIN_BASE}/${tenant}/v2.0/adminconsent`);
@@ -705,11 +705,11 @@ export function accountEmail(account: Pick<MicrosoftAccount, "mail" | "userPrinc
 }
 
 /**
- * Record that this Corely user is this Entra user (provider "microsoft", id = Entra object id), how
- * restricted documents are matched to Corely users. The email is stored only when it is proven: it
- * equals the Corely account's own email, or the ID token says the domain owner verified it
+ * Record that this Noviant user is this Entra user (provider "microsoft", id = Entra object id), how
+ * restricted documents are matched to Noviant users. The email is stored only when it is proven: it
+ * equals the Noviant account's own email, or the ID token says the domain owner verified it
  * (`xms_edov`, an optional claim). A multi-tenant app must not trust `mail` otherwise: any tenant
- * admin can set any address on their users. An identity owned by another Corely user is not moved.
+ * admin can set any address on their users. An identity owned by another Noviant user is not moved.
  */
 export async function upsertMicrosoftIdentity(
   userId: string,
@@ -726,7 +726,7 @@ export async function upsertMicrosoftIdentity(
     return "created";
   }
   if (existing.userId !== userId) {
-    console.warn("[Microsoft] This Microsoft account is already linked to another Corely user; identity not changed.");
+    console.warn("[Microsoft] This Microsoft account is already linked to another Noviant user; identity not changed.");
     return "conflict";
   }
   if (email && existing.email !== email) {

@@ -47,7 +47,7 @@ export function MemoryStatsGrid({ stats, loading, links = {} }: { stats: MemoryS
         icon={<FileSearch />}
         label="From documents"
         value={value(stats?.extracted)}
-        note="Found by Corely"
+        note="Found by Noviant"
         href={links.extracted}
         loading={loading}
       />

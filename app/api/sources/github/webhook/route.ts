@@ -3,8 +3,8 @@
  *
  * GET  /api/sources/github/webhook?sourceId=…  → the payload URL, secret and events to enter in GitHub
  *      (repository or organization → Settings → Webhooks → Add webhook, content type application/json),
- *      plus which repositories already have a webhook Corely created itself.
- * POST /api/sources/github/webhook?sourceId=…  body { "action": "rotate" } → new secret. Webhooks Corely
+ *      plus which repositories already have a webhook Noviant created itself.
+ * POST /api/sources/github/webhook?sourceId=…  body { "action": "rotate" } → new secret. Webhooks Noviant
  *      created are updated on the next sync (queued now); webhooks added by hand must be edited.
  *
  * Only someone who may manage the source (its owner or a source admin, with sources:write).

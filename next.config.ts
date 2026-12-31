@@ -1,9 +1,11 @@
 import type { NextConfig } from "next";
+import { appUrl } from "./lib/app-url";
+import { renameRedirects } from "./lib/rename-redirects";
 
 const isDev = process.env.NODE_ENV !== "production";
 
 /**
- * Content Security Policy. Everything Corely's pages load comes from this origin:
+ * Content Security Policy. Everything Noviant's pages load comes from this origin:
  * fonts are self-hosted by next/font, connectors are called from the server, and
  * OAuth sign-in is a full-page redirect (not a fetch or a frame).
  *
@@ -11,7 +13,7 @@ const isDev = process.env.NODE_ENV !== "production";
  *   the inline scripts Next.js streams with each page (a nonce would force every page
  *   to render dynamically). Dev also needs 'unsafe-eval' for React Refresh.
  * - img-src allows https: for profile pictures and logos hosted elsewhere.
- * - frame-ancestors 'none' stops other sites framing Corely (clickjacking).
+ * - frame-ancestors 'none' stops other sites framing Noviant (clickjacking).
  * When adding a third-party script, frame or API called from the browser (e.g. Stripe.js),
  * add its host to the matching directive here.
  */
@@ -58,6 +60,9 @@ const nextConfig: NextConfig = {
   // Back/forward and repeat visits within these windows reuse the page the browser already has
   // (each page still fetches its data on mount, so nothing shown is older than that fetch).
   experimental: { staleTimes: { dynamic: 30, static: 300 } },
+  async redirects() {
+    return renameRedirects(appUrl());
+  },
   async headers() {
     // Logos and app icons change only when the brand changes (npm run theme): let browsers keep them
     // for a day and refresh in the background for a week. /_next/static is already immutable.

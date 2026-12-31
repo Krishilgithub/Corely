@@ -10,9 +10,9 @@
  *                       earlier private answer in the conversation, channel not shared with
  *                       another organisation, and the workspace allows channel answers);
  *                       otherwise ephemerally, in the thread, to the asker only.
- *   /corely           → same rule: a channel message (its thread continues the conversation)
+ *   /noviant           → same rule: a channel message (its thread continues the conversation)
  *                       or an ephemeral reply through the command's response_url.
- * Unknown askers get a private "link your Corely account" message instead.
+ * Unknown askers get a private "link your Noviant account" message instead.
  */
 import { prisma } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
@@ -57,13 +57,13 @@ export function buildSlackAskPayload(input: Omit<SlackAskPayload, "questionEnc" 
 }
 
 export const SLACK_HELP_TEXT =
-  "Ask me anything about your company's connected tools, e.g. `/corely what did we decide about the pricing page?` or mention @Corely in a thread. Answers use your own Corely access.";
+  "Ask me anything about your company's connected tools, e.g. `/noviant what did we decide about the pricing page?` or mention @Noviant in a thread. Answers use your own Noviant access.";
 export const SLACK_NOT_CONNECTED_TEXT =
-  "This Slack workspace isn't connected to a Corely workspace (or Corely in Slack is turned off). A Corely admin can connect Slack on the Sources page.";
-export const SLACK_ERROR_TEXT = "Corely couldn't answer right now. Try again in a moment.";
+  "This Slack workspace isn't connected to a Noviant workspace (or Noviant in Slack is turned off). A Noviant admin can connect Slack on the Sources page.";
+export const SLACK_ERROR_TEXT = "Noviant couldn't answer right now. Try again in a moment.";
 export const SLACK_PRIVATE_SOURCES_NOTE =
-  "Only you can see this answer: it uses sources that not everyone in this channel can see in Corely.";
-export const SLACK_PRIVATE_POLICY_NOTE = "Only you can see this answer: this workspace keeps Corely's channel answers private.";
+  "Only you can see this answer: it uses sources that not everyone in this channel can see in Noviant.";
+export const SLACK_PRIVATE_POLICY_NOTE = "Only you can see this answer: this workspace keeps Noviant's channel answers private.";
 
 interface CandidateSource {
   id: string;
@@ -172,8 +172,8 @@ export async function handleSlackAsk(payload: SlackAskPayload, deps: SlackHandle
         payload,
         token,
         renderSlackNotice(
-          "Connect your Corely account to ask Corely in Slack. Answers use your own Corely access, so Corely needs to know who you are. The link works once and expires in 15 minutes; don't share it.",
-          { label: "Connect your Corely account", url: appUrl(linkPath(linkToken)), style: "primary" }
+          "Connect your Noviant account to ask Noviant in Slack. Answers use your own Noviant access, so Noviant needs to know who you are. The link works once and expires in 15 minutes; don't share it.",
+          { label: "Connect your Noviant account", url: appUrl(linkPath(linkToken)), style: "primary" }
         )
       );
       return { delivery: "link_prompt" };

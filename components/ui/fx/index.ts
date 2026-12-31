@@ -1,5 +1,5 @@
 /**
- * Corely motion & effects kit (Wave 5). Every effect uses design tokens from
+ * Noviant motion & effects kit (Wave 5). Every effect uses design tokens from
  * app/globals.css and honours prefers-reduced-motion. Use sparingly: one hero
  * effect (GlowBorder / AuroraBackground / GradientText) per page.
  */

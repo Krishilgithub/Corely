@@ -82,7 +82,7 @@ export interface SlackSourceRef {
 export interface SlackEventContext {
   envelope: SlackEventEnvelope;
   event: SlackEvent;
-  /** Corely sources connected to the Slack workspace the event came from (may be empty). */
+  /** Noviant sources connected to the Slack workspace the event came from (may be empty). */
   sources: SlackSourceRef[];
   /** X-Slack-Retry-Num: set when Slack is re-delivering an event it thinks we missed. */
   retryNum: number | null;
@@ -122,7 +122,7 @@ function teamIdsOf(envelope: SlackEventEnvelope): string[] {
   return [...ids];
 }
 
-/** Corely Slack sources connected to these Slack team ids (Source.config.teamId). */
+/** Noviant Slack sources connected to these Slack team ids (Source.config.teamId). */
 export async function sourcesForTeams(teamIds: string[]): Promise<SlackSourceRef[]> {
   if (teamIds.length === 0) return [];
   return prisma.source.findMany({
@@ -135,7 +135,7 @@ let defaultsRegistered = false;
 
 async function ensureDefaultHandlers() {
   if (defaultsRegistered) return;
-  // Wave 3 (C8): Corely answering @mentions and DMs in Slack (lib/bots/slack/events.ts).
+  // Wave 3 (C8): Noviant answering @mentions and DMs in Slack (lib/bots/slack/events.ts).
   const { registerSlackBotEventHandlers } = await import("@/lib/bots/slack/events");
   defaultsRegistered = true;
   onSlackEvent("*", "corely.indexing", indexingHandler);

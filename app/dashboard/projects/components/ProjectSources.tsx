@@ -111,7 +111,7 @@ export default function ProjectSources({ projectId, links, canManage, onChanged 
   const unlink = async (link: ProjectLink) => {
     const ok = await confirm({
       title: `Unlink ${link.scopeName}?`,
-      description: "Documents that only belong to the project through this link leave the project, and Corely stops adding new ones from it. Nothing is deleted from the source.",
+      description: "Documents that only belong to the project through this link leave the project, and Noviant stops adding new ones from it. Nothing is deleted from the source.",
       confirmLabel: "Unlink",
       tone: "danger",
     });
@@ -171,7 +171,7 @@ export default function ProjectSources({ projectId, links, canManage, onChanged 
             compact
             icon={<Link2 />}
             title="No sources linked yet"
-            description="Link the project's Slack channels, Notion pages, Drive folders, repos or Linear teams. Corely also finds documents that mention the project by name."
+            description="Link the project's Slack channels, Notion pages, Drive folders, repos or Linear teams. Noviant also finds documents that mention the project by name."
             action={canManage && <button type="button" className="ui-btn ui-btn--primary" onClick={() => setLinkOpen(true)}><Plus /> Link sources</button>}
           />
         ) : (
@@ -201,7 +201,7 @@ export default function ProjectSources({ projectId, links, canManage, onChanged 
         <div className="ui-card-header pj-wrap">
           <div>
             <div className="type-heading">Documents</div>
-            <div className="type-caption">What Corely counts as part of this project, and how it knows.</div>
+            <div className="type-caption">What Noviant counts as part of this project, and how it knows.</div>
           </div>
           <FilterToolbar
             search={{ value: query, onChange: setQuery, placeholder: "Search titles" }}
@@ -236,8 +236,8 @@ export default function ProjectSources({ projectId, links, canManage, onChanged 
               status === "suggested"
                 ? "Documents that mention the project by name show up here for you to confirm."
                 : status === "rejected"
-                  ? "Documents you remove from the project stay here, so Corely does not add them back."
-                  : "Link a source, or give the project a key and other names so Corely can find its documents."
+                  ? "Documents you remove from the project stay here, so Noviant does not add them back."
+                  : "Link a source, or give the project a key and other names so Noviant can find its documents."
             }
           />
         ) : (

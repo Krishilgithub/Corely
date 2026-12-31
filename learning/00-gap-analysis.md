@@ -16,4 +16,4 @@
 Re-run the audit scripts against a new commit and diff the JSON. The gap IDs (CON-*, AI-*, ENT-*, UI-*) are stable references used across commits and PRs.
 
 ## Still open
-The scope question (large enterprises vs 50–1,000 employees; whether Corely takes actions in other tools) was decided by the owner on 2026-11-29: build everything, including actions.
+The scope question (large enterprises vs 50–1,000 employees; whether Noviant takes actions in other tools) was decided by the owner on 2026-11-29: build everything, including actions.

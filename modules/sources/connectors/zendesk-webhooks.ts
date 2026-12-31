@@ -3,7 +3,7 @@
  *
  * Signature: `X-Zendesk-Webhook-Signature` = base64(HMAC-SHA256(signing secret, timestamp + raw body)),
  * with the timestamp from `X-Zendesk-Webhook-Signature-Timestamp`. Each webhook has its own signing
- * secret; Corely creates its webhooks through the API on the first sync (needs a Zendesk admin) and
+ * secret; Noviant creates its webhooks through the API on the first sync (needs a Zendesk admin) and
  * stores their secrets encrypted in Source.config.webhook. The endpoint URL carries the source id
  * (`/api/webhooks/zendesk?source=<id>`): it only selects which stored secrets to try.
  *
@@ -126,7 +126,7 @@ async function signingSecret(client: ZendeskClient, webhookId: string): Promise<
 }
 
 /**
- * Create Corely's webhooks and ticket trigger in the account (needs a Zendesk admin). Returns the
+ * Create Noviant's webhooks and ticket trigger in the account (needs a Zendesk admin). Returns the
  * state to store; failures are recorded (status "unavailable") and the scheduled sync keeps working.
  */
 export async function ensureZendeskWebhooks(client: ZendeskClient, sourceId: string, current: ZendeskWebhookState | null, now = Date.now()): Promise<ZendeskWebhookState | null> {
@@ -137,7 +137,7 @@ export async function ensureZendeskWebhooks(client: ZendeskClient, sourceId: str
   try {
     const tickets = await client.post<{ webhook?: { id?: string } }>("/api/v2/webhooks", {
       webhook: {
-        name: `Corely sync (tickets) ${sourceId.slice(0, 8)}`,
+        name: `Noviant sync (tickets) ${sourceId.slice(0, 8)}`,
         endpoint,
         http_method: "POST",
         request_format: "json",
@@ -160,8 +160,8 @@ export async function ensureZendeskWebhooks(client: ZendeskClient, sourceId: str
     }
     const trigger = await client.post<{ trigger?: { id?: number | string } }>("/api/v2/triggers", {
       trigger: {
-        title: "Corely: keep tickets in sync",
-        description: "Tells Corely when a ticket changes so answers stay current. Created by the Corely Zendesk connection.",
+        title: "Noviant: keep tickets in sync",
+        description: "Tells Noviant when a ticket changes so answers stay current. Created by the Noviant Zendesk connection.",
         ...(categoryId ? { category_id: categoryId } : {}),
         conditions: {
           all: [],
@@ -178,7 +178,7 @@ export async function ensureZendeskWebhooks(client: ZendeskClient, sourceId: str
     try {
       const articles = await client.post<{ webhook?: { id?: string } }>("/api/v2/webhooks", {
         webhook: {
-          name: `Corely sync (articles) ${sourceId.slice(0, 8)}`,
+          name: `Noviant sync (articles) ${sourceId.slice(0, 8)}`,
           endpoint,
           http_method: "POST",
           request_format: "json",
@@ -205,14 +205,14 @@ export async function ensureZendeskWebhooks(client: ZendeskClient, sourceId: str
     const status = err instanceof HttpError ? err.status : null;
     const error =
       status === 403 || status === 401
-        ? "Live updates need a Zendesk admin to connect: Corely syncs on a schedule instead."
-        : `Live updates could not be set up (${err instanceof Error ? err.message.slice(0, 160) : "unknown error"}); Corely syncs on a schedule instead.`;
+        ? "Live updates need a Zendesk admin to connect: Noviant syncs on a schedule instead."
+        : `Live updates could not be set up (${err instanceof Error ? err.message.slice(0, 160) : "unknown error"}); Noviant syncs on a schedule instead.`;
     return { status: "unavailable", error, checkedAt: new Date(now).toISOString() };
   }
 }
 
 /**
- * Remove the ticket trigger and the webhooks Corely created in the Zendesk account, for when the
+ * Remove the ticket trigger and the webhooks Noviant created in the Zendesk account, for when the
  * source is disconnected (DELETE /api/sources/:id). Best effort and never throws: 404 means already
  * gone. Run it before the source row (and its tokens) is deleted.
  */

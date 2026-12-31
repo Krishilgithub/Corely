@@ -306,7 +306,7 @@ export default function Catalogue() {
                     <td className="cat-col-audience">
                       <span className="agx-cell-text cat-muted-text">{r.audience}</span>
                     </td>
-                    <td className="agx-col-tools">{r.tools.length ? <LogoRow types={r.tools} /> : <span className="agx-cell-sub">Corely only</span>}</td>
+                    <td className="agx-col-tools">{r.tools.length ? <LogoRow types={r.tools} /> : <span className="agx-cell-sub">Noviant only</span>}</td>
                     <td className="agx-col-runs">
                       <span className="agx-cell-text tabular">{r.runs30d.toLocaleString()}</span>
                       <span className="agx-cell-sub">

@@ -30,10 +30,10 @@ export default function FooterSection() {
           <div className="col-span-2">
             <div className="flex items-center gap-2.5 mb-5 text-text-primary">
               <CorelyLogo size={24} />
-              <span className="text-lg font-bold tracking-tight">Corely</span>
+              <span className="text-lg font-bold tracking-tight">Noviant</span>
             </div>
             <p className="text-sm leading-relaxed text-text-secondary max-w-sm mb-4">
-              Corely connects your team&apos;s tools and answers questions about them, with citations to the source.
+              Noviant connects your team&apos;s tools and answers questions about them, with citations to the source.
             </p>
             <p className="text-sm text-text-secondary">
               Contact: <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-text-primary underline-offset-4 hover:underline max-[1024px]:inline-block max-[1024px]:py-2.5">{CONTACT_EMAIL}</a>
@@ -75,12 +75,12 @@ export default function FooterSection() {
 
         <div className="pt-8 border-t border-hairline">
           <p className="text-sm text-text-tertiary">
-            © {new Date().getFullYear()} Corely. All rights reserved.
+            © {new Date().getFullYear()} Noviant. All rights reserved.
           </p>
         </div>
       </div>
 
-      {/* The wordmark, rising over a globe of the tools Corely connects to */}
+      {/* The wordmark, rising over a globe of the tools Noviant connects to */}
       <div className="lp-globe relative mx-auto mt-4 h-[180px] max-w-[1320px] overflow-hidden sm:h-[300px]" aria-hidden="true">
         <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none">
           {[1, 0.86, 0.72].map((r) => (
@@ -96,7 +96,7 @@ export default function FooterSection() {
             <ConnectorMark type={c.type} name={c.name} size={13} tileSize={26} />
           </span>
         ))}
-        <span className="lp-globe__word">Corely</span>
+        <span className="lp-globe__word">Noviant</span>
       </div>
     </footer>
   );

@@ -22,7 +22,7 @@ export default function ClosingSection() {
           Ask your first question in a few minutes
         </motion.h2>
         <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-white/75 sm:text-lg">
-          Create a workspace, connect one tool and ask Corely about it. Every answer comes with the sources it used.
+          Create a workspace, connect one tool and ask Noviant about it. Every answer comes with the sources it used.
         </p>
         <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link href="/signup" className="lp-btn lp-btn--light group w-full sm:w-auto">

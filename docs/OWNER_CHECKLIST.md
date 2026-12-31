@@ -5,9 +5,35 @@ The list is built from the "Still open" sections of every `learning/*.md` and a 
 `app/`, `lib/`, `modules/`, `scripts/` and `workers/`. No values are written here. Never paste a secret into this file
 or into git.
 
-Production URL: `https://corely.krishilagrawal.dev`. Below, `<app>` means that URL; it is the value of
+Production URL: `https://noviant.krishilagrawal.dev`. Below, `<app>` means that URL; it is the value of
 `NEXT_PUBLIC_APP_URL`. Supabase project: `gokycdqcfvczsdjsnwqr`.
 What the system does is explained in [../DESIGN.md](../DESIGN.md).
+
+---
+
+## 0. Move to noviant.krishilagrawal.dev
+
+The product was renamed from Corely to Noviant. The old addresses, `corely.krishilagrawal.dev` and
+`corely-khaki.vercel.app`, **must stay connected to the Vercel project**: after the switch their pages redirect to the
+new address, and their `/api` routes keep answering the webhooks and callbacks that are already registered. Do these in
+order; nothing moves until step 4.
+
+1. [ ] **Domain.** Vercel → the project → Settings → Domains → add `noviant.krishilagrawal.dev` (Production). In
+   Cloudflare, add a CNAME named `noviant` with the target Vercel shows, set to DNS only.
+2. [ ] **Redirect URIs.** In each OAuth app you use (section 3), **add** the same callback path on the new domain. Keep
+   the old one next to it until step 4 is done (GitHub OAuth apps accept up to 10). If a provider allows only one,
+   change it at step 4.
+3. [ ] **Slack.** Add the slash command `/noviant` (section 3), and rename the app and its bot user to Noviant.
+4. [ ] **Switch.** Set `NEXT_PUBLIC_APP_URL=https://noviant.krishilagrawal.dev` for Production in Vercel, then
+   redeploy. Until then the app keeps using the address set there today. Everyone signs in once more, because the session cookie belongs to the old address.
+5. [ ] **Email.** `EMAIL_FROM` still says what it said before. To send from the new domain, verify it in Resend first,
+   then set `EMAIL_FROM` to `Noviant <no-reply@noviant.krishilagrawal.dev>`. If `EMAIL_FROM` is not set, the
+   sender follows the app URL, so set it before step 4 or email stops.
+6. [ ] **Contact address.** The site shows `support@krishilagrawal.dev`, which has no mailbox yet. Turn on Cloudflare
+   Email Routing for `krishilagrawal.dev` and forward it to your inbox.
+7. [ ] **If you use them:** Turnstile (add the new hostname to the widget), Gmail push (create a push subscription for the new
+   endpoint, or set `GMAIL_PUBSUB_AUDIENCE` to the old one), Drive push (verify the new domain in Search Console),
+   the Azure Bot messaging endpoint, and customers' SSO and SCIM settings (their URLs contain the domain).
 
 ---
 
@@ -59,7 +85,7 @@ doesn't work without the variable. All variables are read on the server unless t
 | `ENCRYPTION_KEYS` | **Required** (or legacy `ENCRYPTION_KEY`) | The AES-GCM keyring for stored secrets. Without it, connectors, MFA and SSO break. |
 | `ENCRYPTION_KEY` | Transitional | The legacy passphrase. Keep it until `rotate-encryption.ts --apply` has run. |
 | `CRON_SECRET` | **Required** | Bearer secret for `/api/cron/run`. Without it, scheduled syncs, digests, workflows, retention and billing reconcile never run. |
-| `NEXT_PUBLIC_APP_URL` | Recommended | The public base URL for OAuth redirect URIs, webhooks, email links and SSO/SCIM URLs. Defaults to `https://corely.krishilagrawal.dev`. Set it per environment (Preview, local). |
+| `NEXT_PUBLIC_APP_URL` | Recommended | The public base URL for OAuth redirect URIs, webhooks, email links and SSO/SCIM URLs. Defaults to `https://noviant.krishilagrawal.dev`. Set it per environment (Preview, local). |
 | `NEXT_PUBLIC_SUPABASE_URL` | Optional | Together with the service role key, stores exports in the Supabase bucket `exports`. Without them, exports are kept in the database up to 8 MB. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional (secret) | Server only. Bypasses RLS: never expose it to the browser. Used only for export storage. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | Read by `lib/supabase.ts`. RLS has no policies, so this key can read nothing. |
@@ -84,7 +110,7 @@ doesn't work without the variable. All variables are read on the server unless t
 |---|---|---|
 | `EMAIL_PROVIDER` | **Required** in production | `resend` (recommended), `smtp` or `log`. `log` is refused in production. Without a provider, password reset, invites, email verification codes (503) and digests don't send. |
 | `RESEND_API_KEY` | With `resend` | Resend API key. |
-| `EMAIL_FROM` | Recommended | The sender, for example `Corely <no-reply@corely.krishilagrawal.dev>`. The domain must be verified in Resend. |
+| `EMAIL_FROM` | Recommended | The sender, for example `Noviant <no-reply@noviant.krishilagrawal.dev>`. The domain must be verified in Resend. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | With `smtp` | A generic SMTP server. |
 | `EMAIL_USER`, `EMAIL_PASS` | Legacy | Gmail SMTP fallback. Prefer Resend. |
 | `DIGEST_TOKEN_SECRET` | Recommended | Signs unsubscribe links. See section 1. |
@@ -105,8 +131,8 @@ doesn't work without the variable. All variables are read on the server unless t
 | `GMAIL_PUBSUB_TOPIC`, `GMAIL_PUBSUB_SERVICE_ACCOUNT`, `GMAIL_PUBSUB_AUDIENCE` | Gmail push (optional) | Without them, Gmail syncs on the schedule only. See section 4. |
 | `GMAIL_LOOKBACK_DAYS`, `GMAIL_MAX_ATTACHMENT_BYTES`, `INGEST_MAX_FILE_BYTES` | Optional | Tuning. |
 | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | Slack connector and bot | |
-| `SLACK_SIGNING_SECRET` | Slack events, `/corely`, buttons | Without it, Slack event, command and interactivity requests are rejected. |
-| `SLACK_APP_ID` | Optional | Also skips messages Corely's app posts through other tokens, so they aren't indexed. |
+| `SLACK_SIGNING_SECRET` | Slack events, `/noviant`, buttons | Without it, Slack event, command and interactivity requests are rejected. |
+| `SLACK_APP_ID` | Optional | Also skips messages Noviant's app posts through other tokens, so they aren't indexed. |
 | `SLACK_HISTORY_REQUESTS_PER_MINUTE`, `SLACK_EVENTS_DEBOUNCE_MS`, `SLACK_THREAD_LOOKBACK_DAYS`, `SLACK_FULL_RESYNC_HOURS` | Optional | Set `SLACK_HISTORY_REQUESTS_PER_MINUTE=1` for a non-Marketplace app installed in other workspaces. |
 | `NOTION_CLIENT_ID`, `NOTION_CLIENT_SECRET` | Notion | |
 | `NOTION_WEBHOOK_VERIFICATION_TOKEN` | Notion webhooks | Without it, Notion webhook signatures can't be checked and Notion updates wait for the schedule. |
@@ -179,7 +205,7 @@ local or preview testing, register a **separate dev app** with a localhost redir
   - `<app>/api/sources/gmail/callback`
   - `<app>/api/sources/google-calendar/callback`
 - [ ] **Set** `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-- [ ] **Drive push:** verify `corely.krishilagrawal.dev` in Search Console with the same Google account, then add it
+- [ ] **Drive push:** verify `noviant.krishilagrawal.dev` in Search Console with the same Google account, then add it
   under APIs & Services → Domain verification. Until then, `changes.watch` fails and Drive syncs on the schedule.
 - [ ] **Decide between verification and Internal.** Gmail and Drive scopes are *restricted*, so see decision 9.3.
 
@@ -197,7 +223,7 @@ local or preview testing, register a **separate dev app** with a localhost redir
     - bot events `message.channels`, `message.groups`, `message.im`, `message.mpim`, `app_mention`,
       `channel_deleted`, `channel_left`, `group_deleted`, `group_left`, `channel_unarchive`, `group_unarchive`,
       `member_joined_channel`, `member_left_channel`, `file_deleted`.
-  - **Slash command** `/corely`, with request URL `<app>/api/bots/slack/commands`.
+  - **Slash command** `/noviant`, with request URL `<app>/api/bots/slack/commands`.
   - **Interactivity** on, with request URL `<app>/api/bots/slack/interactivity`.
   - **App Home** with the messages tab enabled, and the bot user set to `always_online: true`.
   - **Token rotation off.** The connector stores one non-expiring bot token.
@@ -234,7 +260,7 @@ local or preview testing, register a **separate dev app** with a localhost redir
 
 ### Atlassian (Jira and Confluence): one app, one callback ([40](../learning/40-atlassian.md))
 
-- [ ] **Create the app** at developer.atlassian.com → Developer console → Create → OAuth 2.0 integration ("Corely").
+- [ ] **Create the app** at developer.atlassian.com → Developer console → Create → OAuth 2.0 integration ("Noviant").
   - **Callback URL:** `<app>/api/sources/atlassian/callback`. Both connect routes (`/api/sources/jira/connect` and
     `/api/sources/confluence/connect`) return here.
   - **User identity API:** `read:me`. `offline_access` is requested automatically.
@@ -277,7 +303,7 @@ local or preview testing, register a **separate dev app** with a localhost redir
     `Channel.ReadBasic.All`, `Chat.Read`, `ChannelMessage.Send`.
   - **Admin-consent permissions:** `ChannelMessage.Read.All`, `ChannelMember.Read.All`, `TeamMember.Read.All`, plus
     `GroupMember.Read.All` only if `MICROSOFT_EXPAND_GROUPS=true`.
-  - **Token configuration:** add the optional ID-token claim `xms_edov`, so Corely can trust verified emails.
+  - **Token configuration:** add the optional ID-token claim `xms_edov`, so Noviant can trust verified emails.
   - **Publisher verification** (recommended). Many tenants block unverified multi-tenant apps.
 - [ ] **Set** `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`.
 - Each customer's admin grants consent for Teams channels in Entra, or through `<app>/api/sources/microsoft/admin-consent?product=teams`.
@@ -295,13 +321,13 @@ local or preview testing, register a **separate dev app** with a localhost redir
      `{{APP_URL}}` and `{{APP_HOST}}`.
   2. Add `color.png` (192×192) and `outline.png` (32×32).
   3. Zip the three files and upload the zip in Teams admin center → Manage apps.
-- [ ] **Set the tenant in Corely.** Settings → Workspace → "Corely in Slack and Teams" → Microsoft Entra tenant ID.
+- [ ] **Set the tenant in Noviant.** Settings → Workspace → "Noviant in Slack and Teams" → Microsoft Entra tenant ID.
   Then press Test.
 
 ### WhatsApp Business (Meta) ([43](../learning/43-support-messaging.md))
 
 - [ ] **Create the app.** developers.facebook.com → Create app → type *Business* → add *WhatsApp*.
-  - Basic settings: App domain `corely.krishilagrawal.dev` and a privacy policy URL.
+  - Basic settings: App domain `noviant.krishilagrawal.dev` and a privacy policy URL.
   - Copy the IDs into `WHATSAPP_APP_ID` and `WHATSAPP_APP_SECRET`.
 - [ ] **Set up Facebook Login for Business.**
   - Valid OAuth Redirect URI: `<app>/api/sources/whatsapp/callback`.
@@ -352,11 +378,11 @@ local or preview testing, register a **separate dev app** with a localhost redir
 
 ### Customer identity providers (SSO and SCIM), per customer, when the first one arrives ([24](../learning/24-enterprise-identity.md))
 
-- [ ] **Verify the email domain.** The customer adds a DNS TXT record `corely-verification=<token>`. SSO signs no one
+- [ ] **Verify the email domain.** The customer adds a DNS TXT record `noviant-verification=<token>`. SSO signs no one
   in before this.
 - [ ] **OIDC** (Okta, Entra ID, Google):
   - sign-in redirect URI `<app>/api/auth/sso/oidc/callback`;
-  - grant type Authorization Code (Corely uses PKCE automatically);
+  - grant type Authorization Code (Noviant uses PKCE automatically);
   - for Entra, the issuer is `https://login.microsoftonline.com/<tenant-id>/v2.0`, not `common`.
 - [ ] **SAML:**
   - the ACS URL and Entity ID shown in Settings → Single sign-on (`<app>/api/auth/sso/saml/<connectionId>/acs`,
@@ -370,12 +396,12 @@ local or preview testing, register a **separate dev app** with a localhost redir
 
 ## 4. Webhooks and push notifications
 
-Corely registers some of these itself; the rest must be set up by hand.
+Noviant registers some of these itself; the rest must be set up by hand.
 
 | Provider | Endpoint | Owner action |
 |---|---|---|
 | Slack Events | `<app>/api/webhooks/slack` | [ ] Set it in the Slack app (section 3) and set `SLACK_SIGNING_SECRET`. |
-| Slack `/corely` and buttons | `<app>/api/bots/slack/commands`, `<app>/api/bots/slack/interactivity` | [ ] Set them in the Slack app. |
+| Slack `/noviant` and buttons | `<app>/api/bots/slack/commands`, `<app>/api/bots/slack/interactivity` | [ ] Set them in the Slack app. |
 | Gmail push | `<app>/api/webhooks/gmail` | [ ] In Google Cloud Pub/Sub: (1) create a topic; (2) grant `gmail-api-push@system.gserviceaccount.com` the **Pub/Sub Publisher** role on it; (3) create a **push** subscription to the endpoint with authentication on, using a service account with no other rights (audience = the endpoint URL). Then set `GMAIL_PUBSUB_TOPIC` (`projects/<project>/topics/<topic>`), `GMAIL_PUBSUB_SERVICE_ACCOUNT` and optionally `GMAIL_PUBSUB_AUDIENCE`. |
 | Google Drive | `<app>/api/webhooks/drive` | [ ] Domain verification only (section 3). Channels are created and renewed automatically. |
 | Notion | `<app>/api/webhooks/notion` | [ ] In the integration's Webhooks tab: API version `2025-09-03`; events `page.created`, `page.content_updated`, `page.properties_updated`, `page.moved`, `page.deleted`, `page.undeleted`, `data_source.*` and `database.*`. To verify: (1) deploy with `NOTION_WEBHOOK_LOG_VERIFICATION=1`; (2) read the token from the logs once; (3) set `NOTION_WEBHOOK_VERIFICATION_TOKEN`; (4) remove the log flag. |
@@ -388,7 +414,7 @@ Corely registers some of these itself; the rest must be set up by hand.
 | Microsoft Graph | `<app>/api/webhooks/microsoft` | Nothing to register: subscriptions are created per source through the API. They need an https `NEXT_PUBLIC_APP_URL`. |
 | Teams bot | `<app>/api/bots/teams/messages` | [ ] Set it as the Azure Bot messaging endpoint (section 3). |
 | WhatsApp | `<app>/api/webhooks/whatsapp` | [ ] Meta → WhatsApp → Configuration → Webhook: Verify token = `WHATSAPP_WEBHOOK_VERIFY_TOKEN`; subscribe to `messages` and `smb_message_echoes`. Each source's own URL (`…/whatsapp/<sourceId>`) is set automatically. |
-| Zendesk | `<app>/api/webhooks/zendesk?source=<id>` | Created automatically, together with the trigger "Corely: keep tickets in sync", when a Zendesk **admin** connects. |
+| Zendesk | `<app>/api/webhooks/zendesk?source=<id>` | Created automatically, together with the trigger "Noviant: keep tickets in sync", when a Zendesk **admin** connects. |
 | Intercom | `<app>/api/webhooks/intercom` | [ ] Subscribe to the topics `conversation.user.created`, `conversation.user.replied`, `conversation.admin.replied`, `conversation.admin.noted`, `conversation.admin.closed`, `conversation.admin.assigned`, `conversation.admin.snoozed`, `conversation.admin.unsnoozed`, `conversation_part.redacted` and `conversation.deleted`. |
 | Asana | `<app>/api/webhooks/asana` | Created automatically per project. |
 | Dropbox | `<app>/api/webhooks/dropbox` | [ ] Add it under App settings → Webhooks **after deploying**: Dropbox checks the URL with a GET challenge. |
@@ -413,7 +439,7 @@ Manual syncs and bot answers still start right away, through `after()`.
     [prisma/sql/011_pg_cron.sql](../prisma/sql/011_pg_cron.sql).
     1. Supabase → Database → Extensions: enable `pg_cron` and `pg_net`.
     2. In the SQL editor, run once:
-       `select vault.create_secret('https://corely.krishilagrawal.dev/api/cron/run', 'corely_cron_url');`
+       `select vault.create_secret('https://noviant.krishilagrawal.dev/api/cron/run', 'corely_cron_url');`
        and `select vault.create_secret('<the CRON_SECRET value>', 'corely_cron_secret');`.
     3. Run the file to schedule `corely-run-jobs`.
     4. Check the runs with `select * from cron.job_run_details order by start_time desc limit 20;`.
@@ -461,7 +487,7 @@ Manual syncs and bot answers still start right away, through `after()`.
   - subscription update (seat quantity, and switching between the four prices).
 
   Optionally set `STRIPE_PORTAL_CONFIGURATION_ID`.
-- [ ] **Turn on Smart Retries / dunning for at least 7 days.** This matches Corely's 7-day grace period.
+- [ ] **Turn on Smart Retries / dunning for at least 7 days.** This matches Noviant's 7-day grace period.
 - [ ] **Set `STRIPE_SECRET_KEY`.** Use test keys first: `stripe listen --forward-to localhost:3200/api/billing/webhook`
   and the card 4242 4242 4242 4242.
 - **Enterprise customers:** set `plan='enterprise'` and `seat_limit` on the workspace row, or give them a subscription
@@ -473,12 +499,12 @@ Manual syncs and bot answers still start right away, through `after()`.
 
 - [ ] **Resend** ([13](../learning/13-platform-hardening.md)):
   1. Create an account.
-  2. Verify the sending domain (the DKIM and SPF DNS records for `corely.krishilagrawal.dev` or a subdomain).
-  3. Set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` and `EMAIL_FROM` (for example `Corely <no-reply@corely.krishilagrawal.dev>`).
+  2. Verify the sending domain (the DKIM and SPF DNS records for `noviant.krishilagrawal.dev` or a subdomain).
+  3. Set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` and `EMAIL_FROM` (for example `Noviant <no-reply@noviant.krishilagrawal.dev>`).
 
   Email is needed for password reset, invites, email verification codes and digests.
 - [ ] **Cloudflare Turnstile** ([51](../learning/51-platform-integration.md)):
-  1. Create a widget for `corely.krishilagrawal.dev`.
+  1. Create a widget for `noviant.krishilagrawal.dev`.
   2. Set `TURNSTILE_SECRET_KEY` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
   3. **Redeploy**, so the CSP allows `challenges.cloudflare.com`.
 

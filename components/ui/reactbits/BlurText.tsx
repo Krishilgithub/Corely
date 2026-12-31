@@ -1,6 +1,6 @@
 /*
  * BlurText from React Bits (https://reactbits.dev, MIT + Commons Clause), copied in so it can follow
- * Corely's tokens. Imports framer-motion instead of motion/react where needed.
+ * Noviant's tokens. Imports framer-motion instead of motion/react where needed.
  */
 'use client';
 
@@ -38,9 +38,9 @@ type BlurTextProps = {
   color?: string;
   fromColor?: string;
   focusOnHover?: boolean;
-  /** Element to render; use 'span' inside a heading. Default 'p'. (Corely addition) */
+  /** Element to render; use 'span' inside a heading. Default 'p'. (Noviant addition) */
   as?: 'p' | 'span' | 'div';
-  /** Class on each animated word or letter, e.g. fx-gradient-text. (Corely addition) */
+  /** Class on each animated word or letter, e.g. fx-gradient-text. (Noviant addition) */
   pieceClassName?: string;
 };
 

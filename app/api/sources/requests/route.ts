@@ -1,7 +1,7 @@
 /**
  * POST /api/sources/requests  A member asks an admin for a connector: { type, kind, note? }.
  *   kind "connect": they can't connect it (turned off, admins only, not their role, or no permission).
- *   kind "notify":  a tool Corely can't connect yet: a planned one, or type "other" with the tool's
+ *   kind "notify":  a tool Noviant can't connect yet: a planned one, or type "other" with the tool's
  *                   name as the note. Admins see the tally, a roadmap signal.
  * People who manage sources are notified. One open request per person, connector and kind.
  * Requests live in workspace.settings.connectorRequests (lib/connector-policy.ts).
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
         message:
           kind === "connect"
             ? `${note ? `“${note}” ` : ""}Review it under Add a source → Requests.`
-            : `They asked for a connector Corely doesn't have yet. See Add a source → Requests.`,
+            : `They asked for a connector Noviant doesn't have yet. See Add a source → Requests.`,
         iconType: "Database",
         link: "/dashboard/sources?add=1",
       });

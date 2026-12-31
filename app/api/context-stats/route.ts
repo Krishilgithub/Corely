@@ -1,5 +1,5 @@
 /**
- * GET /api/context-stats — the counts in Ask Corely's "Context" card, from the caller's
+ * GET /api/context-stats — the counts in Ask Noviant's "Context" card, from the caller's
  * point of view: sources they can read, conversations they can open, memories they can see.
  */
 import { auth } from "@/lib/auth-server";

@@ -2,7 +2,7 @@
  * POST /api/webhooks/asana?source=<sourceId>&project=<projectGid>&token=<one-time token>
  *
  * Asana project webhooks (modules/sources/connectors/asana-webhooks.ts):
- *  - Handshake: a request with `X-Hook-Secret` while Corely creates the webhook. Accepted only with the
+ *  - Handshake: a request with `X-Hook-Secret` while Noviant creates the webhook. Accepted only with the
  *    one-time token stored for that source and project; the secret is stored encrypted and echoed back.
  *  - Deliveries: `X-Hook-Signature` = hex HMAC-SHA256(secret, raw body), checked in constant time.
  *    Deleted tasks are removed at once; other changes queue a hinted, debounced `source.sync`.

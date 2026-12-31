@@ -38,7 +38,7 @@
 .apv-card--focus { box-shadow: 0 0 0 2px var(--accent-border), var(--shadow-md); }
 .apv-card__head { display: flex; gap: 14px; align-items: flex-start; }
 .apv-card__head > .ui-badge { flex-shrink: 0; margin-top: 2px; }
-/* Shared with the Ask Corely proposal card (ActionProposalCard). */
+/* Shared with the Ask Noviant proposal card (ActionProposalCard). */
 .apv-card__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .apv-card__title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; font-weight: 600; color: var(--text-primary); }
 .apv-card__summary { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-primary); overflow-wrap: anywhere; }
@@ -81,7 +81,7 @@
 .apv-payload__row dt { color: var(--text-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
 .apv-payload__row dd { margin: 0; color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; }
 
-/* Ask Corely proposal card */
+/* Ask Noviant proposal card */
 .apv-proposal { margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); }
 .apv-proposal__head { display: flex; gap: 10px; align-items: flex-start; }
 .apv-proposal__label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; color: var(--text-tertiary); }

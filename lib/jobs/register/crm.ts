@@ -7,7 +7,7 @@
  * instead of waiting for the next scheduled sync.
  *
  * Polling: both sources are on the regular schedule (lib/jobs/scheduler.ts, Source.nextSyncAt).
- * Salesforce sources are created with a 30-minute interval because Corely does not receive Salesforce
+ * Salesforce sources are created with a 30-minute interval because Noviant does not receive Salesforce
  * change events; HubSpot changes also arrive by webhook (app/api/webhooks/hubspot).
  */
 import { prisma } from "@/lib/db";

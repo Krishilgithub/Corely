@@ -16,7 +16,7 @@
  * that call topicOf(badges). Read with memoryTopic(row): the column, else the badge.
  *
  * When a person corrects an extracted memory, the first edit adds a hidden badge "orig:<key>" (a hash of
- * the type and title Corely extracted, never the text itself), so re-extraction of the same document can
+ * the type and title Noviant extracted, never the text itself), so re-extraction of the same document can
  * still recognise the item and leave the corrected row alone (lib/memory/edits.ts, extract.ts).
  */
 
@@ -90,7 +90,7 @@ export function withTopic(badges: unknown, topic: string | null): string[] {
 
 /** Source.config key: "off" stops automatic memory extraction for the whole source. */
 export const EXTRACTION_CONFIG_KEY = "memoryExtraction";
-/** Source.config key: document ids of this source Corely must not learn from. */
+/** Source.config key: document ids of this source Noviant must not learn from. */
 export const EXTRACTION_OFF_DOCS_KEY = "memoryExtractionOffDocuments";
 /** At most this many per-document opt-outs per source (beyond it, turn the whole source off). */
 export const MAX_EXTRACTION_OFF_DOCS = 2000;
@@ -104,12 +104,12 @@ export function isSourceExtractionOff(config: unknown): boolean {
   return configObject(config)[EXTRACTION_CONFIG_KEY] === "off";
 }
 
-/** Document ids of this source that Corely must not learn from. */
+/** Document ids of this source that Noviant must not learn from. */
 export function extractionOffDocuments(config: unknown): string[] {
   return asStrings(configObject(config)[EXTRACTION_OFF_DOCS_KEY]);
 }
 
-/** True when Corely must not extract memory from this document (source or document turned off). */
+/** True when Noviant must not extract memory from this document (source or document turned off). */
 export function isExtractionOff(config: unknown, documentId: string): boolean {
   return isSourceExtractionOff(config) || extractionOffDocuments(config).includes(documentId);
 }

@@ -17,7 +17,7 @@ export type GlowBorderProps = {
 };
 
 /**
- * GlowBorder: wraps ONE hero element (e.g. the Home "Ask Corely" card) with a thin
+ * GlowBorder: wraps ONE hero element (e.g. the Home "Ask Noviant" card) with a thin
  * light that runs round its border, plus a faint halo. Animated conic gradient
  * (UIArc / React Bits "glow border" pattern) driven by CSS only. Reduced motion: a
  * still gradient border. Use at most once per page.

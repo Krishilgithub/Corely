@@ -5,7 +5,7 @@ describe("memoryFreshnessDate", () => {
   const createdAt = new Date("2026-11-01T00:00:00Z");
   const occurredAt = new Date("2026-06-01T00:00:00Z");
 
-  it("uses the document's last edit in its tool, not when Corely re-indexed it", () => {
+  it("uses the document's last edit in its tool, not when Noviant re-indexed it", () => {
     const doc = { sourceUpdatedAt: new Date("2025-01-01T00:00:00Z"), updatedAt: new Date("2026-11-29T00:00:00Z") };
     expect(memoryFreshnessDate({ occurredAt, createdAt }, doc)).toEqual(doc.sourceUpdatedAt);
   });

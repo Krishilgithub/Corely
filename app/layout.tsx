@@ -38,14 +38,14 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  applicationName: "Corely",
-  appleWebApp: { capable: true, title: "Corely", statusBarStyle: "default" },
-  title: "Corely — Answers from your company's tools",
+  applicationName: "Noviant",
+  appleWebApp: { capable: true, title: "Noviant", statusBarStyle: "default" },
+  title: "Noviant — Answers from your company's tools",
   description:
-    "Corely connects Slack, Google Workspace, Microsoft 365, Notion, Jira, Salesforce and 15 more tools, and answers questions about your company with citations you can check.",
+    "Noviant connects Slack, Google Workspace, Microsoft 365, Notion, Jira, Salesforce and 15 more tools, and answers questions about your company with citations you can check.",
   keywords: ["enterprise AI", "knowledge management", "organizational intelligence", "company brain"],
   openGraph: {
-    title: "Corely — Answers from your company's tools",
+    title: "Noviant — Answers from your company's tools",
     description: "Ask questions across Notion, Drive, Gmail, GitHub, Slack and Linear. Every answer cites its sources.",
     type: "website",
   },

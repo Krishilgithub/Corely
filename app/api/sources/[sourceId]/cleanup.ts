@@ -1,14 +1,14 @@
 /**
  * Provider clean-up when a source is disconnected (DELETE /api/sources/:id): tell the tool to stop
- * sending Corely events for it. Runs before the source row is deleted (it needs the tokens).
+ * sending Noviant events for it. Runs before the source row is deleted (it needs the tokens).
  *
  *   google_drive        stop the changes.watch push channel
  *   gmail               users.stop (the Pub/Sub watch)
- *   github              delete the repository webhooks Corely created
+ *   github              delete the repository webhooks Noviant created
  *   microsoft_*         delete the Graph change-notification subscriptions
  *   jira                delete the dynamic webhooks registered for the source's projects
- *   zendesk             delete the ticket trigger and the webhooks Corely created
- *   asana / box         delete the webhooks Corely created
+ *   zendesk             delete the ticket trigger and the webhooks Noviant created
+ *   asana / box         delete the webhooks Noviant created
  *
  * Best effort and time-boxed (CLEANUP_TIMEOUT_MS in total): a failure or timeout is reported in the
  * result (logged and written into the audit row by the caller) and never blocks the disconnect.

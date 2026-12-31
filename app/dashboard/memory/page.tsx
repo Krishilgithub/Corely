@@ -66,7 +66,7 @@ function MemoryFlags({ item }: { item: MemoryItem }) {
 export default function MemoryPage() {
   const { hasPermission, isLoading: authLoading } = useAuth();
   const canWrite = hasPermission("memory:write");
-  // Admins (memory:manage) get a second view: everything Corely remembers, with correction tools.
+  // Admins (memory:manage) get a second view: everything Noviant remembers, with correction tools.
   const canManage = hasPermission("memory:manage");
   // ?view=manage opens it (UrlParamSync below keeps the address and the tab in step).
   const [view, setView] = useState<"timeline" | "manage">("timeline");
@@ -244,7 +244,7 @@ export default function MemoryPage() {
   const handleRestore = async (item: MemoryItem) => {
     try {
       await apiFetch(`/api/memory?id=${encodeURIComponent(item.id)}`, { method: "PATCH", json: { status: "active" } });
-      toast.success("Back in force", { description: "Corely uses this memory in answers again." });
+      toast.success("Back in force", { description: "Noviant uses this memory in answers again." });
       setSelected(null);
       load();
     } catch (err) {
@@ -262,7 +262,7 @@ export default function MemoryPage() {
     setSelected(null);
     const ok = await confirm({
       title: "Delete this memory?",
-      description: `"${item.title}" is removed for everyone in your workspace, and Corely stops using it in answers. This can't be undone.`,
+      description: `"${item.title}" is removed for everyone in your workspace, and Noviant stops using it in answers. This can't be undone.`,
       confirmLabel: "Delete memory",
       tone: "danger",
     });
@@ -311,7 +311,7 @@ export default function MemoryPage() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "corely-memory.csv";
+      link.download = "noviant-memory.csv";
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -334,8 +334,8 @@ export default function MemoryPage() {
           title="Memory"
           subtitle={
             managing
-              ? "Review everything Corely remembers in this workspace: where it came from, and correct, archive or delete it."
-              : "Decisions, facts, risks and commitments your organization saved or Corely found in your documents. Ask Corely uses what is in force."
+              ? "Review everything Noviant remembers in this workspace: where it came from, and correct, archive or delete it."
+              : "Decisions, facts, risks and commitments your organization saved or Noviant found in your documents. Ask Noviant uses what is in force."
           }
           actions={
             managing ? undefined : <>
@@ -480,7 +480,7 @@ export default function MemoryPage() {
                   <EmptyState
                     icon={<Brain />}
                     title="No memory saved yet"
-                    description="Save decisions and facts your team should remember, or link sources to a project so Corely can pull out its decisions, risks and milestones."
+                    description="Save decisions and facts your team should remember, or link sources to a project so Noviant can pull out its decisions, risks and milestones."
                     action={
                       <div className="mem-empty-actions">
                         {canWrite && (

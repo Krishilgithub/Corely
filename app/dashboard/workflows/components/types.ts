@@ -205,7 +205,7 @@ export const TRIGGER_ICON: Record<TriggerType, string> = {
 };
 
 export const PROVIDER_LABEL: Record<string, string> = {
-  corely: "Corely",
+  corely: "Noviant",
   slack: "Slack",
   linear: "Linear",
   email: "Email",

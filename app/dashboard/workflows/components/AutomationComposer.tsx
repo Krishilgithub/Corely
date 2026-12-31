@@ -40,7 +40,7 @@ export function AutomationComposer({ canManage, compact, onDraft }: { canManage:
             </span>
             <div className="wf-min0">
               <h2 id="wfx-composer-title" className="wfx-composer__title">Describe an automation</h2>
-              <p className="wfx-composer__sub">Say what should happen and when. Corely drafts the steps from what it knows about your tools, and you check it before anything runs.</p>
+              <p className="wfx-composer__sub">Say what should happen and when. Noviant drafts the steps from what it knows about your tools, and you check it before anything runs.</p>
             </div>
           </div>
           <form

@@ -117,7 +117,7 @@ function IndexingProgress({ initial, canManage }: { initial: HomeSource[]; canMa
   );
 }
 
-/** Questions written from the user's own documents; each opens Ask Corely with it. */
+/** Questions written from the user's own documents; each opens Ask Noviant with it. */
 function FirstQuestions({ suggestions, fromContent }: { suggestions: HomeSuggestion[]; fromContent: boolean }) {
   const router = useRouter();
   if (suggestions.length === 0) return null;
@@ -127,7 +127,7 @@ function FirstQuestions({ suggestions, fromContent }: { suggestions: HomeSuggest
         <p className="db-start-next-title">Try your first question</p>
         <p className="type-caption">
           {fromContent
-            ? "These come from documents Corely just indexed. Each answer links to where it found the facts."
+            ? "These come from documents Noviant just indexed. Each answer links to where it found the facts."
             : "Each answer links to the documents it came from."}
         </p>
       </div>
@@ -137,7 +137,7 @@ function FirstQuestions({ suggestions, fromContent }: { suggestions: HomeSuggest
             key={q.text}
             type="button"
             className="hm-ask-chip"
-            onClick={() => router.push(`/dashboard/ask-corely?q=${encodeURIComponent(q.text)}`)}
+            onClick={() => router.push(`/dashboard/ask?q=${encodeURIComponent(q.text)}`)}
           >
             {q.source ? <SourceLogo type={q.source} size={12} tileSize={20} /> : <Sparkles className="hm-ask-chip-icon" aria-hidden="true" />}
             <span>{q.text}</span>

@@ -13,7 +13,7 @@ const bodySchema = z.intersection(targetSchema, z.object({ stopFuture: z.boolean
 
 /**
  * POST /api/admin/memory/forget { sourceId | documentId, stopFuture? } — "Forget everything learned
- * from …": deletes every memory Corely extracted from that source or document (memories people wrote
+ * from …": deletes every memory Noviant extracted from that source or document (memories people wrote
  * stay). stopFuture also turns automatic extraction off for it.
  */
 export async function POST(request: NextRequest) {

@@ -263,7 +263,7 @@ export async function runZendeskSync(sourceId: string, ctx: ConnectorSyncContext
   cursor.agentsKey = agentsKey;
   await saveCursor();
 
-  // Live updates: Corely's webhooks + trigger in the account (admins only; retried weekly otherwise).
+  // Live updates: Noviant's webhooks + trigger in the account (admins only; retried weekly otherwise).
   if (ctx.trigger !== "webhook") {
     const state = await ensureZendeskWebhooks(client, source.id, readZendeskWebhookState(config), now);
     if (state) await saveConfig({ webhook: state });

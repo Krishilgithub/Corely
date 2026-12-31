@@ -1,5 +1,5 @@
 /**
- * Slack actions. Posts as the Corely Slack app (bot token of a connected Slack source).
+ * Slack actions. Posts as the Noviant Slack app (bot token of a connected Slack source).
  * Needs the bot scope chat:write, requested by app/api/sources/slack/connect since Wave 3: Slack
  * sources connected earlier must be reconnected (Sources → Slack → Reconnect) before posting works.
  * https://api.slack.com/methods/chat.postMessage
@@ -15,10 +15,10 @@ const POST_MESSAGE_URL = "https://slack.com/api/chat.postMessage";
 
 const RECONNECT = "Slack access is no longer valid. Reconnect Slack from Sources.";
 const ERROR_MESSAGES: Record<string, string> = {
-  not_in_channel: "The Corely app isn't in that channel. Invite it with /invite @Corely, then try again.",
+  not_in_channel: "The Noviant app isn't in that channel. Invite it with /invite @Noviant, then try again.",
   channel_not_found: "Slack couldn't find that channel. Use the channel ID (C0123…) or check the name.",
   is_archived: "That Slack channel is archived.",
-  missing_scope: "Corely can't post yet: reconnect Slack from Sources to grant the chat:write permission.",
+  missing_scope: "Noviant can't post yet: reconnect Slack from Sources to grant the chat:write permission.",
   msg_too_long: "The message is too long for Slack.",
   no_text: "The message is empty.",
   restricted_action: "This Slack workspace doesn't allow the app to post in that channel.",
@@ -63,7 +63,7 @@ const postMessage = defineAction({
   type: "slack.post_message",
   provider: "slack",
   label: "Post a Slack message",
-  description: "Post a message to a Slack channel as the Corely app. The app must be a member of the channel.",
+  description: "Post a message to a Slack channel as the Noviant app. The app must be a member of the channel.",
   external: true,
   requiresApproval: true,
   askable: true,

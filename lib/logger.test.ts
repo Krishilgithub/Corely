@@ -26,7 +26,7 @@ describe("redactText", () => {
     expect(redactText("invite sent to jane.doe+x@acme.com ok")).toBe("invite sent to ***@acme.com ok");
   });
 
-  it("removes bearer tokens, JWTs, provider tokens and Corely ciphertexts", () => {
+  it("removes bearer tokens, JWTs, provider tokens and Noviant ciphertexts", () => {
     const samples = [
       "Authorization: Bearer abc.def-123",
       "jwt eyJhbGciOiJ9.eyJ1c2VyIjoxfQ.sig_part-123",

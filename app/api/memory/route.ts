@@ -21,11 +21,11 @@ const memorySchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(200),
   content: z.string().trim().min(1, "Content is required").max(5000),
   badges: z.array(z.string().trim().min(1).max(60)).max(10).optional(),
-  // Where the memory came from, e.g. "Corely AI" for a saved answer. Defaults to the author.
+  // Where the memory came from, e.g. "Noviant AI" for a saved answer. Defaults to the author.
   sourceName: z.string().trim().min(1).max(80).optional(),
   // What the memory is about; decisions on the same topic supersede each other.
   topic: z.string().trim().max(60).nullable().optional(),
-  // "private": only the author sees it and Corely uses it only in the author's answers.
+  // "private": only the author sees it and Noviant uses it only in the author's answers.
   visibility: z.enum(["workspace", "private"]).optional(),
 });
 
@@ -84,7 +84,7 @@ const include = {
 /**
  * GET /api/memory?limit=25&offset=0&category=decision&source=Notion&q=pricing&status=active
  *
- * Org memory: decisions, facts and notes people saved, and what Corely extracted from documents.
+ * Org memory: decisions, facts and notes people saved, and what Noviant extracted from documents.
  * Only memories the caller may see (lib/memory/access.ts): private ones only for their author, and
  * extracted ones only when the caller may open the source document (source visibility + document ACL).
  * status: active (default) | superseded | archived | all.

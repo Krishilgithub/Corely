@@ -1,5 +1,5 @@
 /**
- * Corely brand colours: the ONE place to change them.
+ * Noviant brand colours: the ONE place to change them.
  *
  * Change a colour, then run:
  *

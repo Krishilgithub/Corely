@@ -60,7 +60,7 @@ export function normalizeGitHubError(err: unknown, now = Date.now()): unknown {
 export function createGitHubClient(token: string, options: GitHubClientOptions = {}): GitHubClient {
   const octokit = new Octokit({
     auth: token,
-    userAgent: "Corely",
+    userAgent: "Noviant",
     throttle: { enabled: false },
     retry: { enabled: false },
     request: options.fetch ? { fetch: options.fetch } : undefined,

@@ -1,6 +1,6 @@
 # 69 · Answer quality loop
 
-Date: 2026-12-05. From the "Next" phase of the product roadmap: know whether Ask Corely's answers are fast, well
+Date: 2026-12-05. From the "Next" phase of the product roadmap: know whether Ask Noviant's answers are fast, well
 cited and helpful, and whether bad answers come from search or from the answer itself.
 
 ## What we built

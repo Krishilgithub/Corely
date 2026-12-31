@@ -1,5 +1,5 @@
 /**
- * Encryption at rest for secrets Corely stores (connector OAuth tokens and
+ * Encryption at rest for secrets Noviant stores (connector OAuth tokens and
  * anything else that must be readable again later).
  *
  * Format (v2): `v2:<keyId>:<iv>:<tag>:<data>`, every part base64url.

@@ -1,4 +1,4 @@
-# Corely self-hosted: the web app plus the background worker, from one image.
+# Noviant self-hosted: the web app plus the background worker, from one image.
 #
 # First time (builds the image and starts everything):
 #   docker compose up -d

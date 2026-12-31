@@ -486,7 +486,7 @@ export const DEMO_SOURCES: DemoSourceSpec[] = [
   },
 ];
 
-/** Things Corely "remembered" from the story, as extraction would produce them. */
+/** Things Noviant "remembered" from the story, as extraction would produce them. */
 export interface DemoMemory {
   key: string;
   type: "decision" | "commitment" | "risk" | "milestone" | "question";

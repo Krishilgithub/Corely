@@ -116,7 +116,7 @@ const COMPONENTS: Components = {
 const REMARK_PLUGINS = [remarkGfm];
 const REHYPE_PLUGINS = [rehypeGroupCitations];
 
-/** Renders a Corely answer as Markdown with citation chips. */
+/** Renders a Noviant answer as Markdown with citation chips. */
 function MarkdownAnswerInner({ text, sources }: { text: string; sources: SourceInfo[] }) {
   return (
     <SourcesContext.Provider value={sources}>

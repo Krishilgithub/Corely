@@ -64,7 +64,7 @@ const CORE_CONNECTORS: Connector[] = [
     type: "notion",
     name: "Notion",
     category: "docs",
-    description: "Pages and databases you share with Corely",
+    description: "Pages and databases you share with Noviant",
     connectPath: "/api/sources/notion/connect",
     reconnectUpdatesInPlace: false,
   },
@@ -72,7 +72,7 @@ const CORE_CONNECTORS: Connector[] = [
     type: "slack",
     name: "Slack",
     category: "communication",
-    description: "Messages and files in the channels the Corely app is added to",
+    description: "Messages and files in the channels the Noviant app is added to",
     connectPath: "/api/sources/slack/connect",
     reconnectUpdatesInPlace: true,
   },
@@ -195,7 +195,7 @@ const MICROSOFT_PRODUCT_OF: Record<string, string> = {
   microsoft_onedrive: "onedrive",
 };
 
-/** Where a Microsoft 365 tenant admin approves Corely for the whole organization. */
+/** Where a Microsoft 365 tenant admin approves Noviant for the whole organization. */
 export function microsoftAdminConsentPath(provider: string | null | undefined): string {
   return `/api/sources/microsoft/admin-consent?product=${MICROSOFT_PRODUCT_OF[providerKey(provider)] ?? "teams"}`;
 }
@@ -232,7 +232,7 @@ export function oauthErrorMessage(code: string, provider: string | null): OAuthE
     case "not_configured":
       return {
         title: `${name} isn't set up on this server`,
-        description: `Corely has no OAuth app credentials for ${name}. Ask your administrator to add them, then try again.`,
+        description: `Noviant has no OAuth app credentials for ${name}. Ask your administrator to add them, then try again.`,
       };
     case "token_exchange_failed":
       return {
@@ -243,7 +243,7 @@ export function oauthErrorMessage(code: string, provider: string | null): OAuthE
       return {
         title: `${name} didn't grant offline access`,
         description:
-          "Remove Corely from your Google account's third-party access (myaccount.google.com/permissions), then connect again.",
+          "Remove Noviant from your Google account's third-party access (myaccount.google.com/permissions), then connect again.",
       };
     case "plan_limit":
       return {
@@ -253,7 +253,7 @@ export function oauthErrorMessage(code: string, provider: string | null): OAuthE
     case "scope_denied":
       return {
         title: `${name} needs read access`,
-        description: `Some permissions were not granted on the consent screen, so Corely can't read ${name}. Connect again and leave every permission ticked.`,
+        description: `Some permissions were not granted on the consent screen, so Noviant can't read ${name}. Connect again and leave every permission ticked.`,
       };
     case "forbidden":
       return {
@@ -284,13 +284,13 @@ export function oauthErrorMessage(code: string, provider: string | null): OAuthE
       return {
         title: `${name} needs your Microsoft 365 admin's approval`,
         description:
-          "Ask your Microsoft 365 admin to approve Corely for your organization, then connect again. An admin can approve it with the button here, or under the Microsoft product in Add a source.",
+          "Ask your Microsoft 365 admin to approve Noviant for your organization, then connect again. An admin can approve it with the button here, or under the Microsoft product in Add a source.",
         action: { label: "Approve as admin", href: microsoftAdminConsentPath(provider) },
       };
     case "no_site":
       return {
         title: `No ${name} site found`,
-        description: `The Atlassian account you signed in with has no ${name} site Corely can read. Sign in with an account that belongs to your company's site, or ask a site admin to give you access, then connect again.`,
+        description: `The Atlassian account you signed in with has no ${name} site Noviant can read. Sign in with an account that belongs to your company's site, or ask a site admin to give you access, then connect again.`,
       };
     case "connect_failed":
       return {
@@ -299,7 +299,7 @@ export function oauthErrorMessage(code: string, provider: string | null): OAuthE
       };
     case "user_not_found":
       return {
-        title: "Couldn't match your Corely account",
+        title: "Couldn't match your Noviant account",
         description: "Your session doesn't match this workspace. Sign in again, then reconnect.",
       };
     default:

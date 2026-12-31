@@ -83,7 +83,7 @@ function ResetPasswordForm() {
         <span className="auth-logo-tile">
           <CorelyLogo size={32} />
         </span>
-        <span className="auth-wordmark">Corely</span>
+        <span className="auth-wordmark">Noviant</span>
       </Link>
 
       <div className="auth-heading">

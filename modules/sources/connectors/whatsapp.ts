@@ -1,8 +1,8 @@
 /**
  * WhatsApp Business (Cloud API) connector (CON-19).
  *
- * There is no history API: Corely indexes messages from the moment the number is connected, as they
- * arrive by webhook (app/api/webhooks/whatsapp), plus the template messages Corely itself sends
+ * There is no history API: Noviant indexes messages from the moment the number is connected, as they
+ * arrive by webhook (app/api/webhooks/whatsapp), plus the template messages Noviant itself sends
  * (lib/actions/providers/whatsapp.ts) and echoes of messages sent from the WhatsApp Business app.
  * Webhooks append to the source's inbox (whatsapp-webhooks.ts); this sync drains it:
  *  - messages are grouped per contact per day (in the source's time zone, default UTC) into one
@@ -230,7 +230,7 @@ export interface WhatsappConnectInput {
   token: string;
   phoneNumberId: string;
   wabaId: string;
-  /** The Meta app secret (manual connect; Embedded Signup uses Corely's app secret from env). */
+  /** The Meta app secret (manual connect; Embedded Signup uses Noviant's app secret from env). */
   appSecret: string | null;
   connection: "manual" | "embedded";
   tokenExpiresInSeconds?: number | null;

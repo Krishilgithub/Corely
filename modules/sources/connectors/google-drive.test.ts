@@ -468,7 +468,7 @@ describe("push channel (changes.watch)", () => {
     const drive = fakeDrive();
     await syncGoogleDrive("src-1", ctx);
     const body = drive.changes.watch.mock.calls[0][0].requestBody;
-    expect(body).toMatchObject({ type: "web_hook", address: "https://corely.krishilagrawal.dev/api/webhooks/drive" });
+    expect(body).toMatchObject({ type: "web_hook", address: "https://noviant.krishilagrawal.dev/api/webhooks/drive" });
     expect(body.token.length).toBeGreaterThanOrEqual(40);
     const channel = (fakeDb.state.source!.syncCursor as { driveChannel: Record<string, unknown> }).driveChannel;
     expect(channel).toMatchObject({ id: body.id, token: body.token, resourceId: "res-1" });

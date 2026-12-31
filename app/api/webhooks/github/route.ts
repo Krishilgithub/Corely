@@ -2,7 +2,7 @@
  * POST /api/webhooks/github — GitHub webhook deliveries (CON-05, CON-06).
  *
  * Two ways in:
- *  - /api/webhooks/github?sid=<sourceId>: a repository or organization webhook for one Corely source,
+ *  - /api/webhooks/github?sid=<sourceId>: a repository or organization webhook for one Noviant source,
  *    signed with that source's secret (Source.config.webhookSecret; see /api/sources/github/webhook).
  *  - /api/webhooks/github (no sid): a GitHub App or shared webhook signed with GITHUB_WEBHOOK_SECRET;
  *    every GitHub source that covers the repository is updated.

@@ -36,7 +36,7 @@ describe("CAPTCHA (Turnstile)", () => {
 
   it("verifies with siteverify: secret, token and visitor IP, form-encoded", async () => {
     on();
-    const f = reply({ success: true, action: "signup", hostname: "corely.krishilagrawal.dev", "error-codes": [] });
+    const f = reply({ success: true, action: "signup", hostname: "noviant.krishilagrawal.dev", "error-codes": [] });
     expect(await verifyCaptcha("tok-1", { action: "signup", ip: "203.0.113.9", fetch: f })).toEqual({ ok: true, skipped: false });
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(TURNSTILE_VERIFY_URL);

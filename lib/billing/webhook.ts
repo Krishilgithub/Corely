@@ -126,7 +126,7 @@ export async function syncSubscription(sub: Stripe.Subscription, hintWorkspaceId
   const mapped = planForPriceId(item?.price?.id);
   const metaPlan = sub.metadata?.plan;
   const plan: PlanId | null = mapped?.plan ?? (isPlanId(metaPlan) && metaPlan !== "free" ? metaPlan : null);
-  if (!plan) console.warn("[billing] subscription price is not a known Corely plan; keeping the current plan", sub.id);
+  if (!plan) console.warn("[billing] subscription price is not a known Noviant plan; keeping the current plan", sub.id);
   const seats = items.reduce((n, i) => n + (i.quantity ?? 1), 0) || 1;
   const periodEnds = items.map((i) => i.current_period_end).filter((n): n is number => typeof n === "number");
   const currentPeriodEnd = periodEnds.length ? new Date(Math.max(...periodEnds) * 1000) : null;

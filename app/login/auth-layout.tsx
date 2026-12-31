@@ -11,7 +11,7 @@ import { CONNECTOR_TYPES } from "@/app/dashboard/sources/components/catalog";
 /*
  * Shared frame for /login (and its SSO and two-factor steps), /signup and /reset-password.
  * Desktop (≥1025px): a brand panel on the left (aurora + grid, headline, three value points that
- * are true today, an illustrative answer card and the tools Corely connects to) and the form on
+ * are true today, an illustrative answer card and the tools Noviant connects to) and the form on
  * the right. Phones and tablets: only the form column, on a soft aurora canvas.
  * Every page keeps its own form, behaviour and CAPTCHA; this only lays them out.
  */
@@ -31,7 +31,7 @@ const POINTS = [
   {
     icon: ShieldCheck,
     title: "Respects who can see what",
-    body: "Corely follows each tool's sharing, so people only get answers from content they can open.",
+    body: "Noviant follows each tool's sharing, so people only get answers from content they can open.",
   },
   {
     icon: KeyRound,
@@ -40,7 +40,7 @@ const POINTS = [
   },
 ];
 
-/* A small, clearly illustrative Ask Corely answer: question, cited answer and two source chips. */
+/* A small, clearly illustrative Ask Noviant answer: question, cited answer and two source chips. */
 function AnswerPreview() {
   return (
     <GlowBorder radius={16} speed={9}>
@@ -78,12 +78,12 @@ function AnswerPreview() {
 
 function BrandPanel() {
   return (
-    <aside className="auth-panel" aria-label="About Corely">
+    <aside className="auth-panel" aria-label="About Noviant">
       <AuroraBackground variant="both" pattern="lines" intensity="vivid" focus="top-right" />
       <div className="auth-panel__inner">
         <Link href="/" className="auth-panel__brand">
           <CorelyLogo size={26} />
-          <span>Corely</span>
+          <span>Noviant</span>
         </Link>
 
         <div className="auth-panel__body">

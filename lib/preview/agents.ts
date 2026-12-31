@@ -92,7 +92,7 @@ export const SAMPLE_AGENTS: SampleAgent[] = [
     team: "Engineering",
     owner: "Maya Chen",
     status: "live",
-    trigger: { kind: "mention", label: "@Corely in #oncall, or a Zendesk ticket tagged outage" },
+    trigger: { kind: "mention", label: "@Noviant in #oncall, or a Zendesk ticket tagged outage" },
     sources: ["github", "linear", "slack", "zendesk"],
     tools: [
       { connector: "linear", label: "Create an issue", mode: "approval" },
@@ -128,7 +128,7 @@ export const SAMPLE_AGENTS: SampleAgent[] = [
       {
         id: "r-1041",
         status: "succeeded",
-        trigger: "@Corely in #oncall by Sam Ortiz",
+        trigger: "@Noviant in #oncall by Sam Ortiz",
         startedMinsAgo: 190,
         durationSec: 28,
         costUsd: 0.21,
@@ -331,7 +331,7 @@ export interface AgentDraft {
   tools: AgentTool[];
   budgetUsd: number;
   audience: string;
-  /** Edge cases Corely would ask about before building. */
+  /** Edge cases Noviant would ask about before building. */
   questions: Array<{ id: string; question: string; options: string[] }>;
 }
 
@@ -401,8 +401,8 @@ export function draftAgentFromSentence(sentence: string): AgentDraft {
     ? { kind: "schedule", label: `${titleCase(day[1].toLowerCase())} ${day[2].toLowerCase()} at 9:00` }
     : /\bwhen\b|\bnew\b|\bevery time\b/i.test(text)
       ? { kind: "new_item", label: `When a new item arrives in ${sources[0].replace("_", " ")}` }
-      : /@corely|\bmention|\bask/i.test(text)
-        ? { kind: "mention", label: "When someone mentions @Corely" }
+      : /@noviant|@corely|\bmention|\bask/i.test(text)
+        ? { kind: "mention", label: "When someone mentions @Noviant" }
         : { kind: "manual", label: "When someone starts it" };
 
   const questions: AgentDraft["questions"] = [];
@@ -410,7 +410,7 @@ export function draftAgentFromSentence(sentence: string): AgentDraft {
   if (writes.some((t) => t.mode === "allowed")) {
     questions.push({
       id: "approval",
-      question: "Should Corely act on its own, or ask a person first?",
+      question: "Should Noviant act on its own, or ask a person first?",
       options: ["Ask first every time", "Act on its own, tell the team after", "Ask first only for customers"],
     });
   }

@@ -75,7 +75,7 @@ describe("GET /api/sources/microsoft/connect", () => {
     const res = await startMicrosoftConnect(new NextRequest("https://corely.test/api/sources/microsoft/connect?product=teams"));
     const url = new URL(location(res));
     expect(url.host).toBe("login.microsoftonline.com");
-    expect(url.searchParams.get("redirect_uri")).toBe("https://corely.krishilagrawal.dev/api/sources/microsoft/callback");
+    expect(url.searchParams.get("redirect_uri")).toBe("https://noviant.krishilagrawal.dev/api/sources/microsoft/callback");
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
     expect(url.searchParams.get("scope")).toContain("ChannelMessage.Read.All");
     expect(url.searchParams.get("scope")).toContain("offline_access");

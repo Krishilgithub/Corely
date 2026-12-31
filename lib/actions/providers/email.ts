@@ -24,7 +24,7 @@ const send = defineAction({
   type: "email.send",
   provider: "email",
   label: "Send an email",
-  description: `Send a plain-text email from Corely to up to ${MAX_RECIPIENTS} addresses.`,
+  description: `Send a plain-text email from Noviant to up to ${MAX_RECIPIENTS} addresses.`,
   external: true,
   requiresApproval: true,
   askable: true,

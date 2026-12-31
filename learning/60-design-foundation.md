@@ -26,7 +26,7 @@
 ## Decisions
 
 - **No outer page card on desktop.** Cards inside a bordered page card looked boxed (card-in-card). Pages now sit on the
-  canvas, centred at max 1360px. Vertical wrapper padding stays 12 + 18 = 30px because Ask Corely sizes itself to
+  canvas, centred at max 1360px. Vertical wrapper padding stays 12 + 18 = 30px because Ask Noviant sizes itself to
   `100vh - topbar - 30px`. Phones keep their own rules (`mobile-shell.css`).
 - **Shell CSS in a new file, not dashboard.css.** dashboard.css is shared by page agents; `shell.css` is imported last
   so it refines the old rules without a rewrite. Class names (`db-nav-item`, `db-sidebar`…) were kept so the existing
@@ -60,7 +60,7 @@
 
 - `npx vitest run components app/dashboard/components` (nav model + fx helpers).
 - `node scripts/qa/shot.js /dashboard out.png 1440 light|dark`, also `/dashboard/sources`, `/dashboard/settings`,
-  `/dashboard/ask-corely`, and `/dashboard 390` for the phone shell. Click the collapse button (rail), "New", the
+  `/dashboard/ask`, and `/dashboard 390` for the phone shell. Click the collapse button (rail), "New", the
   workspace card; turn on "reduce motion" in the OS and check that the glow, aurora and shimmer stand still.
 
 ## Still open

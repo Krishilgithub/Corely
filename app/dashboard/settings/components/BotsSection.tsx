@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * "Corely in Slack and Teams" (C8): whether each bot is set up and on for this workspace, the slash
+ * "Noviant in Slack and Teams" (C8): whether each bot is set up and on for this workspace, the slash
  * command, how members link their accounts, a Test button for admins, and the confirmation dialog
  * for account links the bots send (…/settings/workspace?botLink=<token>).
  */
@@ -183,7 +183,7 @@ export default function BotsSection() {
       onClose={closeLink}
       dismissible={!linking}
       title={`Link your ${linkPreview?.provider === "microsoft" ? "Microsoft Teams" : "Slack"} account`}
-      description="Corely will answer questions from that account with your Corely access."
+      description="Noviant will answer questions from that account with your Noviant access."
       size="sm"
       footer={
         <>
@@ -208,13 +208,13 @@ export default function BotsSection() {
             {linkPreview.provider === "microsoft" ? "Teams" : "Slack"} account:{" "}
             <strong>{linkPreview.displayName || linkPreview.email || "unknown name"}</strong>
             {linkPreview.email && linkPreview.displayName ? ` (${linkPreview.email})` : ""}
-            {linkPreview.workspaceName ? ` · for the Corely workspace ${linkPreview.workspaceName}` : ""}
+            {linkPreview.workspaceName ? ` · for the Noviant workspace ${linkPreview.workspaceName}` : ""}
           </p>
           <p className="settings-row-desc">
-            Corely account: <strong>{linkPreview.signedInAs}</strong>
+            Noviant account: <strong>{linkPreview.signedInAs}</strong>
           </p>
           <p className="settings-row-desc">
-            Only continue if this is your own account and you just asked Corely for this link. Anyone using that account will see answers drawn from
+            Only continue if this is your own account and you just asked Noviant for this link. Anyone using that account will see answers drawn from
             what you can access.
           </p>
         </div>
@@ -224,15 +224,15 @@ export default function BotsSection() {
 
   if (loadError) {
     return (
-      <section id="corely-bots" className="settings-stack" aria-label="Corely in Slack and Teams">
-        <ErrorState title="Couldn't load Corely in Slack and Teams" message={loadError} onRetry={load} />
+      <section id="corely-bots" className="settings-stack" aria-label="Noviant in Slack and Teams">
+        <ErrorState title="Couldn't load Noviant in Slack and Teams" message={loadError} onRetry={load} />
         {linkDialog}
       </section>
     );
   }
   if (!status) {
     return (
-      <section id="corely-bots" aria-busy="true" aria-label="Corely in Slack and Teams">
+      <section id="corely-bots" aria-busy="true" aria-label="Noviant in Slack and Teams">
         <div className="ui-skeleton" style={{ height: 120, borderRadius: 12 }} />
         {linkDialog}
       </section>
@@ -246,9 +246,9 @@ export default function BotsSection() {
   return (
     <section id="corely-bots" className="settings-stack" aria-labelledby="corely-bots-title">
       <div className="settings-subsection-head">
-        <h2 className="type-heading" id="corely-bots-title">Corely in Slack and Teams</h2>
+        <h2 className="type-heading" id="corely-bots-title">Noviant in Slack and Teams</h2>
         <p className="type-subtitle">
-          Ask Corely where you already work. Answers use the asker&apos;s own Corely access, cite their sources, and are saved to their Ask Corely history.
+          Ask Noviant where you already work. Answers use the asker&apos;s own Noviant access, cite their sources, and are saved to their Ask Noviant history.
         </p>
       </div>
 
@@ -264,10 +264,10 @@ export default function BotsSection() {
               </div>
               <p className="settings-row-desc">
                 {!slack.configured
-                  ? "This deployment has no Slack signing secret (SLACK_SIGNING_SECRET), so Slack can't reach Corely."
+                  ? "This deployment has no Slack signing secret (SLACK_SIGNING_SECRET), so Slack can't reach Noviant."
                   : slack.workspaces.length === 0
                     ? "Connect a Slack workspace on the Sources page first; the bot answers in the Slack workspaces connected here."
-                    : `Type ${slack.slashCommand} followed by a question, mention @Corely in a channel or thread, or message Corely directly. Connected: ${slack.workspaces.map((w) => w.teamName).join(", ")}.`}
+                    : `Type ${slack.slashCommand} followed by a question, mention @Noviant in a channel or thread, or message Noviant directly. Connected: ${slack.workspaces.map((w) => w.teamName).join(", ")}.`}
               </p>
               {slack.configured && slack.workspaces.some((w) => w.missingScopes.length) && (
                 <p className="settings-row-desc">
@@ -279,7 +279,7 @@ export default function BotsSection() {
           <div className="settings-row-control">
             <Switch
               checked={slack.enabled}
-              onCheckedChange={(next) => save("slack-enabled", { slack: { enabled: next } }, next ? "Corely answers in Slack" : "Corely in Slack turned off")}
+              onCheckedChange={(next) => save("slack-enabled", { slack: { enabled: next } }, next ? "Noviant answers in Slack" : "Noviant in Slack turned off")}
               disabled={!canManage || saving !== null}
               label="Answer questions in Slack"
             />
@@ -314,8 +314,8 @@ export default function BotsSection() {
               <p className="settings-row-label">Your Slack account</p>
               <p className="settings-row-desc">
                 {slack.linked
-                  ? "Linked. Corely answers your Slack questions with your access. Remove the link from Profile → Connected accounts."
-                  : "Not linked yet. Ask Corely anything in Slack: it links you automatically when your Slack email matches your Corely email, otherwise it sends you a private link."}
+                  ? "Linked. Noviant answers your Slack questions with your access. Remove the link from Profile → Connected accounts."
+                  : "Not linked yet. Ask Noviant anything in Slack: it links you automatically when your Slack email matches your Noviant email, otherwise it sends you a private link."}
               </p>
             </div>
           </div>
@@ -362,15 +362,15 @@ export default function BotsSection() {
               </div>
               <p className="settings-row-desc">
                 {!teams.configured
-                  ? "This deployment has no Azure Bot credentials (MICROSOFT_APP_ID, MICROSOFT_APP_PASSWORD), so Teams can't reach Corely."
-                  : "Message Corely in a 1:1 chat for answers from everything you can access. In channels and group chats, @mention Corely: those answers only use sources everyone in the workspace can see."}
+                  ? "This deployment has no Azure Bot credentials (MICROSOFT_APP_ID, MICROSOFT_APP_PASSWORD), so Teams can't reach Noviant."
+                  : "Message Noviant in a 1:1 chat for answers from everything you can access. In channels and group chats, @mention Noviant: those answers only use sources everyone in the workspace can see."}
               </p>
             </div>
           </div>
           <div className="settings-row-control">
             <Switch
               checked={teams.enabled}
-              onCheckedChange={(next) => save("teams-enabled", { teams: { enabled: next } }, next ? "Corely answers in Teams" : "Corely in Teams turned off")}
+              onCheckedChange={(next) => save("teams-enabled", { teams: { enabled: next } }, next ? "Noviant answers in Teams" : "Noviant in Teams turned off")}
               disabled={!canManage || saving !== null}
               label="Answer questions in Microsoft Teams"
             />
@@ -380,7 +380,7 @@ export default function BotsSection() {
           <div className="settings-row-left">
             <div>
               <label htmlFor="bots-tenant" className="settings-row-label">Microsoft Entra tenant ID</label>
-              <p className="settings-row-desc">Your organization&apos;s tenant ID (Entra admin center → Overview). Corely also shows it when someone from an unconnected organization messages it.</p>
+              <p className="settings-row-desc">Your organization&apos;s tenant ID (Entra admin center → Overview). Noviant also shows it when someone from an unconnected organization messages it.</p>
             </div>
           </div>
           <div className="settings-row-control settings-row-control--field">
@@ -407,8 +407,8 @@ export default function BotsSection() {
               <p className="settings-row-label">Your Teams account</p>
               <p className="settings-row-desc">
                 {teams.linked
-                  ? "Linked. Corely answers your Teams questions with your access."
-                  : "Not linked yet. Message Corely in a 1:1 chat: it links you automatically when your Teams email matches your Corely email, otherwise it sends you a link."}
+                  ? "Linked. Noviant answers your Teams questions with your access."
+                  : "Not linked yet. Message Noviant in a 1:1 chat: it links you automatically when your Teams email matches your Noviant email, otherwise it sends you a link."}
               </p>
             </div>
           </div>

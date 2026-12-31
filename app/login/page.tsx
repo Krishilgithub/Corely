@@ -77,7 +77,7 @@ async function passwordSignIn(email: string, password: string, captchaToken: str
       body: JSON.stringify({ email, password, ...(captchaToken ? { captchaToken } : {}) }),
     });
   } catch {
-    throw new Error("Couldn't reach Corely. Check your connection and try again.");
+    throw new Error("Couldn't reach Noviant. Check your connection and try again.");
   }
   const body = (await res.json().catch(() => null)) as
     | { data?: { mfaRequired?: string; user?: unknown }; error?: string; code?: string; ssoUrl?: string }
@@ -206,7 +206,7 @@ export default function LoginPage() {
               <span className="auth-logo-tile">
                 <CorelyLogo size={32} />
               </span>
-              <span className="auth-wordmark">Corely</span>
+              <span className="auth-wordmark">Noviant</span>
             </Link>
 
             <div className="auth-heading">
@@ -321,7 +321,7 @@ export default function LoginPage() {
               <span className="auth-logo-tile">
                 <CorelyLogo size={32} />
               </span>
-              <span className="auth-wordmark">Corely</span>
+              <span className="auth-wordmark">Noviant</span>
             </Link>
 
             <div className="auth-heading">

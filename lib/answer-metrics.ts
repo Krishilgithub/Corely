@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
 /**
- * Answer quality loop: one row per saved Ask Corely answer (answer_metrics) with how fast it came,
+ * Answer quality loop: one row per saved Ask Noviant answer (answer_metrics) with how fast it came,
  * how strong retrieval was and how well it was cited. Numbers only, never question or answer text.
  *
  * Writing never breaks an answer: a failed insert is logged and dropped. Until the answer_metrics

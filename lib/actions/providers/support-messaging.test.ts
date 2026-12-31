@@ -161,7 +161,7 @@ describeDb("WhatsApp, Zendesk and Intercom actions (mocked HTTP)", async () => {
     expect(c[1].headers.get("authorization")).toBe("Bearer wa-tok");
     const src = await prisma.source.findUnique({ where: { id: waSourceId }, select: { syncCursor: true } });
     expect((src!.syncCursor as { inbox: unknown[] }).inbox).toEqual([
-      expect.objectContaining({ id: "wamid.SENT1", direction: "out", contactWaId: "447700900123", type: "template", text: "Hi Ana, order #42 has shipped.", authorName: "Sam via Corely" }),
+      expect.objectContaining({ id: "wamid.SENT1", direction: "out", contactWaId: "447700900123", type: "template", text: "Hi Ana, order #42 has shipped.", authorName: "Sam via Noviant" }),
     ]);
 
     const run = (input: Record<string, unknown>) => getAction("whatsapp.send_template_message")!.run({ workspaceId: ws, actor, fetch }, { to: "+447700900123", language: "en_US", parameters: [], ...input });

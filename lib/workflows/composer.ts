@@ -115,7 +115,7 @@ async function catalogue(workspaceId: string, userId: string): Promise<string> {
   return lines.join("\n");
 }
 
-const SYSTEM = `You design automations for Corely, a company-knowledge assistant connected to the team's tools.
+const SYSTEM = `You design automations for Noviant, a company-knowledge assistant connected to the team's tools.
 Turn the person's request into ONE workflow: a trigger and up to ${MAX_STEPS} ordered steps, using ONLY the actions in the catalogue.
 
 Rules:
@@ -210,10 +210,10 @@ export async function composeWorkflow(args: { workspaceId: string; userId: strin
       effort: "low",
     });
     if (!proposal) break;
-    if (!proposal.understood) return templateFallback(sentence, timezone, proposal.explanation.trim() || "Corely couldn't build that from the available actions.");
+    if (!proposal.understood) return templateFallback(sentence, timezone, proposal.explanation.trim() || "Noviant couldn't build that from the available actions.");
     const checked = validateCandidate(toCandidate(proposal, timezone));
     if (checked.ok) return { source: "ai", draft: checked.draft, explanation: proposal.explanation.trim() };
     feedback = `\n\nYour previous draft was rejected: ${checked.error} Fix it and answer again.`;
   }
-  throw new ComposeError("Corely couldn't turn that into a workflow. Try naming the tool and when it should run, or start from a template.");
+  throw new ComposeError("Noviant couldn't turn that into a workflow. Try naming the tool and when it should run, or start from a template.");
 }

@@ -11,10 +11,10 @@ another area to follow.
   `users:read.email`. [`/api/sources/slack/connect`](../app/api/sources/slack/connect/route.ts) requests
   exactly that list (it used to append `chat:write` itself).
 - **No self-indexing.** The Slack connector ([`slack.ts`](../modules/sources/connectors/slack.ts),
-  `isOwnBotMessage`) drops Corely's own messages: the installed bot's `bot_id` and bot user from
+  `isOwnBotMessage`) drops Noviant's own messages: the installed bot's `bot_id` and bot user from
   `auth.test`, or `app_id` = `SLACK_APP_ID` when set. Bot answers in threads, approved workflow posts
-  and their files never become sources. A root whose only replies are Corely's (`reply_users` = the
-  bot) stays in its day document as a plain message; a Corely post that people replied to keeps the
+  and their files never become sources. A root whose only replies are Noviant's (`reply_users` = the
+  bot) stays in its day document as a plain message; a Noviant post that people replied to keeps the
   people's replies.
 - **Feedback in retrieval.** [`lib/retrieval/hybrid.ts`](../lib/retrieval/hybrid.ts) `applyFeedbackBoost`
   multiplies each eligible candidate's score by `feedbackBoost(documentIds)` (lib/memory/feedback.ts,
@@ -52,7 +52,7 @@ another area to follow.
 - **Duplicate: copy for the owner, refuse for others.** Copying tokens for anyone who can read the
   source would hand them a source that reads another person's Google account with folders they
   choose. Refusing everyone would leave the "add another Drive folder" button broken. Owner-only
-  matches who could connect that account anyway. Both copies share one Google grant; Corely never
+  matches who could connect that account anyway. Both copies share one Google grant; Noviant never
   revokes grants on disconnect, so removing one copy doesn't break the other.
 - **Boost after rerank, not before.** Boosting before rerank would be washed out by the 0.6 rerank
   weight and could change which 24 candidates get reranked. Boosting the final scores of already

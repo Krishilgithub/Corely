@@ -39,7 +39,7 @@ export const FeaturePermissions = {
   WORKFLOWS_MANAGE: "workflows:manage",
   WORKFLOWS_RUN: "workflows:run",
   WORKFLOWS_APPROVE: "workflows:approve",
-  // Memory governance: see and correct everything Corely remembers in the workspace (every
+  // Memory governance: see and correct everything Noviant remembers in the workspace (every
   // manual and extracted memory except other people's private ones; content from documents the
   // admin can't open stays redacted). Admin default role; prisma/sql/090_memory_admin.sql adds it
   // to stored workspace-admin roles. See lib/memory/admin.ts.
@@ -69,7 +69,7 @@ export type Permission =
 // Workflow permissions (AI-03).
 // - READ: see the Automations page, definitions and run history (every default role).
 // - MANAGE: create, edit, enable and delete workflows.
-// - RUN: start a run by hand, test a workflow, and have Ask Corely propose actions (AI-18).
+// - RUN: start a run by hand, test a workflow, and have Ask Noviant propose actions (AI-18).
 // - APPROVE: approve or reject actions waiting in the Approvals inbox for any workflow.
 //   The owner of a workflow may always decide on their own workflow's approvals.
 // Marking an external step as auto-approved (no human approval) additionally needs settings:manage.

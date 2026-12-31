@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
       return connectPageResponse({
         title: "Connect Zendesk",
         intro:
-          "Corely indexes your tickets (public replies, and internal notes visible only to Zendesk agents) and Help Center articles. Sign in as a Zendesk admin so Corely can also set up live updates.",
+          "Noviant indexes your tickets (public replies, and internal notes visible only to Zendesk agents) and Help Center articles. Sign in as a Zendesk admin so Noviant can also set up live updates.",
         notices: raw ? [{ tone: "error", text: "That isn't a Zendesk subdomain. Enter the part before .zendesk.com, e.g. acme." }] : [],
         sections: [
           ...(known.length

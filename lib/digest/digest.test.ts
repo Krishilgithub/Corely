@@ -139,7 +139,7 @@ describeDb("digest content respects visibility (DB)", () => {
     const out = await sendDigest(fx.users.finance.id, fx.workspace.id, { now: monday });
     expect(out.status).toBe("sent");
     expect(mail.sent[0].to).toBe(fx.users.finance.email);
-    expect(await prisma.notification.count({ where: { userId: fx.users.finance.id, title: "Your Corely digest" } })).toBe(1);
+    expect(await prisma.notification.count({ where: { userId: fx.users.finance.id, title: "Your Noviant digest" } })).toBe(1);
     const prefs = readDigestPreferences((await prisma.user.findUniqueOrThrow({ where: { id: fx.users.finance.id } })).preferences);
     expect(prefs.lastSent[fx.workspace.id]).toBe(monday.toISOString());
     expect((await sendDigest(fx.users.finance.id, fx.workspace.id, { now: monday })).status).toBe("skipped");

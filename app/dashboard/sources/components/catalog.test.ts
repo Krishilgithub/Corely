@@ -66,7 +66,7 @@ describe("oauthErrorMessage", () => {
   it("admin_consent_required asks for the Microsoft 365 admin and links the admin consent for the product", () => {
     const m = oauthErrorMessage("admin_consent_required", "microsoft_teams");
     expect(m.title).toMatch(/Microsoft Teams needs your Microsoft 365 admin's approval/);
-    expect(m.description).toMatch(/Ask your Microsoft 365 admin to approve Corely/);
+    expect(m.description).toMatch(/Ask your Microsoft 365 admin to approve Noviant/);
     expect(m.action).toEqual({ label: expect.any(String), href: "/api/sources/microsoft/admin-consent?product=teams" });
     expect(oauthErrorMessage("admin_consent_required", "microsoft_onedrive").action?.href).toBe("/api/sources/microsoft/admin-consent?product=onedrive");
     expect(oauthErrorMessage("admin_consent_required", null).action?.href).toBe("/api/sources/microsoft/admin-consent?product=teams");

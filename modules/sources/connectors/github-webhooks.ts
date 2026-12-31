@@ -1,6 +1,6 @@
 /**
  * GitHub webhooks: signature check, turning an event into deletions + a sync hint, and the
- * repository webhooks Corely can create itself when the token may manage them.
+ * repository webhooks Noviant can create itself when the token may manage them.
  *
  * Signature: `X-Hub-Signature-256: sha256=<hex HMAC-SHA256(secret, raw body)>`
  * (https://docs.github.com/webhooks/using-webhooks/validating-webhook-deliveries).
@@ -239,7 +239,7 @@ export interface RepoHookRef {
   hookId: number;
 }
 
-/** Webhooks Corely created itself, from the connector's cursor (syncCursor.repos[id].hookId). */
+/** Webhooks Noviant created itself, from the connector's cursor (syncCursor.repos[id].hookId). */
 export function createdRepoHooks(syncCursor: unknown): RepoHookRef[] {
   const repos = (syncCursor as { repos?: Record<string, { fullName?: unknown; hookId?: unknown }> } | null)?.repos;
   if (!repos || typeof repos !== "object") return [];
@@ -253,7 +253,7 @@ export function createdRepoHooks(syncCursor: unknown): RepoHookRef[] {
 }
 
 /**
- * Delete the repository webhooks Corely created for this source, for when it is disconnected.
+ * Delete the repository webhooks Noviant created for this source, for when it is disconnected.
  * Call it before the source row (and its token) is deleted. Best effort: never throws. Hooks added
  * by hand are left alone (they fail with 404 once the source is gone and can be removed in GitHub).
  */

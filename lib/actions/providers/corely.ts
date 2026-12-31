@@ -1,5 +1,5 @@
 /**
- * Actions inside Corely: answer, summarise, record memory, notify, start a workflow, and the
+ * Actions inside Noviant: answer, summarise, record memory, notify, start a workflow, and the
  * `condition` control step. None of them acts in an outside tool, so none needs approval by default.
  */
 import { z } from "zod";
@@ -18,7 +18,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ask = defineAction({
   type: "corely.ask",
   provider: "corely",
-  label: "Ask Corely",
+  label: "Ask Noviant",
   description: "Answer a question from the sources the workflow owner can read. Output: answer, sources.",
   external: false,
   requiresApproval: false,
@@ -96,7 +96,7 @@ const createMemory = defineAction({
         title: i.title,
         content: i.content,
         badges: ctx.runId ? ["workflow"] : ["ask"],
-        sourceName: ctx.runId ? "Workflow" : "Ask Corely",
+        sourceName: ctx.runId ? "Workflow" : "Ask Noviant",
         authorId: ctx.actor.id,
         visibility: i.visibility,
         projectId: i.projectId ?? null,
@@ -117,7 +117,7 @@ const notify = defineAction({
   type: "corely.notify",
   provider: "corely",
   label: "Send an in-app notification",
-  description: "Notify the workflow owner, or everyone in the workspace, inside Corely.",
+  description: "Notify the workflow owner, or everyone in the workspace, inside Noviant.",
   external: false,
   requiresApproval: false,
   input: z.object({
@@ -127,9 +127,9 @@ const notify = defineAction({
     link: z
       .string()
       .trim()
-      .regex(/^\/dashboard(\/[\w\-./?=&%]*)?$/, "Links must point inside Corely (start with /dashboard).")
+      .regex(/^\/dashboard(\/[\w\-./?=&%]*)?$/, "Links must point inside Noviant (start with /dashboard).")
       .optional()
-      .meta({ title: "Link", description: "A Corely page, e.g. /dashboard/insights" }),
+      .meta({ title: "Link", description: "A Noviant page, e.g. /dashboard/insights" }),
   }),
   summarize: (i) => `Notify ${i.to === "workspace" ? "everyone in the workspace" : "the workflow owner"}: “${i.title.slice(0, 100)}”`,
   run: async (ctx, i) => {

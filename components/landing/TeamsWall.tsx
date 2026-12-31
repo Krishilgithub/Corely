@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { SourceLogo } from "@/components/ui/source-logo";
 import { cn } from "@/lib/utils";
 
-/* Example questions, by team. Illustrative: they show the kind of question Corely answers from each set of tools. */
+/* Example questions, by team. Illustrative: they show the kind of question Noviant answers from each set of tools. */
 const TEAMS = [
   { team: "Product", tone: "violet", q: "What did we decide about the EU launch?", sources: ["slack", "notion", "linear"] },
   { team: "Engineering", tone: "indigo", q: "Why did we move search to Postgres?", sources: ["github", "notion", "slack"] },

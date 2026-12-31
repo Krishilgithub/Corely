@@ -1,4 +1,4 @@
-# Continuous integration for Corely: lint, typecheck, tests (with Postgres + pgvector),
+# Continuous integration for Noviant: lint, typecheck, tests (with Postgres + pgvector),
 # production build, a UI check of every page (screenshots, page errors, sideways scroll, axe),
 # dependency audit and secret scan on every push and pull request.
 name: CI

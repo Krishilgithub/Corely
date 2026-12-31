@@ -179,7 +179,7 @@ export async function applyUserChanges(workspaceId: string, member: WorkspaceMem
 
   if (c.active === false && member.status === "active") {
     if (canManageMembers(member) && (await countMemberManagers(workspaceId)) <= 1) {
-      throw new ScimError(409, "This is the workspace's last member manager; make someone else an admin in Corely first", "mutability");
+      throw new ScimError(409, "This is the workspace's last member manager; make someone else an admin in Noviant first", "mutability");
     }
     const { accountDeactivated } = await deactivateMember(workspaceId, member.userId);
     await audit(workspaceId, "scim.user_deactivate", `SCIM deactivated ${member.email}${accountDeactivated ? " (signed out everywhere)" : ""}`, member.userId, request);

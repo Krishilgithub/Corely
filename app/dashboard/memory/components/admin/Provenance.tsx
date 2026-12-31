@@ -44,9 +44,9 @@ export function sourceTitle(source: { name: string; type: string }): string {
   return source.name.toLowerCase().includes(tool.toLowerCase()) ? source.name : `${tool} · ${source.name}`;
 }
 
-/** Who a memory is from: the person who wrote it, or "Extracted by Corely". */
+/** Who a memory is from: the person who wrote it, or "Extracted by Noviant". */
 export function authorLabel(m: AdminMemory): string {
-  if (m.origin === "extracted") return "Extracted by Corely";
+  if (m.origin === "extracted") return "Extracted by Noviant";
   return m.author?.name ?? m.sourceName ?? "Added manually";
 }
 
@@ -60,7 +60,7 @@ export function OriginIcon({ memory, size = 32 }: { memory: AdminMemory; size?: 
   return <AuthorAvatar name={memory.author?.name ?? memory.sourceName ?? "?"} avatarUrl={memory.author?.avatarUrl ?? null} size={size} />;
 }
 
-/** Where a memory came from, when, how sure Corely was, and who last corrected it. */
+/** Where a memory came from, when, how sure Noviant was, and who last corrected it. */
 export function MemoryProvenance({ memory: m }: { memory: AdminMemory }) {
   const conf = confidenceLabel(m.confidence);
   return (

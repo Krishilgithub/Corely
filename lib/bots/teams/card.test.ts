@@ -36,7 +36,7 @@ describe("Adaptive Card rendering", () => {
     expect(texts.some((t) => t.startsWith("[1] [Spec \\[draft\\] 1](https://docs.google.com/d/1) · Drive"))).toBe(true);
     expect(texts.some((t) => t.includes("Spec \\[draft\\] 2"))).toBe(false);
     expect(texts).toContain("Channel answers only use shared sources.");
-    expect(card.actions?.[0]).toEqual({ type: "Action.OpenUrl", title: "Open in Corely", url: "https://corely.test/c" });
+    expect(card.actions?.[0]).toEqual({ type: "Action.OpenUrl", title: "Open in Noviant", url: "https://corely.test/c" });
     expect(card.actions?.[1]).toMatchObject({ type: "Action.Submit", data: { corelyAction: TEAMS_FEEDBACK_ACTION, messageId: "m-1", feedback: "positive" } });
     expect(cardAttachment(card).contentType).toBe(ADAPTIVE_CARD_CONTENT_TYPE);
     expect(JSON.stringify(card).length).toBeLessThan(28_000);
@@ -62,12 +62,12 @@ describe("Teams activities", () => {
     id: "act-1",
     channelId: "msteams",
     serviceUrl: "https://smba.trafficmanager.net/amer/",
-    text: "<at>Corely</at> what did <at>Jane</at> decide?",
+    text: "<at>Noviant</at> what did <at>Jane</at> decide?",
     from: { id: "29:abc", name: "Sam", aadObjectId: "aad-1" },
-    recipient: { id: "28:bot", name: "Corely" },
+    recipient: { id: "28:bot", name: "Noviant" },
     conversation: { id: "19:chan@thread.tacv2;messageid=1", conversationType: "channel", tenantId: "TENANT" },
     entities: [
-      { type: "mention", text: "<at>Corely</at>", mentioned: { id: "28:bot", name: "Corely" } },
+      { type: "mention", text: "<at>Noviant</at>", mentioned: { id: "28:bot", name: "Noviant" } },
       { type: "mention", text: "<at>Jane</at>", mentioned: { id: "29:jane", name: "Jane" } },
     ],
   };

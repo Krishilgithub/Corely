@@ -54,7 +54,7 @@ describe("budgets", () => {
 });
 
 describe("catalogue", () => {
-  it("lists the tools an automation touches and leaves Corely's own steps out", () => {
+  it("lists the tools an automation touches and leaves Noviant's own steps out", () => {
     const steps = ["corely.ask", "slack.post_message", "condition", "email.send", "linear.create_issue", "slack.post_message"].map((type, i) => ({ key: `s${i}`, type, config: {} }));
     expect(automationTools({ definition: { steps } })).toEqual(["slack", "gmail", "linear"]);
   });

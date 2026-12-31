@@ -1,14 +1,14 @@
 /**
  * At-most-once for external actions.
  *
- * A worker can crash (or a request can time out) after Corely asked a tool to do something but before
+ * A worker can crash (or a request can time out) after Noviant asked a tool to do something but before
  * it recorded the answer. Running the step again could post the Slack message twice or open two
  * tickets. So:
  *
  *   - Before calling the provider, the engine records an attempt on the step (`output.attempt`, with
  *     the step's idempotency key) and marks it `running`. A retry that finds a step still `running`
  *     knows the call may have started.
- *   - An action that declares `idempotent` (the provider dedupes a client-generated key Corely passes in
+ *   - An action that declares `idempotent` (the provider dedupes a client-generated key Noviant passes in
  *     `ctx.idempotencyKey`, or the action just sets a value) is simply run again with the same key.
  *   - Anything else is not called again: the step becomes `needs_attention` and a person checks the
  *     tool, then marks it done or retries it (lib/workflows/engine.ts resolveStepAttention).
@@ -116,5 +116,5 @@ export function toolNameFor(action: Pick<AnyActionDefinition, "provider" | "type
 
 /** The step message shown in run history when a call may have happened. */
 export function needsAttentionMessage(action: Pick<AnyActionDefinition, "provider" | "type" | "label">, why: string): string {
-  return `${why} Corely may already have done “${action.label}”. Check in ${toolNameFor(action)} whether this happened, then mark the step as done or retry it.`;
+  return `${why} Noviant may already have done “${action.label}”. Check in ${toolNameFor(action)} whether this happened, then mark the step as done or retry it.`;
 }

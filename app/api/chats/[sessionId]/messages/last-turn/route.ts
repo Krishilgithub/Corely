@@ -2,7 +2,7 @@
  * DELETE /api/chats/[sessionId]/messages/last-turn
  *
  * Removes the newest question in a conversation and everything after it (its
- * answer, if one was saved). Ask Corely calls this before "Regenerate" so the
+ * answer, if one was saved). Ask Noviant calls this before "Regenerate" so the
  * old answer neither stays in the history nor feeds the next answer's context.
  * Only the conversation's owner may do this (lib/chat-access.ts).
  */

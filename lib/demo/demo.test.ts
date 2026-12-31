@@ -32,7 +32,7 @@ import { DEMO_WORKFLOWS, demoInsights, demoMemories } from "@/lib/demo/dataset";
 const d = demoDates(new Date("2026-12-11T09:00:00Z"));
 
 describe("demo dataset", () => {
-  it("has sample data for every connector Corely can sync, and nothing else", () => {
+  it("has sample data for every connector Noviant can sync, and nothing else", () => {
     const types = DEMO_SOURCES.map((s) => s.type).sort();
     expect(new Set(types).size).toBe(types.length);
     expect(types).toEqual([...SYNCABLE_SOURCE_TYPES].filter((t) => t !== "upload").sort());

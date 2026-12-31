@@ -1,11 +1,11 @@
 import type { MetadataRoute } from "next";
 import { brandLight } from "@/lib/theme/brand-tokens";
 
-// Lets people add Corely to their phone's home screen and open it like an app.
+// Lets people add Noviant to their phone's home screen and open it like an app.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Corely",
-    short_name: "Corely",
+    name: "Noviant",
+    short_name: "Noviant",
     description: "Ask questions across your company's tools and get answers with citations.",
     start_url: "/dashboard",
     scope: "/",

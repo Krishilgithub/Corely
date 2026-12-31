@@ -1,10 +1,10 @@
 /**
- * /api/webhooks/whatsapp/<sourceId> — the callback URL Corely registers for ONE WhatsApp source
+ * /api/webhooks/whatsapp/<sourceId> — the callback URL Noviant registers for ONE WhatsApp source
  * (`override_callback_uri` on the WhatsApp Business Account, or set by hand in the customer's Meta app).
  *
  * GET: Meta's verification request; answered with hub.challenge only when hub.verify_token equals
  *      this source's own verify token.
- * POST: deliveries, verified with X-Hub-Signature-256 against the source's app secret (or Corely's,
+ * POST: deliveries, verified with X-Hub-Signature-256 against the source's app secret (or Noviant's,
  *      WHATSAPP_APP_SECRET, for Embedded Signup). Only messages for this source's phone number are
  *      kept; they go to the source's inbox and a debounced sync indexes them.
  */

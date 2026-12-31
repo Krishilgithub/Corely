@@ -56,7 +56,7 @@ const request = defineAction({
   availability: (workspaceId) => httpAvailability(workspaceId),
   run: async (ctx, i) => {
     const { all } = await allowedHostsFor(ctx.workspaceId);
-    const headers: Record<string, string> = { "content-type": i.contentType, "user-agent": "Corely-Workflows/1.0" };
+    const headers: Record<string, string> = { "content-type": i.contentType, "user-agent": "Noviant-Workflows/1.0" };
     for (const [k, v] of Object.entries(i.headers ?? {})) {
       if (FORBIDDEN_HEADERS.has(k.toLowerCase())) throw new PermanentActionError(`The ${k} header can't be set.`);
       if (/[\r\n]/.test(v)) throw new PermanentActionError(`The ${k} header value must be one line.`);

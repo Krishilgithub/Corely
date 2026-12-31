@@ -42,14 +42,14 @@ export async function GET(
     ];
 
     for (const msg of session.messages) {
-      const sender = msg.sender === "user" ? "**You**" : "**Corely AI**";
+      const sender = msg.sender === "user" ? "**You**" : "**Noviant AI**";
       const time = new Date(msg.createdAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
       lines.push(`### ${sender} · ${time}`);
       lines.push(``);
       lines.push(msg.text);
       lines.push(``);
 
-      // Append sources if present and is a Corely message
+      // Append sources if present and is a Noviant message
       if (msg.sender === "corely" && msg.sources) {
         const sources = redactCitations(msg.sources, visible, isOwner, readableDocs) as Array<{ title?: string; url?: string; type?: string; confidenceScore?: number }>;
         if (Array.isArray(sources) && sources.length > 0) {
@@ -68,7 +68,7 @@ export async function GET(
     }
 
     const markdown = lines.join("\n");
-    const filename = `corely-chat-${session.title.slice(0, 30).replace(/[^a-zA-Z0-9]/g, "-") || "conversation"}.md`;
+    const filename = `noviant-chat-${session.title.slice(0, 30).replace(/[^a-zA-Z0-9]/g, "-") || "conversation"}.md`;
 
     await logAudit({
       workspaceId: workspace.id,

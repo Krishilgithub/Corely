@@ -70,7 +70,7 @@ function normaliseError(err: unknown): Error {
   if (status === 401) return new EmbeddingConfigError("OpenAI rejected OPENAI_API_KEY (401). Check the key.");
   if (status === 403 || status === 404) {
     return new EmbeddingConfigError(
-      `The OpenAI key cannot use ${EMBEDDING_MODEL} (${status}). Enable the model for this key's project; Corely does not fall back to another model.`
+      `The OpenAI key cannot use ${EMBEDDING_MODEL} (${status}). Enable the model for this key's project; Noviant does not fall back to another model.`
     );
   }
   if (status === 429) return Object.assign(new Error("OpenAI embeddings rate limit or quota exceeded (429)."), { status });

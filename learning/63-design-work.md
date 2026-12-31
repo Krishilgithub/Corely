@@ -24,10 +24,10 @@
 
 ## Decisions
 
-- The timeline bar is labelled "% of time", never "progress": Corely doesn't know how much work is done.
+- The timeline bar is labelled "% of time", never "progress": Noviant doesn't know how much work is done.
 - Approval consequence text only restates existing behaviour (reject dialog: "the workflow run stops here" / "nothing
   will be sent"; approve calls `/decide`, which runs the action).
-- Inbox-only approval styles are scoped under `.apv-card`, because Ask Corely's `ActionProposalCard` reuses
+- Inbox-only approval styles are scoped under `.apv-card`, because Ask Noviant's `ActionProposalCard` reuses
   `apv-card__title/summary/actions`.
 - Brand colours only via `--brand*`/`--accent-*` tokens; the teams pie greys and the notifications' raw white and
   iOS warm-colour tile were replaced with tokens (`--brand-fg`, `--warning`).

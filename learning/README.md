@@ -1,6 +1,6 @@
-# Corely Learning Log
+# Noviant Learning Log
 
-What we learned while building Corely, written down so the next person (or agent) doesn't relearn it.
+What we learned while building Noviant, written down so the next person (or agent) doesn't relearn it.
 Each file covers one piece of work: what was built, the decisions and why, what went wrong, and how to test it.
 The overall product and system design lives in [`../DESIGN.md`](../DESIGN.md).
 
@@ -18,7 +18,7 @@ One file per area, named `NN-area.md` (NN = wave, e.g. `10-auth-sessions.md`). U
 
 | File | Topic |
 |---|---|
-| [00-gap-analysis.md](00-gap-analysis.md) | Auditing Corely against its goals with parallel agents |
+| [00-gap-analysis.md](00-gap-analysis.md) | Auditing Noviant against its goals with parallel agents |
 | [01-ui-build.md](01-ui-build.md) | Completing the dashboard UI honestly, the shared UI foundation |
 | [02-mobile-from-vyapar.md](02-mobile-from-vyapar.md) | Phone experience, patterns taken from the Vyapar app |
 | [03-supabase-rls.md](03-supabase-rls.md) | Turning on Row Level Security in production |
@@ -52,10 +52,10 @@ One file per area, named `NN-area.md` (NN = wave, e.g. `10-auth-sessions.md`). U
 |---|---|
 | [30-workflows.md](30-workflows.md) | Workflow engine, action registry, approvals and agentic Ask (AI-03, AI-18) |
 | [31-memory-insights.md](31-memory-insights.md) | Organisational memory, content insights, digests and the feedback learning loop |
-| [32-bots.md](32-bots.md) | Corely inside Slack and Microsoft Teams: slash command, mentions, DMs, private answers |
+| [32-bots.md](32-bots.md) | Noviant inside Slack and Microsoft Teams: slash command, mentions, DMs, private answers |
 | [33-integration-fixes.md](33-integration-fixes.md) | Wave 2 follow-ups: no secrets in source config, Shared Drive/repo pickers, disconnect clean-up, freshness per type, citation ACLs in chat history, memberships everywhere |
 | [34-integration-fixes-3a.md](34-integration-fixes-3a.md) | Wave 3a follow-ups: one Slack scope list, no self-indexing, feedback in retrieval, scheduler safety net, bot usage, allow-list UI |
-| [35-memory-governance.md](35-memory-governance.md) | Admin memory governance: see, correct, archive and delete everything Corely remembers, forget by source |
+| [35-memory-governance.md](35-memory-governance.md) | Admin memory governance: see, correct, archive and delete everything Noviant remembers, forget by source |
 
 ### Wave 3b: more connectors
 
@@ -79,7 +79,7 @@ One file per area, named `NN-area.md` (NN = wave, e.g. `10-auth-sessions.md`). U
 | File | Topic |
 |---|---|
 | [60-design-foundation.md](60-design-foundation.md) | Design tokens, the fx motion kit (CountUp, SpotlightCard, GlowBorder, Aurora…), PageHeader, StatTile, the new desktop sidebar and top bar |
-| [61-design-home-ask.md](61-design-home-ask.md) | Home hero and Ask Corely box, panel grid and empty states; Ask Corely chat, citations, composer, history |
+| [61-design-home-ask.md](61-design-home-ask.md) | Home hero and Ask Noviant box, panel grid and empty states; Ask Noviant chat, citations, composer, history |
 | [62-design-knowledge.md](62-design-knowledge.md) | Sources cards and Add source grid, Memory timeline and category chips, Insights severity cards and charts |
 | [63-design-work.md](63-design-work.md) | Projects timeline and hero, avatar stacks, Teams, Automations flow and builder, Approval decision cards, Notifications by day |
 | [64-design-settings.md](64-design-settings.md) | Settings sub-nav sections, settings rows, billing, audit log, API keys, SSO/SCIM, Profile |
@@ -88,7 +88,7 @@ One file per area, named `NN-area.md` (NN = wave, e.g. `10-auth-sessions.md`). U
 | [67-roadmap-quick-wins.md](67-roadmap-quick-wins.md) | Sync schedule picker, GitHub Live updates tab, the UI check (screenshots, page errors, axe) in CI |
 | [68-guided-first-run.md](68-guided-first-run.md) | Guided first run on Home: live indexing progress and first questions written from your own documents |
 | [69-answer-quality.md](69-answer-quality.md) | Answer quality loop: a metrics row per answer, Settings → Answer quality, golden retrieval questions in CI |
-| [70-ask-about-this.md](70-ask-about-this.md) | "Ask about this" from Sources, Memory and Insights, and source-scoped `?q=&source=` links into Ask Corely |
+| [70-ask-about-this.md](70-ask-about-this.md) | "Ask about this" from Sources, Memory and Insights, and source-scoped `?q=&source=` links into Ask Noviant |
 | [71-adoption.md](71-adoption.md) | Settings → Adoption: use by team, unanswered questions (shared chats only), knowledge gaps, sources in answers |
 | [72-phone-and-loading-pass.md](72-phone-and-loading-pass.md) | Phone pass on dense pages (templates, API example) and skeletons instead of "Loading..." text |
 | [../brand.config.ts](../brand.config.ts) | Brand colours: one file, `npm run theme` regenerates app/theme.css and the icons (see DESIGN.md) |

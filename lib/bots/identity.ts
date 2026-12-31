@@ -1,5 +1,5 @@
 /**
- * Who is asking? Maps a Slack or Teams user to a Corely user (C8).
+ * Who is asking? Maps a Slack or Teams user to a Noviant user (C8).
  *
  * Order of evidence:
  *  1. An ExternalIdentity row (provider "slack" + Slack user id, or provider "microsoft" + Entra
@@ -9,7 +9,7 @@
  *     ACTIVE member of a candidate workspace. The match is saved as an ExternalIdentity, never
  *     moving one that already belongs to someone else.
  *  3. Otherwise unknown: the bot sends the person a private link (createLinkToken) and they sign in
- *     to Corely to bind the account themselves.
+ *     to Noviant to bind the account themselves.
  *
  * The answer then runs with that user's access in that workspace (their role there, their visible
  * sources, their document principals), never the installer's.
@@ -30,7 +30,7 @@ export const LINK_TOKEN_TTL_MS = 15 * 60_000;
 const LINK_PROVIDER_PREFIX = "bot-link:";
 
 export interface ResolvedAsker {
-  /** The Corely user as seen inside `workspaceId` (role, permissions of that membership). */
+  /** The Noviant user as seen inside `workspaceId` (role, permissions of that membership). */
   user: SessionUser;
   workspaceId: string;
   /** How the person was recognised. */
@@ -98,7 +98,7 @@ export async function linkBotIdentity(input: {
 }
 
 /**
- * The Corely user behind a chat-tool account, inside the first of `workspaceIds` (in order) they
+ * The Noviant user behind a chat-tool account, inside the first of `workspaceIds` (in order) they
  * are an active member of. Null when unknown or not a member of any candidate workspace.
  */
 export async function resolveAsker(input: {
@@ -145,7 +145,7 @@ export interface LinkTokenData {
   displayName: string | null;
   teamName: string | null;
   email: string | null;
-  /** Slack: the Corely workspace the Slack team is connected to; the linker must be a member. */
+  /** Slack: the Noviant workspace the Slack team is connected to; the linker must be a member. */
   workspaceId: string | null;
   /** Teams: the Entra tenant the account belongs to. */
   tenantId: string | null;

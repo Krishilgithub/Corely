@@ -289,7 +289,7 @@ export function ContentInsights({ canWrite }: { canWrite: boolean }) {
           title={status === "open" ? "No open insights" : "Nothing here"}
           description={
             status === "open"
-              ? "Corely looks for blockers, risks, contradicting decisions and stale knowledge after each sync. Nothing needs your attention right now."
+              ? "Noviant looks for blockers, risks, contradicting decisions and stale knowledge after each sync. Nothing needs your attention right now."
               : "Try another filter."
           }
         />
@@ -334,7 +334,7 @@ export function ContentInsights({ canWrite }: { canWrite: boolean }) {
                 )}
                 <div className="in-card__actions">
                   <Link href={askHref(insightQuestion(i))} className="ui-btn ui-btn--ghost ui-btn--sm">
-                    <MessageSquare aria-hidden="true" /> Ask Corely
+                    <MessageSquare aria-hidden="true" /> Ask Noviant
                   </Link>
                   {i.dismissed ? (
                     <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" disabled={busy === i.id} onClick={() => act(i, "undismiss")}>
@@ -393,7 +393,7 @@ export function ContentInsights({ canWrite }: { canWrite: boolean }) {
           </ul>
         </section>
         <section className="in-rail__section" aria-labelledby="in-how-title">
-          <h3 id="in-how-title" className="in-rail__heading">How Corely finds these</h3>
+          <h3 id="in-how-title" className="in-rail__heading">How Noviant finds these</h3>
         <p className="type-caption in-rail__text">
           {!configured
             ? "Content insights need an AI key on the server (ANTHROPIC_API_KEY). Ask your administrator."

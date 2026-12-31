@@ -92,7 +92,7 @@ export function MemoryRightSidebar({ stats, sourceChartData, canWrite }: MemoryR
 
         <MemorySnapshots canWrite={canWrite} />
 
-        {/* Related pages: synced documents live in Sources, and Insights lists what Corely flagged. */}
+        {/* Related pages: synced documents live in Sources, and Insights lists what Noviant flagged. */}
         <nav className="mem-panel-section mem-panel-links" aria-label="Related pages">
           <Link href="/dashboard/sources" className="mem-panel-link">
             <Database size={16} aria-hidden="true" />
@@ -108,8 +108,8 @@ export function MemoryRightSidebar({ stats, sourceChartData, canWrite }: MemoryR
               <strong>Insights</strong>
               <span className="type-caption">
                 {insights > 0
-                  ? `${insights.toLocaleString()} saved here. See the blockers and risks Corely found.`
-                  : "Blockers, risks and stale knowledge Corely found."}
+                  ? `${insights.toLocaleString()} saved here. See the blockers and risks Noviant found.`
+                  : "Blockers, risks and stale knowledge Noviant found."}
               </span>
             </span>
             <ArrowRight size={16} aria-hidden="true" />

@@ -5,11 +5,11 @@
 
 import { SETTINGS_TABS } from "../../settings/components/tabs";
 
-export const TAB_ROOTS = ["/dashboard", "/dashboard/ask-corely", "/dashboard/sources", "/dashboard/menu"] as const;
+export const TAB_ROOTS = ["/dashboard", "/dashboard/ask", "/dashboard/sources", "/dashboard/menu"] as const;
 
 const TITLES: Record<string, string> = {
   "/dashboard": "Home",
-  "/dashboard/ask-corely": "Ask Corely",
+  "/dashboard/ask": "Ask Noviant",
   "/dashboard/sources": "Sources",
   "/dashboard/menu": "Menu",
   "/dashboard/projects": "Projects",
@@ -41,7 +41,7 @@ export function pageTitle(pathname: string): string {
     const slug = p.split("/")[3];
     return SETTINGS_TABS.find(t => t.slug === slug)?.label ?? "Settings";
   }
-  return "Corely";
+  return "Noviant";
 }
 
 /** The four tab pages show the logo; every other dashboard page shows a back chevron. */
@@ -62,7 +62,7 @@ export function parentPath(pathname: string): string {
 export function activeTabIndex(pathname: string): number {
   const p = clean(pathname);
   if (p === "/dashboard") return 0;
-  if (p === "/dashboard/ask-corely" || p.startsWith("/dashboard/ask-corely/")) return 1;
+  if (p === "/dashboard/ask" || p.startsWith("/dashboard/ask/")) return 1;
   if (p === "/dashboard/sources" || p.startsWith("/dashboard/sources/")) return 2;
   return 3;
 }

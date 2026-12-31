@@ -2,7 +2,7 @@
  * POST /api/sources/[sourceId]/config
  * Saves source settings: who can see the source, the sync scope (Google Drive folderIds/folderNames,
  * GitHub selectedRepos, OneDrive & SharePoint siteIds/siteNames, Google Calendar calendarIds/
- * calendarNames) and whether Corely learns memories from it.
+ * calendarNames) and whether Noviant learns memories from it.
  *
  *   permissions:      "everyone" | "roles" | "private"   ("admins" is the legacy name of "private")
  *   sharedRoleIds:    role ids of this workspace, used when permissions is "roles"

@@ -70,7 +70,7 @@ function signal(fields: Omit<Insight, "createdAt" | "sourceType" | "source"> & {
 }
 
 function askSessionHref(sessionId?: string | null) {
-  return sessionId ? `/dashboard/ask-corely?session=${encodeURIComponent(sessionId)}` : "/dashboard/ask-corely";
+  return sessionId ? `/dashboard/ask?session=${encodeURIComponent(sessionId)}` : "/dashboard/ask";
 }
 
 export async function generateDynamicInsights(workspaceId: string): Promise<Insight[]> {
@@ -105,7 +105,7 @@ export async function generateDynamicInsights(workspaceId: string): Promise<Insi
       iconType: "Database",
       title: "No sources connected",
       description:
-        "Corely answers only from the tools you connect. Connect Notion, Google Drive, Gmail, GitHub, Slack or Linear to get started.",
+        "Noviant answers only from the tools you connect. Connect Notion, Google Drive, Gmail, GitHub, Slack or Linear to get started.",
       category: "Setup",
       priority: "High",
       href: "/dashboard/sources",
@@ -219,7 +219,7 @@ export async function generateDynamicInsights(workspaceId: string): Promise<Insi
       id: "docs-indexed-day",
       iconType: "FileText",
       title: `${plural(newDocsDay, "document")} indexed in the last 24 hours`,
-      description: `Your connected sources now hold ${plural(totalDocs, "indexed document")} that Corely can search.`,
+      description: `Your connected sources now hold ${plural(totalDocs, "indexed document")} that Noviant can search.`,
       category: "Knowledge",
       priority: "Low",
       occurredAt: lastIndexedAt,
@@ -300,7 +300,7 @@ export async function generateDynamicInsights(workspaceId: string): Promise<Insi
       iconType: "SearchX",
       title: `${plural(noMatchCount, "question")} found no matching documents this week`,
       description:
-        "Corely couldn't find anything in your connected sources to answer these. Connect or sync the tool that holds this knowledge, then ask again.",
+        "Noviant couldn't find anything in your connected sources to answer these. Connect or sync the tool that holds this knowledge, then ask again.",
       category: "Usage",
       priority: noMatchCount >= 3 ? "High" : "Medium",
       occurredAt: latestNoMatch?.createdAt,
@@ -333,18 +333,18 @@ export async function generateDynamicInsights(workspaceId: string): Promise<Insi
       category: "Usage",
       priority: "Low",
       occurredAt: latestQuestion?.createdAt,
-      href: "/dashboard/ask-corely",
-      actionLabel: "Open Ask Corely",
+      href: "/dashboard/ask",
+      actionLabel: "Open Ask Noviant",
     }));
   } else if (totalQuestions === 0 && sources.length > 0) {
     insights.push(signal({
       id: "questions-none",
       iconType: "MessageSquare",
       title: "No questions asked yet",
-      description: "Ask about a project, a decision or a document. Corely answers from your connected sources and cites them.",
+      description: "Ask about a project, a decision or a document. Noviant answers from your connected sources and cites them.",
       category: "Usage",
       priority: "Medium",
-      href: "/dashboard/ask-corely",
+      href: "/dashboard/ask",
       actionLabel: "Ask a question",
     }));
   }
@@ -389,7 +389,7 @@ export async function generateDynamicInsights(workspaceId: string): Promise<Insi
         id: "setup-coverage",
         iconType: "Plug",
         title: `${missing.length} common tools not connected`,
-        description: `Not connected yet: ${missing.map((t) => CONNECTOR_NAMES[t] || t).join(", ")}. Corely can only answer from the tools you connect.`,
+        description: `Not connected yet: ${missing.map((t) => CONNECTOR_NAMES[t] || t).join(", ")}. Noviant can only answer from the tools you connect.`,
         category: "Setup",
         priority: "Low",
         href: "/dashboard/sources",

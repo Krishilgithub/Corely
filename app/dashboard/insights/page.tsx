@@ -45,7 +45,7 @@ import { useAuth } from "../../lib/auth-context";
 import { ContentInsights } from "./components/ContentInsights";
 import "./insights.css";
 
-// Two views. "Found in your content": proactive, evidence-backed insights Corely
+// Two views. "Found in your content": proactive, evidence-backed insights Noviant
 // generates after syncs and nightly (lib/insights, persisted). "Workspace health":
 // rule-based checks run on real rows each time they load (lib/insights-generator.ts).
 
@@ -289,7 +289,7 @@ export default function InsightsPage() {
         title="Insights"
         subtitle={
           view === "content"
-            ? "Blockers, risks, contradicting decisions and stale knowledge Corely found across your tools, with the sources it found them in."
+            ? "Blockers, risks, contradicting decisions and stale knowledge Noviant found across your tools, with the sources it found them in."
             : "Workspace health: rule-based checks on your sources, documents, questions and members. They run again each time this page loads."
         }
         className="in-header"

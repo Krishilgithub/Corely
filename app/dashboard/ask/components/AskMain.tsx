@@ -76,9 +76,9 @@ interface ChatMessage {
   /** "stopped": the user stopped it. "error": the request or stream failed. */
   status?: "stopped" | "error";
   errorMessage?: string;
-  /** Actions Corely proposed in this answer (AI-18); each waits for the asker to confirm. */
+  /** Actions Noviant proposed in this answer (AI-18); each waits for the asker to confirm. */
   proposals?: ApprovalItem[];
-  /** Read-only lookups Corely made while answering. */
+  /** Read-only lookups Noviant made while answering. */
   toolActivity?: string[];
 }
 
@@ -559,7 +559,7 @@ export default function AskMain({
             );
           }
           const body = (await response.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(body?.error && response.status < 500 ? body.error : "Corely couldn't answer right now. Try again in a moment.");
+          throw new Error(body?.error && response.status < 500 ? body.error : "Noviant couldn't answer right now. Try again in a moment.");
         }
         // The server saved the question before it started streaming.
         patch((m) => ({ ...m, serverHasTurn: true }));
@@ -626,7 +626,7 @@ export default function AskMain({
             } else if (parsed.type === "no_knowledge") {
               patch((m) => ({ ...m, text: parsed.text ?? "" }));
             } else if (parsed.type === "error") {
-              streamError = parsed.message ?? "Corely could not finish this answer.";
+              streamError = parsed.message ?? "Noviant could not finish this answer.";
             } else if (parsed.type === "text") {
               const chunk = parsed.text ?? "";
               patch((m) => ({ ...m, text: m.text + chunk }));
@@ -644,12 +644,12 @@ export default function AskMain({
         if (controller.signal.aborted) {
           patch((m) => ({ ...m, isStreaming: false, status: "stopped" }));
         } else {
-          console.error("Ask Corely request failed:", err);
+          console.error("Ask Noviant request failed:", err);
           patch((m) => ({
             ...m,
             isStreaming: false,
             status: "error",
-            errorMessage: errorMessage(err, "Corely couldn't answer right now. Try again in a moment."),
+            errorMessage: errorMessage(err, "Noviant couldn't answer right now. Try again in a moment."),
           }));
         }
       } finally {
@@ -760,7 +760,7 @@ export default function AskMain({
       toast("Nothing to share yet.");
       return;
     }
-    const link = `${window.location.origin}/dashboard/ask-corely?session=${encodeURIComponent(activeSessionId)}`;
+    const link = `${window.location.origin}/dashboard/ask?session=${encodeURIComponent(activeSessionId)}`;
     navigator.clipboard.writeText(link).then(
       () => toast.success("Link copied. People in your workspace can open this conversation."),
       () => toast.error("Couldn't copy the link."),
@@ -773,31 +773,31 @@ export default function AskMain({
       toast("No conversation to export.");
       return;
     }
-    const lines: string[] = ["# Corely conversation", `_Exported: ${new Date().toLocaleString()}_`, ""];
+    const lines: string[] = ["# Noviant conversation", `_Exported: ${new Date().toLocaleString()}_`, ""];
     messages.forEach((msg) => {
       if (msg.sender === "user") {
         lines.push(`## You (${msg.timestamp})`, msg.text, "");
       } else {
-        lines.push(`## Corely (${msg.timestamp})`, msg.text);
+        lines.push(`## Noviant (${msg.timestamp})`, msg.text);
         if (msg.sources && msg.sources.length > 0) {
           lines.push("", "**Sources:**", ...msg.sources.map(sourceLine));
         }
         lines.push("");
       }
     });
-    downloadMarkdown(lines, `corely-conversation-${Date.now()}.md`);
+    downloadMarkdown(lines, `noviant-conversation-${Date.now()}.md`);
     toast.success("Conversation exported as Markdown.");
   };
 
   // ─── Export one answer (question, answer and sources) as Markdown ────────────
   const handleExportMessage = (msg: ChatMessage) => {
-    const lines: string[] = ["# Corely answer", `_Exported: ${new Date().toLocaleString()}_`, ""];
+    const lines: string[] = ["# Noviant answer", `_Exported: ${new Date().toLocaleString()}_`, ""];
     if (msg.query) lines.push("## Question", msg.query, "");
     lines.push(`## Answer (${msg.timestamp})`, msg.text, "");
     if (msg.sources && msg.sources.length > 0) {
       lines.push("## Sources", ...msg.sources.map(sourceLine), "");
     }
-    downloadMarkdown(lines, `corely-answer-${Date.now()}.md`);
+    downloadMarkdown(lines, `noviant-answer-${Date.now()}.md`);
     toast.success("Answer exported as Markdown.");
   };
 
@@ -806,15 +806,15 @@ export default function AskMain({
     try {
       const title = msg.query
         ? `AI Answer: ${msg.query.slice(0, 60)}${msg.query.length > 60 ? "..." : ""}`
-        : "Corely AI Response";
+        : "Noviant AI Response";
       await apiFetch("/api/memory", {
         method: "POST",
         json: {
           title,
           content: msg.text.slice(0, 2000),
           category: "insight",
-          badges: ["Corely AI", "Chat Export"],
-          sourceName: "Corely AI",
+          badges: ["Noviant AI", "Chat Export"],
+          sourceName: "Noviant AI",
         },
       });
       toast.success("Saved to workspace memory.");
@@ -878,7 +878,7 @@ export default function AskMain({
 
   return (
     // "ac-main" uses display: contents, so the header, thread and composer
-    // below sit straight in the page grid set up in ask-corely.css.
+    // below sit straight in the page grid set up in ask.css.
     <div className="ac-main" ref={mainRef}>
       {/* Phones: history and "new conversation" live in the top bar. */}
       {contextIsDrawer && onToggleContext && (
@@ -917,7 +917,7 @@ export default function AskMain({
 
       <PageHeader
         className="ac-header"
-        title="Ask Corely"
+        title="Ask Noviant"
         subtitle="Your AI partner for company intelligence."
         actions={
           <>
@@ -981,14 +981,14 @@ export default function AskMain({
               const canFeedback = !msg.status && !msg.id.startsWith(TEMP_ID_PREFIX);
 
               return (
-                <article key={msg.id} className="ac-response-card" aria-label={msg.query ? `Answer to: ${msg.query}` : "Corely answer"}>
+                <article key={msg.id} className="ac-response-card" aria-label={msg.query ? `Answer to: ${msg.query}` : "Noviant answer"}>
                   <span className="ac-avatar" aria-hidden="true">
                     <CorelyLogo size={18} />
                   </span>
 
                   <div className="ac-response-body">
                     <div className="ac-response-header">
-                      <span className="ac-response-title">Corely</span>
+                      <span className="ac-response-title">Noviant</span>
                       <span className="type-caption">{msg.timestamp}</span>
                       {scopedCount > 0 && (
                         <span className="ui-badge" title="This answer only searched the sources you picked">
@@ -1032,7 +1032,7 @@ export default function AskMain({
                         <ErrorState
                           compact
                           className="ac-answer-error"
-                          title="Corely couldn't finish this answer"
+                          title="Noviant couldn't finish this answer"
                           message={msg.errorMessage}
                           onRetry={isLast && !busy && msg.turn ? () => void regenerate(msg) : undefined}
                         />
@@ -1154,12 +1154,12 @@ export default function AskMain({
                   <Sparkles />
                 </span>
                 {/* Phones open with a large page title instead of the page header. */}
-                <h1 className="ac-empty-title">Ask Corely</h1>
+                <h1 className="ac-empty-title">Ask Noviant</h1>
                 <h2 className="type-heading ac-empty-heading">
                   Ask anything about <GradientText>your company</GradientText>
                 </h2>
                 <p className="type-subtitle ui-empty__text">
-                  Corely searches your connected sources and answers with citations you can check.
+                  Noviant searches your connected sources and answers with citations you can check.
                 </p>
                 <p className="ac-prompts-label" aria-hidden="true">Try asking</p>
                 <div className="ac-prompts-grid" role="group" aria-label="Suggested questions">
@@ -1242,8 +1242,8 @@ export default function AskMain({
           <textarea
             ref={textareaRef}
             className="ac-input-field"
-            aria-label="Ask Corely"
-            placeholder={isCompact ? "Ask Corely…" : "Ask anything about your company…"}
+            aria-label="Ask Noviant"
+            placeholder={isCompact ? "Ask Noviant…" : "Ask anything about your company…"}
             aria-describedby="ac-composer-hint"
             enterKeyHint={isCompact ? "enter" : "send"}
             rows={1}
@@ -1270,7 +1270,7 @@ export default function AskMain({
                 className={`ui-btn ui-btn--ghost ui-btn--sm ac-scope-btn${scope.length > 0 ? " is-active" : ""}`}
                 aria-haspopup="dialog"
                 onClick={() => setScopeDialogOpen(true)}
-                title="Choose which sources Corely searches"
+                title="Choose which sources Noviant searches"
               >
                 <ListFilter size={16} />
                 {scope.length > 0 ? `${scope.length} source${scope.length === 1 ? "" : "s"}` : "All sources"}

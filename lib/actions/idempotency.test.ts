@@ -85,7 +85,7 @@ describe("at-most-once policy for actions", () => {
     expect(toolNameFor(getAction("slack.post_message")!)).toBe("Slack");
     expect(toolNameFor(getAction("teams.post_channel_message")!)).toBe("Microsoft Teams");
     expect(needsAttentionMessage(getAction("slack.post_message")!, "The worker stopped.")).toMatch(
-      /^The worker stopped\. Corely may already have done “Post a Slack message”\. Check in Slack whether this happened, then mark the step as done or retry it\.$/
+      /^The worker stopped\. Noviant may already have done “Post a Slack message”\. Check in Slack whether this happened, then mark the step as done or retry it\.$/
     );
   });
 });

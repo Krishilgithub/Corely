@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
       const result = aad
         ? await recordChatFeedback({ provider: "microsoft", externalId: aad, channel: "teams", ...feedback })
         : "not_allowed";
-      const text = result === "saved" ? "Thanks, your feedback helps Corely improve." : "Only the person who asked can rate this answer.";
+      const text = result === "saved" ? "Thanks, your feedback helps Noviant improve." : "Only the person who asked can rate this answer.";
       if (activity.serviceUrl && activity.conversation?.id && activity.id) {
         const target = { serviceUrl: activity.serviceUrl, conversationId: activity.conversation.id, activityId: activity.id };
         try {

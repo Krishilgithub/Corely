@@ -40,7 +40,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (blob.kind === "redirect") {
       return NextResponse.redirect(blob.url, { status: 302, headers: { "Cache-Control": "no-store" } });
     }
-    const name = `corely-${exp.scope}-export-${exp.createdAt.toISOString().slice(0, 10)}.zip`;
+    const name = `noviant-${exp.scope}-export-${exp.createdAt.toISOString().slice(0, 10)}.zip`;
     return new Response(new Uint8Array(blob.data), {
       headers: {
         "Content-Type": "application/zip",

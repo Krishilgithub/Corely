@@ -110,7 +110,7 @@ interface ChatDetailResponse {
   messages: { sender: string; feedback: string | null; sources: unknown }[];
 }
 
-const CHANNEL_NAME: Record<string, string> = { web: "Corely web app", slack: "Slack", teams: "Microsoft Teams", api: "API" };
+const CHANNEL_NAME: Record<string, string> = { web: "Noviant web app", slack: "Slack", teams: "Microsoft Teams", api: "API" };
 
 function summarize(d: ChatDetailResponse): ConvoDetails {
   let questions = 0, citations = 0, helpful = 0, notHelpful = 0;
@@ -192,7 +192,7 @@ const SHEET_HANDOFF_MS = 320;
 function exportSession(session: ChatSessionInfo) {
   const a = document.createElement("a");
   a.href = `/api/chats/${session.id}/export`;
-  a.download = `corely-${session.title.slice(0, 20)}.md`;
+  a.download = `noviant-${session.title.slice(0, 20)}.md`;
   a.click();
 }
 
@@ -525,7 +525,7 @@ export default function AskRightSidebar({
                     <a
                       className="ui-icon-btn ui-icon-btn--sm ac-row-btn"
                       href={`/api/chats/${session.id}/export`}
-                      download={`corely-${session.title.slice(0, 20)}.md`}
+                      download={`noviant-${session.title.slice(0, 20)}.md`}
                       title="Export as Markdown"
                       aria-label={`Export conversation as Markdown: ${session.title}`}
                     >
@@ -663,7 +663,7 @@ export default function AskRightSidebar({
   }
 
   const statsTiles = (
-    <ul className="ac-insp-tiles" aria-label="What Corely can use">
+    <ul className="ac-insp-tiles" aria-label="What Noviant can use">
       <li>
         <Link href="/dashboard/sources" className="ac-insp-tile" title="Connected data sources">
           <strong>
@@ -674,7 +674,7 @@ export default function AskRightSidebar({
         </Link>
       </li>
       <li>
-        <Link href="/dashboard/memory" className="ac-insp-tile" title="Memories Corely can use">
+        <Link href="/dashboard/memory" className="ac-insp-tile" title="Memories Noviant can use">
           <strong>{stats?.memories ?? "–"}</strong>
           <span><Brain size={13} aria-hidden="true" /> Memories</span>
         </Link>
@@ -777,7 +777,7 @@ export default function AskRightSidebar({
             </dd>
           </div>
         </dl>
-        <p className="ac-insp-foot">Copy the id to find this conversation through the Corely API or when you report a problem.</p>
+        <p className="ac-insp-foot">Copy the id to find this conversation through the Noviant API or when you report a problem.</p>
       </section>
     </>
   );
@@ -786,7 +786,7 @@ export default function AskRightSidebar({
     <aside className="ac-side" aria-label="Conversations and context" data-lenis-prevent>
       {/* One inspector panel, in the style of a macOS / iPadOS inspector: a segmented tab bar,
           then grouped inset cards. Chats is the conversation list; Details describes the open
-          conversation; Workspace shows what Corely can draw on. */}
+          conversation; Workspace shows what Noviant can draw on. */}
       <section className="ac-inspector" aria-label="Conversations and context">
         <div className="ac-insp-bar">
           <SegmentedControl<InspectorTab>
@@ -832,7 +832,7 @@ export default function AskRightSidebar({
           {tab === "workspace" && (
             <>
               <section className="ac-insp-card" aria-labelledby="ac-insp-ws">
-                <h3 id="ac-insp-ws" className="ac-insp-title">What Corely can use</h3>
+                <h3 id="ac-insp-ws" className="ac-insp-title">What Noviant can use</h3>
                 {statsError && !stats ? (
                   <ErrorState compact title="Couldn't load workspace counts" onRetry={() => void loadStats()} />
                 ) : (
@@ -848,7 +848,7 @@ export default function AskRightSidebar({
                     </span>
                     <h3 className="ac-insp-title">Connect your first source</h3>
                   </div>
-                  <p className="ac-cta-desc">Corely answers from the tools you connect, like Slack, Google Drive or Jira.</p>
+                  <p className="ac-cta-desc">Noviant answers from the tools you connect, like Slack, Google Drive or Jira.</p>
                   <Link href="/dashboard/sources" className="ui-btn ui-btn--primary ui-btn--sm ac-cta-btn">
                     Connect a source
                   </Link>

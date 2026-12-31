@@ -114,7 +114,7 @@ export default function ProjectDetailPage() {
     if (!project) return;
     const ok = await confirm({
       title: `Delete ${project.name}?`,
-      description: "This removes the project, its source links and its project memories. Your documents stay in Corely. This can't be undone.",
+      description: "This removes the project, its source links and its project memories. Your documents stay in Noviant. This can't be undone.",
       confirmLabel: "Delete project",
       tone: "danger",
     });
@@ -277,7 +277,7 @@ export default function ProjectDetailPage() {
             <div className="ui-card">
               <div className="ui-card-header"><span className="type-heading">About this project</span></div>
               <div className="ui-card-body">
-                <p className="pj-prose">{project.description || "No description yet. Add one so Corely can find content about this project more accurately."}</p>
+                <p className="pj-prose">{project.description || "No description yet. Add one so Noviant can find content about this project more accurately."}</p>
               </div>
             </div>
             <div className="ui-card">

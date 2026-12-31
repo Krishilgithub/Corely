@@ -1,7 +1,7 @@
 /**
  * One answer for the Slack and Teams bots (C8).
  *
- * Same rules as Ask Corely (app/api/ask), factored for chat tools instead of a browser stream:
+ * Same rules as Ask Noviant (app/api/ask), factored for chat tools instead of a browser stream:
  *  - per-user rate limit and the workspace's monthly AI budget (lib/usage checkBudget) first;
  *  - permission-aware hybrid retrieval with the ASKER's scope (resolveRetrievalScope: visible
  *    sources + document ACLs), optionally narrowed to workspace-public content (lib/bots/visibility);
@@ -40,7 +40,7 @@ const SNIPPET_LENGTH = 200;
 const PLATFORM_NAMES: Record<BotChannel, string> = { slack: "Slack", teams: "Microsoft Teams" };
 
 function systemPrompt(platform: BotChannel): string {
-  return `You are Corely, an AI institutional memory engine for the organization, answering inside ${PLATFORM_NAMES[platform]}.
+  return `You are Noviant, an AI institutional memory engine for the organization, answering inside ${PLATFORM_NAMES[platform]}.
 Answer the user's question ONLY from the numbered sources provided in their message.
 
 INSTRUCTIONS:
@@ -54,13 +54,13 @@ ${UNTRUSTED_CONTENT_RULES}`;
 }
 
 export const BOT_NO_KNOWLEDGE =
-  "I couldn't find anything about that in the knowledge you can access in Corely. Try rephrasing with more specific terms, or check that the relevant source is connected and synced.";
+  "I couldn't find anything about that in the knowledge you can access in Noviant. Try rephrasing with more specific terms, or check that the relevant source is connected and synced.";
 export const BOT_REFUSAL = "I can't help with that request. Try rephrasing your question.";
-export const BOT_RATE_LIMITED = "You're asking questions faster than Corely can answer. Wait a minute and try again.";
-export const BOT_NO_AI = "Corely's AI isn't configured on this deployment yet, so it can't answer questions. Ask a Corely admin.";
+export const BOT_RATE_LIMITED = "You're asking questions faster than Noviant can answer. Wait a minute and try again.";
+export const BOT_NO_AI = "Noviant's AI isn't configured on this deployment yet, so it can't answer questions. Ask a Noviant admin.";
 
 export function budgetExceededText(budgetUsd: number | null): string {
-  return `This workspace has used its monthly AI budget${budgetUsd ? ` ($${budgetUsd.toFixed(2)})` : ""}. An admin can raise it in Corely → Settings → AI; it resets on the 1st (UTC).`;
+  return `This workspace has used its monthly AI budget${budgetUsd ? ` ($${budgetUsd.toFixed(2)})` : ""}. An admin can raise it in Noviant → Settings → AI; it resets on the 1st (UTC).`;
 }
 
 export interface BotSource {
@@ -99,7 +99,7 @@ export interface BotAnswer {
    * conversation used private content: safe to show to anyone in the workspace.
    */
   workspacePublic: boolean;
-  /** The conversation in the Corely web app. */
+  /** The conversation in the Noviant web app. */
   openUrl: string;
 }
 
@@ -160,11 +160,11 @@ export function safeHttpUrl(value: unknown): string | null {
 }
 
 export function openInCorelyUrl(sessionId: string): string {
-  return appUrl(`/dashboard/ask-corely?session=${encodeURIComponent(sessionId)}`);
+  return appUrl(`/dashboard/ask?session=${encodeURIComponent(sessionId)}`);
 }
 
 export interface BotAnswerInput {
-  /** The Corely user inside the workspace that answers (from resolveAsker). */
+  /** The Noviant user inside the workspace that answers (from resolveAsker). */
   user: SessionUser;
   workspaceId: string;
   question: string;

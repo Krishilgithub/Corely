@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { hubspotSignatureUri, mergeHubSpotHints, planHubSpotEvents, signHubSpotV3, verifyHubSpotSignature } from "./hubspot-webhooks";
 
 const SECRET = "hubspot-client-secret";
-const URI = "https://corely.krishilagrawal.dev/api/webhooks/hubspot";
+const URI = "https://noviant.krishilagrawal.dev/api/webhooks/hubspot";
 
 describe("HubSpot signature v3", () => {
   const body = JSON.stringify([{ objectId: 1, subscriptionType: "deal.propertyChange", portalId: 7 }]);

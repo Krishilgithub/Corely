@@ -9,7 +9,7 @@
  *   - secrets by key: password, secret, token, authorization, cookie, api key, …  → "[redacted]"
  *   - user content by key: prompt, question, answer, messages, content, body, …   → "[redacted:<n> chars]"
  *   - inside any string: email addresses → "***@domain", bearer/JWT/provider tokens
- *     and Corely ciphertexts → "[redacted]", secret query parameters → "[redacted]".
+ *     and Noviant ciphertexts → "[redacted]", secret query parameters → "[redacted]".
  * So `logger.info("…", { question })` is safe, but prefer not to pass user content at all.
  *
  * Usage:
@@ -58,7 +58,7 @@ const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/g;
 const TOKEN_PATTERNS: RegExp[] = [
   /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi,
   /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/g, // JWT
-  /\bv2:[A-Za-z0-9_-]{1,32}:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]*/g, // Corely ciphertext
+  /\bv2:[A-Za-z0-9_-]{1,32}:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]*/g, // Noviant ciphertext
   /\bU2FsdGVkX1[A-Za-z0-9+/=]+/g, // legacy crypto-js ciphertext
   /\b(sk-ant-|sk-|rk_live_|sk_live_|sk_test_|whsec_|re_|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|xox[abprse]-|xapp-|lin_api_|lin_oauth_|secret_|ntn_|ya29\.|1\/\/|AIza|AKIA|ck_)(?=[A-Za-z0-9._/+=-]*\d)[A-Za-z0-9._/+=-]{8,}/g,
   /\b(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{40,}\b/g, // long high-entropy strings

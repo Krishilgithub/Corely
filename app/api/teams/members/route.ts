@@ -8,7 +8,7 @@ import { InviteError, inviteSchema, inviteToWorkspace } from "@/app/api/workspac
 
 /**
  * POST /api/teams/members — invite someone (the Invite dialogs). Needs teams:manage.
- * New emails get an account and a temporary password; an email that already has a Corely account
+ * New emails get an account and a temporary password; an email that already has a Noviant account
  * gets a membership of this workspace instead (ENT-31). See app/api/workspace/members/invite.ts.
  */
 export async function POST(request: NextRequest) {

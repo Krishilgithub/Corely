@@ -66,7 +66,7 @@ export async function GET(_req: Request, { params }: Ctx) {
         GROUP BY 1
       ) t GROUP BY day`;
 
-    // How many confirmed documents Corely has not read for memory yet.
+    // How many confirmed documents Noviant has not read for memory yet.
     const unreadRows = await prisma.$queryRaw<Array<{ n: bigint }>>`
       SELECT COUNT(*) AS n FROM document_projects dp JOIN documents d ON d.id = dp.document_id
       WHERE dp.project_id = ${id}::uuid AND dp.status = 'confirmed' AND d.raw_content IS NOT NULL

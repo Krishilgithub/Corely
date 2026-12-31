@@ -1,8 +1,8 @@
 import SimplePageLayout from "../../components/landing/SimplePageLayout";
 
 export const metadata = {
-  title: "Cookie Policy | Corely",
-  description: "Corely's Cookie Policy.",
+  title: "Cookie Policy | Noviant",
+  description: "Noviant's Cookie Policy.",
 };
 
 export default function CookiePage() {
@@ -14,7 +14,7 @@ export default function CookiePage() {
         are widely used to make websites work, or work more efficiently.
       </p>
       <h2>How We Use Cookies</h2>
-      <p>Corely sets one cookie:</p>
+      <p>Noviant sets one cookie:</p>
       <ul>
         <li>
           <strong>Session cookie (<code>corely_session</code>):</strong> keeps you signed in. It is required for the
@@ -30,7 +30,7 @@ export default function CookiePage() {
       <h2>Managing Cookies</h2>
       <p>
         Most web browsers allow you to control cookies through their settings. If you block the session cookie, you
-        will not be able to sign in to Corely.
+        will not be able to sign in to Noviant.
       </p>
     </SimplePageLayout>
   );

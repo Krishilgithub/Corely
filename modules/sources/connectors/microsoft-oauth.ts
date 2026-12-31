@@ -10,7 +10,7 @@
  *            update this user's existing source for the same Entra account, or plan check + create
  *            (tokens encrypted, tenant id stored) → ExternalIdentity (provider "microsoft") → audit →
  *            queue the first sync.
- *  admin consent: a tenant admin approves every Corely permission for their organization
+ *  admin consent: a tenant admin approves every Noviant permission for their organization
  *            (/{tenant}/v2.0/adminconsent), then continues to the normal connect.
  */
 import { NextRequest, NextResponse } from "next/server";

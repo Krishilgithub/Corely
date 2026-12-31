@@ -17,7 +17,7 @@ export const DIGEST_SECTION_LABELS: Record<DigestSection, { label: string; hint:
   decisions: { label: "New decisions", hint: "Decisions recorded since your last digest" },
   risks: { label: "Open risks and blockers", hint: "Risks in memory and open insights" },
   staleDocs: { label: "Stale documents you own", hint: "Documents in your sources that answers cite but nobody updated" },
-  questions: { label: "Unanswered questions", hint: "Open questions, and your questions Corely couldn't answer" },
+  questions: { label: "Unanswered questions", hint: "Open questions, and your questions Noviant couldn't answer" },
   automations: { label: "Your automations", hint: "Time your workflows saved, and any that failed" },
 };
 

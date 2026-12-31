@@ -1,5 +1,5 @@
 /**
- * Corely answers as Adaptive Cards for Microsoft Teams (schema 1.5, which Teams supports).
+ * Noviant answers as Adaptive Cards for Microsoft Teams (schema 1.5, which Teams supports).
  * https://adaptivecards.io/explorer/ · https://learn.microsoft.com/microsoftteams/platform/task-modules-and-cards/cards/cards-format
  *
  * TextBlock markdown in Teams supports **bold**, _italic_, bullet and numbered lists and links, but no
@@ -35,7 +35,7 @@ export function toTeamsMarkdown(markdown: string): string {
   // Tables and HTML are not supported: tables become their text, separators dropped.
   s = s.replace(/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/gm, "");
   s = s.replace(/<\/?[a-zA-Z][^>]*>/g, "");
-  if (s.length > MAX_ANSWER_CHARS) s = `${s.slice(0, MAX_ANSWER_CHARS)}…\n\n_(Answer shortened. Open it in Corely to read all of it.)_`;
+  if (s.length > MAX_ANSWER_CHARS) s = `${s.slice(0, MAX_ANSWER_CHARS)}…\n\n_(Answer shortened. Open it in Noviant to read all of it.)_`;
   return s.trim();
 }
 
@@ -58,7 +58,7 @@ export function renderTeamsAnswerCard(
   }
   if (options.note) body.push({ type: "TextBlock", text: options.note, wrap: true, size: "Small", isSubtle: true, spacing: "Medium" });
 
-  const actions: Array<Record<string, unknown>> = [{ type: "Action.OpenUrl", title: "Open in Corely", url: answer.openUrl }];
+  const actions: Array<Record<string, unknown>> = [{ type: "Action.OpenUrl", title: "Open in Noviant", url: answer.openUrl }];
   if (answer.messageId && (answer.outcome === "answered" || answer.outcome === "no_knowledge")) {
     actions.push(
       { type: "Action.Submit", title: "Helpful", data: { corelyAction: TEAMS_FEEDBACK_ACTION, messageId: answer.messageId, feedback: "positive" } },

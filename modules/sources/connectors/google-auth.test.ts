@@ -29,7 +29,7 @@ describe("Google error classification", () => {
     });
     const err = await googleCall("Gmail", fn).catch(e => e);
     expect(err).toBeInstanceOf(GoogleReconnectError);
-    expect(err.message).toMatch(/^Reconnect Google: Corely's access to Gmail/);
+    expect(err.message).toMatch(/^Reconnect Google: Noviant's access to Gmail/);
     expect(fn).toHaveBeenCalledTimes(1);
   });
 });

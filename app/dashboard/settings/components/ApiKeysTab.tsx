@@ -139,7 +139,7 @@ function CreateKeyDialog({ open, onClose, onCreated }: { open: boolean; onClose:
           </div>
           <p className="settings-readonly-note">
             <Info size={14} aria-hidden="true" />
-            <span>This is the only time the key is shown. Corely stores only a hash of it. Keep it in a secret manager, never in code.</span>
+            <span>This is the only time the key is shown. Noviant stores only a hash of it. Keep it in a secret manager, never in code.</span>
           </p>
         </div>
       ) : (
@@ -196,7 +196,7 @@ function ApiDocs() {
   const [base, setBase] = useState("/api/v1");
   useEffect(() => setBase(`${window.location.origin}/api/v1`), []);
   const example = `curl -X POST ${base}/ask \\
-  -H "Authorization: Bearer $CORELY_API_KEY" \\
+  -H "Authorization: Bearer $NOVIANT_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"question": "Why did we delay the launch?"}'`;
   return (
@@ -301,7 +301,7 @@ export default function ApiKeysTab() {
 
   if (loading || authLoading) return <SettingsSkeleton rows={2} />;
 
-  const head = <SettingsSectionHead title="API keys" description="Keys for calling Corely from your own tools and scripts." />;
+  const head = <SettingsSectionHead title="API keys" description="Keys for calling Noviant from your own tools and scripts." />;
 
   if (forbidden || !canManage) {
     return (

@@ -47,7 +47,7 @@ export const JIRA_READ_SCOPES = ["read:jira-work", "read:jira-user", "manage:jir
 
 /**
  * Confluence read scopes (granular: the v2 API only accepts granular scopes; the v1 CQL search,
- * restriction and group endpoints Corely still needs accept them too).
+ * restriction and group endpoints Noviant still needs accept them too).
  */
 export const CONFLUENCE_READ_SCOPES = [
   "read:content-details:confluence",

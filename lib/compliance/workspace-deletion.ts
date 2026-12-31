@@ -1,6 +1,6 @@
 /**
  * Workspace deletion (ENT-18). An admin (settings:manage) requests it by typing the workspace name;
- * Corely then waits a 30-day grace period during which any admin can cancel. The `workspace.purge`
+ * Noviant then waits a 30-day grace period during which any admin can cancel. The `workspace.purge`
  * job runs at the scheduled time and deletes everything: sources, documents, chunks and vectors,
  * chats, memories, audit log, exports (and their files in Supabase Storage), then the workspace row
  * (every other table cascades from it). Members whose only workspace it was are deleted with it;
@@ -161,10 +161,10 @@ export async function purgeWorkspace(workspaceId: string, now = new Date()): Pro
   if (adminEmails.length) {
     const html = renderLayout(
       "Workspace deleted",
-      `<p>The Corely workspace <strong>${escapeHtml(ws.name)}</strong> and all its data have been permanently deleted, as requested ${DELETION_GRACE_DAYS} days ago.</p>`
+      `<p>The Noviant workspace <strong>${escapeHtml(ws.name)}</strong> and all its data have been permanently deleted, as requested ${DELETION_GRACE_DAYS} days ago.</p>`
     );
     for (const to of adminEmails) {
-      await sendEmail({ to, subject: `Corely workspace "${ws.name}" deleted`, html }).catch(() => null);
+      await sendEmail({ to, subject: `Noviant workspace "${ws.name}" deleted`, html }).catch(() => null);
     }
   }
   console.info("[compliance] workspace purged", { workspaceId, chunks, documents, usersDeleted: remaining.length, usersKept });

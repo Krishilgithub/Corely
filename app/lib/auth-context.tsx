@@ -135,7 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             : res.status === 403
               ? res.error || "This account has been deactivated. Ask a workspace admin to restore it."
               : res.status === 0
-              ? "Couldn't reach Corely. Check your connection and try again."
+              ? "Couldn't reach Noviant. Check your connection and try again."
               : "Sign-in isn't working right now. Try again in a moment.",
         res.status
       );
@@ -154,7 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           : res.status === 400
             ? "Check the form: every field is required and the password needs at least 8 characters."
             : res.status === 0
-              ? "Couldn't reach Corely. Check your connection and try again."
+              ? "Couldn't reach Noviant. Check your connection and try again."
               : "We couldn't create your workspace right now. Try again in a moment.",
         res.status
       );

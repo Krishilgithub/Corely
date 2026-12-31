@@ -33,7 +33,7 @@ Wave 2, agent B5. Closes ENT-31 (one user, many workspaces), ENT-09 (member life
   [`/login/sso`](../app/login/sso/page.tsx). JIT provisioning with the default role. Enforcement blocks password
   sign-in for verified domains except break-glass admins. Settings → Single sign-on configures it, shows the URLs,
   tests the config and runs a test sign-in that signs nobody in.
-- **Domains:** TXT `corely-verification=<token>`, checked with `node:dns/promises`.
+- **Domains:** TXT `noviant-verification=<token>`, checked with `node:dns/promises`.
 - **SCIM 2.0** ([`app/api/scim/v2/**`](../app/api/scim/v2), [`lib/sso/scim.ts`](../lib/sso/scim.ts)): Users and
   Groups (= Teams), filters, paging, PATCH in Okta and Entra shapes, bearer tokens hashed in `scim_tokens`.
 
@@ -87,14 +87,14 @@ TEST_DATABASE_URL=postgresql://postgres@localhost:5433/corely_test DATABASE_URL=
   = the "Redirect URI" shown in Settings → Single sign-on (`<app>/api/auth/sso/oidc/callback`). Grant type
   Authorization Code (PKCE is used automatically). Copy the Okta org URL as issuer (or the authorization server URL,
   e.g. `https://acme.okta.com/oauth2/default`), client ID, client secret. Assign people. SCIM: in a SAML/SWA app
-  with provisioning, base URL `<app>/api/scim/v2`, unique identifier `userName`, auth "HTTP Header" with the Corely
+  with provisioning, base URL `<app>/api/scim/v2`, unique identifier `userName`, auth "HTTP Header" with the Noviant
   SCIM token; enable Create/Update/Deactivate and Push Groups.
 - **Entra ID (OIDC):** App registrations → New, Web redirect URI as above; Certificates & secrets → client secret;
   issuer `https://login.microsoftonline.com/<tenant-id>/v2.0` (tenant-specific, not `common`); API permissions
   `openid email profile`; optional claim `email`. SCIM: Enterprise app → Provisioning → Automatic, Tenant URL
-  `<app>/api/scim/v2`, Secret token = Corely SCIM token.
+  `<app>/api/scim/v2`, Secret token = Noviant SCIM token.
 - **Google Workspace:** OIDC via Google Cloud console OAuth client (Web), issuer `https://accounts.google.com`; or
-  SAML via Admin console → Apps → Web and mobile apps → Add custom SAML app with ACS URL and Entity ID from Corely
+  SAML via Admin console → Apps → Web and mobile apps → Add custom SAML app with ACS URL and Entity ID from Noviant
   and Name ID = primary email. Google has no SCIM to custom apps.
 - Every customer must **verify their email domain** (DNS TXT) before SSO signs anyone in.
 - Env: `ENCRYPTION_KEYS` (or `ENCRYPTION_KEY`) is required for MFA secrets and OIDC client secrets; `JWT_SECRET`

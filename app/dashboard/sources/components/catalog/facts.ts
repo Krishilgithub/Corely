@@ -6,11 +6,11 @@
  */
 
 export interface ConnectorFacts {
-  /** What Corely never reads from the tool. */
+  /** What Noviant never reads from the tool. */
   neverReads: string[];
   /** The access the sign-in screen asks for, in plain words. */
   access: string[];
-  /** Who sees the content in Corely by default. */
+  /** Who sees the content in Noviant by default. */
   defaultAudience: string;
 }
 
@@ -19,14 +19,14 @@ const ONLY_YOU = "Only you, unless you share it";
 
 export const CONNECTOR_FACTS: Record<string, ConnectorFacts> = {
   notion: {
-    neverReads: ["Pages you don't share with the Corely integration in Notion"],
+    neverReads: ["Pages you don't share with the Noviant integration in Notion"],
     access: ["Read the pages and databases you pick on Notion's sharing screen"],
     defaultAudience: FOLLOWS_TOOL,
   },
   slack: {
-    neverReads: ["Channels and conversations the Corely app hasn't been added to"],
+    neverReads: ["Channels and conversations the Noviant app hasn't been added to"],
     access: [
-      "Read messages and files in channels the Corely app is added to",
+      "Read messages and files in channels the Noviant app is added to",
       "See member names and emails, to match who may see what",
     ],
     defaultAudience: "Everyone in the workspace for public channels; members only for private ones",

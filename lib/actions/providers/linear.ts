@@ -13,7 +13,7 @@ import { idempotencyUuid } from "../idempotency";
 
 export const LINEAR_WRITE_SCOPES = ["issues:create", "comments:create"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SCOPE_MESSAGE = "Corely can't write to Linear yet: reconnect Linear from Sources to grant issue and comment access.";
+const SCOPE_MESSAGE = "Noviant can't write to Linear yet: reconnect Linear from Sources to grant issue and comment access.";
 
 async function findLinearSource(workspaceId: string, userId: string) {
   return prisma.source.findFirst({

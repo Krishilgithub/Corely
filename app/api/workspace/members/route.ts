@@ -44,7 +44,7 @@ export async function GET() {
 
 /**
  * POST /api/workspace/members  { email, name, roleId, teamIds? }
- * Invites someone. An email that already has a Corely account is added as a member instead of
+ * Invites someone. An email that already has a Noviant account is added as a member instead of
  * being refused (ENT-31). Needs teams:manage; checks the seat limit (402 when over the plan).
  */
 export async function POST(request: NextRequest) {

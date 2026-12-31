@@ -293,7 +293,7 @@ describeDb("Jira dynamic webhooks (Postgres)", () => {
     const client = fakeClient(calls);
     const now = Date.parse("2026-12-01T00:00:00Z");
     const first = await ensureJiraWebhooks(client, fx.source.id, ["2", "1"], now);
-    expect(first).toMatchObject({ ids: [500], projectIds: ["1", "2"], url: "https://corely.krishilagrawal.dev/api/webhooks/atlassian" });
+    expect(first).toMatchObject({ ids: [500], projectIds: ["1", "2"], url: "https://noviant.krishilagrawal.dev/api/webhooks/atlassian" });
     expect(calls[0]).toMatchObject({ method: "POST", path: "/rest/api/3/webhook" });
     expect((calls[0].body as { webhooks: Array<{ jqlFilter: string; events: string[] }> }).webhooks[0]).toMatchObject({ jqlFilter: "project IN (1, 2)", events: expect.arrayContaining(["jira:issue_deleted"]) });
     let config = (await prisma.source.findUniqueOrThrow({ where: { id: fx.source.id } })).config as Record<string, unknown>;

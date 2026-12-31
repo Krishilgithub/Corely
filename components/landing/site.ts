@@ -5,7 +5,7 @@
 import { CONNECTORS } from "@/app/dashboard/sources/components/catalog";
 
 /* The one public contact address used across the site. */
-export const CONTACT_EMAIL = "support@corely.ai";
+export const CONTACT_EMAIL = "support@krishilagrawal.dev";
 
 /* Tools a workspace can connect today: read from the Sources catalog, so the site never drifts from the app. */
 export const LIVE_CONNECTORS: readonly string[] = CONNECTORS.map((c) => c.name);

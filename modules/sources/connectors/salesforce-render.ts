@@ -1,5 +1,5 @@
 /**
- * Salesforce records → readable Corely documents, and Salesforce sharing → document access (CON-19).
+ * Salesforce records → readable Noviant documents, and Salesforce sharing → document access (CON-19).
  *
  * Pure functions (no I/O); salesforce.ts queries and writes.
  *
@@ -8,10 +8,10 @@
  * exposes the OWD per object (EntityDefinition.InternalSharingModel) but evaluating the rest per user
  * is not practical. We mirror:
  *   - OWD Public Read Only / Read/Write (/Transfer, Full Access) → `source`: anyone who can see the
- *     Salesforce source in Corely.
+ *     Salesforce source in Noviant.
  *   - OWD Private (or unknown) → `restricted` to the record owner (email + `external_user` provider
  *     "salesforce", id "<orgId>:<userId>"). Records owned by a queue have no user principal, so only the
- *     person who connected Salesforce sees them in Corely.
+ *     person who connected Salesforce sees them in Noviant.
  *   - Contacts "controlled by parent" follow their account (owner of the contact and of the account).
  *   - Tasks/Events: private events → owner only; otherwise they follow the parent record (What/Who/
  *     Account): a public parent → `source`, else the activity owner and the account owner.
@@ -20,7 +20,7 @@
  *     users the note is shared with directly).
  *   - Knowledge articles (published) → `source`.
  * Managers above the owner in the role hierarchy and users given access by sharing rules see less in
- * Corely than in Salesforce, never more.
+ * Noviant than in Salesforce, never more.
  */
 import { htmlToText } from "@/lib/email";
 import type { AccessPrincipal, DocumentAccessInput } from "@/modules/sources/pipeline";
@@ -415,7 +415,7 @@ function activityParent(r: SfRecord): string | null {
   return field(r, "What.Type") ?? field(r, "Who.Type") ?? (field(r, "AccountId") ? "Account" : null);
 }
 
-/** Who may see this record in Corely, per the mapping documented at the top of this file. */
+/** Who may see this record in Noviant, per the mapping documented at the top of this file. */
 export function salesforceAccess(object: SalesforceObject, r: SfRecord, orgId: string, models: SharingModels, links: ContentLink[] = []): DocumentAccessInput {
   const ownerP = userPrincipals(orgId, field(r, "OwnerId"), field(r, "Owner.Email"));
   const accountOwnerP = userPrincipals(orgId, field(r, "Account.OwnerId"), field(r, "Account.Owner.Email"));

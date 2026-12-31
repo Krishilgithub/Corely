@@ -45,7 +45,7 @@ column, CAPTCHA, and the learning index.
      `needs_attention` (Ask proposals show the same "check in <tool>" message).
 5. **Edit an Ask proposal.** The proposal card has **Edit**: it loads the action's input schema from
    `GET /api/workflows/actions` (cached per page), renders the builder's `StepConfigForm`, validates with
-   `z.fromJSONSchema(schema)` ([proposal-validation.ts](../app/dashboard/ask-corely/components/proposal-validation.ts))
+   `z.fromJSONSchema(schema)` ([proposal-validation.ts](../app/dashboard/ask/components/proposal-validation.ts))
    with plain messages, and sends `payload` to `/api/approvals/:id/decide` only when something changed. The
    server validates again with the real zod schema (unchanged, now covered by a route test).
 6. **Memory topic column.** Extraction writes `OrgMemory.topic`; dedupe (`planReconcile`), supersede
@@ -97,7 +97,7 @@ column, CAPTCHA, and the learning index.
 TEST_DATABASE_URL=postgresql://postgres@localhost:5433/corely_test DATABASE_URL=$TEST_DATABASE_URL \
   npx vitest run lib/document-access.test.ts lib/actions/idempotency.test.ts lib/workflows/at-most-once.test.ts \
   "app/api/workflows/runs/[runId]/steps/[stepId]/route.test.ts" "app/api/approvals/[id]/decide/edit-proposal.test.ts" \
-  app/dashboard/ask-corely/components/proposal-validation.test.ts app/dashboard/settings/components/permission-options.test.ts \
+  app/dashboard/ask/components/proposal-validation.test.ts app/dashboard/settings/components/permission-options.test.ts \
   app/api/usage lib/memory lib/captcha.test.ts app/api/auth
 ```
 SQL: `DATABASE_URL=… npm run db:sync` applies 100/101. Turnstile test keys (always pass):
@@ -105,7 +105,7 @@ site `1x00000000000000000000AA`, secret `1x0000000000000000000000000000000AA`.
 
 ## Still open
 
-- **Owner:** create a Turnstile widget for corely.krishilagrawal.dev and set `TURNSTILE_SECRET_KEY` and
+- **Owner:** create a Turnstile widget for noviant.krishilagrawal.dev and set `TURNSTILE_SECRET_KEY` and
   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in Vercel (then redeploy so the CSP includes Cloudflare).
 - **Connectors (W4A / later):** write `external_group_members` (Google Groups, Entra groups, Slack user
   groups, Atlassian/Box/Dropbox groups) using the same `provider` and group id as `document_access`.

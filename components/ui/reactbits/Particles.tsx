@@ -1,6 +1,6 @@
 /*
  * Particles from React Bits (https://reactbits.dev, MIT + Commons Clause), copied in so it can follow
- * Corely's tokens. Imports framer-motion instead of motion/react where needed.
+ * Noviant's tokens. Imports framer-motion instead of motion/react where needed.
  */
 'use client';
 

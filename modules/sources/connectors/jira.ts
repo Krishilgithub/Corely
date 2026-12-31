@@ -340,7 +340,7 @@ export class JiraAccess {
         .catch(err => {
           // Only a refusal (4xx) degrades to owner-only; outages and revoked tokens fail the run.
           if (!(err instanceof HttpError) || err.status >= 500 || err.status === 429) throw err;
-          const warning = `Corely couldn't read who can browse Jira project ${project.key}; its issues are visible only to you in Corely until it can (grant "Browse users and groups" or reconnect).`;
+          const warning = `Noviant couldn't read who can browse Jira project ${project.key}; its issues are visible only to you in Noviant until it can (grant "Browse users and groups" or reconnect).`;
           this.warnings.add(warning);
           return { access: ownerOnly(this.ownerAccountId), warning };
         });

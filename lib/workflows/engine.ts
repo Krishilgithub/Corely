@@ -332,7 +332,7 @@ export async function executeRun(runId: string, options: ExecuteOptions = {}): P
       // A previous attempt stopped mid-step (worker crash or lost lock): its call may have reached the tool.
       const previous = getAction(step.type);
       if (previous && previous.external && !isIdempotentFor(previous, row.input)) {
-        await markNeedsAttention(run, workflow, row.id, step, previous, "The worker running this step stopped before Corely heard back.");
+        await markNeedsAttention(run, workflow, row.id, step, previous, "The worker running this step stopped before Noviant heard back.");
         return { status: "needs_attention" };
       }
     }
@@ -372,7 +372,7 @@ export async function executeRun(runId: string, options: ExecuteOptions = {}): P
     // for approval, whatever the workflow says (lib/connector-policy.ts).
     const mode = await actionModeFor(run.workspaceId, action.provider);
     if (mode === "read_only") {
-      const error = `An admin made this tool read only for Corely, so "${action.label}" can't run.`;
+      const error = `An admin made this tool read only for Noviant, so "${action.label}" can't run.`;
       await failStep(row.id, error);
       if (step.continueOnError) {
         outputs[step.key] = { error };

@@ -1,5 +1,5 @@
 /**
- * "Ask about this": links from Sources, Memory and Insights into Ask Corely with a question already
+ * "Ask about this": links from Sources, Memory and Insights into Ask Noviant with a question already
  * written. The Ask page sends `q` once in a new conversation; `source` limits it (and the composer
  * after it) to that source. Questions quote the item's own title so the answer starts from it.
  */
@@ -12,7 +12,7 @@ const quote = (title: string) => {
 export function askHref(question: string, opts: { sourceId?: string } = {}): string {
   const params = new URLSearchParams({ q: question });
   if (opts.sourceId) params.set("source", opts.sourceId);
-  return `/dashboard/ask-corely?${params.toString()}`;
+  return `/dashboard/ask?${params.toString()}`;
 }
 
 /** A source: what's new in it lately (the link scopes the question to that source). */
@@ -42,7 +42,7 @@ export function memoryQuestion(memory: { title: string; category: string; type?:
   return `What else do we know about ${quote(memory.title)}?`;
 }
 
-/** An insight Corely found in the content: a question that digs into it, worded for its kind. */
+/** An insight Noviant found in the content: a question that digs into it, worded for its kind. */
 export function insightQuestion(insight: { title: string; kind: string }): string {
   const t = quote(insight.title);
   switch (insight.kind) {

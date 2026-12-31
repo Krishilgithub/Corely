@@ -14,7 +14,7 @@
  *   lockVisibility     members can't share it wider than the default (sources:manage can)
  *   default/min interval  default sync schedule and the fastest one allowed
  *   exclude            content rules applied before a document is stored
- *   actions            what automations and Ask Corely may do in the tool:
+ *   actions            what automations and Ask Noviant may do in the tool:
  *                      allowed (each workflow's own approval settings) | approval (every action
  *                      waits for approval) | read_only (no actions)
  *
@@ -383,7 +383,7 @@ export const ACTION_PROVIDER_SOURCE_TYPE: Record<string, string> = {
 export const ACTION_MODE_TEXT: Record<ConnectorActionMode, { label: string; description: string }> = {
   allowed: { label: "Allowed", description: "Automations act here, following each workflow's own approval steps." },
   approval: { label: "Always ask first", description: "Every action in this tool waits for someone to approve it." },
-  read_only: { label: "Read only", description: "Corely only reads this tool. Automations and Ask Corely can't act in it." },
+  read_only: { label: "Read only", description: "Noviant only reads this tool. Automations and Ask Noviant can't act in it." },
 };
 
 export const AVAILABILITY_TEXT: Record<ConnectorAvailability, { label: string; description: string }> = {

@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
       request: req,
     });
 
-    const name = `corely-audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
+    const name = `noviant-audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
     return new Response(lines.join("\r\n") + "\r\n", {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",

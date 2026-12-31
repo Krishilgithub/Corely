@@ -1,7 +1,7 @@
 /**
  * Preview a workflow before it is saved or switched on: "what would this post?".
  *
- * Steps that only READ (Ask Corely, summarise, conditions) run for real, as the person previewing, so
+ * Steps that only READ (Ask Noviant, summarise, conditions) run for real, as the person previewing, so
  * they see the actual answer. Every step that changes something (posting, filing an issue, sending
  * email, an HTTP call, a notification, a memory, starting another workflow) is rendered with the
  * earlier results filled in and shown as "would do", and is never called. Nothing is stored: no run,

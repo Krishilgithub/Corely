@@ -1,7 +1,7 @@
 /**
  * HubSpot actions (CON-19 / AI-03). Sent with a connected HubSpot source's OAuth token: the acting
  * person's own connection first, else the workspace's HubSpot connection (HubSpot app tokens act as the
- * Corely app installed in the portal, not as one user). Notes and tasks are attributed to the acting
+ * Noviant app installed in the portal, not as one user). Notes and tasks are attributed to the acting
  * person when they are a HubSpot owner with the same email.
  *
  * Write scopes, requested at connect since this connector shipped: crm.objects.contacts.write (notes
@@ -14,7 +14,7 @@ import { hubspotClientForSource, hubspotGrantedScopes, HubSpotApiError, HubSpotA
 import { defineAction, PermanentActionError, type ActionAvailability, type ActionContext, type AnyActionDefinition } from "../types";
 
 export const HUBSPOT_WRITE_SCOPES = ["crm.objects.contacts.write", "crm.objects.deals.write"];
-const SCOPE_MESSAGE = "Corely can't write to HubSpot yet: reconnect HubSpot from Sources to grant write access.";
+const SCOPE_MESSAGE = "Noviant can't write to HubSpot yet: reconnect HubSpot from Sources to grant write access.";
 
 /** HubSpot-defined association type ids (https://developers.hubspot.com/docs/api/crm/associations). */
 export const NOTE_ASSOCIATION: Record<RecordType, number> = { contact: 202, company: 190, deal: 214, ticket: 228 };

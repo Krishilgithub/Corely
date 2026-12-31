@@ -1,7 +1,7 @@
 import SettingsLanding from "./components/SettingsLanding";
 
 export const metadata = {
-  title: "Settings — Corely Enterprise",
+  title: "Settings — Noviant Enterprise",
   description: "Manage your workspace, members, roles and security",
 };
 

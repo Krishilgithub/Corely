@@ -66,11 +66,11 @@ function ProjectSummary({ projectId, refreshKey }: { projectId: string; refreshK
           <div className="pj-stack">
             <p className="type-body pj-summary__text">{data.summary}</p>
             {data.summaryAt && (
-              <p className="pj-sub">Written by Corely from this project&apos;s memory {formatDistanceToNow(new Date(data.summaryAt), { addSuffix: true })}. Only content everyone in the workspace can see is used.</p>
+              <p className="pj-sub">Written by Noviant from this project&apos;s memory {formatDistanceToNow(new Date(data.summaryAt), { addSuffix: true })}. Only content everyone in the workspace can see is used.</p>
             )}
           </div>
         ) : (
-          <span className="pj-sub">No summary yet. Corely writes one from the project&apos;s decisions, risks and milestones once its documents have been read.</span>
+          <span className="pj-sub">No summary yet. Noviant writes one from the project&apos;s decisions, risks and milestones once its documents have been read.</span>
         )}
       </div>
     </section>

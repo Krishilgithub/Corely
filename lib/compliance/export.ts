@@ -19,7 +19,7 @@ import { getDocumentAccessContext, documentAclWhere } from "@/lib/document-acces
 import { canReadSource, readerOf } from "@/lib/source-access";
 import { EXPORT_TTL_DAYS } from "./retention";
 
-/** Keys that never leave Corely in an export, at any depth of a JSON blob (settings, config, metadata). */
+/** Keys that never leave Noviant in an export, at any depth of a JSON blob (settings, config, metadata). */
 const SECRET_KEY_RE = /(secret|token|password|passwd|credential|private.?key|api.?key|key.?hash|client.?secret|signing|webhook.?key|refresh|cookie|session.?id|recovery.?code)/i;
 
 /** Deep copy of a JSON value with secret-looking keys removed. */
@@ -121,7 +121,7 @@ export async function buildUserExport(workspaceId: string, userId: string): Prom
   const zip = new JSZip();
   zip.file(
     "README.txt",
-    `Your Corely data from the workspace "${workspace?.name ?? workspaceId}", exported ${new Date().toISOString()}.\n` +
+    `Your Noviant data from the workspace "${workspace?.name ?? workspaceId}", exported ${new Date().toISOString()}.\n` +
       `Files are JSON. Chats include every message. Indexed documents from connected tools are not personal exports; ` +
       `ask a workspace admin for a workspace export.\n`
   );
@@ -235,7 +235,7 @@ export async function buildWorkspaceExport(workspaceId: string, requesterId: str
       type: s.type,
       name: s.name,
       documents: counts.find((c) => c.sourceId === s.id)?._count._all ?? 0,
-      reason: "Private or shared with other roles: you can't read it in Corely, so it isn't exported.",
+      reason: "Private or shared with other roles: you can't read it in Noviant, so it isn't exported.",
     }));
   }
 

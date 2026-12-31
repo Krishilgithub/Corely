@@ -32,7 +32,7 @@ interface FeedbackPage {
 const PAGE_SIZE = 10;
 
 /**
- * Settings → AI: what people said about Ask Corely's answers (thumbs and notes), newest first,
+ * Settings → AI: what people said about Ask Noviant's answers (thumbs and notes), newest first,
  * so admins can see what to improve. Data from GET /api/answer-feedback (settings:manage).
  */
 export default function AnswerFeedbackReview() {
@@ -93,7 +93,7 @@ export default function AnswerFeedbackReview() {
           <h3 className="type-heading">Answer feedback</h3>
           <p className="type-caption tabular">
             {!totals
-              ? "What people said about Corely's answers"
+              ? "What people said about Noviant's answers"
               : rated === 0
                 ? "No ratings yet"
                 : `${helpfulRate}% helpful · ${rated.toLocaleString()} rated · ${totals.withNotes.toLocaleString()} with notes`}
@@ -137,7 +137,7 @@ export default function AnswerFeedbackReview() {
           title={rated === 0 ? "No feedback yet" : "Nothing matches this filter"}
           description={
             rated === 0
-              ? "When people rate an answer in Ask Corely, or leave a note on what to improve, it shows up here."
+              ? "When people rate an answer in Ask Noviant, or leave a note on what to improve, it shows up here."
               : "Pick another rating, or include ratings without a note."
           }
         />
@@ -162,7 +162,7 @@ export default function AnswerFeedbackReview() {
                 </div>
                 {item.canOpen && (
                   <Link
-                    href={`/dashboard/ask-corely?session=${encodeURIComponent(item.sessionId)}`}
+                    href={`/dashboard/ask?session=${encodeURIComponent(item.sessionId)}`}
                     className="ui-btn ui-btn--ghost ui-btn--sm afr-open"
                     aria-label={`Open the conversation${item.question ? `: ${item.question}` : ""}`}
                   >

@@ -39,7 +39,7 @@ export default function CreateSheet({ open, onClose }: { open: boolean; onClose:
   return (
     <Dialog open={open} onClose={onClose} title="Create" description="What would you like to do?" size="sm" className="mcs-dialog">
       <div className="mcs-body">
-        <button type="button" className="mcs-primary press" onClick={() => go("/dashboard/ask-corely?new=1")}>
+        <button type="button" className="mcs-primary press" onClick={() => go("/dashboard/ask?new=1")}>
           <span className="mcs-primary-icon" aria-hidden="true">
             <MessageSquarePlus size={20} strokeWidth={2} />
           </span>

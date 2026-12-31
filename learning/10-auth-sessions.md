@@ -78,7 +78,7 @@ with the security headers. Locally, set `NEXT_PUBLIC_APP_URL=http://localhost:32
 
 ## Still open
 
-- **Owner**: register each connector's OAuth redirect URI as `https://corely.krishilagrawal.dev/api/sources/<provider>/callback`
+- **Owner**: register each connector's OAuth redirect URI as `https://noviant.krishilagrawal.dev/api/sources/<provider>/callback`
   (already the case if they were set up for that domain); keep `JWT_SECRET` set in Vercel. No new env vars.
 - Admin "sign out this member everywhere" UI/API (use `revokeAllSessions`), deactivation revoking sessions (ENT-09, B5),
   MFA step-up using `sessions.mfa_verified` (B5), audit events for login/logout/session revocation (B6 / ENT-10).

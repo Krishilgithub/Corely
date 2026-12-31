@@ -185,7 +185,7 @@
 }
 .settings-section-head .type-subtitle { max-width: 680px; }
 
-/* A titled group further down a tab (e.g. "Corely in Slack and Teams") */
+/* A titled group further down a tab (e.g. "Noviant in Slack and Teams") */
 .settings-subsection-head {
   display: flex;
   flex-direction: column;
@@ -1326,7 +1326,7 @@ label.settings-row { cursor: pointer; }
   .ad-table th:nth-child(4), .ad-table td:nth-child(4) { display: none; }
 }
 
-/* AI → Answer feedback: thumbs and notes people left on Ask Corely answers */
+/* AI → Answer feedback: thumbs and notes people left on Ask Noviant answers */
 .afr-notes-toggle { margin-left: auto; font-size: 13px; color: var(--text-secondary); }
 .afr-list { list-style: none; margin: 0; padding: 0; }
 .afr-row {

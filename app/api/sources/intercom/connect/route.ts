@@ -1,6 +1,6 @@
 /**
  * GET /api/sources/intercom/connect — start of the Intercom OAuth flow.
- * What Corely may read and write is set on the Corely app in the Intercom Developer Hub (Intercom has
+ * What Noviant may read and write is set on the Noviant app in the Intercom Developer Hub (Intercom has
  * no scope parameter); see learning/43-support-messaging.md for the permissions to tick.
  */
 import { NextResponse } from "next/server";

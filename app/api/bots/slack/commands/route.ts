@@ -1,7 +1,7 @@
 /**
- * POST /api/bots/slack/commands — the `/corely <question>` slash command (C8).
+ * POST /api/bots/slack/commands — the `/noviant <question>` slash command (C8).
  *
- * Slack app setup (owner): Slash Commands → Create "/corely", Request URL = appUrl("/api/bots/slack/commands").
+ * Slack app setup (owner): Slash Commands → Create "/noviant", Request URL = appUrl("/api/bots/slack/commands").
  * Same signing secret as the Events API (SLACK_SIGNING_SECRET).
  *
  * Verifies the request (v0 HMAC, 5-minute timestamp window, timing-safe), acknowledges within
@@ -75,9 +75,9 @@ export async function POST(request: NextRequest) {
       responseUrl,
     });
     await enqueueBotJob(SLACK_ANSWER_JOB, payload, { workspaceId: source.workspaceId });
-    return ephemeral("Looking that up in Corely…");
+    return ephemeral("Looking that up in Noviant…");
   } catch (error) {
     console.error("POST /api/bots/slack/commands error:", error instanceof Error ? error.name : "error");
-    return ephemeral("Corely couldn't take that question right now. Try again in a moment.");
+    return ephemeral("Noviant couldn't take that question right now. Try again in a moment.");
   }
 }

@@ -2,7 +2,7 @@ import SourcesMain from "./components/SourcesMain";
 import { SourcesProvider } from "./components/SourcesData";
 
 export const metadata = {
-  title: "Sources — Corely Enterprise",
+  title: "Sources — Noviant Enterprise",
   description: "Connect, manage, and monitor all your data sources",
 };
 

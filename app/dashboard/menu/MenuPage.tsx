@@ -89,7 +89,7 @@ export default function MenuPage() {
 
   const signOut = async () => {
     const ok = await confirm({
-      title: "Sign out of Corely?",
+      title: "Sign out of Noviant?",
       description: "You will need your email and password to sign back in.",
       confirmLabel: "Sign out",
       tone: "danger",

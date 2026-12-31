@@ -1,7 +1,7 @@
 import SimplePageLayout from "../../components/landing/SimplePageLayout";
 
 export const metadata = {
-  title: "Changelog | Corely",
+  title: "Changelog | Noviant",
   description: "New features and product updates.",
 };
 
@@ -11,13 +11,21 @@ export const metadata = {
  */
 const LOGS = [
   {
+    date: "December 2026",
+    title: "Corely is now Noviant",
+    features: [
+      "A new name and logo. Your workspace, sources, chats and settings are unchanged.",
+      "Links and bookmarks to the old address keep working.",
+    ],
+  },
+  {
     date: "November 2026",
     title: "Enterprise sign-in, 21 connectors, workflows",
     features: [
       "Single sign-on with SAML 2.0 or OIDC, verified domains, SCIM 2.0 provisioning and two-factor sign-in, on every plan.",
       "New connectors: Google Calendar, Jira, Confluence, HubSpot, Salesforce, Outlook, Outlook Calendar, Microsoft Teams, OneDrive & SharePoint, WhatsApp Business, Zendesk, Intercom, Asana, Dropbox and Box.",
       "Answers respect each tool's sharing, down to single documents.",
-      "Organisational memory, insights and digests, workflows with approvals, and Corely in Slack and Microsoft Teams.",
+      "Organisational memory, insights and digests, workflows with approvals, and Noviant in Slack and Microsoft Teams.",
       "A tamper-evident audit log, retention settings, data export, erasure and a public API.",
       "Plans and per-seat billing through Stripe, with a 14-day Team trial.",
     ],
@@ -26,7 +34,7 @@ const LOGS = [
     date: "November 2026",
     title: "Answers by Claude, and honest screens",
     features: [
-      "Ask Corely answers and project memory extraction now use Anthropic's Claude. Search embeddings stay on OpenAI.",
+      "Ask Noviant answers and project memory extraction now use Anthropic's Claude. Search embeddings stay on OpenAI.",
       "Choose Claude Opus 5.5 or Claude Haiku 5.5 for answers in workspace settings.",
       "Dashboard screens show real numbers only; demo data and placeholder stats were removed.",
       "Login, workspace and permission checks were added to more API routes.",
@@ -54,7 +62,7 @@ const LOGS = [
 
 export default function ChangelogPage() {
   return (
-    <SimplePageLayout title="Changelog" description="See what's new in Corely.">
+    <SimplePageLayout title="Changelog" description="See what's new in Noviant.">
       {/* Timeline: the newest release gets the brand-coloured marker */}
       <div className="not-prose relative flex flex-col gap-12 ml-1.5 pl-8 border-l border-hairline">
         {LOGS.map((log, idx) => (

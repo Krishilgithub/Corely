@@ -31,7 +31,7 @@ type Entry = {
 
 const PAGES: Entry[] = [
   { id: "page-home", label: "Home", href: "/dashboard", icon: Home, keywords: "dashboard overview start" },
-  { id: "page-ask", label: "Ask Corely", href: "/dashboard/ask-corely", icon: MessageSquare, keywords: "chat question ai answer" },
+  { id: "page-ask", label: "Ask Noviant", href: "/dashboard/ask", icon: MessageSquare, keywords: "chat question ai answer" },
   { id: "page-projects", label: "Projects", href: "/dashboard/projects", icon: FolderKanban, keywords: "project" },
   { id: "page-memory", label: "Memory", href: "/dashboard/memory", icon: Brain, keywords: "knowledge decisions timeline" },
   { id: "page-insights", label: "Insights", href: "/dashboard/insights", icon: Lightbulb, keywords: "analytics knowledge" },
@@ -50,7 +50,7 @@ const PAGES: Entry[] = [
 ];
 
 const ACTIONS: Entry[] = [
-  { id: "action-new-chat", label: "Start a new chat", href: "/dashboard/ask-corely", icon: Plus, keywords: "ask question conversation" },
+  { id: "action-new-chat", label: "Start a new chat", href: "/dashboard/ask", icon: Plus, keywords: "ask question conversation" },
   { id: "action-connect", label: "Connect a source", href: "/dashboard/sources", icon: Link2, keywords: "integration add notion drive gmail github slack linear" },
   { id: "action-invite", label: "Invite teammates", href: "/dashboard/settings/members", icon: UserPlus, keywords: "members people add user" },
 ];
@@ -190,7 +190,7 @@ export function CommandPalette() {
   const actions = useMemo(() => ACTIONS.filter(a => matches(a, trimmed)), [trimmed]);
 
   // Keep the highlighted row on the first option whenever the query changes:
-  // a matching page or action when there is one, otherwise "Ask Corely".
+  // a matching page or action when there is one, otherwise "Ask Noviant".
   useEffect(() => {
     setSelected(pages[0]?.id ?? actions[0]?.id ?? "ask");
   }, [pages, actions]);
@@ -200,7 +200,7 @@ export function CommandPalette() {
     router.push(href);
   };
 
-  const askHref = `/dashboard/ask-corely?q=${encodeURIComponent(trimmed)}`;
+  const askHref = `/dashboard/ask?q=${encodeURIComponent(trimmed)}`;
   const showKnowledge = trimmed.length >= MIN_SEARCH_LENGTH;
 
   let status = "";
@@ -214,13 +214,13 @@ export function CommandPalette() {
     <Dialog
       open={open}
       onClose={close}
-      title="Search Corely"
+      title="Search Noviant"
       size="lg"
       className="cmdk-palette"
       initialFocus="[cmdk-input]"
     >
       <Command
-        label="Search Corely"
+        label="Search Noviant"
         shouldFilter={false}
         loop
         value={selected}
@@ -275,7 +275,7 @@ export function CommandPalette() {
               <Command.Item value="ask" onSelect={() => go(askHref)}>
                 <span className="cmdk-item-icon"><Sparkles size={16} aria-hidden={true} /></span>
                 <span className="cmdk-item-label">
-                  Ask Corely: <strong>{trimmed}</strong>
+                  Ask Noviant: <strong>{trimmed}</strong>
                 </span>
               </Command.Item>
             </Command.Group>
@@ -292,7 +292,7 @@ export function CommandPalette() {
                 <div className="cmdk-note" aria-hidden="true">Searching your connected sources…</div>
               ) : searchedFor && results.length === 0 ? (
                 <div className="cmdk-note">
-                  No matching documents. Ask Corely to look across everything, or connect more sources.
+                  No matching documents. Ask Noviant to look across everything, or connect more sources.
                 </div>
               ) : (
                 results.map(r => {
@@ -328,7 +328,7 @@ export function CommandPalette() {
                           {url ? (
                             <>Open in {sourceName} <ExternalLink size={12} aria-hidden={true} /></>
                           ) : (
-                            <>No link to the original. Select to ask Corely about it.</>
+                            <>No link to the original. Select to ask Noviant about it.</>
                           )}
                         </span>
                       </span>

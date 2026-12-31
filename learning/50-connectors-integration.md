@@ -89,7 +89,7 @@ paused". Add source → search "teams" / "sales" for the admin-approval and sand
 ## Still open
 
 - **Owner, Gmail push:** create a Pub/Sub topic, grant `gmail-api-push@system.gserviceaccount.com` the Publisher role on
-  it, create a push subscription to `https://corely.krishilagrawal.dev/api/webhooks/gmail` with authentication on (a
+  it, create a push subscription to `https://noviant.krishilagrawal.dev/api/webhooks/gmail` with authentication on (a
   service account with no other rights; audience left as the endpoint URL). Set `GMAIL_PUBSUB_TOPIC`
   (`projects/<project>/topics/<topic>`), `GMAIL_PUBSUB_SERVICE_ACCOUNT` (that service account's email), optionally
   `GMAIL_PUBSUB_AUDIENCE`. Without them push stays off and the schedule syncs Gmail.

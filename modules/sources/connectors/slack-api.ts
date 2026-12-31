@@ -16,7 +16,7 @@ import { fetchWithRetry, HttpError, type RetryOptions } from "@/lib/retry";
 const SLACK_API = "https://slack.com/api/";
 
 /**
- * Every bot scope Corely's Slack app asks for, in one list (the connect route requests exactly this).
+ * Every bot scope Noviant's Slack app asks for, in one list (the connect route requests exactly this).
  * Existing installs keep the scopes they granted: adding one here means those workspaces must
  * reconnect Slack to get it (learning/34-integration-fixes-3a.md). App manifest:
  * learning/21-slack-notion.md.
@@ -25,7 +25,7 @@ const SLACK_API = "https://slack.com/api/";
  *   profiles and emails (identity matching for ACLs), files shared in messages.
  * - Workflows and Ask proposals (write, always behind an Approval): chat:write
  *   (lib/actions/providers/slack.ts SLACK_WRITE_SCOPES).
- * - The Corely bot (lib/bots/slack): slash command, @mentions and DMs to the bot.
+ * - The Noviant bot (lib/bots/slack): slash command, @mentions and DMs to the bot.
  */
 export const SLACK_BOT_SCOPES = [
   // Ingestion

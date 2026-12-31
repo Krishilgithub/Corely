@@ -2,7 +2,7 @@
 
 /*
  * AnnouncementPill from uibrik (https://uibrik.com, free for commercial use), copied in and
- * restyled with Corely tokens. Renders a Next.js Link instead of a plain anchor.
+ * restyled with Noviant tokens. Renders a Next.js Link instead of a plain anchor.
  *
  * The small "New · ..." link above a hero heading. A thin band of light runs once along its
  * border when it appears and again on hover, and the arrow grows a stem as it steps forward.

@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 /** Press G, then the key, to open the page. */
 export const GO_SHORTCUTS: Record<string, string> = {
   "/dashboard": "H",
-  "/dashboard/ask-corely": "A",
+  "/dashboard/ask": "A",
   "/dashboard/projects": "P",
   "/dashboard/memory": "M",
   "/dashboard/insights": "I",

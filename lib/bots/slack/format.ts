@@ -1,5 +1,5 @@
 /**
- * Rendering Corely answers as Slack messages (Block Kit + mrkdwn).
+ * Rendering Noviant answers as Slack messages (Block Kit + mrkdwn).
  * https://api.slack.com/reference/surfaces/formatting · https://api.slack.com/reference/block-kit/blocks
  */
 import type { BotAnswer, BotSource } from "../answer";
@@ -92,7 +92,7 @@ function sourceLine(s: BotSource): string {
 
 /**
  * The answer message: the answer (with linked [n] markers), the cited sources, a note when it is
- * private, and buttons (Open in Corely, Helpful, Not helpful).
+ * private, and buttons (Open in Noviant, Helpful, Not helpful).
  */
 export function renderSlackAnswer(
   answer: Pick<BotAnswer, "text" | "sources" | "messageId" | "openUrl" | "outcome">,
@@ -117,7 +117,7 @@ export function renderSlackAnswer(
     blocks.push({ type: "context", elements: [{ type: "mrkdwn", text: `:lock: ${escapeSlack(options.privateNote)}` }] });
   }
   const elements: SlackBlock[] = [
-    { type: "button", text: { type: "plain_text", text: "Open in Corely" }, url: answer.openUrl, action_id: OPEN_IN_CORELY_ACTION },
+    { type: "button", text: { type: "plain_text", text: "Open in Noviant" }, url: answer.openUrl, action_id: OPEN_IN_CORELY_ACTION },
   ];
   if (answer.messageId && (answer.outcome === "answered" || answer.outcome === "no_knowledge")) {
     elements.push(
@@ -126,7 +126,7 @@ export function renderSlackAnswer(
     );
   }
   blocks.push({ type: "actions", elements });
-  return { text: plain(answer.text) || "Corely answered your question.", blocks: blocks.slice(0, 50) };
+  return { text: plain(answer.text) || "Noviant answered your question.", blocks: blocks.slice(0, 50) };
 }
 
 /** A short notice (errors, budget, link prompts) as a message. */

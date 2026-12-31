@@ -1,5 +1,5 @@
 /**
- * OneDrive / SharePoint sharing → Corely document access (CON-02).
+ * OneDrive / SharePoint sharing → Noviant document access (CON-02).
  *
  * Graph lists an item's effective permissions (own and inherited) at
  * GET /drives/{drive-id}/items/{item-id}/permissions. Each one maps to principals:

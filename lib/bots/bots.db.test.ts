@@ -1,5 +1,5 @@
 /**
- * Corely in Slack and Teams (C8), against Postgres: thread → conversation continuity, link tokens,
+ * Noviant in Slack and Teams (C8), against Postgres: thread → conversation continuity, link tokens,
  * identity resolution, the channel-visibility rule, the answer pipeline (mocked model + search),
  * and the Slack/Teams job handlers end to end with Slack/Microsoft HTTP mocked.
  */
@@ -145,7 +145,7 @@ function fakeAnswer(workspacePublic: boolean, seen: BotAnswerInput[] = []) {
       sessionId: input.sessionId,
       messageId: msg.id,
       workspacePublic,
-      openUrl: `https://corely.test/dashboard/ask-corely?session=${input.sessionId}`,
+      openUrl: `https://corely.test/dashboard/ask?session=${input.sessionId}`,
     };
   };
 }
@@ -274,7 +274,7 @@ describeDb("answerForBot", () => {
     expect(answer.text).not.toContain("[7]");
     expect(answer.sources.map((s) => [s.index, s.cited, s.workspacePublic])).toEqual([[1, true, true], [2, false, false]]);
     expect(answer.workspacePublic).toBe(false); // the model saw the private email, even if it didn't cite it
-    expect(answer.openUrl).toContain(`/dashboard/ask-corely?session=${session.id}`);
+    expect(answer.openUrl).toContain(`/dashboard/ask?session=${session.id}`);
     const msgs = await prisma.chatMessage.findMany({ where: { sessionId: session.id }, orderBy: { createdAt: "asc" } });
     expect(msgs.map((m) => m.sender)).toEqual(["user", "corely"]);
     expect(await prisma.llmUsage.count({ where: { workspaceId: wsId, userId: alice.id, feature: "bot" } })).toBeGreaterThan(0);

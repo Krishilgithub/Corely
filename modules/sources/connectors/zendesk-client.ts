@@ -2,7 +2,7 @@
  * Zendesk Support / Help Center API access for one source.
  *
  * OAuth is per Zendesk account: the authorize and token endpoints live on the customer's own
- * subdomain (https://{subdomain}.zendesk.com/oauth/...). Corely's OAuth client must be a *global*
+ * subdomain (https://{subdomain}.zendesk.com/oauth/...). Noviant's OAuth client must be a *global*
  * OAuth client (approved by Zendesk) to work for every account; for a single account an OAuth client
  * created in that account's Admin Center works too. Tokens are stored encrypted (Source.accessToken).
  * Zendesk tokens do not expire unless the client asks for expiring ones; if a refresh token and an

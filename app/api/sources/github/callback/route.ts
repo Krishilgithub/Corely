@@ -2,7 +2,7 @@
  * GET /api/sources/github/callback — end of the GitHub OAuth flow.
  *
  * Exchanges the code, records who connected (ExternalIdentity: GitHub login + primary email, used to
- * match restricted documents to Corely users), creates the source (or refreshes the token of this
+ * match restricted documents to Noviant users), creates the source (or refreshes the token of this
  * user's existing source for the same GitHub account) with a per-source webhook secret, and queues
  * the first sync a few minutes out so the repository picker can be saved first.
  */
@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 const PROVIDER = "github";
 /** Time to pick repositories before the first sync starts (it reads the selection when it runs). */
 const FIRST_SYNC_DELAY_MS = 3 * 60_000;
-const GITHUB_HEADERS = { Accept: "application/vnd.github+json", "User-Agent": "Corely", "X-GitHub-Api-Version": "2022-11-28" };
+const GITHUB_HEADERS = { Accept: "application/vnd.github+json", "User-Agent": "Noviant", "X-GitHub-Api-Version": "2022-11-28" };
 
 export async function GET(request: NextRequest) {
   const verified = await verifyOAuthCallback(request.nextUrl.searchParams, PROVIDER);

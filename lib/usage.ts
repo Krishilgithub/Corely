@@ -11,7 +11,7 @@ import { estimateCostUsd, type TokenUsage } from "./llm-models";
  */
 
 /**
- * What an LLM call was for. "ask" = Ask Corely in the app and /api/v1/ask; "bot" = answers posted by
+ * What an LLM call was for. "ask" = Ask Noviant in the app and /api/v1/ask; "bot" = answers posted by
  * the Slack/Teams bots (lib/bots/answer.ts), kept apart so chat-tool spend is visible on its own.
  */
 export const USAGE_FEATURES = ["ask", "bot", "search", "memory", "insights", "workflow", "embedding", "rerank", "rewrite"] as const;
@@ -20,7 +20,7 @@ export type UsageFeature = (typeof USAGE_FEATURES)[number];
 
 /** Display names for usage reports (unknown/legacy feature strings fall back to the raw value). */
 export const USAGE_FEATURE_LABELS: Record<UsageFeature, string> = {
-  ask: "Ask Corely",
+  ask: "Ask Noviant",
   bot: "Slack and Teams bots",
   search: "Search",
   memory: "Memory extraction",

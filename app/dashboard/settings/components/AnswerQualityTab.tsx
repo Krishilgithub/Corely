@@ -23,7 +23,7 @@ function ratingInsight(f: QualitySummary["feedback"]): string | null {
   if (f.helpful < 3 || f.unhelpful < 3 || f.helpfulTopScore === null || f.unhelpfulTopScore === null) return null;
   const gap = f.helpfulTopScore - f.unhelpfulTopScore;
   if (gap > 0.1) {
-    return "Answers people found unhelpful had clearly weaker search matches. Corely often didn't find the right documents: check that the sources people ask about are connected and synced.";
+    return "Answers people found unhelpful had clearly weaker search matches. Noviant often didn't find the right documents: check that the sources people ask about are connected and synced.";
   }
   return "Unhelpful answers had search matches as strong as helpful ones, so the documents were found. Read the notes people left with their ratings to see what the answers got wrong.";
 }
@@ -46,7 +46,7 @@ function Row({ icon, label, desc, value }: { icon: React.ReactNode; label: strin
 }
 
 /**
- * Settings → Answer quality: how Ask Corely's answers are doing (GET /api/answer-quality). Speed,
+ * Settings → Answer quality: how Ask Noviant's answers are doing (GET /api/answer-quality). Speed,
  * citations, what people rated, and the retrieval scores behind those ratings. Numbers only.
  */
 export default function AnswerQualityTab() {
@@ -72,7 +72,7 @@ export default function AnswerQualityTab() {
   const head = (
     <SettingsSectionHead
       title="Answer quality"
-      description="How fast Ask Corely answers, how well it cites its sources, and what people think of the answers."
+      description="How fast Ask Noviant answers, how well it cites its sources, and what people think of the answers."
     />
   );
 
@@ -134,7 +134,7 @@ export default function AnswerQualityTab() {
         <EmptyState
           icon={<MessageSquareText />}
           title={`No answers in the last ${data.days} days`}
-          description="Numbers appear here after people ask questions in Ask Corely."
+          description="Numbers appear here after people ask questions in Ask Noviant."
         />
       ) : (
         <>
@@ -192,7 +192,7 @@ export default function AnswerQualityTab() {
             <Row
               icon={<Search size={16} />}
               label="Nothing found"
-              desc="Questions where Corely found nothing relevant in the sources the person can read."
+              desc="Questions where Noviant found nothing relevant in the sources the person can read."
               value={pct(data.noAnswerRate)}
             />
             <Row

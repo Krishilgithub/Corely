@@ -4,14 +4,14 @@
  * Every edit made by a person (the Memory page, or an admin in "Manage memory") stamps
  * `editedById` / `editedAt`. lib/memory/extract.ts then never updates, removes or supersedes that row.
  * For an extracted memory the first edit also records a hidden origin badge (a hash of the type and
- * title Corely extracted), so when the document is re-read Corely still recognises the item and does
+ * title Noviant extracted), so when the document is re-read Noviant still recognises the item and does
  * not add the uncorrected version back next to the corrected one. Only the hash is stored, so a
  * correction that removes something sensitive from the text doesn't keep a copy of it.
  */
 import { createHash } from "crypto";
 import { ORIGIN_PREFIX, normalizeTitle, originKeyOf } from "./types";
 
-/** Stable key for "this item as Corely extracted it". */
+/** Stable key for "this item as Noviant extracted it". */
 export function originKey(type: string | null | undefined, title: string): string {
   return createHash("sha256").update(`${type ?? ""}|${normalizeTitle(title)}`).digest("hex").slice(0, 20);
 }

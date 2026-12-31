@@ -11,7 +11,7 @@ const WINDOWS = [7, 30, 90] as const;
 
 /**
  * GET /api/adoption?days=7|30|90 (settings:manage)
- * Settings → Adoption: people who asked questions, by team; questions Corely couldn't answer (text only
+ * Settings → Adoption: people who asked questions, by team; questions Noviant couldn't answer (text only
  * from shared conversations, private ones are counted); recurring words in those; and how many answers
  * drew on each source the caller can read.
  */

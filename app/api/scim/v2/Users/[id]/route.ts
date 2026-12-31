@@ -72,7 +72,7 @@ export async function DELETE(request: Request, { params }: Ctx) {
     const m = await member(auth.workspaceId, id);
     if (!m) return scimError(404, "User not found");
     if (m.status === "active" && canManageMembers(m) && (await countMemberManagers(auth.workspaceId)) <= 1) {
-      return scimError(409, "This is the workspace's last member manager; make someone else an admin in Corely first", "mutability");
+      return scimError(409, "This is the workspace's last member manager; make someone else an admin in Noviant first", "mutability");
     }
     await removeMembership(auth.workspaceId, id);
     await prisma.externalIdentity.deleteMany({ where: { provider: `scim:${auth.workspaceId}`, userId: id } });

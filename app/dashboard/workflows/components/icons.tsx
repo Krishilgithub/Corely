@@ -85,7 +85,7 @@ export function WorkflowIcon({ name, size = 16 }: { name: string; size?: number 
 
 /** Providers whose steps use a built-in glyph instead of a tool logo. */
 const BUILT_IN = {
-  corely: { Icon: Sparkles, label: "Corely" },
+  corely: { Icon: Sparkles, label: "Noviant" },
   email: { Icon: Mail, label: "Email" },
   http: { Icon: Globe, label: "HTTP request" },
   condition: { Icon: Split, label: "Condition" },
@@ -96,7 +96,7 @@ export function stepProvider(type: string): string {
   return type.split(".")[0] || type;
 }
 
-/** Small tile for a workflow step: the tool's logo, or a glyph for Corely, email, HTTP and conditions. */
+/** Small tile for a workflow step: the tool's logo, or a glyph for Noviant, email, HTTP and conditions. */
 export function StepGlyph({ type, size = 24 }: { type: string; size?: number }) {
   const provider = stepProvider(type);
   const builtIn = BUILT_IN[provider as keyof typeof BUILT_IN];

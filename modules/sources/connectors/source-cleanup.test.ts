@@ -1,6 +1,6 @@
 /**
  * Clean-up when a source is disconnected: the Drive push channel is stopped and the GitHub
- * repository webhooks Corely created are deleted. Both are best effort and never throw.
+ * repository webhooks Noviant created are deleted. Both are best effort and never throw.
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -67,7 +67,7 @@ describe("removeCreatedRepoHooks", () => {
     },
   };
 
-  it("reads only the hooks Corely created", () => {
+  it("reads only the hooks Noviant created", () => {
     expect(createdRepoHooks(cursor)).toEqual([
       { fullName: "acme/api", hookId: 11 },
       { fullName: "acme/web", hookId: 22 },

@@ -2,10 +2,10 @@
  * Who else can see an answer posted in a shared chat (Slack channel, Teams channel or group chat).
  *
  * Answers are always computed with the ASKER's access (lib/document-access, visible sources). A
- * reply that other people can read must not reveal content they could not open in Corely, so the
+ * reply that other people can read must not reveal content they could not open in Noviant, so the
  * bots use one rule, "workspace-public":
  *
- *   a document is workspace-public when its source is shared with everyone in the Corely
+ *   a document is workspace-public when its source is shared with everyone in the Noviant
  *   workspace (visibility "everyone") AND the document is not restricted to particular people
  *   (acl_mode <> 'restricted', or it is restricted but grants anyone_in_workspace).
  *

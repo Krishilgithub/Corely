@@ -1,4 +1,4 @@
-# Corely full implementation plan (coordinator notes)
+# Noviant full implementation plan (coordinator notes)
 
 ## Waves
 - **W0 (done)** schema W1, vitest, deps, pipeline contract, learning/, app-url, Supabase RLS on.
@@ -12,8 +12,8 @@
   C7 memory & insights (AI-09, AI-05, digests, stale alerts, AI-15, feedback loop) · C8 Slack bot (+ Teams bot).
 - **W4** integration: migrations (baseline = prod schema 31478bb; diff → final), full tests, build, local QA, docs refresh, DESIGN.md.
 - **W5** desktop design pass (Vyapar desktop console lessons + React Bits / UIBrik / UIArc components), then deploy:
-  apply migrations to Supabase gokycdqcfvczsdjsnwqr, PR → master, verify https://corely.krishilagrawal.dev.
-- **End**: owner checklist (keys, OAuth apps + redirect URIs on corely.krishilagrawal.dev, IdP, Stripe, cron, Vercel env).
+  apply migrations to Supabase gokycdqcfvczsdjsnwqr, PR → master, verify https://noviant.krishilagrawal.dev.
+- **End**: owner checklist (keys, OAuth apps + redirect URIs on noviant.krishilagrawal.dev, IdP, Stripe, cron, Vercel env).
 
 ## W2 schema draft
 - DocumentAccess(documentId, principalType user_email|group|domain|anyone|workspace, principalId) @@id; Document.aclMode

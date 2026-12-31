@@ -1,6 +1,6 @@
 "use client";
 
-/* usage-meter.tsx from Arc (https://uiarc.dev, MIT). Copied in; Arc tokens mapped to Corely tokens. */
+/* usage-meter.tsx from Arc (https://uiarc.dev, MIT). Copied in; Arc tokens mapped to Noviant tokens. */
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
 import { AnimatePresence, animate, cancelFrame, frame, motion, motionValue, useInView, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue, type Variants } from "framer-motion";
@@ -189,7 +189,7 @@ export function UsageMeter({ label, segments, limit, unit = "", decimals = 1, fr
   const total = round(segments.reduce((sum, segment) => sum + segment.value, 0));
   const free = round(Math.max(0, limit - total)), over = round(Math.max(0, total - limit));
   const status: Status = total > limit ? "over" : total >= limit * warnAt ? "near" : "ok";
-  // Corely: group thousands (50,000 rather than 50000).
+  // Noviant: group thousands (50,000 rather than 50000).
   const format = (value: number) => `${value.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${unit ? ` ${unit}` : ""}`;
   const limitText = format(limit).replace(/\.0+(?= |$)/, "");
 

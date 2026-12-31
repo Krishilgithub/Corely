@@ -55,7 +55,7 @@ export default function MobileTopBar() {
       <div className="mtb-row">
         <div className="mtb-left">
           {root ? (
-            <Link href="/dashboard" className="mtb-logo press" aria-label="Corely home">
+            <Link href="/dashboard" className="mtb-logo press" aria-label="Noviant home">
               <CorelyLogo size={22} />
             </Link>
           ) : (
@@ -75,7 +75,7 @@ export default function MobileTopBar() {
             type="button"
             className="mtb-icon-btn press"
             onClick={() => openCommandPalette()}
-            aria-label="Search or ask Corely"
+            aria-label="Search or ask Noviant"
             aria-haspopup="dialog"
           >
             <Search size={20} strokeWidth={2.2} aria-hidden="true" />

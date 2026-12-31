@@ -146,7 +146,7 @@ export function calculateTemporalConfidence(
  * The date freshness should be measured from (AI-13), most specific first:
  *  1. the chunk's own time in its tool (a Slack message, an issue comment),
  *  2. the document's last change in its tool,
- *  3. when Corely last updated the document row,
+ *  3. when Noviant last updated the document row,
  *  4. when the chunk was indexed.
  * A Slack channel stored as one document therefore no longer makes a months-old
  * decision look "Fresh" just because someone posted in the channel today.

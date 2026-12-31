@@ -68,7 +68,7 @@ describe("helpers", () => {
     expect(log.summary().status).toBe("partial");
   });
   it("only public https bases get webhooks; free-mail domains never become domain principals", () => {
-    expect(publicHttpsBase("https://corely.krishilagrawal.dev")).toBe(true);
+    expect(publicHttpsBase("https://noviant.krishilagrawal.dev")).toBe(true);
     expect(publicHttpsBase("http://localhost:3200")).toBe(false);
     expect(publicHttpsBase("https://localhost")).toBe(false);
     expect(companyDomainOf("Ann@Acme.com")).toBe("acme.com");

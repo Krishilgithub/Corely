@@ -1,5 +1,5 @@
 /**
- * Connected accounts (CON-02). An ExternalIdentity ties a Corely user to an account in a tool
+ * Connected accounts (CON-02). An ExternalIdentity ties a Noviant user to an account in a tool
  * (provider + provider user id, written when they connect the tool) or to an alternate work
  * email they proved they own (provider "email"). Restricted documents are matched to people
  * through these rows (lib/document-access.ts), so a user may only add an email after typing
@@ -53,15 +53,15 @@ function pendingData(value: unknown): PendingData | null {
 const codeHash = (nonce: string, code: string) => sha256(`${nonce}:${code}`);
 
 export function verificationEmail(code: string) {
-  const subject = `${code} is your Corely verification code`;
+  const subject = `${code} is your Noviant verification code`;
   const html = renderLayout(
-    "Confirm this email for Corely",
-    `<p>Someone signed in to Corely asked to add this address to their connected accounts, so documents shared with it in your tools can be found in Corely.</p>
+    "Confirm this email for Noviant",
+    `<p>Someone signed in to Noviant asked to add this address to their connected accounts, so documents shared with it in your tools can be found in Noviant.</p>
     <p style="font-size:28px;font-weight:700;letter-spacing:6px;margin:20px 0;">${escapeHtml(code)}</p>
     <p>The code expires in 10 minutes.</p>
     <p style="color:#71717a;font-size:14px;">If this wasn't you, ignore this email: nothing is added without the code.</p>`
   );
-  const text = `Your Corely verification code is ${code}. It expires in 10 minutes.\n\nIf you didn't ask to add this email to Corely, ignore this message.`;
+  const text = `Your Noviant verification code is ${code}. It expires in 10 minutes.\n\nIf you didn't ask to add this email to Noviant, ignore this message.`;
   return { subject, html, text };
 }
 
@@ -99,7 +99,7 @@ export async function startEmailVerification(user: { id: string; workspaceId: st
   if (!sent.success) {
     await prisma.oAuthState.deleteMany({ where: { id: row.id } });
     console.error("[identities] verification email failed:", sent.error.message);
-    return { ok: false, status: 503, error: "We couldn't send the code. Email delivery isn't set up on this Corely deployment yet." };
+    return { ok: false, status: 503, error: "We couldn't send the code. Email delivery isn't set up on this Noviant deployment yet." };
   }
   return { ok: true, delivered: sent.delivered };
 }
@@ -153,7 +153,7 @@ export async function verifyEmailCode(userId: string, rawEmail: string, rawCode:
         select: IDENTITY_SELECT,
       });
       if (mine) return { ok: true, identity: mine };
-      return { ok: false, status: 409, error: "This email is already linked to another Corely account." };
+      return { ok: false, status: 409, error: "This email is already linked to another Noviant account." };
     }
     throw err;
   }

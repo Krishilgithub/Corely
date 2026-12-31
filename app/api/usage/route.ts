@@ -35,7 +35,7 @@ export async function GET() {
       chatsThisMonth,
       /** Questions asked this month (user messages), across the workspace. */
       questionsThisMonth,
-      /** Answers generated for the caller this month (Ask Corely, the API and the Slack/Teams bots). */
+      /** Answers generated for the caller this month (Ask Noviant, the API and the Slack/Teams bots). */
       myAnswersThisMonth: myQuestionsThisMonth,
       periodStart: monthStart.toISOString(),
     };

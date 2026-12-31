@@ -2,7 +2,7 @@
 export const CITE_PREFIX = "#source-";
 
 /**
- * Filters every URL in a Corely answer before it reaches the DOM (react-markdown's urlTransform).
+ * Filters every URL in a Noviant answer before it reaches the DOM (react-markdown's urlTransform).
  * Model output is untrusted:
  * - `src` (images) is always dropped, so nothing is fetched even if a renderer changes;
  * - `href` keeps only citation anchors (#source-N) and http(s) links.

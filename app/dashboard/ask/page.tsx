@@ -131,7 +131,7 @@ function AskCorelyContent() {
   const showColumn = !isNarrow && contextOpen;
 
   return (
-    // Layout lives in ask-corely.css: header on top, chat on the left, sidebar on the right.
+    // Layout lives in ask.css: header on top, chat on the left, sidebar on the right.
     <main className="db-content ac-page">
       <div className={`ac-page-grid${showColumn ? "" : " ac-page-grid--wide"}`}>
         <AskMain

@@ -145,7 +145,7 @@ export function MemoryDetailDialog({
         <div className="mem-detail">
           {memory.status === "superseded" && (
             <p className="mem-detail-notice" role="note">
-              A newer decision on this topic replaced this one. Corely no longer uses it in answers.
+              A newer decision on this topic replaced this one. Noviant no longer uses it in answers.
             </p>
           )}
           <div className="mem-detail-content">{memory.content}</div>
@@ -198,7 +198,7 @@ export function MemoryDetailDialog({
             {memory.extracted && memory.confidence !== null && (
               <>
                 <dt>Confidence</dt>
-                <dd>{Math.round(memory.confidence * 100)}% · extracted by Corely</dd>
+                <dd>{Math.round(memory.confidence * 100)}% · extracted by Noviant</dd>
               </>
             )}
           </dl>

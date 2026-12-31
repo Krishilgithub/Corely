@@ -313,7 +313,7 @@ describe("Microsoft Teams", () => {
     fakeDb.state.source = msSource("microsoft_teams", { config: { scopes: ["chat.read", "team.readbasic.all"] } });
     chatRoutes();
     const result = await syncMicrosoftTeams("src-ms", ctx);
-    expect(result).toMatchObject({ status: "partial", error: expect.stringContaining("Ask your Microsoft 365 admin to approve Corely") });
+    expect(result).toMatchObject({ status: "partial", error: expect.stringContaining("Ask your Microsoft 365 admin to approve Noviant") });
     expect(router.calls.some(c => c.url.includes("/joinedTeams"))).toBe(false);
     expect(upsert.mock.calls.some(c => c[0].externalId.startsWith("teams:chat:"))).toBe(true);
   });

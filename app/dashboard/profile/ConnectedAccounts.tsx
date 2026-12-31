@@ -33,7 +33,7 @@ function providerName(provider: string) {
 
 /**
  * "Connected accounts" on the Profile page (CON-02). Documents a tool shares only with
- * specific people are matched to Corely users by email and by these accounts: the tool
+ * specific people are matched to Noviant users by email and by these accounts: the tool
  * accounts linked when the person connected a source, and work emails they verified here.
  */
 export function ConnectedAccounts() {
@@ -106,7 +106,7 @@ export function ConnectedAccounts() {
         json: { email: codeSentTo, code: code.trim() },
       });
       if (data?.identity) setIdentities((prev) => [...(prev ?? []), data.identity]);
-      toast.success(`${codeSentTo} verified`, { description: "Documents shared with it in your tools can now be found in Corely." });
+      toast.success(`${codeSentTo} verified`, { description: "Documents shared with it in your tools can now be found in Noviant." });
       resetForm();
     } catch (err) {
       setFormError(errorMessage(err, "That code didn't work."));
@@ -120,7 +120,7 @@ export function ConnectedAccounts() {
     const ok = await confirm({
       title: isEmail ? `Remove ${identity.label}?` : `Unlink your ${providerName(identity.provider)} account?`,
       description: isEmail
-        ? "Documents shared only with this email stop showing up for you in Ask Corely and search. You can verify it again later."
+        ? "Documents shared only with this email stop showing up for you in Ask Noviant and search. You can verify it again later."
         : `Documents shared only with this ${providerName(identity.provider)} account stop showing up for you. Reconnecting ${providerName(identity.provider)} in Sources links it again.`,
       confirmLabel: isEmail ? "Remove email" : "Unlink account",
       tone: "danger",
@@ -144,7 +144,7 @@ export function ConnectedAccounts() {
         <div className="settings-card-heading">
           <h2 id="connected-accounts-title" className="type-heading">Connected accounts</h2>
           <p className="type-caption">
-            When a tool shares a document only with specific people (a private Drive file, a private Slack channel), Corely
+            When a tool shares a document only with specific people (a private Drive file, a private Slack channel), Noviant
             shows it to you if it is shared with your sign-in email{primaryEmail ? ` (${primaryEmail})` : ""}, your email&apos;s
             domain, or one of these accounts.
           </p>

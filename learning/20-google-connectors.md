@@ -44,7 +44,7 @@
 - **First Drive sync waits 10 minutes** (`DRIVE_FIRST_SYNC_DELAY_MS`) so the folder picker shown after connect
   can be used; saving the scope calls the sync route, which pulls the same deduped job forward.
 - **ExternalIdentity** (provider `google`, Google account id from userinfo, email) is created on connect but
-  never reassigned if another Corely user already owns that Google id.
+  never reassigned if another Noviant user already owns that Google id.
 - Renewal job reschedules itself with `RescheduleJobError` (one long-lived job per source, deduped).
 
 ## Gotchas
@@ -76,8 +76,8 @@ note); edit a Doc and see a webhook-triggered run within ~30 s once push is live
   OAuth consent screen scopes `drive.readonly`, `gmail.readonly`, `calendar.readonly`, `userinfo.email`,
   `userinfo.profile` (Gmail/Drive are restricted scopes: Google verification + CASA assessment for public use,
   or keep the app "Internal" to a Workspace org). Authorised redirect URIs:
-  `https://corely.krishilagrawal.dev/api/sources/google-drive/callback`, `…/gmail/callback`,
-  `…/google-calendar/callback`. Push: verify `corely.krishilagrawal.dev` in Search Console with the same Google
+  `https://noviant.krishilagrawal.dev/api/sources/google-drive/callback`, `…/gmail/callback`,
+  `…/google-calendar/callback`. Push: verify `noviant.krishilagrawal.dev` in Search Console with the same Google
   account, then add it under APIs & Services → Domain verification. Env: `GOOGLE_CLIENT_ID`,
   `GOOGLE_CLIENT_SECRET` (optional `GMAIL_CLIENT_ID/SECRET`, `GOOGLE_DRIVE_PUSH=false`, `INGEST_MAX_FILE_BYTES`,
   `GMAIL_LOOKBACK_DAYS`, `GMAIL_MAX_ATTACHMENT_BYTES`).

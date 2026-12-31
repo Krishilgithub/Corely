@@ -124,8 +124,8 @@ export function ManageDocumentsDialog({
     const ok = await confirm({
       title: `Delete “${doc.title}”?`,
       description: fromTool
-        ? `This removes 1 indexed item and its search index from Corely, so Ask Corely can no longer cite it. The original in ${toolName} isn't touched, and the next sync adds it back if it still exists there.`
-        : "This removes 1 indexed item and its search index from Corely, so Ask Corely can no longer cite it. This can't be undone.",
+        ? `This removes 1 indexed item and its search index from Noviant, so Ask Noviant can no longer cite it. The original in ${toolName} isn't touched, and the next sync adds it back if it still exists there.`
+        : "This removes 1 indexed item and its search index from Noviant, so Ask Noviant can no longer cite it. This can't be undone.",
       confirmLabel: "Delete document",
       tone: "danger",
     });
@@ -181,8 +181,8 @@ export function ManageDocumentsDialog({
       title={source ? `Documents in ${source.name}` : "Documents"}
       description={
         canWrite
-          ? "Browse what Corely has indexed from this source, delete items, or add text by hand."
-          : "Browse what Corely has indexed from this source."
+          ? "Browse what Noviant has indexed from this source, delete items, or add text by hand."
+          : "Browse what Noviant has indexed from this source."
       }
     >
       <div className="src-docs">
@@ -220,7 +220,7 @@ export function ManageDocumentsDialog({
         {adding ? (
           <form onSubmit={submit} className="src-form">
             <p className="type-caption">
-              Paste plain text. Corely splits it into chunks, embeds them and makes the text searchable in Ask Corely.
+              Paste plain text. Noviant splits it into chunks, embeds them and makes the text searchable in Ask Noviant.
             </p>
             <div className="src-field">
               <label className="type-label" htmlFor="src-doc-title">
@@ -337,7 +337,7 @@ export function ManageDocumentsDialog({
                             style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}
                             title={
                               access.restricted
-                                ? `Shared with specific people in ${toolName}. Only they (matched by email or connected account) and the person who connected this source see it in Corely.`
+                                ? `Shared with specific people in ${toolName}. Only they (matched by email or connected account) and the person who connected this source see it in Noviant.`
                                 : "Anyone who can see this source can get answers from it."
                             }
                           >

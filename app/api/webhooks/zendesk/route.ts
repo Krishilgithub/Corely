@@ -1,5 +1,5 @@
 /**
- * POST /api/webhooks/zendesk?source=<sourceId> — deliveries from the webhooks Corely creates in a
+ * POST /api/webhooks/zendesk?source=<sourceId> — deliveries from the webhooks Noviant creates in a
  * Zendesk account (see modules/sources/connectors/zendesk-webhooks.ts).
  *
  * The query string only names which source's signing secrets to try; nothing happens unless

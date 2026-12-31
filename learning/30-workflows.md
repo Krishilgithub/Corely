@@ -24,7 +24,7 @@
   - "Run only if <condition>" on steps;
   - a test run and run history with each step's input, output and error;
   - "Connect Slack first" states for tools that aren't connected.
-- **Agentic Ask** ([lib/actions/ask-tools.ts](../lib/actions/ask-tools.ts), [app/api/ask/route.ts](../app/api/ask/route.ts)). Claude gets `list_recent_documents`, a read-only tool that uses the caller's ACLs, plus one `propose_<action>` tool per askable action. The route loops for up to 4 tool rounds. A proposal creates an Approval for the asker and sends an `action_proposal` SSE event, which [ActionProposalCard](../app/dashboard/ask-corely/components/ActionProposalCard.tsx) renders. The action only runs when the asker clicks Confirm, which calls `POST /api/approvals/:id/decide`.
+- **Agentic Ask** ([lib/actions/ask-tools.ts](../lib/actions/ask-tools.ts), [app/api/ask/route.ts](../app/api/ask/route.ts)). Claude gets `list_recent_documents`, a read-only tool that uses the caller's ACLs, plus one `propose_<action>` tool per askable action. The route loops for up to 4 tool rounds. A proposal creates an Approval for the asker and sends an `action_proposal` SSE event, which [ActionProposalCard](../app/dashboard/ask/components/ActionProposalCard.tsx) renders. The action only runs when the asker clicks Confirm, which calls `POST /api/approvals/:id/decide`.
 
 - **Ask memory**: `/api/ask` adds workspace memories (`searchMemories` + `formatMemoriesForPrompt` from lib/memory, which apply memory visibility and document ACLs) instead of project-only memory. It reuses one query embedding for documents and memories, and answers from memory alone when no document matches.
 

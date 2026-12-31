@@ -1,5 +1,5 @@
 /**
- * Every action Corely can run (AI-03 / AI-18). To add a provider (Jira, HubSpot, Salesforce,
+ * Every action Noviant can run (AI-03 / AI-18). To add a provider (Jira, HubSpot, Salesforce,
  * Microsoft, WhatsApp, Zendesk, Asana…): create lib/actions/providers/<provider>.ts exporting an
  * array of defineAction(...) definitions, and add ONE line to PROVIDERS below.
  */
@@ -78,9 +78,9 @@ export function actionJsonSchema(action: AnyActionDefinition): Record<string, un
 }
 
 export async function actionAvailability(action: AnyActionDefinition, workspaceId: string, actorId: string): Promise<ActionAvailability> {
-  // An admin can make a connected tool read only for Corely (lib/connector-policy.ts).
+  // An admin can make a connected tool read only for Noviant (lib/connector-policy.ts).
   if ((await actionModeFor(workspaceId, action.provider)) === "read_only") {
-    return { available: false, reason: "An admin made this tool read only for Corely" };
+    return { available: false, reason: "An admin made this tool read only for Noviant" };
   }
   // Demo workspaces (lib/demo) simulate every outside action, so none needs a real connection.
   if (action.external && (await isDemoWorkspace(workspaceId))) return { available: true };

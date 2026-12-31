@@ -14,7 +14,7 @@ type Rating = (typeof RATINGS)[number];
 
 /**
  * GET /api/answer-feedback (settings:manage)
- * Rated Ask Corely answers in the caller's workspace, newest answer first, so admins can review
+ * Rated Ask Noviant answers in the caller's workspace, newest answer first, so admins can review
  * what people liked and what they asked to improve (the answer quality loop).
  * Query: rating ("positive" | "negative", default both), notes=1 (only ratings with a note),
  * limit (1-50, default 20), offset.

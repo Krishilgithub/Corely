@@ -20,7 +20,7 @@
  *  - WEBHOOK (app/api/webhooks/notion → Source.syncCursor.pending): re-read the pages/data sources an
  *    event named; delete deleted pages and the pages and rows below them.
  *
- * Access: pages reach Corely because someone shared them with the integration, so documents follow
+ * Access: pages reach Noviant because someone shared them with the integration, so documents follow
  * the source's visibility (mode "source"); metadata records the parent and the Notion workspace.
  */
 import { Client } from "@notionhq/client";
@@ -103,7 +103,7 @@ class NotionAuthError extends Error {
   }
 }
 
-/** The real API: one SDK client, Corely's retry policy, ~3 requests/second (Notion's average limit). */
+/** The real API: one SDK client, Noviant's retry policy, ~3 requests/second (Notion's average limit). */
 export function createNotionApi(token: string): NotionApi {
   const client = new Client({ auth: token, notionVersion: NOTION_VERSION, retry: false, timeoutMs: 60_000 });
   const recent: number[] = [];

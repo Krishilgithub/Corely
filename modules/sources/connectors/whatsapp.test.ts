@@ -110,13 +110,13 @@ describe("WhatsApp message parsing and grouping", () => {
   it("makes one timed chunk per message and merges new messages into a day's chunks", () => {
     const ctx = { contact: contactLabel("Ana", "447700900123"), business: "Acme", timeZone: "UTC" };
     const m1: WaInboxMessage = { id: "m1", phoneNumberId: "1", direction: "in", contactWaId: "447700900123", timestamp: 1764500000, type: "text", text: "Hi" };
-    const m2: WaInboxMessage = { ...m1, id: "m2", direction: "out", timestamp: 1764500100, text: "Hello!", authorName: "Sam via Corely" };
+    const m2: WaInboxMessage = { ...m1, id: "m2", direction: "out", timestamp: 1764500100, text: "Hello!", authorName: "Sam via Noviant" };
     const [c1] = whatsappMessageChunks(m1, ctx);
     expect(c1.content).toBe("[WhatsApp · Ana (+447700900123) · 2025-11-30 10:53 UTC] Ana (+447700900123): Hi");
     expect(c1.sourceUpdatedAt?.getTime()).toBe(1764500000 * 1000);
     expect(c1.metadata).toEqual({ waMessageId: "m1", direction: "in", messageType: "text" });
     const [c2] = whatsappMessageChunks(m2, ctx);
-    expect(c2.content).toContain("Sam via Corely (Acme) → customer: Hello!");
+    expect(c2.content).toContain("Sam via Noviant (Acme) → customer: Hello!");
     const long = whatsappMessageChunks({ ...m1, id: "m3", text: "word ".repeat(1000) }, ctx);
     expect(long.length).toBeGreaterThan(1);
     expect(long.map(c => (c.metadata as { part?: number }).part)).toEqual(long.map((_, i) => i));

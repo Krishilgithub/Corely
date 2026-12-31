@@ -54,7 +54,7 @@ export function graphVersion(): string {
   return v && /^v\d{1,3}\.\d{1,2}$/.test(v) ? v : "v23.0";
 }
 
-/** Corely's own Meta app (Embedded Signup and app-level webhooks). */
+/** Noviant's own Meta app (Embedded Signup and app-level webhooks). */
 export function whatsappMetaApp(): { appId: string | null; appSecret: string | null; configId: string | null } {
   return {
     appId: process.env.WHATSAPP_APP_ID?.trim() || null,

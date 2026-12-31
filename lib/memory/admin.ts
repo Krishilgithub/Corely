@@ -1,5 +1,5 @@
 /**
- * Memory governance for workspace admins (memory:manage): see, correct and delete everything Corely
+ * Memory governance for workspace admins (memory:manage): see, correct and delete everything Noviant
  * remembers in the workspace. Used by app/api/admin/memory/**.
  *
  * What an admin sees ("manageable" memories):
@@ -57,7 +57,7 @@ export interface AdminMemoryFilters {
   category?: string;
   status?: MemoryStatus | "all";
   origin?: "manual" | "extracted";
-  /** A user id; "corely" means extracted by Corely. */
+  /** A user id; "corely" means extracted by Noviant. */
   author?: string;
   from?: Date;
   to?: Date;
@@ -169,7 +169,7 @@ export interface AdminMemoryRow {
   visibility: string;
   origin: "manual" | "extracted";
   confidence: number | null;
-  /** Manual: who/what it was saved as ("Jane", "Corely AI"). Extracted: the source name at extraction time. */
+  /** Manual: who/what it was saved as ("Jane", "Noviant AI"). Extracted: the source name at extraction time. */
   sourceName: string | null;
   source: { id: string; name: string; type: string; extractionOff: boolean } | null;
   document: { id: string; title: string | null; url: string | null; extractionOff: boolean } | null;
@@ -531,8 +531,8 @@ async function resolveTarget(user: AdminUser, target: ForgetTarget) {
 }
 
 /**
- * Deletes every memory Corely extracted from a source or one document (memories people wrote are
- * kept, even when they cite it). With `stopFuture`, Corely also stops learning from it.
+ * Deletes every memory Noviant extracted from a source or one document (memories people wrote are
+ * kept, even when they cite it). With `stopFuture`, Noviant also stops learning from it.
  */
 export async function forgetLearnedFrom(user: AdminUser, target: ForgetTarget, options: { stopFuture?: boolean } = {}) {
   const t = await resolveTarget(user, target);
@@ -581,7 +581,7 @@ export async function setExtraction(user: AdminUser, target: ForgetTarget, enabl
     if (changed === 0) {
       const source = await prisma.source.findUnique({ where: { id: t.sourceId }, select: { config: true } });
       if (!extractionOffDocuments(source?.config).includes(t.documentId)) {
-        throw new MemoryAdminError(`Corely is already ignoring ${MAX_EXTRACTION_OFF_DOCS} documents of this source. Stop learning from the whole source instead.`, 400);
+        throw new MemoryAdminError(`Noviant is already ignoring ${MAX_EXTRACTION_OFF_DOCS} documents of this source. Stop learning from the whole source instead.`, 400);
       }
     }
   }

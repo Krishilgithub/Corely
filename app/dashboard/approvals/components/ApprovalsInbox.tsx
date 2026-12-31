@@ -139,7 +139,7 @@ export default function ApprovalsInbox() {
     <div className="apv">
       <PageHeader
         title="Approvals"
-        subtitle="Actions waiting for a person before Corely acts in your tools: workflow steps you can approve, and actions Ask Corely proposed to you."
+        subtitle="Actions waiting for a person before Noviant acts in your tools: workflow steps you can approve, and actions Ask Noviant proposed to you."
         actions={
           <Link href="/dashboard/workflows" className="ui-btn ui-btn--secondary">
             <GitBranch size={16} aria-hidden="true" /> Automations
@@ -214,7 +214,7 @@ export default function ApprovalsInbox() {
           <EmptyState
             icon={<CheckCircle2 />}
             title={tab === "pending" ? "Nothing waiting for you" : "No decisions yet"}
-            description={tab === "pending" ? "When a workflow step or an Ask Corely proposal needs your approval, it shows up here." : "Approved, rejected and expired requests appear here."}
+            description={tab === "pending" ? "When a workflow step or an Ask Noviant proposal needs your approval, it shows up here." : "Approved, rejected and expired requests appear here."}
             action={
               <Link href="/dashboard/workflows" className="ui-btn ui-btn--secondary">
                 Open Automations
@@ -267,7 +267,7 @@ export default function ApprovalsInbox() {
                   ) : (
                     <span className="apv-meta__item">
                       <Sparkles aria-hidden="true" />
-                      Proposed by Ask Corely for you
+                      Proposed by Ask Noviant for you
                     </span>
                   )}
                   <span className="apv-meta__item">
@@ -379,7 +379,7 @@ function ApprovalsRail({ decided, pending }: { decided: ApprovalItem[] | null; p
         {decided === null ? (
           <div className="ui-skeleton" style={{ height: 96, borderRadius: 10 }} />
         ) : rows.length === 0 ? (
-          <p className="type-caption">No requests yet. They appear when a workflow step or an Ask Corely answer wants to act in a tool.</p>
+          <p className="type-caption">No requests yet. They appear when a workflow step or an Ask Noviant answer wants to act in a tool.</p>
         ) : (
           <ul className="apv-bars">
             {rows.map((r) => (
@@ -401,7 +401,7 @@ function ApprovalsRail({ decided, pending }: { decided: ApprovalItem[] | null; p
         </div>
         <ul className="apv-how">
           <li><Clock aria-hidden="true" /> Workflow steps that post, create or send wait here until someone decides.</li>
-          <li><Sparkles aria-hidden="true" /> Ask Corely can propose an action; it runs only after you approve it.</li>
+          <li><Sparkles aria-hidden="true" /> Ask Noviant can propose an action; it runs only after you approve it.</li>
           <li><Check aria-hidden="true" /> Approving runs it straight away. Rejecting sends nothing.</li>
         </ul>
         <Link href="/dashboard/workflows" className="apv-rail-link">

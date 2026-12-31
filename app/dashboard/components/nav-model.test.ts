@@ -8,7 +8,7 @@ describe("desktop nav model", () => {
     const hrefs = ALL.map(l => l.href);
     for (const href of [
       "/dashboard",
-      "/dashboard/ask-corely",
+      "/dashboard/ask",
       "/dashboard/projects",
       "/dashboard/memory",
       "/dashboard/insights",
@@ -33,7 +33,7 @@ describe("desktop nav model", () => {
     expect(activeHref("/dashboard")).toBe("/dashboard");
     expect(activeHref("/dashboard/projects/abc")).toBe("/dashboard/projects");
     expect(activeHref("/dashboard/settings/members")).toBe("/dashboard/settings");
-    expect(activeHref("/dashboard/ask-corelyx")).toBeNull();
+    expect(activeHref("/dashboard/askx")).toBeNull();
     expect(activeHref("/dashboard/profile")).toBeNull();
   });
 });
