@@ -14,8 +14,8 @@ const LOGS = [
     date: "December 2026",
     title: "Corely is now Noviant",
     features: [
-      "A new name, logo and web address. Your workspace, sources, chats and settings are unchanged.",
-      "Links to the old address still open the right page. You will need to sign in once on the new one.",
+      "A new name and logo. Your workspace, sources, chats and settings are unchanged.",
+      "Links and bookmarks to the old address keep working.",
     ],
   },
   {

@@ -13,9 +13,10 @@ What the system does is explained in [../DESIGN.md](../DESIGN.md).
 
 ## 0. Move to noviant.krishilagrawal.dev
 
-The product was renamed from Corely to Noviant. The old address, `corely.krishilagrawal.dev`, **must stay connected to
-the Vercel project**: its pages redirect to the new address, and its `/api` routes keep answering the webhooks and
-callbacks that are already registered. Do these in order; steps 1-3 change nothing for people using the app today.
+The product was renamed from Corely to Noviant. The old addresses, `corely.krishilagrawal.dev` and
+`corely-khaki.vercel.app`, **must stay connected to the Vercel project**: after the switch their pages redirect to the
+new address, and their `/api` routes keep answering the webhooks and callbacks that are already registered. Do these in
+order; nothing moves until step 4.
 
 1. [ ] **Domain.** Vercel → the project → Settings → Domains → add `noviant.krishilagrawal.dev` (Production). In
    Cloudflare, add a CNAME named `noviant` with the target Vercel shows, set to DNS only.
@@ -23,8 +24,8 @@ callbacks that are already registered. Do these in order; steps 1-3 change nothi
    the old one next to it until step 4 is done (GitHub OAuth apps accept up to 10). If a provider allows only one,
    change it at step 4.
 3. [ ] **Slack.** Add the slash command `/noviant` (section 3), and rename the app and its bot user to Noviant.
-4. [ ] **Switch.** Set `NEXT_PUBLIC_APP_URL=https://noviant.krishilagrawal.dev` for Production in Vercel, then merge the
-   rename (or redeploy). Everyone signs in once more, because the session cookie belongs to the old address.
+4. [ ] **Switch.** Set `NEXT_PUBLIC_APP_URL=https://noviant.krishilagrawal.dev` for Production in Vercel, then
+   redeploy. Until then the app keeps using the address set there today. Everyone signs in once more, because the session cookie belongs to the old address.
 5. [ ] **Email.** `EMAIL_FROM` still says what it said before. To send from the new domain, verify it in Resend first,
    then set `EMAIL_FROM` to `Noviant <no-reply@noviant.krishilagrawal.dev>`. If `EMAIL_FROM` is not set, the
    sender follows the app URL, so set it before step 4 or email stops.
